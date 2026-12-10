@@ -511,8 +511,9 @@ def _run_pass(
     Returns `(level_one_solution, matches, slot_plans)`, or `None` when the
     pass found nothing (the reason is appended to `notes`). Retry diagnostics
     reach `stats` only when the pass ends without a schedule. Level 1 choices
-    Level 2 rejected go into `learned`, shared by every pass, since a conflict
-    stays a conflict whatever the diversity cuts.
+    Level 2 rejected go into `learned`, unless only the diversity cap closed
+    it; `learned` is shared by every pass, since a conflict stays a conflict
+    whatever the diversity cuts.
     """
     request = problem.request
     repairable = _has_contingency(request)
@@ -667,6 +668,7 @@ def _run_pass(
             two.parameters.num_search_workers = 8
             two.parameters.random_seed = request.seed + pass_index + attempt
             status2 = two.Solve(free.model)
+            # A timeout also stays pass-local rather than be learned as a possible non-conflict.
             if status2 != cp_model.INFEASIBLE:
                 failed_culprits.append([_DIVERSITY])
                 coverage_cuts.append((solution, None))
