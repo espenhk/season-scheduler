@@ -115,6 +115,8 @@ def test_convert_writes_only_confident_rows_by_default(script, world):
             "home_team": "hamkam_m",
             "away_team": "viking_m",
             "venue": "",
+            "round": "",
+            "kickoff_time": "",
         }
     ]
     assert len(problems) == 1
@@ -137,6 +139,8 @@ def test_convert_fuzzy_gate(script, world):
             "home_team": "valerenga_w",
             "away_team": "aalesund_w",
             "venue": "",
+            "round": "",
+            "kickoff_time": "",
         }
     ]
 
@@ -169,6 +173,119 @@ def test_parse_api_football_schema(script):
     assert fixtures[0].event_date.isoformat() == "2026-03-14"
 
 
+def test_thesportsdb_round_and_local_kickoff(script):
+    payload = {
+        "events": [
+            # Winter: Oslo is UTC+1.
+            {"dateEvent": "2026-03-14", "strTime": "17:00:00", "strHomeTeam": "A", "strAwayTeam": "B", "intRound": "1"},
+            # Summer: UTC+2.
+            {"dateEvent": "2026-07-11", "strTime": "20:00:00", "strHomeTeam": "A", "strAwayTeam": "B", "intRound": "14"},
+            {"dateEvent": "2026-08-01", "strTime": "00:00:00", "strHomeTeam": "A", "strAwayTeam": "B", "intRound": "0"},
+            {"dateEvent": "2026-08-02", "strHomeTeam": "A", "strAwayTeam": "B"},
+        ]
+    }
+    fixtures = script._parse_thesportsdb(payload)
+    assert [(f.event_date.isoformat(), f.round_number, f.kickoff_time) for f in fixtures] == [
+        ("2026-03-14", 1, "18:00"),
+        ("2026-07-11", 14, "22:00"),
+        ("2026-08-01", None, None),
+        ("2026-08-02", None, None),
+    ]
+
+
+def test_api_football_round_and_local_kickoff(script):
+    def row(stamp, label):
+        return {
+            "fixture": {"date": stamp},
+            "league": {"round": label},
+            "teams": {"home": {"name": "A"}, "away": {"name": "B"}},
+        }
+
+    payload = {
+        "response": [
+            row("2026-03-14T17:00:00+00:00", "Regular Season - 1"),
+            row("2026-07-11T22:00:00+02:00", "Regular Season - 14"),
+            row("2026-11-29T16:00:00+00:00", "Relegation Round"),
+            {"fixture": {"date": "2026-05-16T18:00:00+02:00"}, "teams": {"home": {"name": "A"}, "away": {"name": "B"}}},
+        ]
+    }
+    fixtures = script._parse_api_football(payload)
+    assert [(f.event_date.isoformat(), f.round_number, f.kickoff_time) for f in fixtures] == [
+        ("2026-03-14", 1, "18:00"),
+        ("2026-07-11", 14, "22:00"),
+        ("2026-11-29", None, "17:00"),
+        ("2026-05-16", None, "18:00"),
+    ]
+
+
+def test_convert_writes_round_and_kickoff(script, world):
+    fixtures = [
+        script.RawFixture(_d("2026-03-14"), "Hamarkameratene", "Viking FK", round_number=1, kickoff_time="18:00"),
+        script.RawFixture(_d("2026-12-05"), "Viking FK", "Hamarkameratene", round_number=31, kickoff_time="14:00"),
+    ]
+    rows, problems = script.convert(world, "eliteserien_2026", fixtures, allow_fuzzy=False)
+    assert [(r["round"], r["kickoff_time"]) for r in rows] == [("1", "18:00"), ("", "14:00")]
+    assert len(problems) == 1
+    assert "round 31" in problems[0]
+
+
+@pytest.mark.parametrize(
+    ("schema", "payload"),
+    [
+        (
+            "thesportsdb",
+            {
+                "events": [
+                    {"dateEvent": "2026-03-14", "strTime": "15:00:00", "intRound": "1",
+                     "strHomeTeam": "Hamarkameratene", "strAwayTeam": "Viking FK"},
+                    {"dateEvent": "2026-03-15", "strTime": "17:00:00", "intRound": "1",
+                     "strHomeTeam": "Molde FK", "strAwayTeam": "Rosenborg BK"},
+                ]
+            },
+        ),
+        (
+            "api-football",
+            {
+                "response": [
+                    {"fixture": {"date": "2026-03-14T15:00:00+00:00"}, "league": {"round": "Regular Season - 1"},
+                     "teams": {"home": {"name": "Hamarkameratene"}, "away": {"name": "Viking FK"}}},
+                    {"fixture": {"date": "2026-03-15T17:00:00+00:00"}, "league": {"round": "Regular Season - 1"},
+                     "teams": {"home": {"name": "Molde FK"}, "away": {"name": "Rosenborg BK"}}},
+                ]
+            },
+        ),
+    ],
+)
+def test_cli_csv_carries_round_and_kickoff_and_loads_as_one_round(tmp_path, world, schema, payload):
+    from terminliste.external_schedule import load_schedule
+
+    in_path = tmp_path / "source.json"
+    in_path.write_text(json.dumps(payload), encoding="utf-8")
+    out_path = tmp_path / "out.csv"
+    result = subprocess.run(
+        [
+            sys.executable, str(SCRIPT_PATH),
+            "--competition", "eliteserien_2026",
+            "--schema", schema,
+            "--from-json", str(in_path),
+            "--out", str(out_path),
+        ],
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == 0, result.stderr
+    assert out_path.read_text(encoding="utf-8").splitlines() == [
+        "competition,date,home_team,away_team,venue,round,kickoff_time",
+        "eliteserien_2026,2026-03-14,hamkam_m,viking_m,,1,16:00",
+        "eliteserien_2026,2026-03-15,molde_m,rosenborg_m,,1,18:00",
+    ]
+
+    loaded = load_schedule(out_path, world)
+    assert loaded.has_rounds
+    assert not loaded.unknown_rounds
+    assert [(m.round_index, m.kickoff_time) for m in loaded.matches] == [(0, "16:00"), (0, "18:00")]
+
+
 def test_cli_end_to_end_via_from_json(tmp_path):
     payload = {
         "events": [
@@ -197,7 +314,7 @@ def test_cli_end_to_end_via_from_json(tmp_path):
     assert result.returncode == 0, result.stderr
     assert out_path.exists()
     lines = out_path.read_text(encoding="utf-8").strip().splitlines()
-    assert lines[0] == "competition,date,home_team,away_team,venue"
+    assert lines[0] == "competition,date,home_team,away_team,venue,round,kickoff_time"
     assert len(lines) == 3
 
 

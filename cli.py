@@ -41,7 +41,7 @@ sys.path.insert(0, str(PROJECT_ROOT))
 from terminliste.contingency import plan_for  # noqa: E402
 from terminliste.external_schedule import (  # noqa: E402
     ExternalScheduleError,
-    load_external_schedule,
+    drop_round_rules,
     load_schedule,
 )
 from terminliste.frame import build_season_frame  # noqa: E402
@@ -418,16 +418,18 @@ def cmd_score(args: argparse.Namespace) -> int:
     travel = ApiTravelModel(world)
 
     try:
-        matches, warnings = load_external_schedule(Path(args.schedule), world)
+        schedule = load_schedule(Path(args.schedule), world)
     except ExternalScheduleError as exc:
         print(f"FAIL: {exc}", file=sys.stderr)
         return 1
 
+    matches = schedule.matches
     if not matches:
         print("FAIL: schedule file contained no matches.", file=sys.stderr)
         return 1
 
-    warnings = [*warnings, *frame_warnings]
+    constraints = drop_round_rules(constraints, schedule.unknown_rounds)
+    warnings = [*schedule.warnings, *frame_warnings]
     ctx = EvalContext(world=world, season=season, travel=travel, detail=True)
     score = evaluate(matches, constraints, ctx)
 

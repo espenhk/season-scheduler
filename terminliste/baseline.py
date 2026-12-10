@@ -30,7 +30,7 @@ from pathlib import Path
 
 import yaml
 
-from .external_schedule import ExternalScheduleError, load_external_schedule
+from .external_schedule import ExternalScheduleError, drop_round_rules, load_schedule
 from .frame import build_season_frame
 from .model.loader import World
 from .model.schema import Match
@@ -173,11 +173,13 @@ def evaluate_baseline(source: BaselineSource, world: World) -> BaselineEvaluatio
     constraints = build_constraints(world, season, competitions, frame.commitments.only("cup"))
 
     try:
-        matches, warnings = load_external_schedule(source.schedule_path, world)
+        schedule = load_schedule(source.schedule_path, world)
     except ExternalScheduleError as exc:
         raise BaselineError(f"{source.id}: {exc}") from None
+    matches = schedule.matches
     if not matches:
         raise BaselineError(f"{source.id}: {source.schedule_path} contained no matches")
+    constraints = drop_round_rules(constraints, schedule.unknown_rounds)
 
     ctx = EvalContext(
         world=world,
@@ -188,7 +190,7 @@ def evaluate_baseline(source: BaselineSource, world: World) -> BaselineEvaluatio
     return BaselineEvaluation(
         source=source,
         matches=matches,
-        warnings=[*warnings, *cup_warnings],
+        warnings=[*schedule.warnings, *cup_warnings],
         score=evaluate(matches, constraints, ctx),
     )
 

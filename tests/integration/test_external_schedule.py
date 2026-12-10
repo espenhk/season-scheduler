@@ -275,3 +275,110 @@ def test_replan_spec_needs_a_complete_round_numbered_season(tmp_path, world, sea
     numbered = ExternalSchedule(matches=load_schedule(path, world).matches, has_rounds=True)
     with pytest.raises(ReplanError, match="not a complete season"):
         build_replan_spec(competitions, numbered, None)
+
+
+# -- rounds --------------------------------------------------------------
+
+BASELINE_CSV = PROJECT_ROOT / "baselines" / "sources" / "eliteserien_toppserien_2026.csv"
+
+
+def _baseline_rows() -> list[dict]:
+    with BASELINE_CSV.open(newline="", encoding="utf-8") as fh:
+        return list(csv.DictReader(fh))
+
+
+def _write_rows(path: Path, rows: list[dict], *, rounds: bool) -> None:
+    fieldnames = ["competition", "date", "home_team", "away_team", "venue"] + (["round"] if rounds else [])
+    with path.open("w", newline="", encoding="utf-8") as fh:
+        writer = csv.DictWriter(fh, fieldnames=fieldnames, extrasaction="ignore")
+        writer.writeheader()
+        writer.writerows(rows)
+
+
+def _score(path: Path, world, season):
+    from terminliste.external_schedule import drop_round_rules, load_schedule
+
+    schedule = load_schedule(path, world)
+    competitions = [world.competition(c) for c in season.competitions]
+    constraints = drop_round_rules(
+        build_constraints(world, season, competitions), schedule.unknown_rounds
+    )
+    ctx = EvalContext(world=world, season=season, travel=_NoTravel(), detail=True)
+    return schedule, evaluate(schedule.matches, constraints, ctx)
+
+
+class _NoTravel:
+    def hours(self, a, b):
+        return 1.0
+
+
+@pytest.mark.parametrize("rounds", [True, False])
+def test_a_round_spread_over_two_days_is_one_round(tmp_path, world, season, rounds):
+    rows = _baseline_rows()
+    assert len({(r["competition"], r["date"]) for r in rows}) == 4  # two days per league
+    path = tmp_path / "schedule.csv"
+    _write_rows(path, rows, rounds=rounds)
+
+    schedule, score = _score(path, world, season)
+
+    assert {m.round_index for m in schedule.matches} == {0}
+    assert not schedule.unknown_rounds
+    assert schedule.has_rounds == rounds
+    assert any("inferred from the dates" in w for w in schedule.warnings) != rounds
+    grass = score.result("grass_away_round_one")
+    assert (grass.total, grass.count) == (20.0, 5)
+
+
+def test_consecutive_full_rounds_are_told_apart_without_a_round_column(tmp_path, world):
+    from terminliste.external_schedule import load_schedule
+
+    first = [r for r in _baseline_rows() if r["competition"] == "toppserien_2026"]
+    second = [
+        {**r, "home_team": r["away_team"], "away_team": r["home_team"],
+         "date": "2026-03-28" if i % 2 else "2026-03-29"}
+        for i, r in enumerate(first)
+    ]
+    path = tmp_path / "schedule.csv"
+    _write_rows(path, first + second, rounds=False)
+
+    schedule = load_schedule(path, world)
+
+    assert [m.round_index for m in schedule.matches] == [0] * 6 + [1] * 6
+    assert not schedule.unknown_rounds
+
+
+def test_rounds_that_cannot_be_inferred_skip_the_round_keyed_rules(tmp_path, world, season):
+    from terminliste.external_schedule import ROUND_KEYED_RULES
+
+    rows = _baseline_rows()
+    # One Toppserien match postponed: its round is no longer complete.
+    postponed = next(r for r in rows if r["competition"] == "toppserien_2026")
+    path = tmp_path / "schedule.csv"
+    _write_rows(path, [r for r in rows if r is not postponed], rounds=False)
+
+    schedule, score = _score(path, world, season)
+
+    assert schedule.unknown_rounds == {"toppserien_2026"}
+    note = next(w for w in schedule.warnings if "rounds unknown" in w)
+    assert note.startswith("Toppserien")
+    assert all(rule in note for rule in ROUND_KEYED_RULES)
+    # Eliteserien's round still scores; Toppserien's grass clubs no longer do.
+    grass = score.result("grass_away_round_one")
+    assert grass is not None
+    assert {m.competition_id for m in schedule.matches if any(m.key in e.match_keys for e in grass.events)} == {
+        "eliteserien_2026"
+    }
+
+
+def test_a_round_on_only_some_rows_leaves_the_rounds_unknown(tmp_path, world):
+    from terminliste.external_schedule import load_schedule
+
+    rows = [dict(r) for r in _baseline_rows() if r["competition"] == "eliteserien_2026"]
+    rows[0]["round"] = ""
+    path = tmp_path / "schedule.csv"
+    _write_rows(path, rows, rounds=True)
+
+    schedule = load_schedule(path, world)
+
+    assert schedule.unknown_rounds == {"eliteserien_2026"}
+    assert any("only some rows give a round" in w for w in schedule.warnings)

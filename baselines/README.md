@@ -76,7 +76,10 @@ can reach the data.
 
 1. **Get the fixtures.** Export or scrape the published list into
    `sources/<id>.csv` with the columns `competition,date,home_team,away_team`
-   (plus optional `venue`). Ids must match `data/` — `cli.py validate` lists
+   (plus optional `venue`, `round` and `kickoff_time`). Give `round` whenever
+   the source has it: without it rounds are inferred from the dates, and a
+   league where that is ambiguous (a postponed match, an incomplete round) is
+   scored without the round-keyed rules. Ids must match `data/` — `cli.py validate` lists
    them, and `external_schedule.py` rejects anything unknown by name rather
    than guessing. Put both leagues in one file: the dual-club rules that
    motivate this project only fire when Eliteserien and Toppserien are scored
