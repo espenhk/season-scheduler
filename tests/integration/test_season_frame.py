@@ -1,4 +1,4 @@
-"""The season frame's UEFA weeks, built from the real 2026 data (#112)."""
+"""The season frame's UEFA weeks, built from the real 2026 data (espenhk/espenhk-hobby-projects#112)."""
 
 from __future__ import annotations
 

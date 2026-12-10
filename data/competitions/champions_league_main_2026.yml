@@ -1,4 +1,4 @@
-# 2026-27 UEFA Champions League — the main tournament, issue #79.
+# 2026-27 UEFA Champions League — the main tournament, issue espenhk/espenhk-hobby-projects#79.
 #
 # format: european, movable: false, is_main_tournament: true — a separate
 # competition from champions_league_2026.yml's *qualifying* rounds. A
@@ -16,7 +16,7 @@
 # knockout phase play-off (only for teams finishing 9th-24th) is modelled as
 # a stage every team may reach, a deliberate over-approximation.
 #
-# matchday_weekdays (#112): Champions League nights are Tuesday and
+# matchday_weekdays (espenhk/espenhk-hobby-projects#112): Champions League nights are Tuesday and
 # Wednesday; Europa and Conference League share Thursday. This is UEFA's
 # long-standing weekday split, also how the qualifying rounds here are
 # dated; a window resolves to its first Tuesday, then Wednesday.

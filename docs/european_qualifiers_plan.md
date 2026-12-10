@@ -1,8 +1,8 @@
-# European qualifiers: representation plan (issues #29, #30, #31, #32)
+# European qualifiers: representation plan (issues espenhk/espenhk-hobby-projects#29, espenhk/espenhk-hobby-projects#30, espenhk/espenhk-hobby-projects#31, espenhk/espenhk-hobby-projects#32)
 
-This is the written plan issue #29 asks for, covering all four issues
-together — #30, #31 and #32 were opened as the general mechanisms this
-project needed in order to model #29's actual use case, and the shipped
+This is the written plan issue espenhk/espenhk-hobby-projects#29 asks for, covering all four issues
+together — espenhk/espenhk-hobby-projects#30, espenhk/espenhk-hobby-projects#31 and espenhk/espenhk-hobby-projects#32 were opened as the general mechanisms this
+project needed in order to model espenhk/espenhk-hobby-projects#29's actual use case, and the shipped
 implementation treats them as one piece of work rather than four unrelated
 ones. Where a section says "implemented", the corresponding code and data
 already exist and are tested; "sketched" means the mechanism supports it
@@ -51,10 +51,10 @@ started:
    a perfectly normal European week — a leg, a domestic league match, the
    next leg — that this project needs to be able to produce.
 
-## Representation (issue #29, #30)
+## Representation (issue espenhk/espenhk-hobby-projects#29, espenhk/espenhk-hobby-projects#30)
 
 `EuropeanRound` (`terminliste/model/schema.py`) reuses `CupRound`'s
-forced-date-XOR-window mechanics — issue #30's ask, generalised — but at
+forced-date-XOR-window mechanics — issue espenhk/espenhk-hobby-projects#30's ask, generalised — but at
 the *leg* level rather than the round level, via a shared `_DateSpec` base
 (the bare date-or-window fields and their validator, with no `id`/`name` of
 their own) that both `CupRound` (through `_ScheduledRound`, which adds
@@ -86,21 +86,21 @@ competitions carry this format for 2026-27:
 `conference_league_2026.yml` — one per UEFA competition, each declaring
 only the rounds that have a live Norwegian entrant.
 
-## Movable vs. fixed (issue #31)
+## Movable vs. fixed (issue espenhk/espenhk-hobby-projects#31)
 
 `Competition.movable: bool` is an explicit flag rather than something
 inferred from `format`. In the shipped data every `league` competition is
 `movable: true` and every `cup`/`european` competition is `movable: false`,
 but making it explicit means the data says outright which tournaments this
 project schedules and which it only schedules *around* — exactly what issue
-#31 asked for as an acceptance criterion, not just a re-statement of
+espenhk/espenhk-hobby-projects#31 asked for as an acceptance criterion, not just a re-statement of
 `format`. Mechanically, a movable competition's fixtures are generated and
 dated by the solver (`season.competitions`); a non-movable one is resolved
 once, up front (`cup_schedule.py` / `european_schedule.py`), and the result
 is handed to the solver as a set of dates to schedule around, never as
 something either solver backend proposes moving.
 
-## Resolving the cascade (issue #29, #32)
+## Resolving the cascade (issue espenhk/espenhk-hobby-projects#29, espenhk/espenhk-hobby-projects#32)
 
 `terminliste/rounds/european_schedule.py` works in two passes. First,
 `resolve_all_legs` resolves every declared round's two legs to actual
@@ -142,7 +142,7 @@ keeping a team's league matches at least `min_rest_days` clear of every
 date in its resolved cascade — the same point-date-plus-rest arithmetic as
 `cup_conflict`, not a range check.
 
-**Issue #32's "harder case"** — a conditional fixture whose date, once
+**Issue espenhk/espenhk-hobby-projects#32's "harder case"** — a conditional fixture whose date, once
 triggered, is fixed and non-reschedulable, forcing other movable fixtures
 to move — falls out of this without new machinery. Resolving a real result
 is a data edit: delete the `EuropeanRound` on the branch not taken (or turn
@@ -151,11 +151,11 @@ regenerate. The solver already treats a `forced_date` on a non-movable
 competition as a hard constraint to schedule around; a regenerated schedule
 reshuffles whatever movable fixture now conflicts, the same way it already
 would for a newly-added blackout date or fixed requirement. No mechanism
-this project didn't already have is needed for that half of issue #32 — the
-work was building the *conditional* half (issue #29's cascade), which this
+this project didn't already have is needed for that half of issue espenhk/espenhk-hobby-projects#32 — the
+work was building the *conditional* half (issue espenhk/espenhk-hobby-projects#29's cascade), which this
 document is otherwise about.
 
-## Scope boundary: qualifying only (crossed by issue #79)
+## Scope boundary: qualifying only (crossed by issue espenhk/espenhk-hobby-projects#79)
 
 This project originally tracked only UEFA *qualifying* rounds, not the
 group/league phase that follows. A team eliminated from a competition's
@@ -172,7 +172,7 @@ qualifying round — that was a deliberate boundary, not an oversight, and is
 still called out in each qualifying data file's header at the specific
 round it applies to.
 
-Issue #79 crosses that boundary: `champions_league_main_2026.yml` and its
+Issue espenhk/espenhk-hobby-projects#79 crosses that boundary: `champions_league_main_2026.yml` and its
 Europa/Conference League counterparts model each competition's league phase
 and knockout rounds as their own `Competition` (`is_main_tournament: true`),
 separate from the qualifying one. See "Main tournaments" below for how they
@@ -209,7 +209,7 @@ rule out.
   code path is verified independent of whether the current season's real
   UEFA rules happen to exercise every hop.
 
-## Main tournaments (issue #79)
+## Main tournaments (issue espenhk/espenhk-hobby-projects#79)
 
 Why not just extend `EuropeanRound`? A qualifying round is one two-legged
 tie against one named opponent; a league-phase matchday is many teams' games
@@ -240,7 +240,7 @@ UEFA's real rule — is exactly the kind of round-to-round wiring
 follow-up once a reliable source for the exact drop rules per round is
 reachable from this sandbox (see README's "Sourcing" notes).
 
-Issue #93 narrows a different, non-UEFA-specific corner of that same
+Issue espenhk/espenhk-hobby-projects#93 narrows a different, non-UEFA-specific corner of that same
 coarseness: the union in `_reachable_teams` still doesn't know which
 qualifying rounds are mutually exclusive, but `resolve_main_tournament_commitments`
 no longer *hard*-blocks a team against every main tournament its qualifying
@@ -270,4 +270,4 @@ domestic solver ever runs, feeding the same `EuropeanCommitmentDate` list
 `EuropeanCommitmentConflict` and both solvers' candidate-pruning already
 consume for qualifying commitments — "placed first, and specific dates
 don't move" was already true of that whole path, so main tournaments get it
-for free rather than needing issue #79 to add anything new there.
+for free rather than needing issue espenhk/espenhk-hobby-projects#79 to add anything new there.

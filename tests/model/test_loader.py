@@ -503,7 +503,7 @@ def test_european_competitions_are_present_and_shaped_correctly(world):
         earliest_bounds = [r.earliest for r in comp.european_rounds]
         assert earliest_bounds == sorted(earliest_bounds), f"{comp_id} rounds are not in order"
 
-    # issue #79: each qualifying competition above has a corresponding main
+    # issue espenhk/espenhk-hobby-projects#79: each qualifying competition above has a corresponding main
     # tournament, using league_phase_matchdays/knockout_rounds instead.
     for comp_id in (
         "champions_league_main_2026",
@@ -870,7 +870,7 @@ def test_calendar_capacity_uses_the_competitions_own_narrower_window():
 
 
 def test_every_shipped_competition_has_a_distinct_color(world):
-    """The report's calendar dots need one colour per competition (#77),
+    """The report's calendar dots need one colour per competition (espenhk/espenhk-hobby-projects#77),
     distinct enough to tell them apart at a glance."""
     colors = [c.color for c in world.competitions.values()]
     assert all(color is not None for color in colors)

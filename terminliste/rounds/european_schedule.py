@@ -1,5 +1,5 @@
 """Resolves each Norwegian entrant's UEFA path to outcome-tree commitments
-(#29, #32, #8).
+(espenhk/espenhk-hobby-projects#29, espenhk/espenhk-hobby-projects#32, #8).
 
 A cup round's opponent is unknown but its place in the competition is taken as
 given (see `rounds/cup_schedule.py`). A European qualifying round is the
@@ -64,7 +64,7 @@ def resolve_leg_date(
     happens to be blacked out, which is a data conflict worth a warning rather
     than something to paper over.
 
-    A window resolves to the competition's matchday (#112): the first
+    A window resolves to the competition's matchday (espenhk/espenhk-hobby-projects#112): the first
     non-blackout day on the most preferred of `matchday_weekdays` it contains,
     since UEFA windows span several nights but each competition plays on its
     own. With no matching day it falls back to the earliest non-blackout day,
@@ -321,7 +321,7 @@ def _next_round_for_team(
 def resolve_main_stages(
     competition: Competition, blackouts: set[date], year: int | None = None
 ) -> tuple[list[MainStage], list[str]]:
-    """A main tournament as stages a team may play (#79, #8): the league phase
+    """A main tournament as stages a team may play (espenhk/espenhk-hobby-projects#79, #8): the league phase
     with every matchday date, then each knockout round with its leg dates,
     each with a display label and the chance of getting through it."""
     warnings: list[str] = []

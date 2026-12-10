@@ -435,7 +435,7 @@ def test_rivalry_fixture_on_date_rewards_the_right_pairing_and_home_side():
     assert evaluate([], [constraint], _ctx(world, even_season)).result("rivalry_fixture_on_date").total == 0.0
 
 
-# -- tv_time_spread (issue #76) ----------------------------------------------
+# -- tv_time_spread (issue espenhk/espenhk-hobby-projects#76) ----------------------------------------------
 
 
 def _tv_spread_world():

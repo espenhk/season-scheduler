@@ -87,7 +87,7 @@ RoundGranularity = Literal["week", "month", "quarter"]
 
 
 class _DateSpec(BaseModel):
-    """Shared mechanics for a date that may still be imprecise (#30).
+    """Shared mechanics for a date that may still be imprecise (espenhk/espenhk-hobby-projects#30).
 
     A near-term date may be confirmed (`forced_date`); a distant one is known
     only to the week, month or quarter (`window_start`/`window_end`, with
@@ -188,7 +188,7 @@ class EuropeanTie(BaseModel):
     More than one of a competition's teams can enter the same round, each
     against a different opponent, so opponent and home/away are per-tie.
     `opponent` stays `"TBD"` while it depends on another fixture in the draw
-    (#32), and `home_leg` is `None` when even that isn't settled.
+    (espenhk/espenhk-hobby-projects#32), and `home_leg` is `None` when even that isn't settled.
     """
 
     team: str
@@ -204,7 +204,7 @@ class EuropeanTie(BaseModel):
 
 class EuropeanRound(BaseModel):
     """One qualifying round of a UEFA competition, for the Norwegian team(s)
-    entered in it (#29, #32).
+    entered in it (espenhk/espenhk-hobby-projects#29, espenhk/espenhk-hobby-projects#32).
 
     Unlike a cup round, not every team on the competition enters every round —
     a Champions League runner-up enters at the third qualifying round while
@@ -273,14 +273,14 @@ class EuropeanRound(BaseModel):
 
 
 class EuropeanMatchday(_ScheduledRound):
-    """One league-phase matchday of a UEFA main tournament (#79) — a single
+    """One league-phase matchday of a UEFA main tournament (espenhk/espenhk-hobby-projects#79) — a single
     date (or window), like a `CupRound`, since a matchday is one fixture per
     team rather than a two-legged tie."""
 
 
 class MainTournamentRound(BaseModel):
     """One knockout round of a UEFA main tournament, following the league
-    phase (#79).
+    phase (espenhk/espenhk-hobby-projects#79).
 
     Two legs, like `EuropeanRound`, except the final: `second_leg` is `None`
     for a single-match round, and `venue_name` then names where it's played,
@@ -429,7 +429,7 @@ class Competition(BaseModel):
     # of the shipped data.
     short_name: str | None = None
 
-    # This competition's colour for the report's dots and tags (#77). Declared in
+    # This competition's colour for the report's dots and tags (espenhk/espenhk-hobby-projects#77). Declared in
     # the data rather than cycled through a palette, so the mapping stays
     # stable across renders and the loader can catch two competitions sharing
     # one. `None` falls back to a neutral grey.
@@ -445,7 +445,7 @@ class Competition(BaseModel):
         return v.lower()
 
     # Whether the solver may place this competition's fixtures, or must
-    # schedule *around* its given dates (#31). Explicit rather than inferred
+    # schedule *around* its given dates (espenhk/espenhk-hobby-projects#31). Explicit rather than inferred
     # from `format` so the flag is visible in the data itself.
     movable: bool = True
 
@@ -460,7 +460,7 @@ class Competition(BaseModel):
 
     preferred_weekday: Weekday = "sunday"
     # A European competition's real match nights, most preferred first: a
-    # windowed leg resolves to the first of these it contains (#112).
+    # windowed leg resolves to the first of these it contains (espenhk/espenhk-hobby-projects#112).
     matchday_weekdays: list[Weekday] = Field(default_factory=list)
     # Days strictly between two of a team's matchdays, counting neither:
     # Thursday to Sunday is two.
@@ -518,7 +518,7 @@ class Competition(BaseModel):
             raise ValueError("day_quota entries must not be negative")
         return v
 
-    # Opt-in TV-broadcast kickoff pattern (#76); `None` leaves kickoff
+    # Opt-in TV-broadcast kickoff pattern (espenhk/espenhk-hobby-projects#76); `None` leaves kickoff
     # assignment to `kickoff_slots`.
     tv_time_spread: TvTimeSpread | None = None
 
@@ -527,12 +527,12 @@ class Competition(BaseModel):
     cup_rounds: list[CupRound] = Field(default_factory=list)
 
     # European-only: the UEFA qualifying rounds this competition's Norwegian
-    # entrant(s) play, in playing order (#29). Empty for a main tournament,
+    # entrant(s) play, in playing order (espenhk/espenhk-hobby-projects#29). Empty for a main tournament,
     # which uses `league_phase_matchdays`/`knockout_rounds` instead.
     european_rounds: list[EuropeanRound] = Field(default_factory=list)
 
     # Separates a UEFA competition's qualifying rounds from its main
-    # tournament (#79). Explicit rather than inferred from which field group
+    # tournament (espenhk/espenhk-hobby-projects#79). Explicit rather than inferred from which field group
     # is populated, same reasoning as `movable`.
     is_main_tournament: bool = False
 

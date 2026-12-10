@@ -31,7 +31,7 @@ cup_competitions:
   - cup_women_2027
 
 # UEFA-fixed qualifying cascade (Champions/Europa/Conference League) —
-# issue #29 — plus each competition's main tournament (issue #79). Not fed
+# issue espenhk/espenhk-hobby-projects#29 — plus each competition's main tournament (issue espenhk/espenhk-hobby-projects#79). Not fed
 # to the round-robin/solver pipeline, same reason as cup_competitions
 # above; see `data/competitions/champions_league_2026.yml`,
 # `data/competitions/champions_league_main_2026.yml`, and
@@ -87,7 +87,7 @@ discouraged_dates:
   - {date: 2026-07-18, reason: "Peak summer holiday — low attendance"}
 
 # Per-venue unavailability spanning more than one consecutive day — issue
-# #33's venue-scoped counterpart to `global_blackout_ranges` below.
+# espenhk/espenhk-hobby-projects#33's venue-scoped counterpart to `global_blackout_ranges` below.
 venue_blackout_ranges:
   - {venue: intility_arena, start: 2026-06-13, end: 2026-06-14, reason: "Concert and teardown"}
 
@@ -133,7 +133,7 @@ fixed_requirements:
 
   # Rosenborg women were previously also pinned home at Lerkendal on May 16,
   # but the men's team now has the same requirement (`may16_rosenborg_m`
-  # above, added for issue #38) and the two share the one stadium — both
+  # above, added for issue espenhk/espenhk-hobby-projects#38) and the two share the one stadium — both
   # cannot be true. The men's fixture wins: it is what the full Eliteserien
   # round on May 16 (`full_round_requirements` below) actually needs, and
   # Toppserien has no equivalent full-round rule forcing this particular date.
