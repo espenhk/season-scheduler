@@ -44,6 +44,7 @@ def main() -> int:
             str(args.time_budget),
             "--scenarios",
             str(args.scenarios),
+            "--require-feasible",
             "--out",
             str(SITE_DIR),
         ],
