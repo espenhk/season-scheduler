@@ -746,6 +746,9 @@ class TvTimeSpread:
     kind: str = "soft"
     weight: float = 3.0
     collision_weight: float = 2.0
+    # Leagues whose rounds are unknown: still scored for collisions, not for
+    # round shaping (#85).
+    unshaped_competitions: frozenset[str] = frozenset()
     _spread_by_competition: dict[str, TvTimeSpreadConfig] = field(default_factory=dict, init=False)
     _weight_by_competition: dict[str, float] = field(default_factory=dict, init=False)
     _collision_weight_by_competition: dict[str, float] = field(default_factory=dict, init=False)
@@ -772,7 +775,11 @@ class TvTimeSpread:
 
         rounds: dict[tuple[str, int], list[Match]] = {}
         for match in index.matches:
-            if match.kickoff_time is None or match.competition_id not in self._spread_by_competition:
+            if (
+                match.kickoff_time is None
+                or match.competition_id not in self._spread_by_competition
+                or match.competition_id in self.unshaped_competitions
+            ):
                 continue
             rounds.setdefault((match.competition_id, match.round_index), []).append(match)
 

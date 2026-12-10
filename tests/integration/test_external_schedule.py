@@ -275,3 +275,211 @@ def test_replan_spec_needs_a_complete_round_numbered_season(tmp_path, world, sea
     numbered = ExternalSchedule(matches=load_schedule(path, world).matches, has_rounds=True)
     with pytest.raises(ReplanError, match="not a complete season"):
         build_replan_spec(competitions, numbered, None)
+
+
+# -- rounds --------------------------------------------------------------
+
+BASELINE_CSV = PROJECT_ROOT / "baselines" / "sources" / "eliteserien_toppserien_2026.csv"
+
+
+def _baseline_rows() -> list[dict]:
+    with BASELINE_CSV.open(newline="", encoding="utf-8") as fh:
+        return list(csv.DictReader(fh))
+
+
+def _write_rows(path: Path, rows: list[dict], *, rounds: bool) -> None:
+    fieldnames = ["competition", "date", "home_team", "away_team", "venue"] + (["round"] if rounds else [])
+    with path.open("w", newline="", encoding="utf-8") as fh:
+        writer = csv.DictWriter(fh, fieldnames=fieldnames, extrasaction="ignore")
+        writer.writeheader()
+        writer.writerows(rows)
+
+
+def _score(path: Path, world, season):
+    from terminliste.external_schedule import drop_round_rules, load_schedule
+
+    schedule = load_schedule(path, world)
+    competitions = [world.competition(c) for c in season.competitions]
+    constraints = drop_round_rules(
+        build_constraints(world, season, competitions), schedule.unknown_rounds
+    )
+    ctx = EvalContext(world=world, season=season, travel=_NoTravel(), detail=True)
+    return schedule, evaluate(schedule.matches, constraints, ctx)
+
+
+class _NoTravel:
+    def hours(self, a, b):
+        return 1.0
+
+
+@pytest.mark.parametrize("rounds", [True, False])
+def test_a_round_spread_over_two_days_is_one_round(tmp_path, world, season, rounds):
+    rows = _baseline_rows()
+    assert len({(r["competition"], r["date"]) for r in rows}) == 4  # two days per league
+    path = tmp_path / "schedule.csv"
+    _write_rows(path, rows, rounds=rounds)
+
+    schedule, score = _score(path, world, season)
+
+    assert {m.round_index for m in schedule.matches} == {0}
+    assert not schedule.unknown_rounds
+    assert schedule.has_rounds == rounds
+    assert any("inferred from the dates" in w for w in schedule.warnings) != rounds
+    grass = score.result("grass_away_round_one")
+    assert (grass.total, grass.count) == (20.0, 5)
+
+
+def test_consecutive_full_rounds_are_told_apart_without_a_round_column(tmp_path, world):
+    from terminliste.external_schedule import load_schedule
+
+    first = [r for r in _baseline_rows() if r["competition"] == "toppserien_2026"]
+    second = [
+        {**r, "home_team": r["away_team"], "away_team": r["home_team"],
+         "date": "2026-03-28" if i % 2 else "2026-03-29"}
+        for i, r in enumerate(first)
+    ]
+    path = tmp_path / "schedule.csv"
+    _write_rows(path, first + second, rounds=False)
+
+    schedule = load_schedule(path, world)
+
+    assert [m.round_index for m in schedule.matches] == [0] * 6 + [1] * 6
+    assert not schedule.unknown_rounds
+
+
+def test_rounds_that_cannot_be_inferred_skip_the_round_keyed_rules(tmp_path, world, season):
+    from terminliste.external_schedule import PLANNER_RULES, ROUND_KEYED_RULES
+
+    rows = _baseline_rows()
+    # One Toppserien match postponed: its round is no longer complete.
+    postponed = next(r for r in rows if r["competition"] == "toppserien_2026")
+    path = tmp_path / "schedule.csv"
+    _write_rows(path, [r for r in rows if r is not postponed], rounds=False)
+
+    schedule, score = _score(path, world, season)
+
+    assert schedule.unknown_rounds == {"toppserien_2026"}
+    note = next(w for w in schedule.warnings if "rounds unknown" in w)
+    assert note.startswith("Toppserien")
+    assert all(rule in note for rule in (*ROUND_KEYED_RULES, *PLANNER_RULES))
+    assert "contingency_collision" in note
+    # Eliteserien's round still scores; Toppserien's grass clubs no longer do.
+    grass = score.result("grass_away_round_one")
+    assert grass is not None
+    assert {m.competition_id for m in schedule.matches if any(m.key in e.match_keys for e in grass.events)} == {
+        "eliteserien_2026"
+    }
+
+
+def test_a_round_on_only_some_rows_leaves_the_rounds_unknown(tmp_path, world):
+    from terminliste.external_schedule import load_schedule
+
+    rows = [dict(r) for r in _baseline_rows() if r["competition"] == "eliteserien_2026"]
+    rows[0]["round"] = ""
+    path = tmp_path / "schedule.csv"
+    _write_rows(path, rows, rounds=True)
+
+    schedule = load_schedule(path, world)
+
+    assert schedule.unknown_rounds == {"eliteserien_2026"}
+    assert any("only some rows give a round" in w for w in schedule.warnings)
+
+
+def _elite_rows() -> list[dict]:
+    return [dict(r) for r in _baseline_rows() if r["competition"] == "eliteserien_2026"]
+
+
+def _bad_round_zero(rows):
+    rows[0]["round"] = "0"
+
+
+def _bad_round_past_the_last(rows):
+    rows[0]["round"] = "31"
+
+
+def _bad_negative_round(rows):
+    rows[0]["round"] = "-1"
+
+
+def _bad_team_twice_in_a_round(rows):
+    rows.append(dict(rows[0]))
+
+
+@pytest.mark.parametrize(
+    ("corrupt", "problem"),
+    [
+        (_bad_round_zero, "outside 1-30"),
+        (_bad_round_past_the_last, "outside 1-30"),
+        (_bad_negative_round, "outside 1-30"),
+        (_bad_team_twice_in_a_round, "plays twice in round 1"),
+    ],
+)
+def test_an_invalid_given_round_leaves_the_league_unknown(tmp_path, world, corrupt, problem):
+    from terminliste.external_schedule import load_schedule
+
+    rows = _elite_rows()
+    corrupt(rows)
+    path = tmp_path / "schedule.csv"
+    _write_rows(path, rows, rounds=True)
+
+    schedule = load_schedule(path, world)
+
+    assert schedule.unknown_rounds == {"eliteserien_2026"}
+    assert not schedule.has_rounds
+    assert any("rounds unknown" in w and problem in w for w in schedule.warnings)
+
+
+def test_a_valid_given_round_still_counts(tmp_path, world):
+    from terminliste.external_schedule import load_schedule
+
+    path = tmp_path / "schedule.csv"
+    _write_rows(path, _elite_rows(), rounds=True)
+
+    schedule = load_schedule(path, world)
+
+    assert not schedule.unknown_rounds
+    assert schedule.has_rounds
+
+
+def test_the_inferred_rounds_note_states_its_assumption(tmp_path, world):
+    from terminliste.external_schedule import load_schedule
+
+    path = tmp_path / "schedule.csv"
+    _write_rows(path, _elite_rows(), rounds=False)
+
+    note = next(w for w in load_schedule(path, world).warnings if "inferred" in w)
+
+    assert "no match was moved across a round boundary" in note
+
+
+def test_unknown_rounds_keep_the_tv_time_collision_penalty():
+    from datetime import date
+
+    import factories as f
+
+    from terminliste.external_schedule import drop_round_rules
+    from terminliste.model.schema import TvTimeSpread
+    from terminliste.scoring.soft import TvTimeSpread as TvTimeSpreadRule
+
+    teams = [f.team(f"t{i}", f"c{i}", f"v{i}") for i in range(1, 5)]
+    clubs = [f.club(f"c{i}", [t]) for i, t in enumerate(teams, start=1)]
+    spread = TvTimeSpread()
+    comps = [
+        f.competition("a", ["t1", "t2"], preferred_weekday="sunday", tv_time_spread=spread),
+        f.competition("b", ["t3", "t4"], preferred_weekday="sunday", tv_time_spread=spread),
+    ]
+    world = f.world(clubs, [f.venue(f"v{i}") for i in range(1, 5)], comps)
+    sunday = date(2026, 6, 7)
+    matches = [
+        f.match("a", "t1", "t2", sunday, "v1", kickoff_time="17:00"),
+        f.match("b", "t3", "t4", sunday, "v3", kickoff_time="17:00"),
+    ]
+    ctx = EvalContext(world=world, season=f.season(competitions=["a", "b"]), travel=_NoTravel(), detail=True)
+
+    shaped = evaluate(matches, [TvTimeSpreadRule(competitions=comps)], ctx)
+    kept = drop_round_rules([TvTimeSpreadRule(competitions=comps)], frozenset({"a", "b"}))
+    unshaped = evaluate(matches, kept, ctx)
+
+    # Two shaped single-match rounds (+3 each) and one collision (-2).
+    assert (shaped.result("tv_time_spread").total, shaped.result("tv_time_spread").count) == (4.0, 3)
+    assert (unshaped.result("tv_time_spread").total, unshaped.result("tv_time_spread").count) == (-2.0, 1)

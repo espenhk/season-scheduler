@@ -233,6 +233,9 @@ class ContingencyPlanner:
         self._frozen = frozen
         # A fallback on a day already gone is no fallback.
         self._earliest = earliest
+        # Leagues whose `round_index` is not a real round, so their final
+        # round cannot be told apart (#85).
+        self._unknown_rounds: frozenset[str] = frozenset()
         self._competitions = {c.id: c for c in competitions}
         self._reserve_capacity = {r.date: r.capacity for r in season.reserve_dates}
         self._scoped_blackouts = {
@@ -331,11 +334,20 @@ class ContingencyPlanner:
         """Chance at least one trigger is reached, treating them as independent."""
         return combined_probability(self._node_probability[node_id] for node_id in triggers)
 
+    def ignore_rounds_of(self, competition_ids: frozenset[str]) -> None:
+        """Stop reading `round_index` for these leagues: with no known final
+        round, none of their matches is exempt from a fallback."""
+        self._unknown_rounds = self._unknown_rounds | competition_ids
+
     def _movable(self, match: Match) -> bool:
         competition = self._competitions.get(match.competition_id)
         if competition is None:
             return False
-        if competition.format == "league" and match.round_index == competition.rounds - 1:
+        if (
+            competition.format == "league"
+            and match.competition_id not in self._unknown_rounds
+            and match.round_index == competition.rounds - 1
+        ):
             return False
         if (match.date, match.home_team, match.competition_id) in self._pinned:
             return False
