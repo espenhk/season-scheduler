@@ -12,6 +12,8 @@ on:
       - "terminliste/rounds/round_robin.py"
       - "terminliste/rounds/kickoff.py"
       - "terminliste/rounds/known_outcomes.py"
+      - "terminliste/rounds/commitments.py"
+      - "terminliste/rounds/outcome_tree.py"
       - "tests/rounds/**"
       - "tests/solvers/**"
       - "tests/integration/**"

@@ -16,7 +16,8 @@ on:
       - "scripts/**"
       - "tests/scripts/**"
       - "tests/integration/**"
-      - ".github/workflows/fs-tests-integration.yml"
+      - "tests/README.md"
+      - ".github/workflows/fs-tests-*.yml"
 
 jobs:
   test:
