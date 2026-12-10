@@ -6,14 +6,13 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
-import pytest
-
 ROOT = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "scripts"))
 
-import cli  # noqa: E402
 import publish_web  # noqa: E402
+
+import cli  # noqa: E402
 
 FAST = ["generate", "--top-n", "1", "--scenarios", "0", "--iterations", "1"]
 
