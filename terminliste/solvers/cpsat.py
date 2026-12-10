@@ -389,7 +389,7 @@ def _solve_replan(cp_model, problem: _Problem, started: float, slot_plans) -> So
     spec = request.replan
     notes: list[str] = []
     stats = SearchStats()
-    placed, problem_note = _place_replan(problem)
+    placed, problem_note = _place_replan(problem, notes)
     if problem_note:
         stats.hard_violation_counts.update(["no_day_for_fixture"])
         return SolverResult(
@@ -467,11 +467,11 @@ def _solve_replan(cp_model, problem: _Problem, started: float, slot_plans) -> So
     )
 
 
-def _place_replan(problem: _Problem):
+def _place_replan(problem: _Problem, notes: list[str] | None = None):
     """The re-plan's fixtures as Level 2 sees them: a frozen match has its one
     old day, an open one the days of its round's slot it may take from the
     freeze date on. Returns `(placed, note)`; `note` names a fixture left with
-    no day."""
+    no day. A required date the fixture cannot take is warned about in `notes`."""
     spec = problem.request.replan
     reference = {m.key: m for m in spec.reference}
     placed: list[_Placed] = []
@@ -487,6 +487,21 @@ def _place_replan(problem: _Problem):
                     for d in problem.fixture_days(lg, fixture.home_team, fixture.away_team, slot)
                     if spec.freeze_before is None or d >= spec.freeze_before
                 ]
+                forced = _forced_day(problem, lg, fixture, slot)
+                # A required date already behind the freeze can no longer be met.
+                if forced is not None and forced in slot.days and (
+                    spec.freeze_before is None or forced >= spec.freeze_before
+                ):
+                    if forced in days:
+                        days = [forced]
+                    elif days and notes is not None:
+                        # A usable revision beats none; the scorer reports the broken rule.
+                        notes.append(Note(
+                            f"{fixture.home_team} v {fixture.away_team} in {lg.id} round "
+                            f"{fixture.round_index + 1} cannot take its required date {forced} "
+                            "(blackout or hard commitment); it is placed on another day and "
+                            "the rule that fixes the date shows as violated"
+                        ))
             if not days:
                 return [], (
                     f"no day for {fixture.home_team} v {fixture.away_team} in {lg.id} round "
@@ -1103,27 +1118,12 @@ def _place(problem: _Problem, solution: _LevelOneSolution):
     Returns `(placed, error)`; `error` names a fixture left with no day.
     """
     placed: list[_Placed] = []
-    season = problem.season
     for lg in problem.leagues:
-        pins = {q.date for q in season.full_round_requirements if q.hard and q.competition == lg.id}
-        fixed = _fixed_round_dates(lg)
-        required: dict[tuple[str, int], date] = {}
-        for requirement in season.fixed_requirements:
-            if requirement.hard and requirement.competition == lg.id:
-                for r in range(lg.rounds):
-                    slot = lg.slots[solution.slot_of[(lg.id, r)]]
-                    if slot.contains(requirement.date) and requirement.date in slot.days:
-                        fixture = lg.team_fixture[(requirement.home_team, r)]
-                        if _oriented(fixture, solution, lg).home_team == requirement.home_team:
-                            required[(fixture.competition_id, id(fixture))] = requirement.date
         for fixture in lg.plan.fixtures:
             oriented = _oriented(fixture, solution, lg)
             slot = lg.slots[solution.slot_of[(lg.id, fixture.round_index)]]
             days = list(problem.fixture_days(lg, oriented.home_team, oriented.away_team, slot))
-            pinned = fixed.get(fixture.round_index) or next(
-                (d for d in pins if slot.contains(d) and d in slot.days), None
-            )
-            forced = required.get((fixture.competition_id, id(fixture)), pinned)
+            forced = _forced_day(problem, lg, oriented, slot)
             if forced is not None:
                 days = [d for d in days if d == forced]
             if fixture.round_index == lg.rounds - 1:
@@ -1141,6 +1141,33 @@ def _place(problem: _Problem, solution: _LevelOneSolution):
                 )
             )
     return placed, None
+
+
+def _forced_day(problem: _Problem, lg: _League, fixture: Fixture, slot: RoundSlot) -> date | None:
+    """The one day the hard pinned-date rules leave `fixture`, as oriented, in
+    `slot`: a fixed requirement its home side hosts, else the round's TV-fixed
+    date, else a full round's date."""
+    season = problem.season
+
+    def held(day: date) -> bool:
+        return slot.contains(day) and day in slot.days
+
+    for requirement in season.fixed_requirements:
+        if (
+            requirement.hard
+            and requirement.competition == lg.id
+            and requirement.home_team == fixture.home_team
+            and held(requirement.date)
+        ):
+            return requirement.date
+    return _fixed_round_dates(lg).get(fixture.round_index) or next(
+        (
+            q.date
+            for q in season.full_round_requirements
+            if q.hard and q.competition == lg.id and held(q.date)
+        ),
+        None,
+    )
 
 
 def _oriented(fixture: Fixture, solution: _LevelOneSolution, lg: _League) -> Fixture:
