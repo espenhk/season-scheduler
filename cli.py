@@ -348,6 +348,9 @@ def cmd_generate(args: argparse.Namespace) -> int:
         for line in result.best.replan.summary_lines(world, season.year):
             print(f"  {line}")
     print(f"\nWrote {html_path} and {json_path}")
+    if args.require_feasible and not result.best.score.feasible:
+        print("FAIL: the best option does not satisfy every hard rule.", file=sys.stderr)
+        return 2
     return 0
 
 
@@ -779,6 +782,11 @@ def build_parser() -> argparse.ArgumentParser:
         ),
     )
     p_generate.add_argument("--out", default=str(SCHEDULES_ROOT))
+    p_generate.add_argument(
+        "--require-feasible",
+        action="store_true",
+        help="exit 2 (after writing the report) when the best option breaks a hard rule",
+    )
     p_generate.set_defaults(func=cmd_generate)
 
     p_score = sub.add_parser("score", help="score a real or proposed schedule (CSV/JSON) against the rules")

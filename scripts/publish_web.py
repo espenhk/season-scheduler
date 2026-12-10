@@ -4,7 +4,9 @@
     python scripts/publish_web.py [--season 2026] [--solver local]
 
 Runs the same solve-and-render path as `cli.py generate`, then renames the
-resulting self-contained HTML report to site/index.html. site/ is gitignored;
+resulting self-contained HTML report to site/index.html. Generation happens in a
+temporary directory and files move into site/ only on success, so a failed run
+(including --require-feasible) leaves site/ as it was. site/ is gitignored;
 the publish-pages workflow uploads it as the Pages artifact.
 """
 
@@ -13,6 +15,7 @@ from __future__ import annotations
 import argparse
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
@@ -29,32 +32,35 @@ def main() -> int:
     args = parser.parse_args()
 
     SITE_DIR.mkdir(parents=True, exist_ok=True)
-    subprocess.run(
-        [
-            sys.executable,
-            "cli.py",
-            "generate",
-            "--season",
-            args.season,
-            "--solver",
-            args.solver,
-            "--seed",
-            str(args.seed),
-            "--time-budget",
-            str(args.time_budget),
-            "--scenarios",
-            str(args.scenarios),
-            "--out",
-            str(SITE_DIR),
-        ],
-        cwd=PROJECT_ROOT,
-        check=True,
-    )
+    with tempfile.TemporaryDirectory(dir=SITE_DIR) as tmp:
+        subprocess.run(
+            [
+                sys.executable,
+                "cli.py",
+                "generate",
+                "--season",
+                args.season,
+                "--solver",
+                args.solver,
+                "--seed",
+                str(args.seed),
+                "--time-budget",
+                str(args.time_budget),
+                "--scenarios",
+                str(args.scenarios),
+                "--require-feasible",
+                "--out",
+                tmp,
+            ],
+            cwd=PROJECT_ROOT,
+            check=True,
+        )
 
-    generated_html = SITE_DIR / f"{args.season}.html"
-    index_html = SITE_DIR / "index.html"
-    generated_html.replace(index_html)
-    print(f"\nPublished {index_html} (kept {SITE_DIR / f'{args.season}.json'} alongside it)")
+        index_html = SITE_DIR / "index.html"
+        json_name = f"{args.season}.json"
+        (Path(tmp) / f"{args.season}.html").replace(index_html)
+        (Path(tmp) / json_name).replace(SITE_DIR / json_name)
+    print(f"\nPublished {index_html} (kept {SITE_DIR / json_name} alongside it)")
     return 0
 
 
