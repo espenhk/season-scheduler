@@ -39,7 +39,7 @@ from ..rounds.commitments import CommitmentSet
 from ..rounds.kickoff import assign_kickoff_times
 from ..scoring.base import evaluate
 from ..scoring.soft import EXPECTED_DISRUPTION_WEIGHT
-from ..slot_planner import SlotPlan, contingent_slot_cost
+from ..slot_planner import CONTINGENT_FREE_TEAMS, SlotPlan, contingent_slot_cost
 from .base import (
     Candidate,
     Note,
@@ -96,6 +96,8 @@ class _League:
     team_fixture: dict[tuple[str, int], Fixture]
     round_fixtures: dict[int, list[Fixture]]
     closed: dict[RoundSlot, list[str]]  # slots no round can use, with why
+    # Over-allowance slots left in play because dropping them would leave too few (#121).
+    over_allowance: int = 0
 
     @property
     def id(self) -> str:
@@ -195,6 +197,8 @@ class _Problem:
             else:
                 slots.append(slot)
 
+        slots, over_allowance = self._within_contingent_allowance(competition, slots)
+
         pairs: list[tuple[str, str]] = []
         seen: set[frozenset[str]] = set()
         team_fixture: dict[tuple[str, int], Fixture] = {}
@@ -207,7 +211,30 @@ class _Problem:
             if pair not in seen:
                 seen.add(pair)
                 pairs.append((fixture.home_team, fixture.away_team))
-        return _League(plan, slot_plan, calendar, slots, pairs, team_fixture, dict(round_fixtures), closed)
+        return _League(
+            plan, slot_plan, calendar, slots, pairs, team_fixture, dict(round_fixtures), closed,
+            over_allowance,
+        )
+
+    def _within_contingent_allowance(self, competition, slots: list[RoundSlot]):
+        """`slots` without those over the contingent-clash allowance, unless the rest cannot
+        hold every round; a slot a pinned or fixed round needs stays. Returns the slots and
+        how many over-allowance ones stayed because of the shortfall (#121)."""
+        over = [s for s in slots if s.contingent_clashes > CONTINGENT_FREE_TEAMS]
+        if not over or self.request.replan is not None:
+            return slots, 0
+        needed = {
+            q.date for q in self.season.full_round_requirements if q.hard and q.competition == competition.id
+        }
+        needed |= {q.date for q in self.season.fixed_requirements if q.hard and q.competition == competition.id}
+        needed |= {f.date for f in competition.fixed_round_dates}
+        kept = [
+            s for s in slots
+            if s.contingent_clashes <= CONTINGENT_FREE_TEAMS or any(d in s.days for d in needed)
+        ]
+        if max_compatible_slots(kept, competition.min_gap_days) >= competition.rounds:
+            return kept, 0
+        return slots, len(over)
 
     def _closure(self, team_ids, slot: RoundSlot) -> list[str]:
         """Teams with no clear day in `slot`, each with the entries blocking them."""
@@ -290,6 +317,8 @@ class CpSatScheduler:
                 candidates=[], solver=self.name, elapsed_s=time.perf_counter() - started,
                 notes=notes, search_stats=stats, slot_plans=slot_plans,
             )
+
+        notes.extend(_over_allowance_notes(problem))
 
         previous: list[_LevelOneSolution] = []
         previous_dates: list[dict[str, date]] = []
@@ -1410,6 +1439,18 @@ def _slot_shortage(problem: _Problem) -> list[str]:
         )
         notes.extend(_closed_slot_lines(problem, lg))
     return notes
+
+
+def _over_allowance_notes(problem: _Problem) -> list[Note]:
+    return [
+        info(
+            f"{problem.world.competition(lg.id).name}: {lg.over_allowance} slots hold more than "
+            f"{CONTINGENT_FREE_TEAMS} teams with a contingent commitment but the others cannot "
+            f"fit {lg.rounds} rounds, so they stay open at a cost"
+        )
+        for lg in problem.leagues
+        if lg.over_allowance
+    ]
 
 
 def _closed_slot_lines(problem: _Problem, lg: _League) -> list[str]:

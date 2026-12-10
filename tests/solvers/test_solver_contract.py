@@ -853,11 +853,15 @@ def _cup_request(rounds, **overrides):
 
 
 @pytest.mark.skipif(not HAS_ORTOOLS, reason="needs ortools")
-def test_cpsat_excludes_hard_cup_dates_but_keeps_contingent_ones_in_the_domain():
+def test_cpsat_excludes_hard_cup_dates_but_keeps_contingent_ones_in_the_domain(monkeypatch):
     from terminliste.model.calendar import build_calendar
+    from terminliste.solvers import cpsat
     from terminliste.solvers.base import resolve_slot_plans
     from terminliste.solvers.cpsat import _Problem
 
+    # Every club shares this cup, which would put the later slot past the clash
+    # allowance and drop it (#121); the allowance is not what is under test.
+    monkeypatch.setattr(cpsat, "CONTINGENT_FREE_TEAMS", 99)
     _, season, _ = _small_world()
     entry = season.start + timedelta(days=21)
     later = season.start + timedelta(days=42)
