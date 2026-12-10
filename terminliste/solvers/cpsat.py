@@ -78,6 +78,8 @@ _FIRST_SOLVE_SHARE = 0.4
 # Share of a pass's remaining time one conflict shrink may spend.
 _SHRINK_BUDGET_SHARE = 0.25
 _LEVEL_ONE_BUDGET_SHARE = 0.3
+# The least time a pass is worth starting with: each level's solve gets a second.
+_MIN_PASS_BUDGET_S = 2.0
 _MAX_LISTED = 12
 
 
@@ -296,10 +298,17 @@ class CpSatScheduler:
         season_deadline = started + request.time_budget_s
 
         learned: list[tuple[_LevelOneSolution, list | None]] = []
+        short_of_budget = False
         for pass_index in range(request.top_n):
-            # Time an earlier pass left over goes to the later ones.
             now = time.perf_counter()
-            deadline = now + (season_deadline - now) / (request.top_n - pass_index)
+            left = season_deadline - now
+            affordable = int(left / _MIN_PASS_BUDGET_S)
+            if pass_index and affordable < 1:
+                short_of_budget = True
+                break
+            # Time an earlier pass left over goes to the later ones, and a budget too
+            # small for every pass is split over the passes it can pay for (#87).
+            deadline = now + left / min(request.top_n - pass_index, max(1, affordable))
             known_conflicts = len(learned)
             outcome = _run_pass(
                 cp_model, problem, previous, previous_dates, pass_index, deadline, stats, notes,
@@ -340,6 +349,12 @@ class CpSatScheduler:
             previous.append(level_one)
             previous_dates.append({m.key: m.date for m in matches})
 
+        if short_of_budget:
+            notes.append(
+                f"{pass_index} of {request.top_n} options attempted: the "
+                f"{request.time_budget_s:g}s time budget leaves under {_MIN_PASS_BUDGET_S:g}s "
+                "for each further one"
+            )
         chosen = select_diverse(candidates, request.top_n)
         for position, candidate in enumerate(chosen, start=1):
             candidate.label = f"Option {position}"
