@@ -16,9 +16,9 @@ from types import SimpleNamespace
 
 import pytest
 
-from terminliste.model.schema import FixedRoundDate
+from terminliste.model.schema import FixedRequirement, FixedRoundDate
 from terminliste.scoring.base import EvalContext, ScheduleIndex
-from terminliste.scoring.hard import FixedRoundDates, RoundDayQuota
+from terminliste.scoring.hard import FixedDateRequirement, FixedRoundDates, RoundDayQuota
 from terminliste.scoring.incremental import DeltaScorer
 from terminliste.solvers import local_search as ls
 
@@ -204,6 +204,51 @@ def test_delta_matches_full_evaluation_on_random_move_sequences(state, seed):
     assert violations > 20
     assert {"fixed_round_dates", "round_day_quota", "contingency_coverage"} & hard_seen
     assert replans, "the fallback plan was never recomputed"
+
+
+@pytest.mark.parametrize("seed", [21, 22])
+def test_delta_scores_soft_fixed_requirements_as_soft(state, seed):
+    request, working, pinned, calendars = state
+    working = _copy(working)
+    held, other = working[0], working[len(working) // 2]
+    preferred = FixedDateRequirement(
+        requirements=[
+            FixedRequirement(
+                id="held", date=held.date, home_team=held.home_team,
+                competition=held.competition_id, hard=False, weight=7.0,
+            ),
+            FixedRequirement(
+                id="missed", date=other.date, home_team=other.away_team,
+                competition=other.competition_id, hard=False, weight=40.0,
+            ),
+        ],
+        id="fixed_requirement_preferred",
+        kind="soft",
+    )
+    request = replace(request, constraints=[*request.constraints, preferred])
+    scorer = DeltaScorer(working, request.constraints, request.ctx)
+    moves = ls._MoveSet(working, pinned, request, calendars, live=scorer.live)
+    rng = random.Random(seed)
+
+    _assert_agrees(scorer, working, request)
+    totals = set()
+    steps = 0
+    while steps < 150:
+        undo = _raw_move(working, rng, moves)
+        if not undo:
+            continue
+        steps += 1
+        cost, broken = scorer.propose([entry[0] for entry in undo])
+        full = ls._cost(working, request.constraints, request.ctx)
+        assert "fixed_requirement_preferred" not in broken
+        assert broken == full.hard_ids
+        assert cost == pytest.approx(full.cost)
+        scorer.accept()
+        _assert_agrees(scorer, working, request)
+        totals.add(scorer._total[-1])
+
+    assert len(totals) > 1, "no move changed which soft requirements are met"
+    assert totals <= {0.0, -7.0, -40.0, -47.0}
 
 
 def _as_replan(state):
