@@ -32,11 +32,17 @@ python -m pytest tests/
 
 Repeat `--solver` (or comma-separate it) to compare backends on the same input:
 `--solver local --solver cpsat` yields `--top-n` (default 3) options per solver,
-all scored by the same rules, grouped by solver in the report and tagged
-`solver`/`index` in the JSON. Options differ because local search restarts from
-different seeds and CP-SAT re-solves with earlier options' fixtures penalised;
-both then pass through `select_diverse`. A solver that cannot run (e.g. OR-Tools
-missing) is noted and skipped; the others still produce options.
+all scored by the same rules, ranked best first, grouped by solver in the
+report and tagged `solver`/`index` in the JSON (options are labelled like
+`cpsat 2`). Options differ because local search restarts from different seeds
+and CP-SAT re-solves with a hard cap on how many rounds may reuse an earlier
+pass's slot (not a penalty); both then pass through `select_diverse`. Each
+solver gets the full `--time-budget`, so total wall time is the budget times the
+number of solvers. Time, iterations and search stats are reported per solver,
+never summed. A solver whose dependency is missing (e.g. OR-Tools) is skipped as
+"unavailable" and one that raises while solving is recorded as "failed" with its
+message; the others still produce options, and the exit code is non-zero only if
+no solver produced any.
 
 `validate`, `generate` and `score` never touch the network — everything
 about them is exactly as reproducible as the YAML in `data/`.
