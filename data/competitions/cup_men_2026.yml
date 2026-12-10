@@ -7,6 +7,8 @@
 # was spread over Thu 5 – Sun 8 Mar; it is modelled as one date, the Thursday.
 # sources:
 #   - "fotball.no: NM Menn 2026 — Round 4 Thu 5 Mar, Sat 7 Mar, Sun 8 Mar 2026"
+#   - "https://en.wikipedia.org/wiki/2025%E2%80%9326_Norwegian_Football_Cup (round 4 5-8 Mar, quarter-finals 18 Mar, semi-finals 22 Apr, final 9 May 2026 at Ullevaal)"
+#   - "https://www.fotball.no/arkiv/?d=1&kw=17 (NFF news archive: Bodø/Glimt win the final at Ullevaal, article dated 09.05.2026)"
 #   - "sportsidioten.no: Fotball NM menn 2025-2026 — 4. runde 7./8. mars, kvartfinale 18. mars, semifinale 22. april, finale 9. mai"
 id: cup_men_2026
 name: NM Cupen 2025/26 (menn)
