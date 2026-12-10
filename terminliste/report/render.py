@@ -1914,7 +1914,7 @@ def _run_json(run: SolverRun) -> dict:
         **(
             {
                 "elapsed_s": round(run.elapsed_s, 2),
-                "iterations": run.iterations,
+                **({"iterations": run.iterations} if run.iterations else {}),
                 "search_stats": _stats_json(run.search_stats),
             }
             if run.status == "ok"

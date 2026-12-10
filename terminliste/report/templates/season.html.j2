@@ -1289,7 +1289,7 @@
   {% else %}
   {% if group.stats %}
   <p class="desc">
-    {{ '{:,}'.format(group.iterations) }} iterations · {{ '{:,}'.format(group.stats.investigated) }} scenarios investigated ·
+    {% if group.iterations %}{{ '{:,}'.format(group.iterations) }} iterations · {% endif %}{{ '{:,}'.format(group.stats.investigated) }} scenarios investigated ·
     {{ '%.0f'|format(group.stats.feasible_pct) }}% viable ·
     <span class="difficulty-pill difficulty-{{ group.stats.difficulty }}">{{ group.stats.difficulty }}</span>
     {%- if group.stats.breakdown %} · most common dead end: {{ group.stats.breakdown[0].name }} ({{ '{:,}'.format(group.stats.breakdown[0].count) }}){% endif %}

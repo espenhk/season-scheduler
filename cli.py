@@ -636,7 +636,8 @@ def _print_summary(result: SolverResult) -> None:
         if run.status != "ok":
             print(f"  {run.solver}: {run.status} — {run.message}")
             continue
-        print(f"  {run.solver}: {run.options} option(s), {run.iterations:,} iterations, {run.elapsed_s:.1f}s")
+        iterations = f"{run.iterations:,} iterations, " if run.iterations else ""
+        print(f"  {run.solver}: {run.options} option(s), {iterations}{run.elapsed_s:.1f}s")
         _print_search_stats(run.search_stats)
     for candidate in result.candidates:
         badge = "feasible" if candidate.score.feasible else f"{candidate.score.hard_violations} HARD VIOLATIONS"
