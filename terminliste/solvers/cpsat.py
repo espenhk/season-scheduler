@@ -389,7 +389,7 @@ def _solve_replan(cp_model, problem: _Problem, started: float, slot_plans) -> So
     spec = request.replan
     notes: list[str] = []
     stats = SearchStats()
-    placed, problem_note = _place_replan(problem)
+    placed, problem_note = _place_replan(problem, notes)
     if problem_note:
         stats.hard_violation_counts.update(["no_day_for_fixture"])
         return SolverResult(
@@ -467,11 +467,11 @@ def _solve_replan(cp_model, problem: _Problem, started: float, slot_plans) -> So
     )
 
 
-def _place_replan(problem: _Problem):
+def _place_replan(problem: _Problem, notes: list[str] | None = None):
     """The re-plan's fixtures as Level 2 sees them: a frozen match has its one
     old day, an open one the days of its round's slot it may take from the
     freeze date on. Returns `(placed, note)`; `note` names a fixture left with
-    no day."""
+    no day. A required date the fixture cannot take is warned about in `notes`."""
     spec = problem.request.replan
     reference = {m.key: m for m in spec.reference}
     placed: list[_Placed] = []
@@ -479,7 +479,6 @@ def _place_replan(problem: _Problem):
         for fixture in lg.plan.fixtures:
             old = reference[fixture.key]
             slot = lg.slot_plan.slot_of(fixture.round_index)
-            forced = None
             if fixture.key in spec.pinned_keys:
                 days = [old.date]
             else:
@@ -493,14 +492,20 @@ def _place_replan(problem: _Problem):
                 if forced is not None and forced in slot.days and (
                     spec.freeze_before is None or forced >= spec.freeze_before
                 ):
-                    days = [d for d in days if d == forced]
-                else:
-                    forced = None
+                    if forced in days:
+                        days = [forced]
+                    elif days and notes is not None:
+                        # A usable revision beats none; the scorer reports the broken rule.
+                        notes.append(Note(
+                            f"{fixture.home_team} v {fixture.away_team} in {lg.id} round "
+                            f"{fixture.round_index + 1} cannot take its required date {forced} "
+                            "(blackout or hard commitment); it is placed on another day and "
+                            "the rule that fixes the date shows as violated"
+                        ))
             if not days:
                 return [], (
                     f"no day for {fixture.home_team} v {fixture.away_team} in {lg.id} round "
                     f"{fixture.round_index + 1} that clears the blackouts and hard commitments"
-                    + (f": a hard rule fixes it to {forced}" if forced else "")
                 )
             placed.append(_Placed(len(placed), fixture, lg, old.venue, slot, days))
     return placed, None

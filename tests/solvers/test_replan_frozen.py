@@ -487,3 +487,25 @@ def test_cpsat_does_not_force_a_required_date_the_freeze_has_passed(pinned_base)
     assert note is None
     days = next(p.days for p in placed if p.key == required.key)
     assert days and all(d >= freeze for d in days)
+
+
+@pytest.mark.parametrize("solver_name", SOLVERS)
+def test_a_blocked_required_date_still_returns_a_revision_that_shows_the_broken_rule(
+    solver_name, pinned_base
+):
+    tv = _tv_round(pinned_base)
+    commitments = CommitmentSet([f.commitment(tv[0].home_team, TV_DAY, min_rest_days=1, source="uefa")])
+    result = _get_scheduler(solver_name).solve(
+        _request(_spec(pinned_base), commitments, parts=_pinned_world())
+    )
+
+    assert result.candidates
+    hard_broken = {r.constraint_id for r in result.best.score.hard_results() if r.count}
+    assert not result.best.score.feasible
+    assert hard_broken & {"fixed_round_dates", "european_commitment_conflict"}
+    if solver_name == "cpsat":
+        assert any(
+            f"{tv[0].home_team} v {tv[0].away_team}" in n and str(TV_DAY) in n
+            and getattr(n, "severity", "warning") == "warning"
+            for n in result.notes
+        )
