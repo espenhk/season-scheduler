@@ -27,6 +27,7 @@ import time
 from collections import defaultdict
 from dataclasses import dataclass, field
 from datetime import date, timedelta
+from enum import Enum
 from typing import NamedTuple
 
 from ..contingency import plan_for
@@ -79,10 +80,18 @@ _FIRST_SOLVE_SHARE = 0.4
 # Share of a pass's remaining time one conflict shrink may spend.
 _SHRINK_BUDGET_SHARE = 0.25
 _LEVEL_ONE_BUDGET_SHARE = 0.3
-# Share of the budget a first attempt on a filtered problem leaves for the retry
-# without the filter (#121).
-_RESTORE_RESERVE_SHARE = 0.25
+# Share of the budget the last affordable pass on a filtered problem leaves for the retry
+# without the filter; an earlier pass's share already covers it (#121).
+_RESTORE_RESERVE_SHARE = 0.1
 _MAX_LISTED = 12
+
+
+class _Failure(Enum):
+    """Why a pass found no schedule; only a proven dead end can be the filter's doing."""
+
+    LEVEL_ONE_INFEASIBLE = "level 1"
+    LEVEL_TWO_INFEASIBLE = "level 2"
+    OTHER = "other"
 
 
 class _Sides(NamedTuple):
@@ -352,19 +361,21 @@ class CpSatScheduler:
             known_conflicts = len(learned)
             retryable = bool(problem.filtered) and not restored and not candidates
             if retryable:
-                deadline = min(
-                    deadline, season_deadline - _RESTORE_RESERVE_SHARE * request.time_budget_s
-                )
-                notes_mark, stats_mark = len(notes), copy.deepcopy(stats)
+                if pass_index == request.top_n - 1:
+                    deadline = min(
+                        deadline, season_deadline - _RESTORE_RESERVE_SHARE * request.time_budget_s
+                    )
+                stats_mark = copy.deepcopy(stats)
             outcome = _run_pass(
                 cp_model, problem, previous, previous_dates, pass_index, deadline, stats, notes,
                 learned,
             )
-            if outcome is None and retryable:
-                # No schedule came out of the filtered slots: put them back for the leagues
-                # that lost some. Learned conflicts name slot indexes of the filtered
-                # problem, so they are dropped rather than carried over.
+            if isinstance(outcome, _Failure) and outcome is not _Failure.OTHER and retryable:
+                # The filtered slots were proven unable to hold the rounds: put them back for
+                # the leagues that lost some. Learned conflicts name slot indexes of the
+                # filtered problem, so they are dropped rather than carried over.
                 restored = True
+                level = outcome.value
                 names = [problem.world.competition(lg.id).name for lg in problem.filtered]
                 problem = _Problem(
                     request, calendar, slot_plans,
@@ -372,13 +383,12 @@ class CpSatScheduler:
                 )
                 learned.clear()
                 known_conflicts = 0
-                del notes[notes_mark:]
                 notes[:] = [n for n in notes if not any(n is d for d in dropped_notes)]
                 stats.__dict__.update(stats_mark.__dict__)
                 notes.extend(
                     Note(
-                        f"{name}: slots over the contingent allowance were restored because the "
-                        f"other slots could not hold its rounds",
+                        f"{name}: slots over the contingent allowance were restored because "
+                        f"{level} proved the other slots could not hold its rounds",
                         "warning",
                     )
                     for name in names
@@ -389,7 +399,7 @@ class CpSatScheduler:
                     cp_model, problem, previous, previous_dates, pass_index, deadline, stats,
                     notes, learned,
                 )
-            if outcome is None:
+            if outcome is None or isinstance(outcome, _Failure):
                 # With nothing found yet, a later pass resumes from the conflicts this
                 # one learned instead of giving up on the rest of the budget.
                 if candidates or len(learned) == known_conflicts:
@@ -588,7 +598,7 @@ def _run_pass(
 ):
     """Level 1, then Level 2, re-solving Level 1 when Level 2 is proven infeasible.
 
-    Returns `(level_one_solution, matches, slot_plans)`, or `None` when the
+    Returns `(level_one_solution, matches, slot_plans)`, or a `_Failure` when the
     pass found nothing (the reason is appended to `notes`). Retry diagnostics
     reach `stats` only when the pass ends without a schedule. Level 1 choices
     Level 2 rejected go into `learned`, shared by every pass, since a conflict
@@ -604,6 +614,7 @@ def _run_pass(
     # The schedule with the fewest matches lacking a fallback, kept in case no
     # Level 1 choice gets them all covered.
     best: tuple[int, _LevelOneSolution, list[Match]] | None = None
+    out_of_time = False
 
     def give_up_on_level_two() -> None:
         culprits = sorted({c for group in failed_culprits for c in group})
@@ -618,6 +629,7 @@ def _run_pass(
     for attempt in range(_MAX_LEVEL_TWO_RETRIES):
         remaining = deadline - time.perf_counter()
         if remaining <= 1.0:
+            out_of_time = True
             break
         level_one = _build_level_one(cp_model, problem, cuts, tried + coverage_cuts)
         solver = cp_model.CpSolver()
@@ -641,6 +653,7 @@ def _run_pass(
                 notes.extend(_level_one_report(problem, solver, status, [], cp_model, pass_index))
             elif failed_culprits:
                 give_up_on_level_two()
+                return _Failure.LEVEL_TWO_INFEASIBLE
             elif cuts:
                 # Level 1 was feasible before the diversity cuts, so only they close it.
                 notes.append(info(f"pass {pass_index}: no further distinct slot assignment exists"))
@@ -652,7 +665,8 @@ def _run_pass(
                 notes.extend(
                     _level_one_report(problem, solver, status, culprits, cp_model, pass_index)
                 )
-            return None
+                return _Failure.LEVEL_ONE_INFEASIBLE
+            return _Failure.OTHER
 
         solution = _read_level_one(solver, level_one, problem)
         remaining = deadline - time.perf_counter()
@@ -723,7 +737,7 @@ def _run_pass(
                 f"pass {pass_index}: level 2 timed out ({two.StatusName(status2)}) — "
                 "the match-day assignment was neither found nor proven impossible"
             )
-            return None
+            return _Failure.OTHER
 
         failed_culprits.append(
             _culprits(two, status2, built.assumptions, cp_model) or [two.StatusName(status2)]
@@ -744,9 +758,9 @@ def _run_pass(
         return best[1], best[2], _slot_plans(problem, best[1])
     if failed_culprits:
         give_up_on_level_two()
-    else:
-        notes.append(f"pass {pass_index}: time budget ran out before a schedule was found")
-    return None
+        return _Failure.OTHER if out_of_time else _Failure.LEVEL_TWO_INFEASIBLE
+    notes.append(f"pass {pass_index}: time budget ran out before a schedule was found")
+    return _Failure.OTHER
 
 
 def _has_contingency(request: SolveRequest) -> bool:

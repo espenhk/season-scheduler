@@ -147,8 +147,80 @@ def test_a_filter_that_would_strand_a_tv_fixed_round_is_undone():
     name = request.world.competition("men").name
     warnings = [n for n in result.notes if severity_of(n) == "warning" and "restored" in n]
     assert len(warnings) == 1 and warnings[0].startswith(name)
-    assert not any("infeasible at level 1" in n for n in result.notes)
-    assert not any("left out" in n for n in result.notes)
+    assert "level 1 proved" in warnings[0]
+    assert any("infeasible at level 1" in n for n in result.notes)
+    assert not any("slot(s) left out for" in n for n in result.notes)
+
+
+def _filtered_request(top_n, budget):
+    request, _, _, _ = _request_with_over_allowance({5})
+    return replace(request, top_n=top_n, time_budget_s=budget)
+
+
+def test_a_first_attempt_that_runs_out_of_time_is_not_retried_without_the_filter(monkeypatch):
+    from terminliste.solvers import cpsat
+    from terminliste.solvers.base import severity_of
+
+    timeout = "pass 0: time budget ran out before a schedule was found"
+    calls = []
+
+    def run_pass(cp_model, problem, previous, previous_dates, pass_index, deadline, stats, notes,
+                 learned):
+        calls.append(problem.filtered)
+        notes.append(timeout)
+        return cpsat._Failure.OTHER
+
+    monkeypatch.setattr(cpsat, "_run_pass", run_pass)
+    result = cpsat.CpSatScheduler().solve(_filtered_request(top_n=3, budget=30.0))
+
+    assert len(calls) == 1 and calls[0]
+    assert timeout in result.notes
+    assert not any(severity_of(n) == "warning" and "restored" in n for n in result.notes)
+
+
+def test_a_proven_dead_end_on_the_filtered_slots_is_retried_and_keeps_its_notes(monkeypatch):
+    from terminliste.solvers import cpsat
+
+    real_run_pass = cpsat._run_pass
+    reason = "pass 0: infeasible at level 1 (stubbed)"
+    calls = []
+
+    def run_pass(cp_model, problem, *rest):
+        calls.append(problem.filtered)
+        if len(calls) == 1:
+            rest[-2].append(reason)
+            return cpsat._Failure.LEVEL_TWO_INFEASIBLE
+        return real_run_pass(cp_model, problem, *rest)
+
+    monkeypatch.setattr(cpsat, "_run_pass", run_pass)
+    result = cpsat.CpSatScheduler().solve(_filtered_request(top_n=1, budget=30.0))
+
+    assert len(calls) == 2 and calls[0] and not calls[1]
+    assert reason in result.notes
+    assert any("level 2 proved" in n and "restored" in n for n in result.notes)
+
+
+@pytest.mark.parametrize(("top_n", "reserved"), [(1, True), (3, False)])
+def test_only_the_last_affordable_pass_holds_back_time_for_the_retry(
+    monkeypatch, top_n, reserved
+):
+    import time
+
+    from terminliste.solvers import cpsat
+
+    budget = 100.0
+    left = []
+
+    def run_pass(cp_model, problem, previous, previous_dates, pass_index, deadline, stats, notes,
+                 learned):
+        left.append(deadline - time.perf_counter())
+        return cpsat._Failure.OTHER
+
+    monkeypatch.setattr(cpsat, "_run_pass", run_pass)
+    cpsat.CpSatScheduler().solve(_filtered_request(top_n=top_n, budget=budget))
+
+    expected = budget * (1 - cpsat._RESTORE_RESERVE_SHARE) if reserved else budget / top_n
+    assert left[0] == pytest.approx(expected, abs=2.0)
 
 
 def test_dropped_slots_are_named_in_a_note_and_in_the_infeasibility_report():
