@@ -39,6 +39,18 @@ class _SecondLocal:
         return result
 
 
+class _NoIterations:
+    """A backend that, like CP-SAT, does not count iterations."""
+
+    name = "b"
+
+    def solve(self, request):
+        result = get_scheduler("local").solve(request)
+        result.solver = self.name
+        result.iterations = 0
+        return result
+
+
 class _Missing:
     name = "cpsat"
 
@@ -76,6 +88,7 @@ def _factory(name):
         "local": get_scheduler("local"),
         "cpsat": _Missing(),
         "b": _SecondLocal(),
+        "noiter": _NoIterations(),
         "strong": _Stronger(),
         "boom": _Crashing(ValueError("model is infeasible")),
     }[name]
@@ -218,6 +231,27 @@ def test_stats_and_iterations_stay_per_solver(tmp_path):
     assert "combined" in html
 
 
+def test_a_run_with_zero_iterations_shows_no_iteration_count(tmp_path, capsys):
+    import cli
+
+    world, season, request = _request()
+    result = solve_many(["local", "noiter"], request, _factory)
+    assert [run.iterations > 0 for run in result.runs] == [True, False]
+
+    cli._print_summary(result)
+    lines = capsys.readouterr().out.splitlines()
+    assert any(line.startswith("  local:") and " iterations" in line for line in lines)
+    noiter_line = next(line for line in lines if line.startswith("  b:"))
+    assert "iterations" not in noiter_line
+
+    render_report(world, season, result, tmp_path / "s.html")
+    html = (tmp_path / "s.html").read_text()
+    assert "0 iterations" not in html
+    assert "scenarios investigated" in html
+    write_json(result, tmp_path / "s.json")
+    assert [s["iterations"] for s in json.loads((tmp_path / "s.json").read_text())["solvers"]][1] == 0
+
+
 def test_slot_overview_says_whose_plan_it_shows(tmp_path):
     world, season, request = _request()
     result = solve_many(["local", "b"], request, _factory)
@@ -268,6 +302,8 @@ def test_real_local_and_cpsat_side_by_side():
 
     assert [r.status for r in result.runs] == ["ok", "ok"]
     assert len([c for c in result.candidates if c.solver == "local"]) == 3
+    # How many options CP-SAT finds depends on how far its search got, so none is required.
+    assert {c.solver for c in result.candidates} <= {"local", "cpsat"}
+    assert all(c.index >= 1 and c.label == f"{c.solver} {c.index}" for c in result.candidates)
     keys = [c.score.sort_key for c in result.candidates]
     assert keys == sorted(keys)
-    assert all(c.label == f"{c.solver} {c.index}" for c in result.candidates)
