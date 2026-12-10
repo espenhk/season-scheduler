@@ -40,7 +40,7 @@ sources:
 # not conclude that Norway's actual fixture list breaks our rules.
 expected_hard_violations:
   - "full_round_on_date (16): every Eliteserien club is flagged as having no match on 2026-05-16, because this baseline stops in March. One violation per club, not one per schedule."
-  - "fixed_requirement (6): the four named 16 May home fixtures (Vålerenga, Brann, Rosenborg, Viking), plus Molde at home on 2026-07-19 for Moldejazz and Tromsø's 2026-07-11 Midnattsolkampen. All fall outside the dates this file covers."
+  - "fixed_requirement (5): the four named 16 May home fixtures (Vålerenga, Brann, Rosenborg, Viking), plus Molde at home on 2026-07-18 for Moldejazz. All fall outside the dates this file covers."
 
 # Every hard violation this baseline currently reports is one of the above —
 # i.e. the published opening rounds break none of our rules on their own
