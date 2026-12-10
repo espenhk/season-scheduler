@@ -24,7 +24,7 @@ from __future__ import annotations
 
 import time
 from collections import defaultdict
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, timedelta
 from typing import NamedTuple
 
@@ -1082,7 +1082,8 @@ def _slot_plans(problem: _Problem, solution: _LevelOneSolution) -> dict[str, Slo
     plans: dict[str, SlotPlan] = {}
     for lg in problem.leagues:
         chosen = [lg.slots[solution.slot_of[(lg.id, r)]] for r in range(lg.rounds)]
-        plan = SlotPlan(lg.id, lg.rounds, lg.slot_plan.candidates, chosen)
+        # The planner's warnings are about its own slots; the ones chosen here get theirs below.
+        plan = replace(lg.slot_plan, chosen=chosen, warnings=[])
         for round_index, slot in plan.clashing_rounds.items():
             teams = ", ".join(problem.world.team_label(t) for t in slot)
             plan.warnings.append(

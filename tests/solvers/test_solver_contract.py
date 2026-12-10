@@ -704,6 +704,65 @@ def test_every_round_sits_in_one_planned_slot_and_both_backends_share_the_plan(s
             assert set(slots) == set(plan.chosen)
 
 
+@pytest.mark.skipif(not HAS_ORTOOLS, reason="needs ortools")
+def test_both_backends_report_the_same_slot_search_space():
+    """The count depends on the league's minimum gap between rounds, so a
+    plan rebuilt for the solver's own slots has to keep it. Tuesday slots sit
+    closer to the weekends than the gap allows, so the count itself moves."""
+    from terminliste.model.schema import ExtraRoundSlot
+
+    world, season, competitions = _small_world()
+    season = season.model_copy(
+        update={
+            "extra_round_slots": [
+                ExtraRoundSlot(date=date(2026, 3, 10) + timedelta(weeks=w), kind="midweek")
+                for w in range(8)
+            ]
+        }
+    )
+    constraints = build_constraints(world, season, competitions)
+    ctx = EvalContext(world=world, season=season, travel=ApiTravelModel(world))
+    request = SolveRequest(
+        world=world, season=season, competitions=competitions, constraints=constraints,
+        ctx=ctx, seed=3, top_n=1, time_budget_s=15.0, iterations=500,
+    )
+    local = _get_scheduler("local").solve(request)
+    cpsat = _get_scheduler("cpsat").solve(request)
+
+    assert cpsat.best is not None, cpsat.notes
+    for competition in competitions:
+        ours, theirs = cpsat.slot_plans[competition.id], local.slot_plans[competition.id]
+        assert replace(theirs, min_gap_days=1).combinations != theirs.combinations
+        assert ours.combinations == theirs.combinations
+        assert ours.min_gap_days == theirs.min_gap_days == competition.min_gap_days > 1
+        assert ours.candidates == theirs.candidates
+
+
+@pytest.mark.skipif(not HAS_ORTOOLS, reason="needs ortools")
+def test_cpsat_slot_plan_keeps_the_planners_gap_and_leaves_its_warnings_alone():
+    from terminliste.model.calendar import build_calendar
+    from terminliste.solvers.base import resolve_slot_plans
+    from terminliste.solvers.cpsat import _LevelOneSolution, _Problem, _slot_plans
+
+    request = _cpsat_request()
+    calendar = build_calendar(request.world, request.season)
+    planned = resolve_slot_plans(request, calendar)
+    planned["men"].warnings.append("a planner note about the planner's slots")
+    before = list(planned["men"].warnings)
+    problem = _Problem(request, calendar, planned)
+    solution = _LevelOneSolution(
+        slot_of={(lg.id, r): r for lg in problem.leagues for r in range(lg.rounds)}, flipped={}
+    )
+    plans = _slot_plans(problem, solution)
+
+    for lg in problem.leagues:
+        assert plans[lg.id].min_gap_days == planned[lg.id].min_gap_days
+        assert plans[lg.id].combinations == planned[lg.id].combinations
+        assert plans[lg.id].chosen == lg.slots[: lg.rounds]
+        assert plans[lg.id].warnings == []
+    assert planned["men"].warnings == before
+
+
 def test_solve_fails_clearly_when_a_league_has_too_few_slots():
     from terminliste.slot_planner import SlotPlanningError
 
