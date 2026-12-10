@@ -573,7 +573,7 @@ one `uefa_week` entry per leg, listing every team that might play it and
 the subset for whom it is hard. `cli.py validate` prints them. Which dates
 are hard is defined once, by `Commitment.hard`, and the greedy placer, CP-SAT's
 candidate domains, round pinning, the slot planner and the hard/soft rules all
-read it, so the solvers agree.
+read it, so the solvers agree. Both prune candidate dates that clash with a hard commitment up front (greedy through `_COMMITMENT_CONFLICT`, CP-SAT through `_commitment_clear`).
 
 Because main tournament competitions are `movable: false` and resolved
 before the domestic solver ever runs (same as qualifying), "European games

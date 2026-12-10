@@ -65,7 +65,7 @@ TEMPLATE_DIR = Path(__file__).parent / "templates"
 
 REPO_URL = "https://github.com/espenhk/season-scheduler"
 
-# Fallback for a competition with no declared `color` (#77). The loader
+# Fallback for a competition with no declared `color` (espenhk/espenhk-hobby-projects#77). The loader
 # catches this in the shipped data, but a `World` built without it — a test
 # factory, say — can still lack one.
 _DEFAULT_COMP_COLOR = {"fg": "var(--muted)", "bg": "var(--line)"}

@@ -142,7 +142,7 @@ def competition(
         day_quota=day_quota or {},
         # Derived from `id` so several colourless competitions in one test
         # world still get distinct colours and pass
-        # `_validate_competition_colors` (#77).
+        # `_validate_competition_colors` (espenhk/espenhk-hobby-projects#77).
         color=(f"#{abs(hash(id)) % 0xFFFFFF:06x}" if color is _AUTO_COLOR else color),
     )
 

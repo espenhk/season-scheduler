@@ -240,7 +240,7 @@ def test_polish_phase_disabled_by_zero_fraction_keeps_only_explore_restarts():
     """The counterpart to the test above: `polish_fraction=0.0` must fall back
     to exactly phase one's old behaviour, with no restart index beyond
     `restarts` and no polish note — the escape hatch for anyone who wants the
-    pre-espenhk/espenhk-hobby-projects#98 search exactly as it was."""
+    search as it was before the polish phase (espenhk/espenhk-hobby-projects#98)."""
     world, season, competitions = _small_world()
     constraints = build_constraints(world, season, competitions)
     ctx = EvalContext(world=world, season=season, travel=ApiTravelModel(world))
@@ -332,7 +332,7 @@ def test_local_search_is_deterministic_for_a_fixed_seed():
 
 @pytest.mark.parametrize("solver_name", SOLVERS)
 def test_final_round_and_full_round_pins_are_honoured(solver_name):
-    """Regression guard for issues espenhk/espenhk-hobby-projects#40 and espenhk/espenhk-hobby-projects#38a: a league's final round must
+    """Regression guard for issues espenhk/espenhk-hobby-projects#40 and espenhk/espenhk-hobby-projects#38 (part a): a league's final round must
     land on one date and kickoff time, and a `FullRoundRequirement` must put
     every team on the calendar that day — both need the solver's window
     restriction in `resolve_round_pins` to actually work, not just the
