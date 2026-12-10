@@ -80,6 +80,8 @@ _SHRINK_BUDGET_SHARE = 0.25
 _LEVEL_ONE_BUDGET_SHARE = 0.3
 # The least time a pass is worth starting with: each level's solve gets a second.
 _MIN_PASS_BUDGET_S = 2.0
+# Setup time already spent must not cost an exact multiple of the floor a whole pass (#87).
+_PASS_COUNT_SLACK = 0.05
 _MAX_LISTED = 12
 
 
@@ -302,7 +304,7 @@ class CpSatScheduler:
         for pass_index in range(request.top_n):
             now = time.perf_counter()
             left = season_deadline - now
-            affordable = int(left / _MIN_PASS_BUDGET_S)
+            affordable = int(left / _MIN_PASS_BUDGET_S + _PASS_COUNT_SLACK)
             if pass_index and affordable < 1:
                 short_of_budget = True
                 break
