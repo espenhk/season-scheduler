@@ -15,8 +15,10 @@ end, each marked with how much of it was actually read.
    Its authors and the comparison both credit the mix of moves. This repo's
    annealer has four moves and none of them changes which teams meet in which
    round. That is #99, and it needs a design change described below: from a
-   circle-method start, both moves in #99 are provably no-ops for the 12-team
-   league.
+   circle-method start, both moves in #99 add nothing beyond the existing
+   `swap_rounds` and `swap_teams` for the 12-team league (the circle method on
+   2n teams is a perfect one-factorisation exactly when 2n-1 is prime: 11 is,
+   15 is not).
 2. **Build #101 as an improver on top of CP-SAT, not as a stand-alone search.**
    Matheuristics, which fix part of a schedule and re-solve the rest with an
    exact solver, took first and fourth place at ITC 2021 [1][2]. The one entry
@@ -42,7 +44,7 @@ schedule is built in layers, and each backend searches only some of them.
 
 | Layer | Decided by | `local` searches it with | `cpsat` searches it with |
 |---|---|---|---|
-| Pairings: who meets whom in which round | `rounds/round_robin.py`, circle method on a shuffled team order | `swap_teams` (relabel two teams) | not searched |
+| Pairings: who meets whom in which round | `rounds/round_robin.py`, circle method on a shuffled team order (`local` only; `cpsat` uses the data order and no `align_dual_clubs`) | `swap_teams` (relabel two teams) | not searched |
 | Round to calendar slot | `slot_planner.py` | `swap_rounds`, within one leg | Level 1, rounds keep their order |
 | Home or away | break-minimising default | `flip_orientation` on a mirrored pair | Level 1 |
 | Day inside the slot | `greedy.py` | `shift_day` | Level 2 |
@@ -128,6 +130,9 @@ Points that matter here, all from [1] unless marked:
   objective than the best-known" [6]. Started from other teams' best schedules it
   then produced 17 new best-known results. Fewer than 10% of its neighbourhoods
   improved anything, and many small neighbourhoods beat few large ones [6].
+- DITUoIArta, a CP-SAT plus annealing design in Python like this repo's two
+  backends, had a 49.40% gap, so pairing the two techniques is no guarantee
+  of a good result; weigh a further backend against deepening the annealer.
 - The study's authors suggest hybrids: feed one algorithm's result to another.
 
 ### How far this transfers
@@ -182,7 +187,10 @@ than one day", which is this repo's day-within-slot layer [8].
 
 This repo is schedule-first: the circle method fixes steps 1 to 3 in one go,
 step 4 is a random shuffle patched by `align_dual_clubs` and `swap_teams`, and
-home/away is revisited afterwards.
+home/away is revisited afterwards. That is the `local` backend; `cpsat` builds
+its pairings through `plan_competitions` without a shuffle and never calls
+`align_dual_clubs`, so shortlist 3 would also be its first dual-club-aware
+draw.
 
 ### Real leagues, and leagues scheduled together
 
@@ -198,8 +206,9 @@ schedule many amateur leagues at once so that a club's teams do not overload its
 venue, with a MIP that sets when each team is at home plus a local search [15].
 Burrows and Tuffley construct draws for two divisions with the same clubs so
 that as many club pairs as possible meet in both divisions in the same round
-[16]. Both treat the coupling as a home-away pattern question, decided before
-dates.
+[16]. [15] treats the coupling as a home-away pattern question, decided before
+dates; [16] treats it as a draw question, which club pairs meet in the same
+round, built from a one-factorisation. The draw angle supports shortlist 3.
 
 ## Approaches compared
 
@@ -257,7 +266,7 @@ Three things in the design do not follow from the evidence.
   many small neighbourhoods worked better than few large ones [6]. #101's
   "worst-scoring events" operator is the part to keep; the bandit is a small
   addition for later.
-- **Greedy repair as the default.** Every successful entry repaired exactly.
+- **Greedy repair as the default.** Every successful destroy-and-repair entry repaired exactly.
   `greedy._placement_cost` is, by its own docstring, a crude ranking whose
   weights are not the scorer's. A repair built on it mostly produces schedules
   the acceptance test throws away.
@@ -300,10 +309,10 @@ this repo's `circle_method_rounds` shows:
 | 12 teams | all 55 round pairs chain through all 12 teams: identical to `swap_rounds` | all 66 team pairs need all 10 other rounds: identical to `swap_teams` |
 | 16 teams | 45 of 105 round pairs split into smaller pieces | 60 of 120 team pairs close within 2 or 4 rounds |
 
-So #99 as written does nothing for Toppserien. The draw needs to vary as well.
+So #99 as written adds nothing for Toppserien beyond the existing swaps. The draw needs to vary as well.
 Udine's authors list starts "not restricted to the canonical pattern" as future
-work [4], and [1] points to a further move by Januario and Urrutia for this
-weakness (not read).
+work [4]. [1] also suggests a move by Januario and Urrutia, for reducing
+breaks (not read).
 
 **Sketch.** No new class; `LocalSearchScheduler` stays `name = "local"`.
 
@@ -317,9 +326,11 @@ weakness (not read).
   - Partial team swap, phased form: for teams A and B and a set of rounds in
     one leg where they face the same opponents, A's match and B's match against
     each such opponent trade rounds.
-- `terminliste/scoring/incremental.py`: `round_index` becomes mutable, so it
-  joins `_Fields`, `_Snapshot` and the scorer's `_round_matches` index. This is
-  most of the work, and `tests/scoring/test_incremental.py` is the check.
+- `terminliste/scoring/incremental.py` and `terminliste/solvers/local_search.py`:
+  `round_index` becomes mutable, so it joins `_Fields` and the scorer's
+  `_round_matches` index (`incremental.py`) and `_Snapshot` (`local_search.py`).
+  This is most of the work, and `tests/scoring/test_incremental.py` is the
+  check.
 - `terminliste/rounds/round_robin.py`: a second generator that builds a random
   valid draw (backtracking over rounds, seeded), used for some restarts.
 
