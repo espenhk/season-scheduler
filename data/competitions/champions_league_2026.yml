@@ -1,7 +1,7 @@
-# 2026-27 UEFA Champions League qualifying — Norway's two entrants, issue #29.
+# 2026-27 UEFA Champions League qualifying — Norway's two entrants, issue espenhk/espenhk-hobby-projects#29.
 #
 # format: european — not scheduled by this project (`movable: false`, issue
-# #31); UEFA fixes these dates, and the domestic solver's job is only to
+# espenhk/espenhk-hobby-projects#31); UEFA fixes these dates, and the domestic solver's job is only to
 # avoid conflicting with them (see `EuropeanCommitmentConflict` in
 # `terminliste/scoring/hard.py`). Only the rounds with a Norwegian entrant
 # are modelled — the first and second qualifying rounds (7/8 & 14/15 July,
@@ -57,7 +57,7 @@ teams:
 min_rest_days: 2
 
 # Champions League qualifying plays Tuesday/Wednesday — see
-# champions_league_main_2026.yml's header (#112).
+# champions_league_main_2026.yml's header (espenhk/espenhk-hobby-projects#112).
 matchday_weekdays: [tuesday, wednesday]
 
 european_rounds:

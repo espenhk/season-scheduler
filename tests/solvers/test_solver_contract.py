@@ -165,7 +165,7 @@ def test_zero_hard_violations_is_achievable_on_an_easy_calendar(solver_name):
 
 @pytest.mark.parametrize("solver_name", SOLVERS)
 def test_search_stats_account_for_every_scenario_investigated(solver_name):
-    """Issue #34: both backends must report how hard the search had to work —
+    """Issue espenhk/espenhk-hobby-projects#34: both backends must report how hard the search had to work —
     total scenarios tried, how many were viable, how many hit a hard rule, and
     (for the ones that didn't come out viable) which rule was the culprit."""
     world, season, competitions = _small_world()
@@ -188,7 +188,7 @@ def test_search_stats_account_for_every_scenario_investigated(solver_name):
 
 
 def test_local_search_progress_callback_reports_a_live_running_total():
-    """The CLI's live progress line (issue #34) depends on each `ProgressUpdate`
+    """The CLI's live progress line (issue espenhk/espenhk-hobby-projects#34) depends on each `ProgressUpdate`
     being an independent snapshot — not a shared, still-mutating object — and
     on the running totals only ever growing within a restart."""
     world, season, competitions = _small_world()
@@ -213,7 +213,7 @@ def test_local_search_progress_callback_reports_a_live_running_total():
 
 
 def test_polish_phase_runs_as_its_own_restart_index_beyond_the_explore_restarts():
-    """The polish phase (#98) must resume a shortlisted candidate rather than
+    """The polish phase (espenhk/espenhk-hobby-projects#98) must resume a shortlisted candidate rather than
     kick off another fresh restart. A progress update carrying a
     `restart_index` beyond `LocalSearchScheduler.restarts` is direct evidence
     it ran as a distinct, later phase."""
@@ -240,7 +240,7 @@ def test_polish_phase_disabled_by_zero_fraction_keeps_only_explore_restarts():
     """The counterpart to the test above: `polish_fraction=0.0` must fall back
     to exactly phase one's old behaviour, with no restart index beyond
     `restarts` and no polish note — the escape hatch for anyone who wants the
-    pre-#98 search exactly as it was."""
+    pre-espenhk/espenhk-hobby-projects#98 search exactly as it was."""
     world, season, competitions = _small_world()
     constraints = build_constraints(world, season, competitions)
     ctx = EvalContext(world=world, season=season, travel=ApiTravelModel(world))
@@ -332,7 +332,7 @@ def test_local_search_is_deterministic_for_a_fixed_seed():
 
 @pytest.mark.parametrize("solver_name", SOLVERS)
 def test_final_round_and_full_round_pins_are_honoured(solver_name):
-    """Regression guard for issues #40 and #38a: a league's final round must
+    """Regression guard for issues espenhk/espenhk-hobby-projects#40 and espenhk/espenhk-hobby-projects#38a: a league's final round must
     land on one date and kickoff time, and a `FullRoundRequirement` must put
     every team on the calendar that day — both need the solver's window
     restriction in `resolve_round_pins` to actually work, not just the

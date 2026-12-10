@@ -24,7 +24,7 @@ format: cup
 # NM cup family colour, a shade of red (#36); see the colour test in tests/report/test_render.py.
 color: "#a83000"
 
-# NFF-fixed, not scheduler-controlled — see cup_men_2027.yml and issue #31.
+# NFF-fixed, not scheduler-controlled — see cup_men_2027.yml and issue espenhk/espenhk-hobby-projects#31.
 movable: false
 
 # Same 12 clubs as toppserien_2026.

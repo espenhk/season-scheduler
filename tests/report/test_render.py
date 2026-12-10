@@ -1,5 +1,5 @@
 """Report rendering: fairness aggregation, combined views, and the generated
-HTML page's new controls (issues #21-25, #39)."""
+HTML page's new controls (issues espenhk/espenhk-hobby-projects#21-25, espenhk/espenhk-hobby-projects#39)."""
 
 from __future__ import annotations
 
@@ -109,7 +109,7 @@ def _fixtures(data: dict, option: int = 0) -> list[dict]:
 
 def test_fairness_flags_a_club_that_never_gets_the_back_to_back_home_reward():
     """Club A pairs up its two teams' home days twice, club B never does —
-    exactly the "not zero, and not double" scenario issue #23 asks to catch."""
+    exactly the "not zero, and not double" scenario issue espenhk/espenhk-hobby-projects#23 asks to catch."""
     world, season, comp_m, comp_w = _two_dual_clubs_world()
     matches = [
         f.match("elite", "a_m", "opp_m", date(2026, 6, 6), "va"),
@@ -508,7 +508,7 @@ def test_round_legs_collapses_a_shared_date_to_one_entry():
 
 
 def test_main_tournament_renders_via_the_display_adapter():
-    """A main tournament (#79) has no `european_rounds`, so the display
+    """A main tournament (espenhk/espenhk-hobby-projects#79) has no `european_rounds`, so the display
     adapter supplies them and the report's European views render its
     matchdays and knockout legs like a qualifying competition's — without
     splitting a same-date round into two fixture rows."""
@@ -598,7 +598,7 @@ def test_combined_views_include_european_rounds_alongside_league_matches():
     assert [r["ids"] for r in eu_view["rounds"]] == [[eu_uid]]
 
 
-# -- month calendar (issue #77) -------------------------------------------
+# -- month calendar (issue espenhk/espenhk-hobby-projects#77) -------------------------------------------
 
 
 def test_tint_lightens_a_hex_color_toward_white():
@@ -608,7 +608,7 @@ def test_tint_lightens_a_hex_color_toward_white():
 
 def test_day_competitions_lists_each_competition_once_ordered_by_name():
     """Two Eliteserien matches on the same day still show one dot — issue
-    #77 asks for "only one dot per league per day"."""
+    espenhk/espenhk-hobby-projects#77 asks for "only one dot per league per day"."""
     entries = [
         {"competition_id": "topp", "competition_name": "Toppserien"},
         {"competition_id": "elite", "competition_name": "Eliteserien"},
@@ -1207,7 +1207,7 @@ def test_club_filter_headlines_are_embedded_per_option_for_the_page_to_swap():
     assert isinstance(option["headlines"], list)
 
 
-# -- search stats (issue #34) -------------------------------------------------
+# -- search stats (issue espenhk/espenhk-hobby-projects#34) -------------------------------------------------
 
 
 def test_search_stats_view_is_none_when_nothing_was_tracked():

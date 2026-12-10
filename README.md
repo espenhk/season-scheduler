@@ -30,6 +30,13 @@ python -m pytest tests/
 `--solver cpsat` uses OR-Tools for a near-optimal search — install it with
 `poetry install --with football-scheduler-cpsat` (or `pip install ortools`).
 
+`--time-budget` defaults to 180s, the measured ceiling for the 2026 data
+rather than margin on top of it. A season with no European commitments needs
+30-60s; with the 2026 qualifying legs in, across six seeds a feasible top
+option arrived within 60s on four, 120s on a fifth and 180s on the sixth. The
+scheduler runs once a season, so an occasional slower seed is an acceptable
+trade for not making every run wait longer than it usually needs.
+
 `validate`, `generate` and `score` never touch the network — everything
 about them is exactly as reproducible as the YAML in `data/`.
 `refresh-reference-data` and `refresh-travel-times` are the two commands that
@@ -81,7 +88,7 @@ gitignored `data/.refdata_cache/`, never to `data/*.yml`. See
 - **`terminliste/solvers/`** — two interchangeable backends behind one
   `Scheduler` protocol:
   - `local_search.py` (default): greedy construction + simulated annealing
-    over four move operators, in two phases (issue #98). Phase one explores:
+    over four move operators, in two phases (issue espenhk/espenhk-hobby-projects#98). Phase one explores:
     several restarts, each a fresh greedy build under its own seed, annealed
     independently — good for covering ground broadly. Phase two polishes:
     each shortlisted candidate is annealed further from its own final state,
@@ -158,7 +165,7 @@ Commitment  one cup round or UEFA leg date a team may have to keep clear,
              "Elimination-aware commitments" below)
 ```
 
-`Competition.movable` (issue #31) is explicit rather than inferred from
+`Competition.movable` (issue espenhk/espenhk-hobby-projects#31) is explicit rather than inferred from
 `format`, even though in practice every non-`league` competition sets it
 `False`: a league's fixtures are the solver's to place, a cup's or European
 competition's are UEFA's or NFF's, and the solver must schedule its own
@@ -175,7 +182,7 @@ every competition sharing that calendar — global blackouts, discouraged
 dates, venue blackouts and both range flavours below still apply
 season-wide (global) or at the one named venue (venue-scoped).
 
-`global_blackout_ranges` and `venue_blackout_ranges` (issue #33) are
+`global_blackout_ranges` and `venue_blackout_ranges` (issue espenhk/espenhk-hobby-projects#33) are
 labelled, multi-day generalisations of `global_blackouts` and
 `venue_blackouts` respectively: a `start`/`end` span — a holiday period, a
 FIFA international break, a multi-day concert teardown — with a `reason`
@@ -221,7 +228,10 @@ skips any league weekend holding a hard `cup_weekend` day of the league's gender
 (a contingent one keeps its slot, see "Elimination-aware commitments"). See
 `data/competitions/cup_men_2027.yml` and `cup_women_2027.yml` for the
 2026-27 Norwegian Cup, and `cup_men_2026.yml` / `cup_women_2026.yml` for the
-spring 2026 rounds of the previous edition.
+spring 2026 rounds of the previous edition. Only the top-flight clubs' rounds
+are tracked, and only Round 1 (men), Round 2 (women) and the "final in spring
+2027, end of May" framing are NFF-confirmed; every other round is an
+estimated window, flagged per round via `note` (see each file's header).
 
 Cup pairings are still drawn round by round and never modelled as fixtures
 — nobody knows who plays whom yet — so a `CupSchedule` records only *when*
@@ -291,7 +301,7 @@ exception, and is reported as a warning.
 
 ### European qualifying cascade
 
-Issues #29, #30, #32: the Champions/Europa/Conference League qualifying
+Issues espenhk/espenhk-hobby-projects#29, espenhk/espenhk-hobby-projects#30, espenhk/espenhk-hobby-projects#32: the Champions/Europa/Conference League qualifying
 rounds Norway's Eliteserien clubs enter (`format: european`, `movable:
 false`) resolve differently from a domestic cup round, for three reasons a
 cup doesn't have. First, not every listed team enters every round —
@@ -303,7 +313,7 @@ the plain team-id list derived from it). Second, a round is *two* legs, not
 one date or window covering both — `first_leg`/`second_leg`, each its own
 `EuropeanLeg` (the same forced-date-XOR-window shape `CupRound` uses,
 factored out as `_DateSpec` so both share it). Third, and the reason for
-issue #29's cascade and issue #32's conditional fixtures: a leg's opponent
+issue espenhk/espenhk-hobby-projects#29's cascade and issue espenhk/espenhk-hobby-projects#32's conditional fixtures: a leg's opponent
 is often known well ahead of the tie (`EuropeanTie.opponent`), but whether
 a team is still in *this* round at all — rather than having lost the one
 before and dropped into a different UEFA competition's equivalent round —
@@ -337,7 +347,7 @@ range.
 Resolving a real result is a data edit, not a re-model: once a tie is
 decided, delete the `EuropeanRound` on the branch not taken (or turn a
 leg's window into a `forced_date` once UEFA confirms it) and regenerate —
-issue #32's "harder case" (a conditional fixture whose date, once
+issue espenhk/espenhk-hobby-projects#32's "harder case" (a conditional fixture whose date, once
 triggered, is fixed and non-reschedulable, forcing other fixtures to move)
 needs no new mechanism beyond `forced_date` and a normal solver re-run. See
 `data/competitions/champions_league_2026.yml`, `europa_league_2026.yml` and
@@ -514,7 +524,7 @@ as violated.
 
 ### Main tournaments (Champions/Europa/Conference League)
 
-Issue #79 lifts the "qualifying only" boundary above for the three UEFA
+Issue espenhk/espenhk-hobby-projects#79 lifts the "qualifying only" boundary above for the three UEFA
 competitions' *main* tournaments — league phase plus knockout rounds —
 modelled as their own `Competition` entries (`champions_league_main_2026.yml`
 and friends), separate from the qualifying ones: `is_main_tournament: true`,
@@ -535,7 +545,7 @@ is a branch of the team's outcome tree (see "Elimination-aware commitments"),
 so a team is only ever blocked for a league phase it is actually on the way
 to, and two league phases it can never both play are marked exclusive.
 
-**A tight August (issue #95).** Bodø/Glimt's and Viking's Champions League
+**A tight August (issue espenhk/espenhk-hobby-projects#95).** Bodø/Glimt's and Viking's Champions League
 qualifying calendar (`champions_league_2026.yml`: Q3 legs 4/5 and 11 August,
 play-off legs 18/19 and 25/26 August) blocks a ±2-day window around each date
 and leaves open gaps of one or two days across most of August, too narrow for
@@ -556,7 +566,7 @@ selection: `resolve_leg_date` resolves a window to the first occurrence of the
 competition's `matchday_weekdays`, in preference order (falling back to the
 plain earliest day when the window doesn't contain one). Champions League plays
 Tuesday/Wednesday and Europa/Conference League Thursday, qualifying and main
-tournament alike (#112).
+tournament alike (espenhk/espenhk-hobby-projects#112).
 
 The resolved legs form the season frame's UEFA weeks (`terminliste/frame.py`):
 one `uefa_week` entry per leg, listing every team that might play it and
@@ -603,7 +613,17 @@ shares one date and kickoff time — `Competition.final_round_kickoff_time`,
 enforced by pinning the round's fixtures to one candidate date up front in
 both solver backends, see `solvers/greedy.py::resolve_round_pins`),
 `full_round_on_date` (every team in a competition has a match on a named
-date — `Season.full_round_requirements`; May 16 in Eliteserien).
+date — `Season.full_round_requirements`; May 16 in Eliteserien),
+`fixed_round_dates` (a round whose date TV has fixed is played entirely on
+that date — `Competition.fixed_round_dates`), `round_day_quota` (no weekday
+hosts more matches of one round than `Competition.day_quota` allows),
+`reserve_date_unused` (no league fixture on a `Season.reserve_dates` day;
+those stay free for fallbacks), and the two fallback-plan rules, in force
+when any cup or UEFA commitment is contingent — `contingency_coverage` (every
+match a possible later round could displace has a valid fallback date) and
+`contingency_collision` (two fallbacks share a team, venue or club date only
+if their triggers can never both happen); see "Elimination-aware
+commitments" above.
 
 **Soft** (`terminliste/scoring/soft.py`) — scored, signed (reward positive,
 penalty negative), and shown ranked in the report:
@@ -618,8 +638,11 @@ with a long trip home — tunable `late_from`/`long_travel_hours`),
 `rivalry_fixture_on_date` (a fixed annual pairing, home side alternating by
 year — `Season.rivalry_fixtures`; Bodø/Glimt vs Tromsø IL on May 16),
 `schedule_stability` (only in a re-plan, #13: a fixture off the date it had in
-the schedule being revised), and
-`tv_time_spread` (issue #76: a round's matches on the preferred weekday
+the schedule being revised), `expected_disruption` (the expected cost of the
+fallback moves, weighted by the chance each cup or UEFA round is reached),
+`fixed_requirement_preferred` (a `Season.fixed_requirements` entry with
+`hard: false`: the named team should be at home on the named date), and
+`tv_time_spread` (issue espenhk/espenhk-hobby-projects#76: a round's matches on the preferred weekday
 following a TV-broadcast shape — most at a primary kickoff time, one shifted
 early, one shifted late — plus a penalty for colliding, at the same date and
 kickoff time, with a match from a different competition).
@@ -697,9 +720,12 @@ $ python cli.py refresh-reference-data
 ```
 
 The `API_LEAGUE_NAMES` mapping in `cli.py` (TheSportsDB's league-name string
-per competition) is a documented best guess, not something this environment
-could confirm against a live call — verify it the first time this runs
-somewhere with real network access.
+per competition) and the field names `client.py` reads (`strTeam`,
+`strStadium`, `intStadiumCapacity`) are a documented best guess, not something
+this environment could confirm against a live call — verify them the first
+time this runs somewhere with real network access (#103). The diff covers
+stadium name and capacity only: TheSportsDB's team records carry no lat/lon,
+so `venues.yml`'s coordinates stay unverified even once it has run.
 
 ## Travel time
 
@@ -796,60 +822,11 @@ python -m pytest tests/ -v
   strictly more back-to-back home days for dual clubs than scheduling them
   independently would.
 
-## Suggested next steps
+## Next steps
 
-See the write-up delivered alongside this project for the full discussion.
-The Norwegian Cup is in (`cup_men_2027.yml` / `cup_women_2027.yml`,
-`terminliste/rounds/cup_schedule.py`, `CommitmentConflict`) — only the
-top-flight clubs' rounds are tracked, and only Round 1 (men), Round 2
-(women), and the "final in spring 2027, end of May" framing are
-NFF-confirmed; every other round is an estimated window, flagged per round
-via `note`, pending NFF publishing the real ones (see each file's header).
-
-European qualifiers (issue #31) and the Champions/Europa/Conference League
-cascade (issue #29) are in too — see "European qualifying cascade" above
-and `docs/european_qualifiers_plan.md`. Champions League is modelled end to
-end for both Norwegian entrants; Europa League and Conference League carry
-their own real rounds and entrants but only one cascade hop between them is
-wired (Europa League Q3 -> Conference League play-off, the one real
-UEFA rule that lands on another *qualifying* round rather than a league
-phase this project doesn't track).
-
-That league-phase boundary is now crossed — issue #79 adds each
-competition's *main* tournament (league phase plus knockout rounds) as its
-own competition, see "Main tournaments" above, and #8 wires which qualifying
-outcome lands in which one.
-
-Both solvers already prune candidate dates that conflict with a hard
-commitment up front — `solvers/greedy.py`'s cost function
-(`_COMMITMENT_CONFLICT`) and `solvers/cpsat.py`'s candidate-set construction
-(`_commitment_clear`). European commitments block only
-each leg's own resolved date plus `min_rest_days`, not the whole span
-between a tie's two legs — an earlier version of this modelled a round as
-one range covering both legs, which ruled out a normal Thu-Sun-Thu week by
-construction; that's fixed. Even so, `cli.py generate`'s default
-`--time-budget` is 180s, not the 30-60s a season with no European
-commitments needs: measured across the same seeds the window-based model
-struggled on, the per-leg model reaches a feasible top option at 60s on
-4 of 6, needs up to 120s on a 5th and up to 180s on the 6th — real headroom
-over the no-Europe case, just far less than the old model's need for a
-full 300s on nearly every seed. 180s is that measured ceiling, not extra
-margin on top of it — the scheduler runs once a season, so a slower seed
-or slower hardware pushing past it occasionally is an acceptable trade for
-not defaulting every run to a longer wait than usually needed.
-
-Also worth doing, now that `refresh-reference-data` exists but has never run
-against the real API:
-- Run it somewhere with real network access, confirm the `API_LEAGUE_NAMES`
-  strings and the field names `client.py` expects (`strTeam`,
-  `strStadium`, `intStadiumCapacity`) against TheSportsDB's actual current
-  responses, and fold in whatever diffs it turns up.
-- Extend the diff beyond stadium name/capacity to coordinates once a
-  provider that reliably has them is confirmed reachable — TheSportsDB's
-  team records don't carry lat/lon, so `venues.yml`'s coordinates are still
-  unverified even once the rest of this closes out.
-
-Same story for `refresh-travel-times` (issue #27): run it somewhere with
-real network access to actually populate `data/.refdata_cache/travel.json`
-from OSRM — in this sandbox every pair falls through to the flight-time
-estimate, since the egress policy blocks `router.project-osrm.org` too.
+Open work is tracked in this repo's
+[issues](https://github.com/espenhk/season-scheduler/issues). Three of them
+need a machine with real network access, which the sandbox this was built in
+lacks: fetching the full 2026 fixture lists for the baselines (#3), running
+`refresh-reference-data` and `refresh-travel-times` against the real APIs
+(#103), and checking the `verified: false` data entries (#104).
