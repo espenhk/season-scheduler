@@ -80,17 +80,26 @@ _FIRST_SOLVE_SHARE = 0.4
 # Share of a pass's remaining time one conflict shrink may spend.
 _SHRINK_BUDGET_SHARE = 0.25
 _LEVEL_ONE_BUDGET_SHARE = 0.3
-# Share of the budget the last affordable pass on a filtered problem leaves for the retry
-# without the filter; an earlier pass's share already covers it (#121).
+# Share of the budget the last pass on a filtered problem leaves for the retry without
+# the filter; an earlier pass's share already covers it (#121).
 _RESTORE_RESERVE_SHARE = 0.1
 _MAX_LISTED = 12
 
 
 class _Failure(Enum):
-    """Why a pass found no schedule; only a proven dead end can be the filter's doing."""
+    """Why a pass found no schedule; only a dead end can be the filter's doing."""
 
-    LEVEL_ONE_INFEASIBLE = "level 1"
-    LEVEL_TWO_INFEASIBLE = "level 2"
+    LEVEL_ONE_INFEASIBLE = "level 1 proved the other slots could not hold its rounds"
+    # Level 1 ran out of slot choices once the ones Level 2 rejected were cut.
+    LEVEL_TWO_INFEASIBLE = (
+        "level 1 proved no slot choice was left with the other slots after level 2 rejected "
+        "the earlier ones"
+    )
+    # A spent retry budget, not a proof: other slot choices may exist.
+    LEVEL_TWO_EXHAUSTED = (
+        f"level 2 rejected every one of the {_MAX_LEVEL_TWO_RETRIES} slot choices tried with "
+        "the other slots"
+    )
     OTHER = "other"
 
 
@@ -366,16 +375,16 @@ class CpSatScheduler:
                         deadline, season_deadline - _RESTORE_RESERVE_SHARE * request.time_budget_s
                     )
                 stats_mark = copy.deepcopy(stats)
+                notes_mark = len(notes)
             outcome = _run_pass(
                 cp_model, problem, previous, previous_dates, pass_index, deadline, stats, notes,
                 learned,
             )
             if isinstance(outcome, _Failure) and outcome is not _Failure.OTHER and retryable:
-                # The filtered slots were proven unable to hold the rounds: put them back for
-                # the leagues that lost some. Learned conflicts name slot indexes of the
+                # The filtered slots led to a dead end: put them back for the leagues that
+                # lost some. Learned conflicts name slot indexes of the
                 # filtered problem, so they are dropped rather than carried over.
                 restored = True
-                level = outcome.value
                 names = [problem.world.competition(lg.id).name for lg in problem.filtered]
                 problem = _Problem(
                     request, calendar, slot_plans,
@@ -383,15 +392,24 @@ class CpSatScheduler:
                 )
                 learned.clear()
                 known_conflicts = 0
-                notes[:] = [n for n in notes if not any(n is d for d in dropped_notes)]
+                attempt_notes = notes[notes_mark:]
+                notes[:] = [
+                    n for n in notes[:notes_mark] if not any(n is d for d in dropped_notes)
+                ]
                 stats.__dict__.update(stats_mark.__dict__)
                 notes.extend(
                     Note(
                         f"{name}: slots over the contingent allowance were restored because "
-                        f"{level} proved the other slots could not hold its rounds",
+                        f"{outcome.value}",
                         "warning",
                     )
                     for name in names
+                )
+                # The rebuilt pass reports its own model size.
+                notes.extend(
+                    info(_as_filtered_attempt(n))
+                    for n in attempt_notes
+                    if not n.startswith("cpsat level ")
                 )
                 now = time.perf_counter()
                 deadline = now + (season_deadline - now) / (request.top_n - pass_index)
@@ -593,6 +611,13 @@ def _place_replan(problem: _Problem):
 # -- one pass ----------------------------------------------------------------
 
 
+def _as_filtered_attempt(note: str) -> str:
+    # Indented lines continue the note above them.
+    if note.startswith(" "):
+        return note
+    return f"with the over-allowance slots left out, {note}"
+
+
 def _run_pass(
     cp_model, problem, previous, previous_dates, pass_index, deadline, stats, notes, learned
 ):
@@ -665,7 +690,7 @@ def _run_pass(
                 notes.extend(
                     _level_one_report(problem, solver, status, culprits, cp_model, pass_index)
                 )
-                return _Failure.LEVEL_ONE_INFEASIBLE
+                return _Failure.LEVEL_TWO_INFEASIBLE if tried else _Failure.LEVEL_ONE_INFEASIBLE
             return _Failure.OTHER
 
         solution = _read_level_one(solver, level_one, problem)
@@ -758,7 +783,7 @@ def _run_pass(
         return best[1], best[2], _slot_plans(problem, best[1])
     if failed_culprits:
         give_up_on_level_two()
-        return _Failure.OTHER if out_of_time else _Failure.LEVEL_TWO_INFEASIBLE
+        return _Failure.OTHER if out_of_time else _Failure.LEVEL_TWO_EXHAUSTED
     notes.append(f"pass {pass_index}: time budget ran out before a schedule was found")
     return _Failure.OTHER
 

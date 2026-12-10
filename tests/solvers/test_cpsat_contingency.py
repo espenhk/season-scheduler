@@ -178,8 +178,19 @@ def test_a_first_attempt_that_runs_out_of_time_is_not_retried_without_the_filter
     assert not any(severity_of(n) == "warning" and "restored" in n for n in result.notes)
 
 
-def test_a_proven_dead_end_on_the_filtered_slots_is_retried_and_keeps_its_notes(monkeypatch):
+@pytest.mark.parametrize(
+    ("failure", "wording"),
+    [
+        ("LEVEL_ONE_INFEASIBLE", "level 1 proved the other slots could not hold its rounds"),
+        ("LEVEL_TWO_INFEASIBLE", "level 1 proved no slot choice was left"),
+        ("LEVEL_TWO_EXHAUSTED", "level 2 rejected every one of the 6 slot choices tried"),
+    ],
+)
+def test_a_dead_end_on_the_filtered_slots_is_retried_and_its_notes_follow_the_warning(
+    monkeypatch, failure, wording
+):
     from terminliste.solvers import cpsat
+    from terminliste.solvers.base import severity_of
 
     real_run_pass = cpsat._run_pass
     reason = "pass 0: infeasible at level 1 (stubbed)"
@@ -189,19 +200,25 @@ def test_a_proven_dead_end_on_the_filtered_slots_is_retried_and_keeps_its_notes(
         calls.append(problem.filtered)
         if len(calls) == 1:
             rest[-2].append(reason)
-            return cpsat._Failure.LEVEL_TWO_INFEASIBLE
+            rest[-2].append("cpsat level 1 (rounds -> slots, home/away): 1 variables, 1 constraints")
+            return getattr(cpsat._Failure, failure)
         return real_run_pass(cp_model, problem, *rest)
 
     monkeypatch.setattr(cpsat, "_run_pass", run_pass)
     result = cpsat.CpSatScheduler().solve(_filtered_request(top_n=1, budget=30.0))
 
     assert len(calls) == 2 and calls[0] and not calls[1]
-    assert reason in result.notes
-    assert any("level 2 proved" in n and "restored" in n for n in result.notes)
+    restored = [i for i, n in enumerate(result.notes) if "restored because" in n]
+    assert restored and all(wording in result.notes[i] for i in restored)
+    assert all(severity_of(result.notes[i]) == "warning" for i in restored)
+    (kept,) = [i for i, n in enumerate(result.notes) if reason in n]
+    assert kept > max(restored) and severity_of(result.notes[kept]) == "info"
+    assert result.notes[kept].startswith("with the over-allowance slots left out, ")
+    assert sum("cpsat level 1 " in n for n in result.notes) == 1
 
 
 @pytest.mark.parametrize(("top_n", "reserved"), [(1, True), (3, False)])
-def test_only_the_last_affordable_pass_holds_back_time_for_the_retry(
+def test_only_the_last_pass_holds_back_time_for_the_retry(
     monkeypatch, top_n, reserved
 ):
     import time
