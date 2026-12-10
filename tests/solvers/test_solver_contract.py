@@ -707,8 +707,19 @@ def test_every_round_sits_in_one_planned_slot_and_both_backends_share_the_plan(s
 @pytest.mark.skipif(not HAS_ORTOOLS, reason="needs ortools")
 def test_both_backends_report_the_same_slot_search_space():
     """The count depends on the league's minimum gap between rounds, so a
-    plan rebuilt for the solver's own slots has to keep it."""
+    plan rebuilt for the solver's own slots has to keep it. Tuesday slots sit
+    closer to the weekends than the gap allows, so the count itself moves."""
+    from terminliste.model.schema import ExtraRoundSlot
+
     world, season, competitions = _small_world()
+    season = season.model_copy(
+        update={
+            "extra_round_slots": [
+                ExtraRoundSlot(date=date(2026, 3, 10) + timedelta(weeks=w), kind="midweek")
+                for w in range(8)
+            ]
+        }
+    )
     constraints = build_constraints(world, season, competitions)
     ctx = EvalContext(world=world, season=season, travel=ApiTravelModel(world))
     request = SolveRequest(
@@ -721,8 +732,9 @@ def test_both_backends_report_the_same_slot_search_space():
     assert cpsat.best is not None, cpsat.notes
     for competition in competitions:
         ours, theirs = cpsat.slot_plans[competition.id], local.slot_plans[competition.id]
-        assert ours.min_gap_days == theirs.min_gap_days == competition.min_gap_days > 1
+        assert replace(theirs, min_gap_days=1).combinations != theirs.combinations
         assert ours.combinations == theirs.combinations
+        assert ours.min_gap_days == theirs.min_gap_days == competition.min_gap_days > 1
         assert ours.candidates == theirs.candidates
 
 
