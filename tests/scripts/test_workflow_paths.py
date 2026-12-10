@@ -7,6 +7,7 @@ out of every `paths:` list merges without a single test having run.
 from __future__ import annotations
 
 import re
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -37,14 +38,27 @@ def _matches(pattern: str, path: str) -> bool:
 
 
 def _tracked_files() -> list[str]:
-    roots = [REPO / "terminliste", REPO / "tests", REPO / "scripts"]
-    files = [p for root in roots for p in root.rglob("*") if p.is_file()]
-    files += [REPO / "cli.py", REPO / "conftest.py"]
-    return sorted(
-        p.relative_to(REPO).as_posix()
-        for p in files
-        if "__pycache__" not in p.parts and p.suffix != ".pyc"
-    )
+    roots = ["terminliste", "tests", "scripts", "cli.py", "conftest.py"]
+    try:
+        listed = subprocess.run(
+            ["git", "ls-files", "--", *roots],
+            cwd=REPO, check=True, capture_output=True, text=True,
+        ).stdout.splitlines()
+        return sorted(listed)
+    except (OSError, subprocess.CalledProcessError):
+        # No git (e.g. a source tarball): walk the disk, skipping editor and cache litter.
+        files = [p for root in roots if (REPO / root).exists() for p in _walk(REPO / root)]
+        rels = [p.relative_to(REPO) for p in files]
+        return sorted(
+            rel.as_posix()
+            for rel in rels
+            if not any(part.startswith(".") or part == "__pycache__" for part in rel.parts)
+            and rel.suffix != ".pyc"
+        )
+
+
+def _walk(root: Path) -> list[Path]:
+    return [root] if root.is_file() else [p for p in root.rglob("*") if p.is_file()]
 
 
 def _unmapped(files: list[str], callers: dict[str, list[str]]) -> list[str]:
