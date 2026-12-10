@@ -3,10 +3,8 @@
 # calendar are modelled: Round 4 onward, which Eliteserien clubs reach after
 # the autumn rounds.
 #
-# verified: false — dates come from web-search snippets (fotball.no's NM menn
-# 2026 page, sportsidioten.no) and have not been checked against the NFF
-# terminliste. Round 4 was actually spread over Thu 5 – Sun 8 Mar; it is
-# modelled as one date, the Thursday.
+# verified: true — all four rounds were played on these dates (#79). Round 4
+# was spread over Thu 5 – Sun 8 Mar; it is modelled as one date, the Thursday.
 # sources:
 #   - "fotball.no: NM Menn 2026 — Round 4 Thu 5 Mar, Sat 7 Mar, Sun 8 Mar 2026"
 #   - "sportsidioten.no: Fotball NM menn 2025-2026 — 4. runde 7./8. mars, kvartfinale 18. mars, semifinale 22. april, finale 9. mai"
@@ -56,12 +54,12 @@ cup_rounds:
   - id: qf
     name: Quarter-final
     forced_date: 2026-03-18
-    note: "Wednesday 18 Mar 2026 (search snippet, unverified)."
+    note: "Wednesday 18 Mar 2026."
   - id: sf
     name: Semi-final
     forced_date: 2026-04-22
-    note: "Wednesday 22 Apr 2026 (search snippet, unverified)."
+    note: "Wednesday 22 Apr 2026."
   - id: final
     name: Final
     forced_date: 2026-05-09
-    note: "Saturday 9 May 2026, 18:00, Ullevaal (search snippet, unverified)."
+    note: "Saturday 9 May 2026, 18:00, Ullevaal."
