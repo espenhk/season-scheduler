@@ -252,8 +252,10 @@ def _parse_api_football(payload: dict) -> list[RawFixture]:
         except ValueError:
             continue
         # api-sports.io timestamps carry a full offset; one without is taken
-        # as already local.
+        # as already local. Midnight UTC, or a TBD status, is "no time set".
+        time_set = ((row.get("fixture") or {}).get("status") or {}).get("short") != "TBD"
         if kickoff.tzinfo is not None:
+            time_set = time_set and kickoff.astimezone(UTC).time() != _datetime.min.time()
             kickoff = kickoff.astimezone(_LOCAL_TZ)
         teams = row.get("teams") or {}
         home = (teams.get("home") or {}).get("name") or ""
@@ -266,7 +268,7 @@ def _parse_api_football(payload: dict) -> list[RawFixture]:
                 home_name=home,
                 away_name=away,
                 round_number=_round_number((row.get("league") or {}).get("round")),
-                kickoff_time=kickoff.strftime("%H:%M"),
+                kickoff_time=kickoff.strftime("%H:%M") if time_set else None,
             )
         )
     return fixtures

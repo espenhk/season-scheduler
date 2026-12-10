@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, timedelta
 
 import factories as f
 
@@ -352,3 +352,34 @@ def test_the_plan_serialises_every_trigger_as_a_move():
     assert {move["trigger"] for move in payload["fallbacks"]} == {"t1/uecl/a", "t1/uecl/b"}
     assert {move["from"] for move in payload["fallbacks"]} == {"2026-08-23"}
     assert payload["uncovered"] == []
+
+
+def test_a_league_with_unknown_rounds_has_no_final_round_to_exempt(tmp_path):
+    from terminliste.external_schedule import drop_round_rules, load_schedule
+    from terminliste.scoring.registry import build_constraints
+
+    world, league = _world()
+    season = f.season(competitions=["league"])
+    # Six weekly dates, one match each, t1 in all of them: the rounds cannot
+    # be inferred, so the date rank puts the sixth date at `rounds - 1`.
+    days = [SUN - timedelta(weeks=league.rounds - 1 - i) for i in range(league.rounds)]
+    assert days[-1] == SUN
+    opponents = ["t2", "t3", "t4"] * 2
+    path = tmp_path / "schedule.csv"
+    path.write_text(
+        "competition,date,home_team,away_team\n"
+        + "".join(f"league,{d},t1,{o}\n" for d, o in zip(days, opponents, strict=True)),
+        encoding="utf-8",
+    )
+    schedule = load_schedule(path, world)
+    assert schedule.unknown_rounds == {"league"}
+    assert any("contingency_coverage" in w for w in schedule.warnings)
+
+    commitments = f.commitment_set(_maybe("t1", THU, "a"))
+    constraints = drop_round_rules(
+        build_constraints(world, season, [league], commitments), schedule.unknown_rounds
+    )
+    ctx = EvalContext(world=world, season=season, travel=_Travel(), detail=True)
+    result = evaluate(schedule.matches, constraints, ctx)
+
+    assert result.result("contingency_coverage").count == 0

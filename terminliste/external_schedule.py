@@ -10,8 +10,10 @@ optional — because a real-world source rarely carries our `round_index`/`leg`
 bookkeeping. Both are inferred when absent. `leg` comes from the order each
 pair meets, which is what `leg_ordering` checks. `round_index` comes from
 grouping a league's dates into matchdays in which every team plays once; the
-rules in `ROUND_KEYED_RULES` read it, so a league whose dates do not group
-that way is scored without them (`drop_round_rules`) rather than on a guess.
+rules in `ROUND_KEYED_RULES`, the round shaping of `tv_time_spread` and the
+contingency planner's final-round exemption read it, so a league whose dates
+do not group that way is scored without them (`drop_round_rules`) rather than
+on a guess.
 """
 
 from __future__ import annotations
@@ -26,14 +28,18 @@ from .model.loader import World
 from .model.schema import Match
 from .scoring.base import Constraint
 
-# Every rule that reads `Match.round_index`.
+# Rules that read `Match.round_index` themselves and are dropped outright for
+# a league with unknown rounds; `tv_time_spread` is kept for its collision
+# penalty but loses its round shaping.
 ROUND_KEYED_RULES = (
     "final_round_same_slot",
     "fixed_round_dates",
     "round_day_quota",
     "grass_away_round_one",
-    "tv_time_spread",
 )
+# Rules built on `ContingencyPlanner`, which reads it to exempt a league's
+# final round from fallbacks.
+PLANNER_RULES = ("contingency_coverage", "expected_disruption")
 
 
 class ExternalScheduleError(Exception):
@@ -108,7 +114,9 @@ def load_schedule(path: Path, world: World, option: str | None = None) -> Extern
         matches=matches,
         warnings=[*_coverage_warnings(world, entries), *rounds.notes],
         locked=frozenset(m.key for m, e in zip(matches, entries, strict=True) if e.locked),
-        has_rounds=bool(entries) and all(e.round_number is not None for e in entries),
+        has_rounds=bool(entries)
+        and not rounds.unknown
+        and all(e.round_number is not None for e in entries),
         unknown_rounds=frozenset(rounds.unknown),
     )
 
@@ -117,11 +125,23 @@ def drop_round_rules(
     constraints: list[Constraint], competition_ids: frozenset[str]
 ) -> list[Constraint]:
     """`constraints` with the round-keyed rules no longer covering
-    `competition_ids`, a schedule's `unknown_rounds`."""
+    `competition_ids`, a schedule's `unknown_rounds`, and the contingency
+    planner told not to look for those leagues' final round."""
     if not competition_ids:
         return constraints
     kept: list[Constraint] = []
     for constraint in constraints:
+        if constraint.id in PLANNER_RULES:
+            constraint.planner.ignore_rounds_of(competition_ids)
+        if constraint.id == "tv_time_spread":
+            # Its collision penalty is keyed by date and time, so it stays.
+            kept.append(
+                replace(
+                    constraint,
+                    unshaped_competitions=constraint.unshaped_competitions | competition_ids,
+                )
+            )
+            continue
         if constraint.id not in ROUND_KEYED_RULES:
             kept.append(constraint)
             continue
@@ -300,7 +320,7 @@ def _assign_rounds(entries: list[RawEntry], world: World) -> _Rounds:
     """Each entry's 0-based round: the one its row gives, else inferred.
 
     A league with no round on any row gets its dates grouped into matchdays.
-    Where that fails, or only some rows carry a round, the league is reported
+    Where that fails, or the rows give only some rounds or invalid ones, the league is reported
     as unknown and its rows fall back to date rank, which is only good enough
     to order the report.
     """
@@ -311,32 +331,57 @@ def _assign_rounds(entries: list[RawEntry], world: World) -> _Rounds:
 
     for competition_id, indexes in by_competition.items():
         competition = world.competitions[competition_id]
-        given = {i: entries[i].round_number - 1 for i in indexes if entries[i].round_number}
-        if len(given) == len(indexes):
-            rounds.by_index.update(given)
-            continue
+        given = {
+            i: entries[i].round_number - 1 for i in indexes if entries[i].round_number is not None
+        }
         if competition.format != "league":
-            rounds.by_index.update({**_date_ranks(entries, indexes), **given})
+            usable = len(given) == len(indexes) and min(given.values()) >= 0
+            rounds.by_index.update(given if usable else _date_ranks(entries, indexes))
             continue
 
-        problem = "only some rows give a round"
-        if not given:
+        fallback = _date_ranks(entries, indexes)
+        if len(given) == len(indexes):
+            problem = _invalid_given_rounds(entries, indexes, competition.rounds)
+            if problem is None:
+                rounds.by_index.update(given)
+                continue
+        elif given:
+            problem = "only some rows give a round"
+            fallback.update({i: r for i, r in given.items() if r >= 0})
+        else:
             matchdays = _matchdays(entries, indexes, len(competition.teams))
             if matchdays is not None and max(matchdays.values()) < competition.rounds:
                 rounds.by_index.update(matchdays)
                 rounds.notes.append(
                     f"{competition.name}: no round given — {max(matchdays.values()) + 1} round(s) "
-                    f"inferred from the dates, numbered from 1"
+                    f"inferred from the dates, numbered from 1; this assumes no match was moved "
+                    f"across a round boundary"
                 )
                 continue
             problem = "the dates do not split into rounds in which every team plays once"
-        rounds.by_index.update({**_date_ranks(entries, indexes), **given})
+        rounds.by_index.update(fallback)
         rounds.unknown.add(competition_id)
         rounds.notes.append(
             f"{competition.name}: rounds unknown ({problem}), so the round-keyed rules are not "
-            f"scored for it — {', '.join(ROUND_KEYED_RULES)}. Add a `round` column to score them."
+            f"scored for it — {', '.join(ROUND_KEYED_RULES)}, and the round shaping of "
+            f"tv_time_spread — and the final-round exemption in "
+            f"{' and '.join(PLANNER_RULES)} is not applied. Add a valid `round` column to score them."
         )
     return rounds
+
+
+def _invalid_given_rounds(entries: list[RawEntry], indexes: list[int], limit: int) -> str | None:
+    """Why the rounds a league's rows give cannot be used, or None."""
+    playing: set[tuple[int, str]] = set()
+    for i in indexes:
+        number = entries[i].round_number
+        if number is None or not 1 <= number <= limit:
+            return f"a given round is outside 1-{limit}"
+        for team in (entries[i].home_team, entries[i].away_team):
+            if (number, team) in playing:
+                return f"a team plays twice in round {number}"
+            playing.add((number, team))
+    return None
 
 
 def _matchdays(entries: list[RawEntry], indexes: list[int], team_count: int) -> dict[int, int] | None:

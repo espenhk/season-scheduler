@@ -218,6 +218,29 @@ def test_api_football_round_and_local_kickoff(script):
     ]
 
 
+def test_api_football_blanks_a_kickoff_without_a_time(script):
+    def row(stamp, status="NS"):
+        return {
+            "fixture": {"date": stamp, "status": {"short": status}},
+            "teams": {"home": {"name": "A"}, "away": {"name": "B"}},
+        }
+
+    fixtures = script._parse_api_football(
+        {
+            "response": [
+                row("2026-03-14T00:00:00+00:00"),
+                row("2026-07-11T18:30:00+00:00", status="TBD"),
+                row("2026-07-12T18:30:00+00:00"),
+            ]
+        }
+    )
+    assert [(f.event_date.isoformat(), f.kickoff_time) for f in fixtures] == [
+        ("2026-03-14", None),
+        ("2026-07-11", None),
+        ("2026-07-12", "20:30"),
+    ]
+
+
 def test_convert_writes_round_and_kickoff(script, world):
     fixtures = [
         script.RawFixture(_d("2026-03-14"), "Hamarkameratene", "Viking FK", round_number=1, kickoff_time="18:00"),
