@@ -19,6 +19,13 @@
 # play-off's first leg, which is a single confirmed date. That's reflected
 # leg by leg below, the same way champions_league_2026.yml mixes windows
 # and forced dates within one round.
+#
+# verified: false. Brann's entry at Q2 and the play-off first leg on 20 August
+# match https://en.wikipedia.org/wiki/2026%E2%80%9327_UEFA_Conference_League
+# (read 2026-12-10), which gives single dates for the other legs (23 and 30
+# July, 6, 13 and 27 August); each falls inside the window modelled here.
+# Unconfirmed: the Tue-Thu spread of those windows, and Tromsø's entry, which
+# that page puts at Q3 (as a Europa League Q2 loser) rather than the play-off.
 id: conference_league_2026
 name: UEFA Conference League qualifying
 short_name: "UECL(q)"

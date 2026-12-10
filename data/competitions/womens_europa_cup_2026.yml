@@ -23,9 +23,11 @@
 # Only rounds that touch the Toppserien season are modelled: the quarter-finals
 # onwards fall in February-May 2027.
 #
-# Sources (verified: false — assembled from these pages, not fetched in the
-# sandbox that built this file; entrants beyond Rosenborg's entry and the
-# drop-down split are not independently confirmed):
+# Sources (verified: false — the round windows (Q1 26/29 August and 1-2
+# September, Q2 23 and 30 September, round of 16 28-29 October and 10-11
+# November) and all three clubs' entry rounds match
+# https://en.wikipedia.org/wiki/2026%E2%80%9327_UEFA_Women%27s_Europa_Cup (read 2026-12-10).
+# Unconfirmed: the exact day within each window, and the drop-down split):
 #   https://www.uefa.com/womenseuropacup/fixtures-results/format/ (rounds, dates)
 #   https://www.uefa.com/womenseuropacup/fixtures-results/ (Rosenborg in Q1 on 26 Aug, R16 vs Brøndby)
 #   https://www.uefa.com/womenschampionsleague/news/02a6-20d6044fbbb7-39fcd8e06d8b-1000--women-s-champions-league-first-and-second-qualifying-round-/ (feeding rule)

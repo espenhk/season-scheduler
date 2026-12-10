@@ -12,14 +12,22 @@
     "full_round_on_date (16): every Eliteserien club is flagged as having no match on 2026-05-16, because this baseline stops in March. One violation per club, not one per schedule.",
     "fixed_requirement (6): the four named 16 May home fixtures (Vålerenga, Brann, Rosenborg, Viking), plus Molde at home on 2026-07-19 for Moldejazz and Tromsø's 2026-07-11 Midnattsolkampen. All fall outside the dates this file covers."
   ],
-  "soft_total": 26.5,
+  "soft_total": 34.29,
   "points": 0.1,
   "coverage_warnings": [
     "Eliteserien: 112 pair(s) never meet (expected 2 meetings each) — e.g. Aalesunds FK v FK Bodø/Glimt",
     "Eliteserien: 8 pair(s) meet a different number of times than 2 — e.g. Aalesunds FK v Lillestrøm SK met 1 time(s)",
     "Toppserien: 60 pair(s) never meet (expected 2 meetings each) — e.g. Aalesunds FK Kvinner v FK Bodø/Glimt Kvinner",
     "Toppserien: 6 pair(s) meet a different number of times than 2 — e.g. Aalesunds FK Kvinner v Vålerenga Fotball Kvinner met 1 time(s)",
-    "NM Cupen 2026/27 (menn): Round 1 is forced to Sat 22 Aug, inside a UEFA week for Lillestrøm SK"
+    "NM Cupen 2026/27 (menn): Round 2 override for FK Bodø/Glimt falls on blackout date Thu 1 Oct",
+    "NM Cupen 2026/27 (menn): Round 2 override for KFUM Oslo falls on blackout date Wed 30 Sep",
+    "NM Cupen 2026/27 (menn): Round 2 override for Lillestrøm SK falls on blackout date Thu 1 Oct",
+    "NM Cupen 2026/27 (menn): Round 2 override for Sandefjord Fotball falls on blackout date Wed 30 Sep",
+    "NM Cupen 2026/27 (menn): Round 2 override for Sarpsborg 08 falls on blackout date Wed 30 Sep",
+    "NM Cupen 2026/27 (menn): Round 2 override for Viking FK falls on blackout date Thu 1 Oct",
+    "NM Cupen 2026/27 (menn): Round 3 has no legal (non-blackout) date in its window — placed on Tue 6 Oct anyway",
+    "NM Cupen 2026/27 (kvinner): Round 2 has no legal (non-blackout) date in its window — placed on Thu 8 Oct anyway",
+    "NM Cupen 2026/27 (kvinner): Round 2 override for Lyn Fotball falls on blackout date Thu 25 Feb 2027"
   ],
   "breakdown": [
     {
@@ -91,14 +99,14 @@
     {
       "constraint": "grass_away_round_one",
       "kind": "soft",
-      "total": 12.0,
-      "count": 3
+      "total": 8.0,
+      "count": 2
     },
     {
       "constraint": "grass_season_edge",
       "kind": "soft",
-      "total": -25.5,
-      "count": 3
+      "total": -13.71,
+      "count": 2
     },
     {
       "constraint": "home_away_balance",

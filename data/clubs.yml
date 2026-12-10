@@ -10,22 +10,21 @@
 #
 # Lillestrøm SK and LSK Kvinner are separate clubs that share Åråsen Stadion —
 # the venue rule binds them even though the club rule does not.
+#
+# verified: false. The 22-club, 28-team roster and each club's city match the
+# team tables of Wikipedia's 2026 Eliteserien and 2026 Toppserien pages (read
+# 2026-12-10). Still unconfirmed:
+#   - official club names and short names, which those tables abbreviate;
+#   - `color`, a best-effort primary kit colour adjusted so that clubs sharing a
+#     hue stay distinguishable in the report;
+#   - two home venues the same tables contradict: they list LSK Kvinner at
+#     Strømmen Stadion (not Åråsen) and Rosenborg's women at Koteng Arena (not
+#     Lerkendal). Left as modelled, because moving them removes the shared-venue
+#     coupling described above and needs two new venues with coordinates.
 verified: false
 sources:
-  - "wikipedia:2026_Eliteserien (via web search snippets)"
-  - "wikipedia:2026_Toppserien (via web search snippets)"
-  - "2026-08-16 re-check: the 22-club, 28-team roster below (16 Eliteserien +
-    12 Toppserien, 6 overlapping as dual clubs) was cross-checked against
-    fresh web-search results and matches. Club names, short names and cities
-    were not re-verified letter-by-letter against an official source, so
-    `verified` stays false — see venues.yml for why a blanket correction
-    pass wasn't attempted this round, and cli.py refresh-reference-data for
-    a live-API path to close this out for real."
-  - "2026-08-16 addition: each club's `color` is a best-effort primary kit
-    colour from general knowledge, adjusted where two clubs share a real
-    hue (several are 'yellow and black') so their report markers stay
-    distinguishable. Not checked against an official club style guide —
-    same `verified: false` caveat as the rest of this file."
+  - "https://en.wikipedia.org/wiki/2026_Eliteserien (team and stadium table; read 2026-12-10)"
+  - "https://en.wikipedia.org/wiki/2026_Toppserien (team and stadium table; read 2026-12-10)"
 
 clubs:
   # -- clubs with both a men's and a women's senior team ---------------------
