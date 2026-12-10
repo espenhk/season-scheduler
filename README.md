@@ -30,6 +30,20 @@ python -m pytest tests/
 `--solver cpsat` uses OR-Tools for a near-optimal search — install it with
 `poetry install --with football-scheduler-cpsat` (or `pip install ortools`).
 
+Repeat `--solver` (or comma-separate it) to compare backends on the same input:
+`--solver local --solver cpsat` yields `--top-n` (default 3) options per solver,
+all scored by the same rules, ranked best first, grouped by solver in the
+report and tagged `solver`/`index` in the JSON (options are labelled like
+`cpsat 2`). Options differ because local search restarts from different seeds
+and CP-SAT re-solves with a hard cap on how many rounds may reuse an earlier
+pass's slot (not a penalty); both then pass through `select_diverse`. Each
+solver gets the full `--time-budget`, so total wall time is the budget times the
+number of solvers. Time, iterations and search stats are reported per solver,
+never summed. A solver whose dependency is missing (e.g. OR-Tools) is skipped as
+"unavailable" and one that raises while solving is recorded as "failed" with its
+message; the others still produce options, and the exit code is non-zero only if
+no solver produced any.
+
 `validate`, `generate` and `score` never touch the network — everything
 about them is exactly as reproducible as the YAML in `data/`.
 `refresh-reference-data` and `refresh-travel-times` are the two commands that

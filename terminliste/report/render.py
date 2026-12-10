@@ -48,7 +48,7 @@ from ..scoring.registry import (
 )
 from ..scoring.soft import PreferredWeekday
 from ..slot_planner import search_space_log10
-from ..solvers.base import Candidate, SearchStats, SolverResult, severity_of
+from ..solvers.base import Candidate, SearchStats, SolverResult, SolverRun, severity_of
 from . import payload
 from .contingency_view import (
     KIND_LABELS,
@@ -208,6 +208,8 @@ def render_report(
         run_facts=_run_facts(result),
         options=options,
         comparison=comparison,
+        solver_groups=_solver_groups(result, options),
+        slot_plans_solver=result.slot_plans_solver,
         search_stats=_search_stats_view(result.search_stats),
         all_clubs=sorted(world.clubs.values(), key=lambda c: c.name),
         warnings=warnings or [],
@@ -315,9 +317,57 @@ def _run_facts(result: SolverResult) -> dict:
     return {
         "solver": result.solver,
         "seeds": seeds if seeds != [0] else [],
+        # Iterations mean different things to each backend; a multi-solver run
+        # shows them per solver instead (#81).
         "iterations": result.iterations,
-        "elapsed": f"{result.elapsed_s:.1f}s",
+        "elapsed": f"{result.elapsed_s:.1f}s" + (" combined" if result.runs else ""),
     }
+
+
+def _rule_effects(candidate: Candidate) -> list[str]:
+    """The rules that moved this option most, compactly: hard violations first,
+    then the three biggest soft movers."""
+    results = _ordered_results(candidate.score)
+    hard = [f"{rule_name(r.constraint_id)} ×{r.count}" for r in results if r.kind == "hard" and r.count]
+    soft = [r for r in results if r.kind != "hard" and round(r.total, 1)][:3]
+    return hard + [f"{rule_name(r.constraint_id)} {_signed(r.total)}" for r in soft]
+
+
+def _solver_groups(result: SolverResult, options: list[dict]) -> list[dict]:
+    """Options grouped by solver, with each run's own time and search stats, or
+    [] for a one-solver run (#81). `index` is the option's tab in `options`."""
+    groups = []
+    for run in result.runs:
+        rows = sorted(
+            (
+                {
+                    "label": option["label"],
+                    "index": i,
+                    "solver_index": candidate.index,
+                    "points": option["points_text"],
+                    "hard": candidate.score.hard_violations,
+                    "soft": round(candidate.score.soft_total, 1),
+                    "effects": _rule_effects(candidate),
+                }
+                for i, (candidate, option) in enumerate(zip(result.candidates, options, strict=True))
+                if candidate.solver == run.solver
+            ),
+            key=lambda row: row["solver_index"],
+        )
+        ok = run.status == "ok"
+        groups.append(
+            {
+                "solver": run.solver,
+                "status": run.status,
+                "message": run.message,
+                # Only the whole run is timed, so it is shown once per solver.
+                "elapsed": f"{run.elapsed_s:.1f}s" if ok else "",
+                "iterations": run.iterations,
+                "stats": _search_stats_view(run.search_stats) if ok else None,
+                "rows": rows,
+            }
+        )
+    return groups
 
 
 def _build_option(
@@ -1843,6 +1893,36 @@ def _round_date_label(entries: list[dict]) -> str:
     return f"{short_date(days[0])} – {short_date(days[-1])}"
 
 
+def _stats_json(stats: SearchStats) -> dict:
+    return {
+        "investigated": stats.investigated,
+        "feasible": stats.feasible,
+        "hard_violation_scenarios": stats.hard_violation_scenarios,
+        "feasible_rate": round(stats.feasible_rate, 4),
+        "difficulty": stats.difficulty,
+        "hard_violation_counts": dict(stats.hard_violation_counts.most_common()),
+    }
+
+
+def _run_json(run: SolverRun) -> dict:
+    """One backend's own figures; a multi-solver run has no combined stats (#81)."""
+    return {
+        "solver": run.solver,
+        "status": run.status,
+        "options": run.options,
+        **({"message": run.message} if run.message else {}),
+        **(
+            {
+                "elapsed_s": round(run.elapsed_s, 2),
+                "iterations": run.iterations,
+                "search_stats": _stats_json(run.search_stats),
+            }
+            if run.status == "ok"
+            else {}
+        ),
+    }
+
+
 def write_json(
     result: SolverResult, output_path: Path, locked: frozenset[str] = frozenset()
 ) -> Path:
@@ -1853,20 +1933,18 @@ def write_json(
     stats = result.search_stats
     payload = {
         "solver": result.solver,
-        "iterations": result.iterations,
+        **({} if result.runs else {"iterations": result.iterations}),
         "elapsed_s": round(result.elapsed_s, 2),
         "notes": [{"text": str(n), "severity": severity_of(n)} for n in result.notes],
-        "search_stats": {
-            "investigated": stats.investigated,
-            "feasible": stats.feasible,
-            "hard_violation_scenarios": stats.hard_violation_scenarios,
-            "feasible_rate": round(stats.feasible_rate, 4),
-            "difficulty": stats.difficulty,
-            "hard_violation_counts": dict(stats.hard_violation_counts.most_common()),
-        },
+        **(
+            {"solvers": [_run_json(run) for run in result.runs]}
+            if result.runs
+            else {"search_stats": _stats_json(stats)}
+        ),
         "options": [
             {
                 "label": candidate.label,
+                **({"solver": candidate.solver, "index": candidate.index} if candidate.solver else {}),
                 "seed": candidate.seed,
                 "hard_violations": candidate.score.hard_violations,
                 "soft_total": round(candidate.score.soft_total, 2),
