@@ -1,19 +1,32 @@
 """Run several solvers on one request and merge their options (#81).
 
 Each backend gets its own diversity: local search restarts from different
-seeds, CP-SAT re-solves with the earlier options' fixtures penalised. Both end
-in `select_diverse`, so every solver contributes `top_n` options that differ
-from each other. All options are scored by the same constraints, which is what
-makes them comparable.
+seeds, CP-SAT re-solves with a hard cap on how many rounds may reuse an earlier
+pass's slot. Both end in `select_diverse`, so every solver contributes `top_n`
+options that differ from each other. All options are scored by the same
+constraints, which is what makes them comparable.
 """
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable
 
-from .base import Note, Scheduler, SolveRequest, SolverResult, SolverRun, error
+from .base import (
+    Note,
+    Scheduler,
+    SolveRequest,
+    SolverResult,
+    SolverRun,
+    SolverUnavailableError,
+    error,
+    severity_of,
+)
 
 SOLVER_NAMES = ("local", "cpsat")
+
+# (solver name, its result or None, status, message) for each requested solver.
+Outcome = tuple[str, SolverResult | None, str, str]
 
 
 def parse_solver_names(values: list[str] | None) -> list[str]:
@@ -35,58 +48,81 @@ def solve_many(
     get_scheduler: Callable[[str], Scheduler],
     on_start: Callable[[Scheduler], None] | None = None,
 ) -> SolverResult:
-    """Solve with each named backend and merge. A backend that cannot run is
-    recorded in `runs` and the notes; the others still go ahead."""
-    results: list[tuple[str, SolverResult | None, str]] = []
+    """Solve with each named backend and merge. A backend that cannot start
+    ("unavailable") or raises while solving ("failed") is recorded in `runs` and
+    the notes; the others still go ahead. A lone solver's error propagates."""
+    outcomes: list[Outcome] = []
     for name in names:
         try:
             scheduler = get_scheduler(name)
             if on_start:
                 on_start(scheduler)
-            results.append((name, scheduler.solve(request), ""))
-        except (RuntimeError, ImportError) as exc:
+            outcomes.append((name, scheduler.solve(request), "ok", ""))
+        except (SolverUnavailableError, ImportError) as exc:
             if len(names) == 1:
                 raise
-            results.append((name, None, str(exc)))
-    return merge_results(results, multi=len(names) > 1)
+            outcomes.append((name, None, "unavailable", str(exc)))
+        except Exception as exc:
+            if len(names) == 1:
+                raise
+            outcomes.append((name, None, "failed", f"{type(exc).__name__}: {exc}"))
+    return merge_results(outcomes, multi=len(names) > 1)
 
 
-def merge_results(
-    results: list[tuple[str, SolverResult | None, str]], *, multi: bool = True
-) -> SolverResult:
-    merged = SolverResult(solver=" + ".join(name for name, _, _ in results))
-    for name, result, failure in results:
+def merge_results(outcomes: list[Outcome], *, multi: bool = True) -> SolverResult:
+    """One result from the per-solver ones, options ranked best first.
+
+    Each option keeps its solver and its place among that solver's options;
+    stats and iterations stay on the per-solver `runs`, since a "scenario" means
+    something different to each backend.
+    """
+    merged = SolverResult(solver=" + ".join(name for name, *_ in outcomes))
+    ran: list[tuple[str, SolverResult, dict[str, str]]] = []
+    for name, result, status, message in outcomes:
         if result is None:
-            merged.runs.append(SolverRun(name, "unavailable", message=failure))
-            merged.notes.append(error(f"{name}: skipped — {failure}"))
+            merged.runs.append(SolverRun(name, status, message=message))
+            verb = "skipped" if status == "unavailable" else "failed"
+            merged.notes.append(error(f"{name}: {verb} — {message}"))
             continue
+        solver = result.solver or name
+        renames: dict[str, str] = {}
         for index, candidate in enumerate(result.candidates, start=1):
-            candidate.solver = result.solver or name
+            candidate.solver = solver
             candidate.index = index
             if multi:
-                candidate.label = f"{candidate.solver} {index}"
+                renames[candidate.label] = f"{solver} {index}"
+                candidate.label = renames[candidate.label]
+        ran.append((solver, result, renames))
         merged.candidates.extend(result.candidates)
-        merged.iterations += result.iterations
         merged.elapsed_s += result.elapsed_s
-        merged.search_stats += result.search_stats
-        for key, plan in result.slot_plans.items():
-            merged.slot_plans.setdefault(key, plan)
-        merged.notes.extend(
-            Note(f"{result.solver or name}: {note}", getattr(note, "severity", "warning"))
-            if multi
-            else note
-            for note in result.notes
-        )
         merged.runs.append(
             SolverRun(
-                result.solver or name,
-                "ok",
-                result.elapsed_s,
-                result.iterations,
-                len(result.candidates),
+                solver, "ok", result.elapsed_s, result.iterations, len(result.candidates),
+                search_stats=result.search_stats,
             )
         )
-    if not multi and results[0][1] is not None:
-        merged.solver = results[0][1].solver
-        merged.runs = []
-    return merged
+        if result.slot_plans and not merged.slot_plans:
+            merged.slot_plans = result.slot_plans
+            merged.slot_plans_solver = solver
+
+    if multi:
+        for solver, result, renames in ran:
+            merged.notes.extend(_qualified(note, solver, renames) for note in result.notes)
+        # Stable, so equal scores keep solver order.
+        merged.candidates.sort(key=lambda c: c.score.sort_key)
+        return merged
+
+    # A lone solver's result goes through as it came, bar the per-option tags.
+    return ran[0][1] if ran else merged
+
+
+def _qualified(note: str, solver: str, renames: dict[str, str]) -> Note:
+    """`note` naming the merged option labels and tagged with its solver,
+    keeping its severity."""
+    text = str(note)
+    if renames:
+        pattern = "|".join(re.escape(old) for old in sorted(renames, key=len, reverse=True))
+        text = re.sub(rf"(?<!\w)(?:{pattern})(?!\d)", lambda m: renames[m.group(0)], text)
+    if not text.startswith(f"{solver} "):
+        text = f"{solver}: {text}"
+    return Note(text, severity_of(note))

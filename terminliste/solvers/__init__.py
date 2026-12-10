@@ -6,6 +6,7 @@ from .base import (
     SolveRequest,
     SolverResult,
     SolverRun,
+    SolverUnavailableError,
     divergence,
     select_diverse,
 )
@@ -22,6 +23,7 @@ __all__ = [
     "SolveRequest",
     "SolverResult",
     "SolverRun",
+    "SolverUnavailableError",
     "build_initial_schedule",
     "divergence",
     "parse_solver_names",

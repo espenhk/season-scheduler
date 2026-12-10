@@ -294,11 +294,15 @@ def cmd_generate(args: argparse.Namespace) -> int:
         progress=_print_progress if live else None,
     )
 
-    for warning in frame_warnings:
-        print(f"  ⚠ {warning}")
+    announced = False
 
     def announce(scheduler) -> None:
+        nonlocal announced
         print(f"\nSolving with {scheduler.name} (budget {args.time_budget:.0f}s, seed {args.seed})...")
+        if not announced:
+            announced = True
+            for warning in frame_warnings:
+                print(f"  ⚠ {warning}")
 
     try:
         result = solve_many(solver_names, request, get_scheduler, announce)
@@ -619,16 +623,21 @@ def _print_search_stats(stats: SearchStats) -> None:
 
 
 def _print_summary(result: SolverResult) -> None:
-    print(f"\n{len(result.candidates)} option(s), {result.iterations} iterations, "
-          f"{result.elapsed_s:.1f}s elapsed")
-    _print_search_stats(result.search_stats)
+    if result.runs:
+        print(f"\n{len(result.candidates)} option(s), best first; {result.elapsed_s:.1f}s combined")
+    else:
+        print(f"\n{len(result.candidates)} option(s), {result.iterations} iterations, "
+              f"{result.elapsed_s:.1f}s elapsed")
+        _print_search_stats(result.search_stats)
     for note in result.notes:
         print(f"  note: {note}")
+    # Each backend's own figures: scenarios and iterations are not comparable across them.
     for run in result.runs:
         if run.status != "ok":
             print(f"  {run.solver}: {run.status} — {run.message}")
-        else:
-            print(f"  {run.solver}: {run.options} option(s), {run.elapsed_s:.1f}s")
+            continue
+        print(f"  {run.solver}: {run.options} option(s), {run.iterations:,} iterations, {run.elapsed_s:.1f}s")
+        _print_search_stats(run.search_stats)
     for candidate in result.candidates:
         badge = "feasible" if candidate.score.feasible else f"{candidate.score.hard_violations} HARD VIOLATIONS"
         print(f"  {candidate.label}: {candidate.score.points:.0f}/100 ({badge})")
@@ -790,7 +799,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_generate.add_argument(
         "--from-option",
         metavar="LABEL",
-        help="with --from-schedule: which option of a generate JSON to revise, e.g. 'Option 2' (default the first)",
+        help="with --from-schedule: which option of a generate JSON to revise, by label: 'Option 2', or 'cpsat 2' from a multi-solver run (default the first)",
     )
     p_generate.add_argument(
         "--outcomes",
@@ -811,7 +820,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     p_explain = sub.add_parser("explain", help="print a generated schedule's score breakdown")
     p_explain.add_argument("schedule_json")
-    p_explain.add_argument("--option", default=None, help="only this option's label, e.g. 'Option 1'")
+    p_explain.add_argument("--option", default=None, help="only this option's label: 'Option 1', or 'cpsat 1' from a multi-solver run")
     p_explain.add_argument(
         "--scenarios",
         type=int,
@@ -848,9 +857,9 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     return args.func(args)
 
 

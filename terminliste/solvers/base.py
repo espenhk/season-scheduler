@@ -169,16 +169,26 @@ def severity_of(note: str) -> str:
     return getattr(note, "severity", "warning")
 
 
+class SolverUnavailableError(RuntimeError):
+    """A backend that cannot start because an optional dependency is missing (#81)."""
+
+
 @dataclass
 class SolverRun:
-    """How one backend fared in a multi-solver run (#81)."""
+    """How one backend fared in a multi-solver run (#81).
+
+    Time, iterations and search stats are the backend's own: they are not
+    comparable across backends, so they are never summed into one read-out.
+    """
 
     solver: str
-    status: str = "ok"  # "ok", or "unavailable" when the backend could not run
+    # "ok"; "unavailable" when a dependency is missing; "failed" when it raised while solving.
+    status: str = "ok"
     elapsed_s: float = 0.0
     iterations: int = 0
     options: int = 0
     message: str = ""
+    search_stats: SearchStats = field(default_factory=SearchStats)
 
 
 @dataclass
@@ -190,6 +200,8 @@ class SolverResult:
     notes: list[str] = field(default_factory=list)
     search_stats: SearchStats = field(default_factory=SearchStats)
     slot_plans: dict[str, SlotPlan] = field(default_factory=dict)
+    # Which solver `slot_plans` came from in a multi-solver run (#119).
+    slot_plans_solver: str = ""
     # One entry per requested solver; empty for a single-solver run.
     runs: list[SolverRun] = field(default_factory=list)
 
