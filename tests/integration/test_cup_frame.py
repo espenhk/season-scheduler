@@ -6,8 +6,10 @@ from datetime import date
 
 import pytest
 
+from terminliste.display import short_date
 from terminliste.frame import build_season_frame
 from terminliste.model.calendar import anchor_dates, build_calendar
+from terminliste.rounds.cup_schedule import schedule_cup
 
 
 @pytest.fixture(scope="module")
@@ -36,7 +38,10 @@ def test_cup_days_are_queryable_by_gender_kind_and_team(frame):
     round_one = next(d for d in men if d.competition_id == "cup_men_2027" and d.round_id == "r1")
     assert round_one.date == date(2026, 8, 22)
     assert round_one.kind == "cup_weekend"  # a Saturday
-    assert round_one in frame.cup_days_of(kind="cup_weekend", team_id="brann_m")
+    assert round_one in frame.cup_days_of(kind="cup_weekend", team_id="aalesund_m")
+    assert round_one not in frame.cup_days_of(team_id="brann_m")  # played Sun 23 Aug
+    sunday = next(d for d in men if d.competition_id == "cup_men_2027" and d.date == date(2026, 8, 23))
+    assert "brann_m" in sunday.teams and sunday.kind == "cup_weekend"
     assert date(2026, 8, 22) in frame.cup_weekend_dates(gender="men")
     assert date(2026, 8, 22) not in frame.cup_weekend_dates(gender="women")
     assert frame.cup_weekend_blocks(gender="men")[date(2026, 8, 22)].endswith("Round 1")
@@ -65,11 +70,8 @@ def test_finals_are_a_single_date(frame):
 
 
 def test_no_cup_date_is_within_rest_days_of_an_entrants_uefa_leg(frame):
-    """The forced Round 1 is the one known exception; it is warned about."""
     for schedule in frame.cup_schedules:
         for placement in schedule.rounds:
-            if (schedule.competition_id, placement.round_id) == ("cup_men_2027", "r1"):
-                continue
             for team, day in placement.dates.items():
                 for leg in frame.commitments.hard_for(team):
                     if leg.source != "uefa":
@@ -84,19 +86,39 @@ def test_no_cup_date_is_within_rest_days_of_an_entrants_uefa_leg(frame):
                     )
 
 
-def test_validate_warns_when_a_forced_cup_date_sits_in_a_uefa_week(frame_and_warnings):
-    _, warnings = frame_and_warnings
+def _forced_round_in_a_uefa_week():
+    """A small world: T1's forced Round 1 sits two days after its UEFA leg."""
+    import factories as f
+
+    cup = f.competition(
+        "cup",
+        ["t1", "t2"],
+        format="cup",
+        min_rest_days=2,
+        cup_rounds=[f.cup_round("r1", forced_date=date(2026, 8, 22), name="Round 1")],
+    )
+    legs = f.commitment_set(f.commitment("t1", date(2026, 8, 20)))
+    return schedule_cup(cup, set(), legs, team_label={"t1": "Team One", "t2": "Team Two"}.get, year=2026)
+
+
+def test_validate_warns_when_a_forced_cup_date_sits_in_a_uefa_week():
+    _, warnings = _forced_round_in_a_uefa_week()
     assert any(
         "Round 1" in w and "forced to Sat 22 Aug" in w and "UEFA week" in w for w in warnings
     )
 
 
 def test_cup_warnings_name_teams_and_not_their_ids(frame_and_warnings, world):
-    _, warnings = frame_and_warnings
+    _, warnings = _forced_round_in_a_uefa_week()
     uefa = [w for w in warnings if "UEFA week" in w]
     assert uefa
-    assert not any(team_id in w for w in uefa for team_id in world.teams)
-    assert not any("2026-" in w for w in warnings)
+    assert all("Team One" in w for w in uefa)
+    assert not any(team_id in w for w in uefa for team_id in ("t1", "t2"))
+
+    _, shipped = frame_and_warnings
+    assert shipped
+    assert not any(team_id in w for w in shipped for team_id in world.teams)
+    assert not any("2026-" in w for w in warnings + shipped)
 
 
 def test_blackouts_cover_the_2027_dates_the_cups_run_into(season):
@@ -104,12 +126,27 @@ def test_blackouts_cover_the_2027_dates_the_cups_run_into(season):
     assert date(2027, 3, 26) in season.blacked_out_dates  # Good Friday
 
 
-def test_cup_dates_avoid_blackouts_including_2027(world, season, frame):
+def test_cup_dates_avoid_blackouts_including_2027(world, season, frame, frame_and_warnings):
+    """Dates the resolver chooses avoid blackouts. Dates the data forces (a
+    forced round, a per-team override) are NFF's to set; those that land on a
+    blackout are warned about instead."""
+    _, warnings = frame_and_warnings
+    forced_on_blackout = 0
     for cup_id in season.cup_competitions:
         cup = world.competition(cup_id)
         blocked = set(season.blacked_out_dates) | set(season.scoped_blackout_dates(cup))
-        for day in frame.cup_days_of(competition_id=cup_id):
-            assert day.date not in blocked, (cup_id, day.date)
+        schedule = next(s for s in frame.cup_schedules if s.competition_id == cup_id)
+        for round_, placement in zip(cup.cup_rounds, schedule.rounds, strict=True):
+            for team, day in placement.dates.items():
+                if round_.is_forced or team in round_.team_overrides:
+                    if day in blocked:
+                        forced_on_blackout += 1
+                        assert any(
+                            cup.name in w and short_date(day, season.year) in w for w in warnings
+                        ), (cup_id, round_.id, team, day)
+                else:
+                    assert day not in blocked, (cup_id, round_.id, team, day)
+    assert forced_on_blackout
 
 
 def test_only_hard_cup_weekends_block_league_rounds(frame):

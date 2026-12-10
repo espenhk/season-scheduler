@@ -35,16 +35,17 @@ def _blocked_days(frame, days, team_id, source=None):
 # Over the Eliteserien window with every cup round and every UEFA leg a hard
 # reservation (the model before elimination-aware commitments), Brann blocked
 # 77 days, Bodø/Glimt 73, Viking 63, Lillestrøm 62, Tromsø 50 and the other
-# eleven clubs 30 each: 655 team-days. Entry rounds only (#8):
+# eleven clubs 30 each: 655 team-days. Entry rounds only (#8); Lillestrøm and
+# Viking each gain three days from their Round 1 ties on 2 Sep (#104):
 EXPECTED_BLOCKED_DAYS = {
     "bodo_glimt_m": 15,
     "brann_m": 15,
     "tromso_m": 15,
-    "lillestrom_m": 12,
-    "viking_m": 12,
+    "lillestrom_m": 15,
+    "viking_m": 15,
 }
 OTHER_CLUB_BLOCKED_DAYS = 5
-EXPECTED_LEAGUE_TOTAL = 124
+EXPECTED_LEAGUE_TOTAL = 130
 
 
 def test_blocked_days_per_team_with_only_entry_rounds_hard(world, season, frame):
