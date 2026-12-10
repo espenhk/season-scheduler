@@ -188,7 +188,8 @@ rivalry_fixtures:
 # one only when it beats the weekend it overlaps or the weekends run short (#6).
 # With the World Cup break, three men's FIFA windows and the cup weekends removed,
 # Eliteserien has only 28 usable weekends for 30 rounds, hence the midweek
-# candidates. The midweek dates are placeholders chosen clear of cup and UEFA dates.
+# candidates. The midweek dates are placeholders chosen clear of cup and UEFA dates;
+# `verified: false` because none was checked against a real midweek round.
 extra_round_slots:
   - {date: 2026-04-06, kind: holiday, reason: "Andre påskedag (Easter Monday)"}
   - {date: 2026-05-14, kind: holiday, reason: "Kristi himmelfartsdag (Ascension Day)"}
@@ -202,7 +203,8 @@ extra_round_slots:
 
 # Catch-up midweeks kept free of league fixtures: the fallback for a match
 # displaced by a later cup or UEFA round (#9). Placeholders chosen clear of cup
-# and UEFA dates, the midweek round candidates above and the FIFA windows.
+# and UEFA dates, the midweek round candidates above and the FIFA windows;
+# `verified: false` because none is a published NFF reserve date.
 reserve_dates:
   - {date: 2026-04-15, reason: "Catch-up midweek", verified: false}
   - {date: 2026-07-22, reason: "Catch-up midweek", verified: false}

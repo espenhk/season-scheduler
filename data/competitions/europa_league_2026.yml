@@ -21,7 +21,12 @@
 # Europa League qualifying calendar names a single date per leg
 # project-wide (e.g. "23 July" for every Q2 first leg, not "23/24"), so
 # every leg below is a `forced_date`, not a window.
-# verified: false — see champions_league_2026.yml's header for sourcing.
+# verified: false. The leg dates and both entry rounds match
+# https://en.wikipedia.org/wiki/2026%E2%80%9327_UEFA_Europa_League (read 2026-12-10).
+# Unconfirmed, and contradicted by that season's Conference League page: the
+# "a Q2 loss is elimination" cascade below. It lists Tromsø in the Conference
+# League third qualifying round as a Europa League Q2 loser, a drop this file
+# does not model.
 #
 # Cascade: the four/six/seven losers of the third qualifying round (split
 # by path) drop into that season's Conference League play-off round under

@@ -11,6 +11,8 @@
 #
 # `hours: null` means "no reasonable surface connection" — treated as infinite,
 # so the away-day pairing bonus never fires for that pair.
+# verified: false. Every `hours` value below is unconfirmed: none was checked
+# against a timetable or a routing result.
 verified: false
 sources:
   - "General knowledge of Norwegian road/rail distances; cross-check against `cli.py refresh-travel-times`"

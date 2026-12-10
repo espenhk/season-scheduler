@@ -9,17 +9,19 @@
 # (default Wednesday), clear of blackouts and UEFA legs. `team_overrides`
 # pins a single team to another date — see `terminliste/rounds/cup_schedule.py`.
 #
-# verified: false — Round 1 and the "ordinary rounds start in August, final in
-# spring 2027" framing come from NFF's own pages via web search; NFF has not
-# yet published windows beyond Round 1, so Round 2 onward use the month NFF
-# has said each round falls in (Round 2/3: "midweek in September/October
-# 2026") or, for the spring 2027 stretch where NFF has given no more than
-# "spring" and "end of May" for the final, an estimated month-by-month
-# cadence spaced the way earlier NM editions ran — see each round's `note`.
+# verified: false — Round 1 to Round 4 and the final are NFF-published dates
+# (read 2026-12-10). Unconfirmed: the quarter-final and semi-final weeks, which
+# are Wikipedia's "main dates" (its source, NFF's 2027 hovedterminliste PDF,
+# could not be read reliably); Round 4, where NFF's draw article says 7 March
+# and its hovedterminliste article says 8 March; and kickoff times for the three
+# Round 3 ties moved to 28 February 2027.
 # sources:
-#   - "fotball.no: NM menn 2027 — Slik spilles 1. runde (Round 1: 22 Aug 2026)"
-#   - "fotball.no: NM menn 2027 — kvalifisering 2026 (format change, Eliteserien from Round 1)"
-#   - "en.wikipedia.org: 2026-27 Norwegian Football Cup (tournament starts 21-22 Aug 2026, final end of May 2027)"
+#   - "https://www.fotball.no/turneringer/nm-menn/2027/nm-menn-slik-spilles-1.-runde (Round 1 on 22 and 23 Aug 2026)"
+#   - "https://www.fotball.no/tema/nff-nyheter/2026/nm-runder-utsettes/ (Round 2 moved from 9 to 16 Sep 2026, later dates for clubs in Europe)"
+#   - "https://www.fotball.no/turneringer/nm-menn/2027/nm-menn-her-er-tidspunktene-for-3.-runde (Round 3: 6 Oct, 28 Oct 2026, 28 Feb 2027)"
+#   - "https://www.fotball.no/turneringer/nm-menn/2027/nm-menn-slik-spilles-4.-runde (Round 4 on 7 Mar 2027)"
+#   - "https://www.fotball.no/tema/nff-nyheter/2026/se-hovedterminlistene-for-2027/ (final 29 May 2027; Round 4 given as 8 Mar)"
+#   - "https://en.wikipedia.org/wiki/2026%E2%80%9327_Norwegian_Football_Cup (per-match dates for Rounds 1-3; quarter-finals 21 Apr, semi-finals 12 May 2027)"
 id: cup_men_2027
 name: NM Cupen 2026/27 (menn)
 short_name: "NM26/27(m)"
@@ -63,49 +65,74 @@ min_rest_days: 2
 # Early rounds are played against lower divisions, so a top-flight side usually
 # advances; the competition default (0.5) covers the later rounds (#8).
 cup_rounds:
+  # An override cannot precede its round's date, so a round's `forced_date` is
+  # its earliest match day and the clubs that played later are overridden.
   - id: r1
     name: Round 1
     advance_probability: 0.85
     forced_date: 2026-08-22
-    note: "Confirmed — NFF terminliste. Eliteserien enters from Round 1 under the 2027 format."
+    team_overrides:
+      brann_m: 2026-08-23
+      hamkam_m: 2026-08-23
+      sandefjord_m: 2026-08-23
+      valerenga_m: 2026-08-23
+      bodo_glimt_m: 2026-08-26
+      lillestrom_m: 2026-09-02
+      viking_m: 2026-09-02
+    note: "Played Sat 22 and Sun 23 Aug 2026; Bodø/Glimt (26 Aug), Lillestrøm and Viking (2 Sep) played later."
   - id: r2
     name: Round 2
     advance_probability: 0.85
-    preferred_weekday: wednesday
-    window_start: 2026-09-01
-    window_end: 2026-09-30
-    granularity: month
-    note: "NFF has confirmed only that Round 2 is played midweek in September 2026; exact date not yet published."
+    forced_date: 2026-09-16
+    team_overrides:
+      valerenga_m: 2026-09-17
+      kfum_oslo_m: 2026-09-30
+      sandefjord_m: 2026-09-30
+      sarpsborg08_m: 2026-09-30
+      bodo_glimt_m: 2026-10-01
+      lillestrom_m: 2026-10-01
+      viking_m: 2026-10-01
+    note: "Moved from 9 to Wed 16 Sep 2026; seven ties were played later, to 1 Oct."
   - id: r3
     name: Round 3
     advance_probability: 0.85
-    preferred_weekday: wednesday
-    window_start: 2026-10-01
-    window_end: 2026-10-31
-    granularity: month
-    note: "NFF has confirmed only that Round 3 is played midweek in October 2026; exact date not yet published."
+    forced_date: 2026-10-06
+    team_overrides:
+      aalesund_m: 2026-10-28
+      brann_m: 2026-10-28
+      fredrikstad_m: 2026-10-28
+      hamkam_m: 2026-10-28
+      kristiansund_m: 2026-10-28
+      lillestrom_m: 2026-10-28
+      molde_m: 2026-10-28
+      rosenborg_m: 2026-10-28
+      sandefjord_m: 2026-10-28
+      sarpsborg08_m: 2026-10-28
+      tromso_m: 2026-10-28
+      valerenga_m: 2026-10-28
+      bodo_glimt_m: 2027-02-28
+      kfum_oslo_m: 2027-02-28
+      viking_m: 2027-02-28
+    note: "Main date Wed 28 Oct 2026. Start played Tue 6 Oct; Viking – KFUM and Sandnes Ulf – Bodø/Glimt are set for Sun 28 Feb 2027."
   - id: r4
     name: Round 4
-    window_start: 2027-03-01
-    window_end: 2027-03-31
-    granularity: month
-    note: "NFF places Round 4 onward in spring 2027 with no narrower window yet; estimated at March 2027."
+    forced_date: 2027-03-07
+    note: "Sun 7 Mar 2027 per NFF's Round 4 draw article; NFF's hovedterminliste article says 8 March, so the exact day is unconfirmed."
   - id: qf
     name: Quarter-final
-    window_start: 2027-04-01
-    window_end: 2027-04-30
-    granularity: month
-    note: "Estimated — spring 2027, no NFF window published yet; assumed April 2027."
+    preferred_weekday: wednesday
+    window_start: 2027-04-19
+    window_end: 2027-04-25
+    granularity: week
+    note: "Wikipedia gives Wed 21 Apr 2027 as the main date; not confirmed against an NFF page."
   - id: sf
     name: Semi-final
-    window_start: 2027-05-01
-    window_end: 2027-05-20
-    granularity: month
-    note: "Estimated — spring 2027, no NFF window published yet; assumed early-to-mid May 2027, ahead of the final."
+    preferred_weekday: wednesday
+    window_start: 2027-05-10
+    window_end: 2027-05-16
+    granularity: week
+    note: "Wikipedia gives Wed 12 May 2027 as the main date; not confirmed against an NFF page."
   - id: final
     name: Final
-    preferred_weekday: sunday
-    window_start: 2027-05-24
-    window_end: 2027-05-31
-    granularity: week
-    note: "NFF has said the final is planned for the end of May 2027; exact date not yet published."
+    forced_date: 2027-05-29
+    note: "Sat 29 May 2027 (NFF hovedterminliste 2027)."

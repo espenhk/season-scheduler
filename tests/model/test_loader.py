@@ -245,8 +245,11 @@ def test_cup_schedules_resolve_cleanly_from_the_shipped_data(world):
             if previous_latest is not None:
                 assert placement.earliest_date > previous_latest
             previous_latest = placement.latest_date
-    # Without UEFA commitments in play, every shipped round has a legal date.
-    assert warnings == []
+    # The dates the resolver picks are always legal; what remains is NFF-published
+    # ties that really fell on a blackout day (#104).
+    assert len(warnings) == 9
+    assert all("blackout date" in w or "no legal (non-blackout) date" in w for w in warnings)
+    assert not any("UEFA" in w for w in warnings)
 
 
 def test_cup_round_override_for_a_non_entrant_is_caught():

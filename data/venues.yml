@@ -1,29 +1,20 @@
 # Venues used by the 2026 Eliteserien and Toppserien clubs.
 #
-# verified: false — assembled from web search plus general knowledge while the
-# sandbox egress proxy blocked Wikipedia and the stats sites. Capacities and
-# especially coordinates are approximate; correct them here and nothing else
-# needs to change. `python cli.py validate` checks what can be checked
-# mechanically (ids resolve, coordinates inside Norway, no duplicates).
+# verified: false. Names, capacities and surfaces were checked on 2026-12-10
+# against the stadium tables of Wikipedia's 2026 Eliteserien and 2026
+# Toppserien pages and corrected where they differed. Still unconfirmed:
+#   - every coordinate (approximate, never checked against a source);
+#   - Aspmyra's capacity (the two pages say 8,200 and 8,300);
+#   - the names of sor_arena and sr_bank_arena, which Wikipedia lists as
+#     "Sparebanken Norge Arena Kristiansand" and "Lyse Arena" and ESPN as
+#     "Sparebanken Sor Arena" and "Viking Stadion";
+#   - the capacities of the Toppserien-only grounds beyond that one table.
+# The same tables put LSK Kvinner at Strømmen Stadion and Rosenborg's women at
+# Koteng Arena, neither of which is a venue here — see clubs.yml.
 verified: false
 sources:
-  - "wikipedia:2026_Eliteserien (via web search snippets)"
-  - "wikipedia:2026_Toppserien (via web search snippets)"
-  - "wikipedia:List_of_Eliteserien_venues"
-  - "2026-08-16 re-check: still `verified: false`, deliberately. Two things
-    were tried and both came up short of trustworthy: (1) direct fetches to
-    Wikipedia, worldfootball.net, thesportsdb.com etc. are still blocked by
-    this environment's egress policy, same as when this file was first
-    built; (2) web-search *synthesis* (as opposed to a direct fetch) turned
-    out not to be a safe substitute — one query conflated Haugesund Stadion
-    (Eliteserien-women's-adjacent, Haugesund) with AKA Arena (a different
-    club's ground in Hønefoss), and repeated queries for the same venue
-    returned different capacities from different low-quality aggregators.
-    Overwriting an honest 'approximate' with a confident-but-wrong number
-    would be worse than leaving this as-is. `cli.py refresh-reference-data`
-    (see terminliste/refdata/) is the real fix: a structured API queried
-    from an environment that can actually reach it, diffed against this
-    file rather than blindly overwriting it."
+  - "https://en.wikipedia.org/wiki/2026_Eliteserien (stadium table: arena, turf, capacity; read 2026-12-10)"
+  - "https://en.wikipedia.org/wiki/2026_Toppserien (stadium table: arena, turf, capacity; read 2026-12-10)"
 
 venues:
   - id: color_line_stadion
@@ -47,7 +38,7 @@ venues:
     city: Bergen
     lat: 60.3572
     lon: 5.3487
-    capacity: 17317
+    capacity: 17500
     surface: grass
 
   - id: fredrikstad_stadion
@@ -59,7 +50,7 @@ venues:
     surface: artificial
 
   - id: briskeby_arena
-    name: Briskeby Arena
+    name: Briskeby Stadion
     city: Hamar
     lat: 60.7945
     lon: 11.0680
@@ -71,15 +62,15 @@ venues:
     city: Oslo
     lat: 59.8990
     lon: 10.8180
-    capacity: 3000
+    capacity: 3300
     surface: artificial
 
   - id: kristiansund_stadion
-    name: Kristiansund Stadion
+    name: Nordmøre Stadion
     city: Kristiansund
     lat: 63.1130
     lon: 7.7400
-    capacity: 4444
+    capacity: 4364
     surface: artificial
 
   - id: araasen_stadion
@@ -87,8 +78,8 @@ venues:
     city: Lillestrøm
     lat: 59.9520
     lon: 11.0500
-    capacity: 11500
-    surface: artificial
+    capacity: 10540
+    surface: grass
 
   - id: aker_stadion
     name: Aker Stadion
@@ -96,14 +87,14 @@ venues:
     lat: 62.7378
     lon: 7.1595
     capacity: 11249
-    surface: grass
+    surface: artificial
 
   - id: lerkendal_stadion
     name: Lerkendal Stadion
     city: Trondheim
     lat: 63.4126
     lon: 10.4033
-    capacity: 21166
+    capacity: 21423
     surface: grass
 
   - id: jotun_arena
@@ -119,7 +110,7 @@ venues:
     city: Sarpsborg
     lat: 59.2830
     lon: 11.1100
-    capacity: 7500
+    capacity: 8022
     surface: artificial
 
   - id: sor_arena
@@ -127,15 +118,15 @@ venues:
     city: Kristiansand
     lat: 58.1500
     lon: 8.0080
-    capacity: 14300
-    surface: grass
+    capacity: 14448
+    surface: artificial
 
   - id: romssa_arena
     name: Romssa Arena
     city: Tromsø
     lat: 69.6490
     lon: 18.9720
-    capacity: 6801
+    capacity: 6691
     surface: artificial
 
   - id: intility_arena
@@ -143,7 +134,7 @@ venues:
     city: Oslo
     lat: 59.9130
     lon: 10.7900
-    capacity: 16555
+    capacity: 16556
     surface: artificial
 
   - id: sr_bank_arena
@@ -152,15 +143,15 @@ venues:
     lat: 58.9330
     lon: 5.7300
     capacity: 15900
-    surface: grass
+    surface: artificial
 
   # Toppserien-only venues
   - id: haugesund_stadion
-    name: Haugesund Stadion
+    name: Haugesund Sparebank Arena
     city: Haugesund
     lat: 59.4130
     lon: 5.2700
-    capacity: 8754
+    capacity: 8703
     surface: artificial
 
   - id: aka_arena

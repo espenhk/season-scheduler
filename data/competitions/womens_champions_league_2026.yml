@@ -18,10 +18,12 @@
 # The league phase (winner of the third qualifying round) isn't modelled; a
 # Q3 win simply ends the tree here.
 #
-# Sources (verified: false — Brann (Champions Path) and Vålerenga (League Path)
-# entering Q2 on 5/8 August and the Q3 dates were read off these UEFA.com pages
-# during the review of #14's first attempt, not re-fetched here; the win
-# probabilities are placeholders):
+# Sources (verified: false — both clubs entering Q2 and the round windows
+# (Q2 semi-finals 4-5 August, finals 7-8 August; Q3 25-26 August and 1-2
+# September) match https://en.wikipedia.org/wiki/2026%E2%80%9327_UEFA_Women%27s_Champions_League
+# (read 2026-12-10). Unconfirmed: the exact day within each window, taken from
+# the UEFA.com pages below and not re-fetched; the win probabilities are
+# placeholders):
 #   https://www.uefa.com/womenschampionsleague/news/02a6-20d6044fbbb7-39fcd8e06d8b-1000--women-s-champions-league-first-and-second-qualifying-round-/
 #   https://www.uefa.com/womenschampionsleague/fixtures-results/format/
 #   https://www.uefa.com/womenschampionsleague/fixtures-results/

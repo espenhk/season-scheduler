@@ -27,10 +27,10 @@
 # `opponent` records both names rather than a bare "TBD" — genuinely
 # unknown detail (home_leg for the play-off ties) is left `null`, not
 # guessed.
-# verified: false — assembled via web search (UEFA.com qualifying-schedule
-# pages, Washington Post / Yahoo Sports / FOX Sports draw coverage,
-# footballseeding.com's 2026-27 country-ranking breakdown) rather than a
-# single authoritative fixture list.
+# verified: true for the leg dates, the two entry rounds and the opponents,
+# which match the schedule and qualifying tables of
+# https://en.wikipedia.org/wiki/2026%E2%80%9327_UEFA_Champions_League (read 2026-12-10).
+# Unconfirmed: `home_leg` and the win probabilities.
 #
 # Cascade: a League Path Q3 loss, or a play-off loss on either path, sends
 # the team straight into the Europa League *league phase* under the post-2024
