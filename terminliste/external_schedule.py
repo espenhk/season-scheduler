@@ -39,7 +39,7 @@ ROUND_KEYED_RULES = (
 )
 # Rules built on `ContingencyPlanner`, which reads it to exempt a league's
 # final round from fallbacks.
-PLANNER_RULES = ("contingency_coverage", "expected_disruption")
+PLANNER_RULES = ("contingency_coverage", "contingency_collision", "expected_disruption")
 
 
 class ExternalScheduleError(Exception):
@@ -75,6 +75,8 @@ class ExternalSchedule:
     # Leagues whose rounds are neither given nor inferable; score them with
     # `drop_round_rules`.
     unknown_rounds: frozenset[str] = frozenset()
+    # The notes of leagues whose rows give rounds that cannot be used.
+    bad_given_rounds: tuple[str, ...] = ()
 
 
 def load_external_schedule(path: Path, world: World) -> tuple[list[Match], list[str]]:
@@ -118,6 +120,7 @@ def load_schedule(path: Path, world: World, option: str | None = None) -> Extern
         and not rounds.unknown
         and all(e.round_number is not None for e in entries),
         unknown_rounds=frozenset(rounds.unknown),
+        bad_given_rounds=tuple(rounds.bad_given),
     )
 
 
@@ -314,6 +317,7 @@ class _Rounds:
     by_index: dict[int, int] = field(default_factory=dict)
     notes: list[str] = field(default_factory=list)
     unknown: set[str] = field(default_factory=set)
+    bad_given: list[str] = field(default_factory=list)
 
 
 def _assign_rounds(entries: list[RawEntry], world: World) -> _Rounds:
@@ -361,12 +365,15 @@ def _assign_rounds(entries: list[RawEntry], world: World) -> _Rounds:
             problem = "the dates do not split into rounds in which every team plays once"
         rounds.by_index.update(fallback)
         rounds.unknown.add(competition_id)
-        rounds.notes.append(
+        note = (
             f"{competition.name}: rounds unknown ({problem}), so the round-keyed rules are not "
             f"scored for it — {', '.join(ROUND_KEYED_RULES)}, and the round shaping of "
             f"tv_time_spread — and the final-round exemption in "
             f"{' and '.join(PLANNER_RULES)} is not applied. Add a valid `round` column to score them."
         )
+        rounds.notes.append(note)
+        if given:
+            rounds.bad_given.append(note)
     return rounds
 
 

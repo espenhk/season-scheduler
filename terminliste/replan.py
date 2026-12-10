@@ -112,6 +112,8 @@ def build_replan_spec(
 ) -> ReplanSpec:
     """The spec for revising `schedule`, after checking it is a complete,
     round-numbered season of exactly `competitions`' leagues."""
+    if schedule.bad_given_rounds:
+        raise ReplanError("the schedule to revise gives rounds that cannot be used: " + " ".join(schedule.bad_given_rounds))
     if not schedule.has_rounds:
         raise ReplanError(
             "every row of the schedule to revise needs a round number: use a JSON file written "

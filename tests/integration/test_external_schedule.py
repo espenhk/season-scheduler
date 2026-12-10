@@ -348,7 +348,7 @@ def test_consecutive_full_rounds_are_told_apart_without_a_round_column(tmp_path,
 
 
 def test_rounds_that_cannot_be_inferred_skip_the_round_keyed_rules(tmp_path, world, season):
-    from terminliste.external_schedule import ROUND_KEYED_RULES
+    from terminliste.external_schedule import PLANNER_RULES, ROUND_KEYED_RULES
 
     rows = _baseline_rows()
     # One Toppserien match postponed: its round is no longer complete.
@@ -361,7 +361,8 @@ def test_rounds_that_cannot_be_inferred_skip_the_round_keyed_rules(tmp_path, wor
     assert schedule.unknown_rounds == {"toppserien_2026"}
     note = next(w for w in schedule.warnings if "rounds unknown" in w)
     assert note.startswith("Toppserien")
-    assert all(rule in note for rule in ROUND_KEYED_RULES)
+    assert all(rule in note for rule in (*ROUND_KEYED_RULES, *PLANNER_RULES))
+    assert "contingency_collision" in note
     # Eliteserien's round still scores; Toppserien's grass clubs no longer do.
     grass = score.result("grass_away_round_one")
     assert grass is not None
