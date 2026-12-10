@@ -11,9 +11,10 @@ minimisation and back-to-back home weekends for dual clubs expressible without
 dates. Level 2 then picks a match day per fixture inside its round's slot.
 
 Level 1 carries every condition Level 2 could not repair (a slot a team cannot
-play in at all, a home venue blacked out on every day of a slot, the hard
-fixed and full-round requirements), so Level 2 is small and rarely fails; when
-it does, the Level 1 choice is cut off and Level 1 re-solves.
+play in at all, a home venue blacked out on every day of a slot, two sides
+sharing a venue both hosting on a round's only day, the hard fixed and
+full-round requirements), so Level 2 is small and rarely fails; when it does,
+the Level 1 choice is cut off and Level 1 re-solves.
 
 Hard rules carry assumption literals, so an infeasible level names the rule
 families and the frame entries that close the slots, rather than relaxing
@@ -78,6 +79,9 @@ _FIRST_SOLVE_SHARE = 0.4
 # Share of a pass's remaining time one conflict shrink may spend.
 _SHRINK_BUDGET_SHARE = 0.25
 _LEVEL_ONE_BUDGET_SHARE = 0.3
+# Assumption literal of the cap that keeps a pass's match days apart from the
+# earlier options'; not a rule, so a failure it causes holds for that pass only.
+_DIVERSITY = "option_diversity"
 _MAX_LISTED = 12
 
 
@@ -507,14 +511,16 @@ def _run_pass(
     Returns `(level_one_solution, matches, slot_plans)`, or `None` when the
     pass found nothing (the reason is appended to `notes`). Retry diagnostics
     reach `stats` only when the pass ends without a schedule. Level 1 choices
-    Level 2 rejected go into `learned`, shared by every pass, since a conflict
-    stays a conflict whatever the diversity cuts.
+    Level 2 rejected go into `learned`, unless only the diversity cap closed
+    it; `learned` is shared by every pass, since a conflict stays a conflict
+    whatever the diversity cuts.
     """
     request = problem.request
     repairable = _has_contingency(request)
     cuts: list[_LevelOneSolution] = list(previous)
     tried = learned
-    # Coverage failures are not proven conflicts, so they stay with this pass.
+    # Coverage failures and those owed to this pass's diversity cap are not
+    # conflicts in every pass, so they stay with this one.
     coverage_cuts: list = []
     failed_culprits: list[list[str]] = []
     # The schedule with the fewest matches lacking a fallback, kept in case no
@@ -522,7 +528,15 @@ def _run_pass(
     best: tuple[int, _LevelOneSolution, list[Match]] | None = None
 
     def give_up_on_level_two() -> None:
-        culprits = sorted({c for group in failed_culprits for c in group})
+        culprits = sorted({c for group in failed_culprits for c in group} - {_DIVERSITY})
+        if not culprits:
+            notes.append(
+                info(
+                    f"pass {pass_index}: no slot choice left match days distinct enough "
+                    "from the earlier options"
+                )
+            )
+            return
         stats.investigated += 1
         stats.hard_violation_scenarios += 1
         stats.hard_violation_counts.update(culprits or ["unknown"])
@@ -641,9 +655,26 @@ def _run_pass(
             )
             return None
 
-        failed_culprits.append(
-            _culprits(two, status2, built.assumptions, cp_model) or [two.StatusName(status2)]
-        )
+        culprits = _culprits(two, status2, built.assumptions, cp_model)
+        if _DIVERSITY in culprits:
+            # The solver's core need not be minimal, so ask whether the cap alone closes it.
+            free = _build_level_two(
+                cp_model, problem, placed, [], relax=request.relax_min_rest
+            )
+            two = cp_model.CpSolver()
+            two.parameters.max_time_in_seconds = max(
+                1.0, _SHRINK_BUDGET_SHARE * (deadline - time.perf_counter())
+            )
+            two.parameters.num_search_workers = 8
+            two.parameters.random_seed = request.seed + pass_index + attempt
+            status2 = two.Solve(free.model)
+            # A timeout also stays pass-local rather than be learned as a possible non-conflict.
+            if status2 != cp_model.INFEASIBLE:
+                failed_culprits.append([_DIVERSITY])
+                coverage_cuts.append((solution, None))
+                continue
+            culprits = _culprits(two, status2, free.assumptions, cp_model)
+        failed_culprits.append(culprits or [two.StatusName(status2)])
         shrink_deadline = time.perf_counter() + _SHRINK_BUDGET_SHARE * (
             deadline - time.perf_counter()
         )
@@ -780,11 +811,17 @@ def _build_level_one(cp_model, problem: _Problem, cuts, tried) -> _LevelOne:
 
     # -- orientation / slot pruning from what Level 2 could not repair ---------
     final_lit = assume("final_round_same_slot")
+    venue_lit = assume("venue_double_booking")
     hard_full_rounds = [q for q in season.full_round_requirements if q.hard]
     for lg in problem.leagues:
         pin_ids = {q.date: q.id for q in hard_full_rounds if q.competition == lg.id}
         pinned = set(pin_ids)
         fixed = _fixed_round_dates(lg)
+        venue_of = {t: problem.world.team(t).home_venue for t in lg.teams}
+        sharing = [
+            (a, b) for i, a in enumerate(lg.teams) for b in lg.teams[i + 1:]
+            if venue_of[a] == venue_of[b]
+        ]
         for r in range(lg.rounds):
             for s in domain[(lg.id, r)]:
                 slot = lg.slots[s]
@@ -796,6 +833,12 @@ def _build_level_one(cp_model, problem: _Problem, cuts, tried) -> _LevelOne:
                 if r == lg.rounds - 1 and not _final_days(problem, lg, slot, day_pin):
                     model.AddBoolOr([var.Not()]).OnlyEnforceIf(final_lit)
                     continue
+                # A round played on one day has room for one host per venue.
+                if r == lg.rounds - 1 or day_pin is not None or len(slot.days) == 1:
+                    for a, b in sharing:
+                        model.AddBoolOr(
+                            [var.Not(), home(lg, a, r).Not(), home(lg, b, r).Not()]
+                        ).OnlyEnforceIf(venue_lit)
                 for fixture in lg.round_fixtures[r]:
                     keep = orient[(lg.id, frozenset((fixture.home_team, fixture.away_team)))]
                     for kept in (True, False):
@@ -907,6 +950,23 @@ def _build_level_one(cp_model, problem: _Problem, cuts, tried) -> _LevelOne:
                             home_at(lg_a, team_a, sa, exact=True).Not(),
                             home_at(lg_b, team_b, sb, exact=True).Not(),
                         ]).OnlyEnforceIf(club_lit)
+
+    # -- nor can two leagues' teams that share a venue ---------------------------
+    for i, lg_a in enumerate(problem.leagues):
+        for lg_b in problem.leagues[i + 1:]:
+            sharing = [
+                (a, b) for a in lg_a.teams for b in lg_b.teams
+                if problem.world.team(a).home_venue == problem.world.team(b).home_venue
+            ]
+            for sa, slot_a in enumerate(lg_a.slots):
+                for sb, slot_b in enumerate(lg_b.slots):
+                    if len(set(slot_a.days) | set(slot_b.days)) != 1:
+                        continue
+                    for team_a, team_b in sharing:
+                        model.AddBoolOr([
+                            home_at(lg_a, team_a, sa, exact=True).Not(),
+                            home_at(lg_b, team_b, sb, exact=True).Not(),
+                        ]).OnlyEnforceIf(venue_lit)
 
     # -- objective ---------------------------------------------------------------
     terms: list[tuple[int, object]] = []
@@ -1268,7 +1328,9 @@ def _build_level_two(
             if weekday in competition.day_quota:
                 quota_vars[(competition.id, item.fixture.round_index, weekday)].append(var)
     for (competition_id, _, weekday), vars_ in quota_vars.items():
-        model.Add(sum(vars_) <= problem.by_id[competition_id].plan.competition.day_quota[weekday])
+        model.Add(
+            sum(vars_) <= problem.by_id[competition_id].plan.competition.day_quota[weekday]
+        ).OnlyEnforceIf(assume("round_day_quota"))
 
     # -- objective --------------------------------------------------------------
     terms: list[tuple[int, object]] = []
@@ -1360,7 +1422,7 @@ def _build_level_two(
             if item.key in earlier and earlier[item.key] in days[item.index]
         ]
         if same:
-            model.Add(sum(same) <= int(len(same) * 0.8))
+            model.Add(sum(same) <= int(len(same) * 0.8)).OnlyEnforceIf(assume(_DIVERSITY))
 
     model.Maximize(sum(coefficient * var for coefficient, var in terms + relax_terms))
     for literal in assumptions.values():
