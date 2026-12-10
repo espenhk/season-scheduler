@@ -834,10 +834,10 @@ def test_local_moves_never_leave_the_round_slot():
         assert all(m.date in m.slot.days for m in working)
 
 
-def _cup_request(rounds, **overrides):
+def _cup_request(rounds, cup_teams=None, **overrides):
     world, season, competitions = _small_world()
     cup = f.competition(
-        "cup", competitions[0].teams, format="cup", min_rest_days=3, match_window_days=2,
+        "cup", cup_teams or competitions[0].teams, format="cup", min_rest_days=3, match_window_days=2,
         cup_rounds=rounds,
     )
     schedules, _ = schedule_cups([cup], season)
@@ -853,22 +853,22 @@ def _cup_request(rounds, **overrides):
 
 
 @pytest.mark.skipif(not HAS_ORTOOLS, reason="needs ortools")
-def test_cpsat_excludes_hard_cup_dates_but_keeps_contingent_ones_in_the_domain(monkeypatch):
+def test_cpsat_excludes_hard_cup_dates_but_keeps_contingent_ones_in_the_domain():
     from terminliste.model.calendar import build_calendar
-    from terminliste.solvers import cpsat
     from terminliste.solvers.base import resolve_slot_plans
     from terminliste.solvers.cpsat import _Problem
 
-    # Every club shares this cup, which would put the later slot past the clash
-    # allowance and drop it (#121); the allowance is not what is under test.
-    monkeypatch.setattr(cpsat, "CONTINGENT_FREE_TEAMS", 99)
     _, season, _ = _small_world()
     entry = season.start + timedelta(days=21)
     later = season.start + timedelta(days=42)
-    request, commitments = _cup_request([
-        f.cup_round("r1", forced_date=entry, name="Round 1"),
-        f.cup_round("r2", forced_date=later, name="Round 2"),
-    ])
+    # Three clubs keep the later weekend within the contingent-clash allowance.
+    request, commitments = _cup_request(
+        [
+            f.cup_round("r1", forced_date=entry, name="Round 1"),
+            f.cup_round("r2", forced_date=later, name="Round 2"),
+        ],
+        cup_teams=_small_world()[2][0].teams[:3],
+    )
     hard = {c.date for c in commitments if c.hard}
     contingent = {c.date for c in commitments if not c.hard}
     assert hard == {entry} and contingent == {later}
@@ -878,8 +878,7 @@ def test_cpsat_excludes_hard_cup_dates_but_keeps_contingent_ones_in_the_domain(m
     men = problem.by_id["men"]
     later_slot = next(s for s in men.slot_plan.candidates if later in s.days)
     assert later_slot in men.slots and later_slot not in men.closed
-    # Every club shares the cup, so treated as hard the later weekend would
-    # close its slot.
+    # Treated as hard, one blocked club is enough to close the later weekend's slot.
     hard_everywhere = CommitmentSet(replace(c, hard=True) for c in request.commitments)
     forced = _Problem(
         replace(request, commitments=hard_everywhere), calendar, resolve_slot_plans(request, calendar)

@@ -22,9 +22,10 @@ anything. `min_rest_days` is only ever relaxed when the request says so.
 
 from __future__ import annotations
 
+import copy
 import time
 from collections import defaultdict
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date, timedelta
 from typing import NamedTuple
 
@@ -78,6 +79,9 @@ _FIRST_SOLVE_SHARE = 0.4
 # Share of a pass's remaining time one conflict shrink may spend.
 _SHRINK_BUDGET_SHARE = 0.25
 _LEVEL_ONE_BUDGET_SHARE = 0.3
+# Share of the budget a first attempt on a filtered problem leaves for the retry
+# without the filter (#121).
+_RESTORE_RESERVE_SHARE = 0.25
 _MAX_LISTED = 12
 
 
@@ -98,6 +102,8 @@ class _League:
     closed: dict[RoundSlot, list[str]]  # slots no round can use, with why
     # Over-allowance slots left in play because dropping them would leave too few (#121).
     over_allowance: int = 0
+    # Over-allowance slots the filter removed from `slots`.
+    dropped: list[RoundSlot] = field(default_factory=list)
 
     @property
     def id(self) -> str:
@@ -122,8 +128,13 @@ _CONFLICT_RULES = {"cup": "cup_round_conflict", "uefa": "european_commitment_con
 class _Problem:
     """Everything both levels read, resolved once per solve."""
 
-    def __init__(self, request: SolveRequest, calendar: SeasonCalendar, slot_plans):
+    def __init__(
+        self, request: SolveRequest, calendar: SeasonCalendar, slot_plans,
+        unfiltered: frozenset[str] = frozenset(),
+    ):
         self.request = request
+        # Leagues that keep every slot over the contingent-clash allowance.
+        self.unfiltered = unfiltered
         self.world: World = request.world
         self.season = request.season
         self.commitments = request.commitments
@@ -149,6 +160,10 @@ class _Problem:
             for plan in planned
         ]
         self.by_id = {lg.id: lg for lg in self.leagues}
+
+    @property
+    def filtered(self) -> list[_League]:
+        return [lg for lg in self.leagues if lg.dropped]
 
     # -- clearance ----------------------------------------------------------
 
@@ -197,7 +212,7 @@ class _Problem:
             else:
                 slots.append(slot)
 
-        slots, over_allowance = self._within_contingent_allowance(competition, slots)
+        slots, over_allowance, dropped = self._within_contingent_allowance(competition, slots)
 
         pairs: list[tuple[str, str]] = []
         seen: set[frozenset[str]] = set()
@@ -213,28 +228,30 @@ class _Problem:
                 pairs.append((fixture.home_team, fixture.away_team))
         return _League(
             plan, slot_plan, calendar, slots, pairs, team_fixture, dict(round_fixtures), closed,
-            over_allowance,
+            over_allowance, dropped,
         )
 
     def _within_contingent_allowance(self, competition, slots: list[RoundSlot]):
         """`slots` without those over the contingent-clash allowance, unless the rest cannot
         hold every round; a slot a pinned or fixed round needs stays. Returns the slots and
-        how many over-allowance ones stayed because of the shortfall (#121)."""
+        how many over-allowance ones stayed because of the shortfall, and the ones dropped
+        (#121)."""
         over = [s for s in slots if s.contingent_clashes > CONTINGENT_FREE_TEAMS]
-        if not over or self.request.replan is not None:
-            return slots, 0
+        if not over or self.request.replan is not None or competition.id in self.unfiltered:
+            return slots, 0, []
         needed = {
             q.date for q in self.season.full_round_requirements if q.hard and q.competition == competition.id
         }
         needed |= {q.date for q in self.season.fixed_requirements if q.hard and q.competition == competition.id}
         needed |= {f.date for f in competition.fixed_round_dates}
+        # A kept slot stays open to every round; the one it is needed for is forced into it anyway.
         kept = [
             s for s in slots
             if s.contingent_clashes <= CONTINGENT_FREE_TEAMS or any(d in s.days for d in needed)
         ]
         if max_compatible_slots(kept, competition.min_gap_days) >= competition.rounds:
-            return kept, 0
-        return slots, len(over)
+            return kept, 0, [s for s in slots if s not in kept]
+        return slots, len(over), []
 
     def _closure(self, team_ids, slot: RoundSlot) -> list[str]:
         """Teams with no clear day in `slot`, each with the entries blocking them."""
@@ -319,6 +336,9 @@ class CpSatScheduler:
             )
 
         notes.extend(_over_allowance_notes(problem))
+        dropped_notes = _dropped_slot_notes(problem)
+        notes.extend(dropped_notes)
+        restored = False
 
         previous: list[_LevelOneSolution] = []
         previous_dates: list[dict[str, date]] = []
@@ -330,10 +350,45 @@ class CpSatScheduler:
             now = time.perf_counter()
             deadline = now + (season_deadline - now) / (request.top_n - pass_index)
             known_conflicts = len(learned)
+            retryable = bool(problem.filtered) and not restored and not candidates
+            if retryable:
+                deadline = min(
+                    deadline, season_deadline - _RESTORE_RESERVE_SHARE * request.time_budget_s
+                )
+                notes_mark, stats_mark = len(notes), copy.deepcopy(stats)
             outcome = _run_pass(
                 cp_model, problem, previous, previous_dates, pass_index, deadline, stats, notes,
                 learned,
             )
+            if outcome is None and retryable:
+                # No schedule came out of the filtered slots: put them back for the leagues
+                # that lost some. Learned conflicts name slot indexes of the filtered
+                # problem, so they are dropped rather than carried over.
+                restored = True
+                names = [problem.world.competition(lg.id).name for lg in problem.filtered]
+                problem = _Problem(
+                    request, calendar, slot_plans,
+                    frozenset(lg.id for lg in problem.filtered),
+                )
+                learned.clear()
+                known_conflicts = 0
+                del notes[notes_mark:]
+                notes[:] = [n for n in notes if not any(n is d for d in dropped_notes)]
+                stats.__dict__.update(stats_mark.__dict__)
+                notes.extend(
+                    Note(
+                        f"{name}: slots over the contingent allowance were restored because the "
+                        f"other slots could not hold its rounds",
+                        "warning",
+                    )
+                    for name in names
+                )
+                now = time.perf_counter()
+                deadline = now + (season_deadline - now) / (request.top_n - pass_index)
+                outcome = _run_pass(
+                    cp_model, problem, previous, previous_dates, pass_index, deadline, stats,
+                    notes, learned,
+                )
             if outcome is None:
                 # With nothing found yet, a later pass resumes from the conflicts this
                 # one learned instead of giving up on the rest of the budget.
@@ -1453,6 +1508,24 @@ def _over_allowance_notes(problem: _Problem) -> list[Note]:
     ]
 
 
+def _dropped_slot_notes(problem: _Problem) -> list[Note]:
+    return [
+        info(
+            f"{problem.world.competition(lg.id).name}: {len(lg.dropped)} slot(s) left out for "
+            f"holding more than {CONTINGENT_FREE_TEAMS} teams with a contingent commitment: "
+            + "; ".join(_dropped_slot_lines(lg))
+        )
+        for lg in problem.filtered
+    ]
+
+
+def _dropped_slot_lines(lg: _League) -> list[str]:
+    lines = [f"{_span(s)} ({s.contingent_clashes} clashes)" for s in lg.dropped[:_MAX_LISTED]]
+    if len(lg.dropped) > _MAX_LISTED:
+        lines.append(f"...and {len(lg.dropped) - _MAX_LISTED} more")
+    return lines
+
+
 def _closed_slot_lines(problem: _Problem, lg: _League) -> list[str]:
     lines = []
     for slot, reasons in list(lg.closed.items())[:_MAX_LISTED]:
@@ -1482,6 +1555,11 @@ def _level_one_report(problem, solver, status, culprits, cp_model, pass_index) -
         lines.append("  slots the frame closed to a league (no clear day for some team):")
         for lg in closed:
             lines.extend(_closed_slot_lines(problem, lg))
+    for lg in problem.filtered:
+        lines.append(
+            f"  slots left out of {lg.id} for holding too many contingent clashes: "
+            + "; ".join(_dropped_slot_lines(lg))
+        )
     return lines
 
 
