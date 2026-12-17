@@ -255,7 +255,9 @@ def evaluate(
     index = ScheduleIndex(matches)
     results = [c.evaluate(index, ctx) for c in constraints]
     hard_violations = sum(r.count for r in results if r.kind == "hard")
-    soft_total = sum(r.total for r in results if r.kind == "soft")
+    # fsum: the builtin float sum is compensated from Python 3.12, so a plain sum
+    # differs from 3.11 in the last bit (#154).
+    soft_total = math.fsum(r.total for r in results if r.kind == "soft")
     return Score(
         hard_violations=hard_violations,
         soft_total=soft_total,
