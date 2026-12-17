@@ -1177,53 +1177,6 @@ class _MoveSet:
                         queue.append(other)
         return sorted(seen)
 
-    def _swap_team_chain(self, rng: random.Random) -> list[_Snapshot] | None:
-        """For teams A and B in one leg: A's match against an opponent and B's
-        match against the same opponent trade rounds, for every opponent in one
-        chain, so that over those rounds A and B exchange opponents."""
-        keys = [k for k, rounds in self._rounds_by_leg.items() if len(rounds) >= 3]
-        if not keys:
-            return None
-        competition_id, leg = rng.choice(keys)
-        competition = self._competitions.get(competition_id)
-        if competition is None or len(competition.teams) < 3:
-            return None
-        team_a, team_b = rng.sample(list(competition.teams), 2)
-
-        own: dict[str, dict[str, int]] = {team_a: {}, team_b: {}}
-        meeting = None
-        for round_index in self._rounds_by_leg[(competition_id, leg)]:
-            for index in self._indexes_by_round[(competition_id, round_index)]:
-                match = self._matches[index]
-                sides = {match.home_team, match.away_team}
-                if sides == {team_a, team_b}:
-                    meeting = round_index
-                for team in (team_a, team_b):
-                    if team in sides:
-                        (other,) = sides - {team}
-                        if other not in (team_a, team_b):
-                            own[team][other] = index
-        # Rounds where A and B face the same opponent come in pairs; follow one
-        # opponent's pair into the next until the chain closes.
-        start = rng.choice(sorted(own[team_a]))
-        chain: list[tuple[int, int]] = []
-        opponent = start
-        while True:
-            index_a, index_b = own[team_a][opponent], own[team_b][opponent]
-            round_a, round_b = self._round_of[index_a], self._round_of[index_b]
-            chain.append((index_a, round_b))
-            chain.append((index_b, round_a))
-            # B's opponent in A's round is the next link.
-            nxt = self._opponent(round_b, team_a)
-            if nxt == start or nxt is None or len(chain) > 2 * len(own[team_a]):
-                break
-            opponent = nxt
-        del meeting
-        snapshot: list[_Snapshot] = []
-        if not self._renumber(snapshot, chain):
-            return self._abort(snapshot)
-        return snapshot
-
     # -- who travels: flip a mirrored pair, both legs together --------------
 
     def _flip_orientation(self, rng: random.Random) -> list[_Snapshot] | None:
@@ -1284,7 +1237,6 @@ class _MoveSet:
                 return self._abort(snapshot)
 
         return snapshot or None
-
 
     def _swap_team_chain(self, rng: random.Random) -> list[_Snapshot] | None:
         """Teams A and B in one leg: A's match against an opponent and B's match
