@@ -95,11 +95,10 @@ python scripts/bench_solvers.py --world 2026 --seeds 1,2 --seconds 60
 
 ## Partial moves and the random draw (#99)
 
-`scripts/bench_partial_moves.py` runs four arms of `LocalSearchSettings` on the
-same seeds through `run_cell`, one scheduler per arm (4 restarts, one worker,
-the 2026 world with both leagues), and prints each arm's best-option points, its
-per-seed difference from `off`, and how often each operator was drawn, proposed
-a move and had it accepted:
+`docs/grids/local-partial-moves.yml` is a grid-search spec (`docs/solver-grid-search.md`)
+with four arms of `LocalSearchSettings`, run on the same seeds through `run_cell` (4
+restarts, one worker, the 2026 world with both leagues). The rig's table gives each arm's
+best-option points and its per-seed difference from `off`:
 
 - `off`: `operator_base_weights=(0.55, 0.20, 0.15, 0.10, 0, 0)`, `random_draw_share=0`; what the solver did before #99.
 - `moves`: the default weights `(0.44, 0.16, 0.12, 0.08, 0.12, 0.08)`, `random_draw_share=0`.
@@ -107,20 +106,24 @@ a move and had it accepted:
 - `both`: the defaults.
 
 ```
-PYTHONHASHSEED=0 python scripts/bench_partial_moves.py --world 2026 --seeds 1,2,3,4,5,6,7,8 --iterations 15000
-PYTHONHASHSEED=0 python scripts/bench_partial_moves.py --world 2026 --seeds 1,2,3,4,5,6,7,8 --iterations 60000
-PYTHONHASHSEED=0 python scripts/bench_partial_moves.py --world 2026 --seeds 1,2,3,4,5,6,7,8 --seconds 40
+python scripts/grid_search.py --spec docs/grids/local-partial-moves.yml --jobs 2 --out schedules/grid-arms
+python scripts/grid_search.py --spec docs/grids/local-partial-moves.yml --time-budget 40 --jobs 1 --out schedules/grid-arms-time
 ```
+
+The first command runs the 15000 and 60000 iteration rows; the second the 40 s row (`--time-budget`
+replaces the spec's iteration blocks; `--jobs 1`, because wall-clock runs compete for cores).
 
 Points are `Score.points` of the best option. The difference columns pair each
 arm with `off` on the same seed; "ahead" counts seeds where the arm scored
 higher. Every run was feasible. Taken on a shared 4-core machine with other
 jobs running, so the 40 s rows (the arms get different move counts per second)
 are noisier than the iteration rows and will not reproduce digit for digit; arms
-alternate within each seed so they share the load, which was not measured. The
-15000 and 60000 iteration rows and the operator counts were regenerated on the
-branch head with the commands above (the 40 s rows and the 15000 rows predate
-the merge of #146, which did not change the 15000 figures).
+alternated within each seed so they shared the load, which was not measured (the rig runs cell by cell, so a rerun of the 40 s row does not alternate them). The
+15000 and 60000 iteration rows were regenerated with the first command above on
+the code of `da960b2` and every figure matched (#149). The 40 s rows and the
+operator counts were measured with `scripts/bench_partial_moves.py`, which the
+rig replaced (it is in the history before #149); the rig prints no operator
+counts, and the 40 s rows were not rerun (a 21-minute single-core run).
 
 | Budget | Arm | Best pts mean | sd | Diff vs off, mean | Diff sd | Seeds ahead |
 |---|---|---|---|---|---|---|
@@ -149,7 +152,7 @@ polish phase included), 60000 iterations:
 | swap_round_loop | 0 / 0 / 0 | 76951 / 19997 / 604 |
 | swap_team_chain | 0 / 0 / 0 | 51046 / 22042 / 318 |
 
-The other budgets' counts print from the same command. `swap_teams` produced no
+The operator counts are from the removed script. `swap_teams` produced no
 move in any arm (#148), so its draws are idle and nothing here is attributable
 to it.
 

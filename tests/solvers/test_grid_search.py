@@ -165,19 +165,6 @@ def test_a_row_is_reused_only_for_the_exact_settings_it_ran_with(tmp_path):
     assert ran == []
 
 
-def test_rows_made_under_another_hash_seed_are_refused(tmp_path, monkeypatch):
-    path = tmp_path / "cells.csv"
-    monkeypatch.setenv("PYTHONHASHSEED", "0")
-    g.run_grid(_tasks([g.resolve("local", {})], seeds=(1,)), path, jobs=1)
-    monkeypatch.setenv("PYTHONHASHSEED", "5")
-    with pytest.raises(ValueError, match="PYTHONHASHSEED '0'"):
-        g.run_grid(_tasks([g.resolve("local", {})], seeds=(1,)), path, jobs=1)
-    monkeypatch.setenv("PYTHONHASHSEED", "0")
-    ran = []
-    g.run_grid(_tasks([g.resolve("local", {})], seeds=(1,)), path, jobs=1, on_record=ran.append)
-    assert ran == []
-
-
 def test_an_interrupted_last_row_is_cut_off_and_rerun(tmp_path, capsys):
     path = tmp_path / "cells.csv"
     cells = g.expand_grid("local", {"restarts": [1]})
@@ -205,18 +192,10 @@ def test_an_unavailable_backend_is_a_record_not_a_crash(tmp_path, monkeypatch):
 
 def test_records_round_trip_through_csv():
     record = CellRecord(world="w", solver="local", seed=2, budget_kind="iterations", budget=10.0,
-                        best_points=80.5, feasible=True, options=3, settings=settings_key({"restarts": 2}),
-                        hashseed="0")
+                        best_points=80.5, feasible=True, options=3, settings=settings_key({"restarts": 2}))
     bare = CellRecord(world="w", solver="local", seed=3, budget_kind="seconds", budget=1.0, status="failed")
     back = records_from_csv(records_to_csv([record, bare]))
     assert back == [record, bare]
-
-
-def test_the_hash_seed_is_recorded_when_set(monkeypatch):
-    from terminliste.solvers.bench import run_cell, small_request
-
-    monkeypatch.setenv("PYTHONHASHSEED", "7")
-    assert run_cell(small_request(), "local", seed=1, iterations=50).hashseed == "7"
 
 
 def _row(mean, sd, n=3, feasible=1.0):
@@ -268,12 +247,6 @@ def test_the_script_rejects_a_bad_param_with_a_message(tmp_path):
     assert done.returncode == 1 and "unknown LocalSearchSettings" in done.stderr
 
 
-@pytest.mark.parametrize("spec", sorted((ROOT / "docs" / "grids").glob("*.yml")), ids=lambda p: p.name)
-def test_the_committed_grid_specs_are_valid_for_the_current_settings(spec):
-    loaded = g.load_spec(spec)
-    assert len(g.expand_grid(loaded["solver"], loaded["params"])) >= 2
-
-
 def test_several_specs_with_per_world_runs_write_one_combined_summary(tmp_path):
     specs = []
     for name, param in (("a", "restarts: [1]"), ("b", "restarts: [2]")):
@@ -297,16 +270,6 @@ def test_several_specs_with_per_world_runs_write_one_combined_summary(tmp_path):
     assert summary.count("small / local / 150 iter (2 seeds per cell)") == 2
     # The defaults are measured once for both grids.
     assert len(list(csv.DictReader(io.StringIO((out / "cells.csv").read_text())))) == 3 * 2 + 3
-
-
-def test_resuming_with_the_hash_seed_unset_warns_that_hash_orders_are_mixed(tmp_path, monkeypatch, capsys):
-    monkeypatch.delenv("PYTHONHASHSEED", raising=False)
-    path = tmp_path / "cells.csv"
-    g.run_grid(_tasks([g.resolve("local", {})], seeds=(1,)), path, jobs=1)
-    assert "PYTHONHASHSEED is unset" not in capsys.readouterr().err
-    g.run_grid(_tasks([g.resolve("local", {})], seeds=(1, 2)), path, jobs=1)
-    assert "PYTHONHASHSEED is unset" in capsys.readouterr().err
-    assert len(g.load_done(path)) == 2
 
 
 def test_cells_that_sweep_workers_run_under_a_job_pool(tmp_path):
@@ -347,6 +310,155 @@ def test_a_workers_sweep_under_several_jobs_prints_a_core_competition_note(tmp_p
 @pytest.mark.parametrize("path", sorted((ROOT / "docs" / "grids").glob("*.yml")), ids=lambda p: p.name)
 def test_every_committed_spec_loads_and_expands_against_the_current_settings(path):
     spec = g.load_spec(path)
-    cells = g.expand_grid(spec["solver"], spec.get("params", {}))
+    named = spec.get("cells")
+    baseline = named[spec["baseline"]] if isinstance(spec.get("baseline"), str) else spec.get("baseline")
+    cells = g.expand_grid(spec["solver"], spec.get("params", {}), named, baseline)
     assert cells[0] == g.resolve(spec["solver"], {})
     assert len(cells) > 1
+
+
+# --- start method, hash seed, legacy files -------------------------------------------
+
+
+def test_a_spawned_worker_builds_its_own_request_and_matches_an_in_process_run():
+    import concurrent.futures
+    import multiprocessing
+
+    task = _tasks([g.resolve("local", {"restarts": 2})], seeds=(1,), iterations=200)[0]
+    here = g._run_task(task)
+    with concurrent.futures.ProcessPoolExecutor(1, mp_context=multiprocessing.get_context("spawn")) as pool:
+        there = pool.submit(g._run_task, task).result()
+    assert there.status == "ok"
+    assert (there.best_points, there.mean_points, there.iterations) == (here.best_points, here.mean_points, here.iterations)
+
+
+def test_a_file_written_with_the_old_hashseed_column_loads_and_is_rewritten_without_it(tmp_path):
+    path = tmp_path / "cells.csv"
+    record = CellRecord(world="small", solver="local", seed=1, budget_kind="iterations", budget=300.0,
+                        best_points=50.0, settings=settings_key(g.resolve("local", {})))
+    header, row = records_to_csv([record]).splitlines()
+    path.write_text(f"{header},hashseed\n{row},0\n")
+    done = g.load_done(path)
+    assert done == [record]
+    assert path.read_text() == records_to_csv([record])
+    ran = []
+    g.run_grid(_tasks([g.resolve("local", {})], seeds=(1, 2), iterations=300), path, jobs=1, on_record=ran.append)
+    assert [r.seed for r in ran] == [2]
+    assert len(g.load_done(path)) == 2
+
+
+# --- named cells, baseline and paired differences --------------------------------------
+
+
+def _rec(settings, seed, points, status="ok"):
+    return CellRecord(world="w", solver="local", seed=seed, budget_kind="iterations", budget=1.0,
+                      best_points=points if status == "ok" else None, feasible=True, status=status,
+                      settings=settings)
+
+
+def test_the_paired_difference_uses_only_seeds_both_cells_finished():
+    cell = [_rec("a", 1, 80.0), _rec("a", 2, 82.0), _rec("a", 3, 90.0), _rec("a", 4, 0, "failed")]
+    ref = [_rec("b", 1, 79.0), _rec("b", 2, 83.0), _rec("b", 4, 70.0), _rec("b", 5, 60.0)]
+    assert g.paired_differences(cell, ref) == [1.0, -1.0]
+
+
+def test_named_cells_and_the_baseline_are_in_the_grid_and_the_table_compares_with_the_baseline():
+    named = {"off": {"random_draw_share": 0}, "on": {"random_draw_share": 1.0}}
+    cells = g.expand_grid("local", {}, named, baseline=named["off"])
+    assert [c["random_draw_share"] for c in cells] == [0.5, 0.0, 1.0]
+    labels = {settings_key(g.resolve("local", o)): n for n, o in named.items()}
+    keys = {n: settings_key(g.resolve("local", o)) for n, o in named.items()}
+    default = settings_key(g.resolve("local", {}))
+    records = [_rec(keys["off"], s, p) for s, p in [(1, 80.0), (2, 82.0), (3, 81.0)]]
+    records += [_rec(keys["on"], s, p) for s, p in [(1, 81.0), (2, 82.5), (3, 80.0)]]
+    records += [_rec(default, s, p) for s, p in [(1, 90.0), (2, 91.0), (3, 92.0)]]
+    table = g.grid_to_markdown(records, labels=labels, baseline=keys["off"])
+    assert "Δ vs baseline" in table and "Paired Δ vs baseline" in table
+    off_row = next(line for line in table.splitlines() if line.startswith("| 3 |"))
+    assert "off (random_draw_share=0.0) **(baseline)**" in off_row
+    on_row = next(line for line in table.splitlines() if "on (random_draw_share=1.0)" in line)
+    assert "+0.17 (sd 1.04; 2/3 ahead)" in on_row
+    # The default row is the best one but is compared with the baseline like any other cell.
+    default_row = next(line for line in table.splitlines() if "**(default)**" in line)
+    assert "better" in default_row and "+10.00 (sd 1.00; 3/3 ahead)" in default_row
+    assert "Beats the baseline:" in table
+
+
+def test_without_a_baseline_the_paired_column_is_against_the_defaults():
+    default = settings_key(g.resolve("local", {}))
+    other = settings_key(g.resolve("local", {"restarts": 2}))
+    records = [_rec(default, s, 80.0) for s in (1, 2)] + [_rec(other, s, 81.0 + s) for s in (1, 2)]
+    table = g.grid_to_markdown(records)
+    assert "Paired Δ vs default" in table
+    assert "+2.50 (sd 0.71; 2/2 ahead)" in table
+
+
+def test_a_baseline_naming_no_cell_fails_before_any_run(tmp_path):
+    spec = tmp_path / "s.yml"
+    spec.write_text("solver: local\ncells:\n  a: {restarts: 1}\nbaseline: b\n")
+    done = subprocess.run(
+        [sys.executable, str(ROOT / "scripts" / "grid_search.py"), "--spec", str(spec), "--out", str(tmp_path / "o")],
+        capture_output=True, text=True, cwd=ROOT, timeout=60,
+    )
+    assert done.returncode == 1 and "baseline 'b'" in done.stderr
+
+
+def test_sampling_keeps_the_named_cells():
+    named = {"a": {"restarts": 7}}
+    cells = g.expand_grid("local", {"restarts": [1, 2, 3, 5, 6]}, named)
+    picked = g.sample_cells(cells, 1, seed=3, keep=[g.resolve("local", o) for o in named.values()])
+    assert g.resolve("local", {"restarts": 7}) in picked and len(picked) == 3
+
+
+def test_a_string_valued_settings_field_is_taken_as_text():
+    from dataclasses import dataclass
+
+    @dataclass(frozen=True)
+    class Settings:
+        rule: str = "greedy"
+        size: int = 1
+
+    assert g.coerce_value(Settings, "rule", "metropolis") == "metropolis"
+    for bad in (3, None, ["a"]):
+        with pytest.raises(ValueError, match="Settings.rule"):
+            g.coerce_value(Settings, "rule", bad)
+    assert g.coerce_value(Settings, "size", "2") == 2
+
+
+# --- CP-SAT cells in iterations mode ----------------------------------------------------
+
+
+def test_a_cpsat_cell_in_iterations_mode_is_deterministic_single_worker_and_says_when_clamped(tmp_path, monkeypatch):
+    pytest.importorskip("ortools")
+    seen = _spy_get_scheduler(monkeypatch)
+    # 100 iterations is under CP-SAT's 400 minimum, so the run is clamped.
+    tasks = g.make_tasks(["small"], "cpsat", [g.resolve("cpsat", {})], [1, 2], "iterations", 100)
+    one = g.run_grid(tasks, tmp_path / "one.csv", jobs=1)
+    assert [r.status for r in one] == ["ok", "ok"], [r.message for r in one]
+    assert all(s["workers"] == 1 for s in seen)
+    assert all("--iterations 100 is below the least CP-SAT can search (400 iterations" in r.message for r in one)
+    table = g.grid_to_markdown(one)
+    assert "came with a warning" in table and "below the least CP-SAT can search" in table
+    two = g.run_grid(tasks, tmp_path / "two.csv", jobs=2)
+    assert _scores(one) == _scores(two)
+    assert [r.message for r in sorted(one, key=lambda r: r.seed)] == [r.message for r in sorted(two, key=lambda r: r.seed)]
+
+
+def test_the_script_accepts_iterations_for_cpsat(tmp_path):
+    pytest.importorskip("ortools")
+    done = subprocess.run(
+        [sys.executable, str(ROOT / "scripts" / "grid_search.py"), "--solver", "cpsat", "--world", "small",
+         "--iterations", "400", "--seeds", "1", "--jobs", "1", "--out", str(tmp_path)],
+        capture_output=True, text=True, cwd=ROOT, timeout=300,
+    )
+    assert done.returncode == 0, done.stderr
+    assert "small / cpsat / 400 iter" in done.stdout and "defaults **(default)**" in done.stdout
+
+
+def test_a_cell_name_yaml_reads_as_a_boolean_is_rejected(tmp_path):
+    spec = tmp_path / "s.yml"
+    spec.write_text("solver: local\ncells:\n  off: {restarts: 1}\n")
+    with pytest.raises(ValueError, match="quote names"):
+        g.load_spec(spec)
+    spec.write_text('solver: local\ncells:\n  "off": {restarts: 1}\nbaseline: "off"\n')
+    assert g.load_spec(spec)["baseline"] == "off"

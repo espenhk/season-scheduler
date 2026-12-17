@@ -12,7 +12,6 @@ from __future__ import annotations
 import csv
 import io
 import json
-import os
 import statistics
 import sys
 import time
@@ -22,7 +21,14 @@ from itertools import combinations
 from pathlib import Path
 
 from . import get_scheduler
-from .base import ProgressUpdate, Scheduler, SolveRequest, SolverUnavailableError, divergence
+from .base import (
+    ProgressUpdate,
+    Scheduler,
+    SolveRequest,
+    SolverUnavailableError,
+    divergence,
+    severity_of,
+)
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
@@ -62,9 +68,6 @@ class CellRecord:
     divergence_min: float | None = None
     # The solver-settings overrides this run used, as sorted compact JSON ("{}" = defaults).
     settings: str = "{}"
-    # PYTHONHASHSEED when set: local search depends on string hash order, so numbers
-    # repeat only within one value of it (#143).
-    hashseed: str = ""
 
 
 def _plain(value):
@@ -108,7 +111,6 @@ def run_cell(
         budget_kind=budget_kind,
         budget=float(iterations if iterations is not None else time_budget_s),
         settings=settings_key(settings),
-        hashseed=os.environ.get("PYTHONHASHSEED", ""),
     )
 
     started = time.perf_counter()
@@ -148,6 +150,8 @@ def run_cell(
     record.mean_points = statistics.fmean(s.points for s in scores)
     record.feasible_options = sum(1 for s in scores if not s.hard_violations)
     record.feasible = not scores[0].hard_violations
+    # What qualifies the figures (a clamped budget, a pass cut short), so a table can say so.
+    record.message = "; ".join(sorted({str(n) for n in result.notes if severity_of(n) != "info"}))
     record.first_feasible_s = first_feasible[0] if first_feasible else None
     gaps = [divergence(a, b) for a, b in combinations(result.candidates, 2)]
     if gaps:
@@ -199,7 +203,7 @@ def summarize(records: Iterable[CellRecord]) -> list[SummaryRow]:
         ok = [c for c in cells if c.status == "ok"]
         firsts = [c.first_feasible_s for c in ok if c.first_feasible_s is not None]
         points = [c.best_points for c in ok if c.best_points is not None]
-        problems = sorted({c.message for c in cells if c.status != "ok" and c.message})
+        problems = sorted({c.message for c in cells if c.message})
         rows.append(
             SummaryRow(
                 world=world,

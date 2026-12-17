@@ -1,0 +1,17 @@
+# The four arms of the partial-moves benchmark (#99): the partial moves and the random draw
+# each off or on, paired per seed against `off`, what the solver did before them. `both` is
+# the defaults. Iteration budgets here; add `--time-budget 40 --jobs 1` for the wall-clock row
+# (flags replace the runs below).
+title: Partial moves and the random draw
+solver: local
+cells:
+  "off": {operator_base_weights: [0.55, 0.20, 0.15, 0.10, 0, 0], random_draw_share: 0}
+  moves: {operator_base_weights: [0.44, 0.16, 0.12, 0.08, 0.12, 0.08], random_draw_share: 0}
+  draw: {operator_base_weights: [0.55, 0.20, 0.15, 0.10, 0, 0], random_draw_share: 0.5}
+  both: {operator_base_weights: [0.44, 0.16, 0.12, 0.08, 0.12, 0.08], random_draw_share: 0.5}
+baseline: "off"
+worlds: ["2026"]
+seeds: [1, 2, 3, 4, 5, 6, 7, 8]
+runs:
+  - {iterations: 15000}
+  - {iterations: 60000}

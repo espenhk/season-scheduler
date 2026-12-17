@@ -177,21 +177,3 @@ def test_settings_validate_the_six_weights_and_the_draw_share():
     for bad in (-0.1, 1.5):
         with pytest.raises(ValueError, match="random_draw_share"):
             get_scheduler("local", {"random_draw_share": bad})
-
-
-def test_the_arm_benchmark_script_runs_and_prints_paired_differences_and_operator_counts(capsys):
-    spec = importlib.util.spec_from_file_location(
-        "bench_partial_moves", Path(__file__).resolve().parents[2] / "scripts" / "bench_partial_moves.py"
-    )
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    import terminliste.scoring.incremental as incremental
-
-    apply, accept = ls._MoveSet.apply, incremental.DeltaScorer.accept
-    try:
-        module.main(["--world", "small", "--seeds", "1", "--iterations", "300", "--restarts", "2"])
-    finally:
-        ls._MoveSet.apply, incremental.DeltaScorer.accept = apply, accept
-    out = capsys.readouterr().out
-    assert "| both |" in out and "Diff vs off" in out
-    assert "swap_round_loop" in out

@@ -1,0 +1,11 @@
+# Random starting draw x partial-move weights (8 cells, the defaults 0.5 / six-operator mix among them).
+title: Random draw share x partial-move weights
+solver: local
+params:
+  random_draw_share: [0, 0.25, 0.5, 1.0]
+  operator_base_weights:
+    - [0.44, 0.16, 0.12, 0.08, 0.12, 0.08]
+    - [0.34, 0.12, 0.10, 0.06, 0.22, 0.16]
+runs:
+  - {worlds: [small], seeds: [1, 2, 3, 4, 5], iterations: 4000}
+  - {worlds: ["2026"], seeds: [1, 2, 3], iterations: 20000}
