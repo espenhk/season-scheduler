@@ -4,7 +4,8 @@
 and budgets and records, per run, the best and mean option score, whether the
 best option is feasible, time to first feasible, iterations and how far apart
 the options are. The logic lives in `terminliste/solvers/bench.py`
-(`run_cell`, `summarize`) so a grid search can import it.
+(`run_cell`, `summarize`) so a grid search can import it; `scripts/grid_search.py`
+does, see [solver-grid-search.md](solver-grid-search.md).
 
 ## What the columns mean
 
