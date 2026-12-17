@@ -174,6 +174,11 @@ class LocalSearchScheduler:
         restart_states: list[tuple[list[WorkingMatch], set[str]]] = []
         total_iterations = 0
         notes: list[str] = []
+        if request.relax_min_rest:
+            notes.append(
+                "relax_min_rest is ignored: local search never relaxes min_rest_days, "
+                "so short rest is a hard violation here (only --solver cpsat relaxes it)"
+            )
         overall_stats = SearchStats()
 
         for restart in range(self.restarts):

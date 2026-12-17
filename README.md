@@ -130,6 +130,15 @@ gitignored `data/.refdata_cache/`, never to `data/*.yml`. See
     --iterations N` runs exactly N moves instead of pacing to the time
     budget, so the same `--seed` and N give the same schedule; a
     time-budgeted run adapts to machine speed and is not reproducible.
+    CP-SAT has the same switch: `--iterations N` (or `--deterministic`) runs
+    one worker bounded by `max_deterministic_time` instead of the wall clock,
+    with every solver instance seeded, and spends `N x 0.005` deterministic
+    seconds (`CpSatSettings.deterministic_seconds_per_iteration`) in place of
+    `--time-budget`. It is reproducible but weaker than the default
+    all-worker portfolio. Each backend notes any request option it does not
+    support (`relax_min_rest` under local search); CP-SAT reports search
+    branches as its iteration count and has no difficulty read-out, since its
+    scenarios are solved passes rather than a sample.
     `python scripts/bench_scoring.py` measures scores per second;
     `python scripts/bench_solvers.py` measures what each solver delivers
     (best and mean option score, feasibility, time to first feasible,
@@ -844,8 +853,10 @@ python -m pytest tests/ -v
   JSON schemas, entirely offline via `--from-json`.
 - `test_solver_contract.py` — parametrized over both backends (`cpsat`
   skipped if OR-Tools isn't installed): diverse top-N candidates, every
-  fixture placed once, feasibility achievable, determinism, and a graceful
-  report on an unsolvable calendar.
+  fixture placed once, feasibility achievable, and a graceful report on an
+  unsolvable calendar. Determinism is tested per backend: local search in
+  `test_solver_contract.py`, CP-SAT's deterministic mode (including under
+  different `PYTHONHASHSEED` values) in `test_cpsat_determinism.py`.
 - `test_bench.py` (solvers) — the solver benchmark harness: one cell's record
   (scores, feasibility, divergence, time to first feasible), reproducible scores
   under `--iterations`, a pre-built scheduler or factory plugging in, a missing or

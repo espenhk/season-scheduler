@@ -1289,9 +1289,10 @@
   {% else %}
   {% if group.stats %}
   <p class="desc">
-    {% if group.iterations %}{{ '{:,}'.format(group.iterations) }} iterations · {% endif %}{{ '{:,}'.format(group.stats.investigated) }} scenarios investigated ·
+    {% if group.iterations %}{{ '{:,}'.format(group.iterations) }} iterations · {% endif %}{% if group.stats.sampled %}{{ '{:,}'.format(group.stats.investigated) }} scenarios investigated ·
     {{ '%.0f'|format(group.stats.feasible_pct) }}% viable ·
     <span class="difficulty-pill difficulty-{{ group.stats.difficulty }}">{{ group.stats.difficulty }}</span>
+    {%- else %}{{ '{:,}'.format(group.stats.investigated) }} passes solved · {{ '{:,}'.format(group.stats.feasible) }} feasible{% endif %}
     {%- if group.stats.breakdown %} · most common dead end: {{ group.stats.breakdown[0].name }} ({{ '{:,}'.format(group.stats.breakdown[0].count) }}){% endif %}
   </p>
   {% endif %}
@@ -1912,20 +1913,29 @@
     {% if search_stats %}
     <details class="search-stats">
       <summary>
-        How hard was this to schedule?
-        <span class="difficulty-pill difficulty-{{ search_stats.difficulty }}">{{ search_stats.difficulty }}</span>
+        {{ "How hard was this to schedule?" if search_stats.sampled else "Search effort" }}
+        {% if search_stats.sampled %}<span class="difficulty-pill difficulty-{{ search_stats.difficulty }}">{{ search_stats.difficulty }}</span>{% endif %}
         <span style="font-weight:400;color:var(--muted)">
-          · {{ '{:,}'.format(search_stats.investigated) }} scenarios investigated ·
-          {{ '%.0f'|format(search_stats.feasible_pct) }}% viable
+          {% if search_stats.sampled %}· {{ '{:,}'.format(search_stats.investigated) }} scenarios investigated ·
+          {{ '%.0f'|format(search_stats.feasible_pct) }}% viable{% else %}· {{ '{:,}'.format(search_stats.investigated) }} pass(es) solved · {{ '{:,}'.format(search_stats.feasible) }} feasible{% endif %}
         </span>
       </summary>
       <div class="item-body">
+        {% if search_stats.sampled %}
         <div class="desc">{{ search_stats.difficulty_label }}</div>
         <div class="desc">
           {{ '{:,}'.format(search_stats.feasible) }} scenario{{ '' if search_stats.feasible == 1 else 's' }} came out viable,
           {{ '{:,}'.format(search_stats.hard_violation_scenarios) }} hit at least one hard-rule violation
           ({{ '%.0f'|format(search_stats.hard_violation_pct) }}% of everything tried).
         </div>
+        {% else %}
+        <div class="desc">
+          This solver builds whole options rather than sampling scenarios, so there is no difficulty read-out:
+          {{ '{:,}'.format(search_stats.investigated) }} pass(es) solved,
+          {{ '{:,}'.format(search_stats.feasible) }} feasible,
+          {{ '{:,}'.format(search_stats.hard_violation_scenarios) }} with a hard-rule violation.
+        </div>
+        {% endif %}
         {% if search_stats.breakdown %}
         <div style="font-weight:700;margin:14px 0 6px;font-size:13px">Where the dead ends came from</div>
         <div class="fairness-bars">

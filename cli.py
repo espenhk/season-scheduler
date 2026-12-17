@@ -297,7 +297,10 @@ def cmd_generate(args: argparse.Namespace) -> int:
     # `--restarts` tunes local search and `--workers` CP-SAT; each solver ignores the other's.
     overrides = {
         "local": {"restarts": args.restarts} if args.restarts is not None else {},
-        "cpsat": {"workers": args.workers} if args.workers is not None else {},
+        "cpsat": {
+            **({"workers": args.workers} if args.workers is not None else {}),
+            **({"deterministic": True} if args.deterministic else {}),
+        },
     }
 
     def make_scheduler(name: str):
@@ -611,8 +614,15 @@ def cmd_refresh_travel_times(args: argparse.Namespace) -> int:
 
 def _print_progress(update: ProgressUpdate) -> None:
     """Live "how's it going" line (espenhk/espenhk-hobby-projects#34), overwritten in place."""
-    pct = 100 * update.iterations / max(1, update.total_iterations)
     stats = update.stats
+    if not stats.samples_scenarios:
+        sys.stdout.write(
+            f"\r  pass {update.restart + 1}/{update.total_restarts}: "
+            f"{update.iterations:,} branches explored, {stats.feasible} feasible so far   "
+        )
+        sys.stdout.flush()
+        return
+    pct = 100 * update.iterations / max(1, update.total_iterations)
     feasible_pct = 100 * stats.feasible_rate if stats.investigated else 0.0
     sys.stdout.write(
         f"\r  restart {update.restart + 1}/{update.total_restarts}: "
@@ -625,11 +635,23 @@ def _print_progress(update: ProgressUpdate) -> None:
 def _print_search_stats(stats: SearchStats) -> None:
     if not stats.investigated:
         return
+    if not stats.samples_scenarios:
+        # Solved passes are not a sample of the search space, so no viable share or difficulty.
+        print(
+            f"  search: {stats.investigated:,} pass(es) solved, {stats.feasible:,} feasible, "
+            f"{stats.hard_violation_scenarios:,} hit a hard-rule violation"
+        )
+        _print_dead_ends(stats)
+        return
     print(
         f"  search: {stats.investigated:,} scenarios investigated, "
         f"{stats.feasible:,} viable ({100 * stats.feasible_rate:.0f}%), "
         f"{stats.hard_violation_scenarios:,} hit a hard-rule violation — difficulty: {stats.difficulty}"
     )
+    _print_dead_ends(stats)
+
+
+def _print_dead_ends(stats: SearchStats) -> None:
     if stats.hard_violation_counts:
         top = stats.hard_violation_counts.most_common(3)
         breakdown = ", ".join(f"{name} ({count:,})" for name, count in top)
@@ -782,9 +804,10 @@ def build_parser() -> argparse.ArgumentParser:
         default=None,
         metavar="N",
         help=(
-            "local solver only: run exactly N moves instead of pacing to --time-budget; "
-            "the same --seed and N then give the same schedule (a time-budgeted run adapts "
-            "to machine speed and is not reproducible)"
+            "run a fixed amount of work instead of pacing to --time-budget, so the same --seed "
+            "and N give the same schedule (a time-budgeted run adapts to machine speed and is "
+            "not reproducible): N moves for local search; for cpsat, deterministic mode with "
+            "N x 0.005 deterministic seconds of single-worker search"
         ),
     )
     p_generate.add_argument(
@@ -799,7 +822,19 @@ def build_parser() -> argparse.ArgumentParser:
         type=_positive_int,
         default=None,
         metavar="N",
-        help="cpsat only: search worker threads (default: this machine's CPU count)",
+        help=(
+            "cpsat only: search worker threads (default: this machine's CPU count); "
+            "ignored in deterministic mode"
+        ),
+    )
+    p_generate.add_argument(
+        "--deterministic",
+        action="store_true",
+        help=(
+            "cpsat only: one worker and a deterministic-time bound instead of the wall clock, "
+            "so the same --seed gives the same schedule (implied by --iterations); "
+            "--time-budget then counts deterministic seconds"
+        ),
     )
     p_generate.add_argument(
         "--scenarios",

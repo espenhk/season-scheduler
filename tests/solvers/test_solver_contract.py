@@ -561,6 +561,7 @@ class _Stub:
     def __init__(self, status, name):
         self.parameters = type("P", (), {})()
         self._status, self._name = status, name
+        self.num_branches, self.deterministic_time = 0, 0.0
 
     def Solve(self, model):
         return self._status
