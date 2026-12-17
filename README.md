@@ -151,6 +151,17 @@ gitignored `data/.refdata_cache/`, never to `data/*.yml`. See
     `python scripts/bench_solvers.py` measures what each solver delivers
     (best and mean option score, feasibility, time to first feasible,
     divergence) across seeds and budgets (#97). No extra dependencies.
+  - `pattern_start.py`: not a backend. `assign_placeholders` picks which team
+    takes which draw position in both leagues together (CP-SAT, or a
+    pairwise-exchange hill climb without OR-Tools), maximising back-to-back
+    home weekends for dual clubs and the fixed-date, rivalry, grass-pitch and
+    forced-clash terms that depend only on team, round and home/away, with
+    weights read from the constraint objects (#122). Off by default for both
+    backends (`pattern_start` in `LocalSearchSettings` and `CpSatSettings`, or
+    `get_scheduler(name, {"pattern_start": True})`): it gives clearly more back-to-back
+    home weekends before any search, but a finished schedule is not measurably
+    better. `plan_competitions` takes any explicit order through `team_order`.
+    Measurements: `docs/solver-research.md`.
   - `cpsat.py` (`--solver cpsat`): OR-Tools CP-SAT as a two-level model
     (#12). Level 1 puts each league's rounds in the planner's typed slots
     and orients every pairing home or away (breaks, home/away balance and
@@ -345,7 +356,8 @@ leg). Half the restarts start from a random round-robin draw instead of the
 circle-method one, because on the circle draw a 12-team league has no partial
 move to make. `operator_base_weights` (a zero switches a move off; the team swap is at 0 by default, as
 it did not pay on the 2026 season, #148) and
-`random_draw_share` are in `LocalSearchSettings`. Proposals that would put a
+`random_draw_share` are in `LocalSearchSettings`, as is `pattern_start` (default false:
+turns on the joint starting draw, #122; `CpSatSettings` has it too). Proposals that would put a
 team on a blackout, cup or UEFA date, or break rest, are dropped before the
 scorer runs. CP-SAT's candidate dates per fixture are the slot's allowed days.
 Solvers place matches only on their slot's days; `match_window_days` does not
