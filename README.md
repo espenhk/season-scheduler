@@ -27,7 +27,8 @@ python -m pytest tests/
 ```
 
 `generate` defaults to the local-search solver (no extra dependencies).
-`--solver cpsat` uses OR-Tools for a near-optimal search — install it with
+`--solver cpsat` uses OR-Tools to optimise a subset of the scorer's rules (listed
+under "Constraints implemented") — install it with
 `poetry install --with football-scheduler-cpsat` (or `pip install ortools`).
 
 `--time-budget` defaults to 180s, the measured ceiling for the 2026 data
@@ -151,6 +152,10 @@ gitignored `data/.refdata_cache/`, never to `data/*.yml`. See
     slots. `min_rest_days` is never relaxed unless `--relax-min-rest` is
     passed, and the result notes say so. Needs the optional
     `football-scheduler-cpsat` dependency group.
+    Its objective reads every soft weight from the request's constraint
+    objects (`_Prices`), so it prices what the scorer scores; the steering
+    prices that are not scorer rules (slot drift, extra slot, no-escape,
+    relaxed rest) are `CpSatSettings` fields.
 - **`terminliste/report/`** — Jinja2 → one self-contained HTML file. Tabs
   between candidate schedules, a score header, ranked "biggest upsides /
   biggest problems", a full per-rule breakdown table, and a calendar grid
@@ -691,6 +696,20 @@ currently searches over kickoff choice to *improve* `late_kickoff_long_travel`'s
 or `tv_time_spread`'s score — same kind of known gap as CP-SAT's
 `home_away_breaks` handling below, not something to be surprised by in a
 generated schedule.
+
+**What CP-SAT optimises** (`--solver cpsat`). Soft rules in its objective:
+`preferred_weekday`, `consecutive_home_days`, `home_away_breaks`,
+`home_away_balance`, `rest_comfort`, `soft_venue_preference`,
+`grass_away_round_one`, `grass_season_edge`, `fixed_requirement_preferred`,
+`rivalry_fixture_on_date`, `expected_disruption` (steering away from days near a
+commitment a team only maybe reaches; the fallbacks are planned after solving)
+and, in a re-plan, `schedule_stability`. At Level 1 `grass_season_edge` is priced
+on each slot's kindest day; Level 2 prices the actual day. Not modelled:
+`consecutive_away_days` (its value depends on the travel time between the two
+away venues, a product of both matches' opponents and days),
+`late_kickoff_long_travel` and `tv_time_spread` (kickoff times are assigned after
+dates are fixed). The solver is not guaranteed optimal: it stops on a time limit,
+and the Level 1 gap is often wide on a full season.
 
 Run `python cli.py score <file> --season 2026` on any schedule to see every
 rule's contribution, with named examples for anything that fired.
