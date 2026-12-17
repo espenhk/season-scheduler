@@ -179,3 +179,23 @@ def test_a_non_local_solver_runs_once_per_seed_across_iteration_budgets(monkeypa
     assert [(r.seed, r.budget_kind, r.budget) for r in records if r.solver == "stub"] == [
         (1, "seconds", 1.0), (2, "seconds", 1.0),
     ]
+
+
+def test_every_solver_gets_the_iteration_budget_unless_cpsat_seconds_is_given(monkeypatch):
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location("bench_solvers", ROOT / "scripts" / "bench_solvers.py")
+    script = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(script)
+
+    class Stub:
+        name = "stub"
+
+        def solve(self, request):
+            return get_scheduler("local").solve(request)
+
+    monkeypatch.setattr(script, "parse_solver_names", lambda values: ["stub"])
+    args = script.parse_args(["--seeds", "1", "--iterations", "100,200"])
+    records = script.run(args, scheduler_factory=lambda name: Stub())
+
+    assert [(r.budget_kind, r.budget) for r in records] == [("iterations", 100.0), ("iterations", 200.0)]

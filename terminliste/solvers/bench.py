@@ -92,9 +92,10 @@ def run_cell(
     """Solve `request` once and measure it.
 
     The scheduler is `scheduler` if given, else `scheduler_factory(solver)`, else
-    the registered one. With `iterations` the budget is a move count (local
-    search only; others ignore it and use `time_budget_s`). `settings` is only
-    recorded, so a caller that built the scheduler from overrides can say which.
+    the registered one. With `iterations` the budget is a fixed amount of work: a
+    move count for local search, deterministic single-worker search for CP-SAT.
+    `settings` is only recorded, so a caller that built the scheduler from overrides
+    can say which.
     """
     if iterations is None and time_budget_s is None:
         raise ValueError("give iterations or time_budget_s")

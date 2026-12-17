@@ -88,8 +88,6 @@ def _tasks(args: argparse.Namespace, spec: dict) -> list:
         raise ValueError("give iterations or time_budget, not both")
     if iterations is None and time_budget is None:
         iterations = 4000
-    if iterations is not None and solver != "local":
-        raise ValueError(f"{solver} ignores iterations — use --time-budget")
     params = dict(spec.get("params", {}))
     for flag in args.param:
         name, values = parse_param(flag)

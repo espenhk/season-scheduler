@@ -23,7 +23,7 @@ python scripts/grid_search.py --spec docs/grids/local-schedule.yml --spec docs/g
   converted to its field's type (`1e-2`, `1` and `1.0` all work for a float field), and unknown names,
   non-integral counts, non-positive temperatures, shares above 1 and operator weights that do not sum
   to 1 fail before anything runs. The default settings are always run as the reference.
-- **Budget.** `--iterations N` (local search only; machine-independent) or `--time-budget S`.
+- **Budget.** `--iterations N` (machine-independent: local search moves, or CP-SAT's deterministic single-worker budget, at least 400) or `--time-budget S`.
 - **Parallelism.** `--jobs` forked worker processes (default: cpu count), one cell each. Each cell's
   solver is held to one worker (`workers=1`, a real field of both settings objects) so cells do not
   fight over cores. If a grid sweeps `workers` itself, its values are used as given; a cell with

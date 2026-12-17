@@ -67,12 +67,16 @@ class SearchStats:
     feasible: int = 0
     hard_violation_scenarios: int = 0
     hard_violation_counts: Counter[str] = field(default_factory=Counter)
+    # False for a backend whose "scenarios" are solved passes, not a sampled
+    # population, so the viable share says nothing about how hard the problem is.
+    samples_scenarios: bool = True
 
     def __iadd__(self, other: SearchStats) -> SearchStats:
         self.investigated += other.investigated
         self.feasible += other.feasible
         self.hard_violation_scenarios += other.hard_violation_scenarios
         self.hard_violation_counts.update(other.hard_violation_counts)
+        self.samples_scenarios = self.samples_scenarios and other.samples_scenarios
         return self
 
     def copy(self) -> SearchStats:
@@ -83,6 +87,7 @@ class SearchStats:
             feasible=self.feasible,
             hard_violation_scenarios=self.hard_violation_scenarios,
             hard_violation_counts=Counter(self.hard_violation_counts),
+            samples_scenarios=self.samples_scenarios,
         )
 
     @property
@@ -93,7 +98,7 @@ class SearchStats:
     def difficulty(self) -> str:
         """A one-word read on how hard the search had to work — `"unknown"`
         when nothing was tracked, as on the external-schedule path."""
-        if not self.investigated:
+        if not self.investigated or not self.samples_scenarios:
             return "unknown"
         if self.feasible_rate < _DIFFICULTY_HARD:
             return "hard"
@@ -224,9 +229,11 @@ class SolveRequest:
     seed: int = 42
     top_n: int = 3
     time_budget_s: float = 30.0
-    # Local search only: run exactly this many moves instead of pacing to
-    # `time_budget_s`, which makes the same seed give the same schedule (a
-    # time-budgeted run adapts to machine speed and is not reproducible) (#11).
+    # Run a fixed amount of work instead of pacing to `time_budget_s`, which makes the
+    # same seed give the same schedule (a time-budgeted run adapts to machine speed and
+    # is not reproducible) (#11). Local search runs this many moves; CP-SAT turns on its
+    # deterministic mode and spends this many times
+    # `CpSatSettings.deterministic_seconds_per_iteration` deterministic seconds (#91).
     iterations: int | None = None
     # Cups sharing teams with `competitions`, already resolved to a date per
     # team — not scheduled themselves, only used to steer league placement.
@@ -238,7 +245,7 @@ class SolveRequest:
     # solver rebuilds the frame from the cups and commitments above.
     frame: SeasonFrame | None = None
     slot_plans: dict[str, SlotPlan] | None = None
-    # CP-SAT only: when Level 2 (match days) is infeasible, retry with
+    # CP-SAT only (local search says so in a note): when Level 2 (match days) is infeasible, retry with
     # `min_rest_days` as a penalty and say so in the result's notes. Level 1's
     # minimum gap between consecutive rounds' slots is never relaxed.
     relax_min_rest: bool = False
