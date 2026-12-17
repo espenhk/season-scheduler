@@ -221,11 +221,15 @@ def test_circle_restarts_take_the_assignments_in_order_and_random_draw_restarts_
     monkeypatch.setattr(local_search, "assign_placeholders", lambda *a, **k: drawn[: a[2]])
     monkeypatch.setattr(local_search, "build_initial_schedule", spy)
 
-    local_search.LocalSearchScheduler(restarts=4, workers=1, random_draw_share=0.5).solve(make_request())
+    local_search.LocalSearchScheduler(
+        restarts=4, workers=1, random_draw_share=0.5, pattern_start=True
+    ).solve(make_request())
     assert seen == [(False, drawn[0]), (True, None), (False, drawn[1]), (True, None)]
 
     seen.clear()
-    local_search.LocalSearchScheduler(restarts=2, workers=1, random_draw_share=0.0).solve(make_request())
+    local_search.LocalSearchScheduler(
+        restarts=2, workers=1, random_draw_share=0.0, pattern_start=True
+    ).solve(make_request())
     assert seen == [(False, drawn[0]), (False, drawn[1])]
 
     seen.clear()
@@ -287,7 +291,7 @@ def test_cpsat_takes_the_first_assignment(monkeypatch, make_request):
     monkeypatch.setattr(cpsat, "assign_placeholders", lambda *a, **k: [{"a": ["x"]}])
     monkeypatch.setattr(cpsat, "_Problem", spy)
     with pytest.raises(Stop):
-        cpsat.CpSatScheduler().solve(make_request())
+        cpsat.CpSatScheduler(pattern_start=True).solve(make_request())
     assert captured["team_order"] == {"a": ["x"]}
 
 
@@ -323,9 +327,10 @@ def test_deterministic_flag_with_the_draw_gives_identical_schedules_across_hash_
         "import dataclasses, hashlib, json, sys\n"
         f"sys.path[:0] = [{str(repo / 'tests' / 'solvers')!r}, {str(repo / 'tests')!r}, {str(repo)!r}]\n"
         "from test_solver_contract import _cpsat_request\n"
-        "from terminliste.solvers import get_scheduler\n"
+        "from terminliste.solvers.cpsat import CpSatScheduler\n"
+        "from terminliste.solvers.settings import CpSatSettings\n"
         "request = dataclasses.replace(_cpsat_request(top_n=2), seed=7, time_budget_s=20.0)\n"
-        "result = get_scheduler('cpsat', {'deterministic': True}).solve(request)\n"
+        "result = CpSatScheduler(CpSatSettings.from_overrides({'deterministic': True}), pattern_start=True).solve(request)\n"
         "cells = [sorted((k, str(v)) for k, v in c.assignment().items()) for c in result.candidates]\n"
         "print(hashlib.md5(json.dumps(cells).encode()).hexdigest())\n"
     )
@@ -356,7 +361,7 @@ def test_the_draw_stays_inside_the_iteration_budget_plus_its_cap(monkeypatch, it
 
     monkeypatch.setattr(cpsat, "_Meter", Spy)
     request = replace(_cpsat_request(top_n=2), seed=7, iterations=iterations)
-    result = cpsat.CpSatScheduler().solve(request)
+    result = cpsat.CpSatScheduler(pattern_start=True).solve(request)
 
     meter = meters[0]
     cap = max(_MIN_TIME_S, _TIME_SHARE * meter.budget_s)
@@ -472,9 +477,27 @@ def test_cpsat_retries_on_the_data_order_when_the_draws_order_leaves_no_schedule
     from terminliste.solvers.bench import small_request
 
     request = replace(small_request(seed=1), iterations=400)
-    for scheduler in (cpsat.CpSatScheduler(), cpsat.CpSatScheduler(pattern_start=False)):
+    for scheduler in (cpsat.CpSatScheduler(pattern_start=True), cpsat.CpSatScheduler()):
         result = scheduler.solve(request)
         assert result.best is not None, result.notes
-    drawn = cpsat.CpSatScheduler().solve(request)
-    again = cpsat.CpSatScheduler().solve(request)
+    drawn = cpsat.CpSatScheduler(pattern_start=True).solve(request)
+    again = cpsat.CpSatScheduler(pattern_start=True).solve(request)
     assert [c.assignment() for c in drawn.candidates] == [c.assignment() for c in again.candidates]
+
+
+def test_the_draw_is_off_by_default_so_a_default_local_run_is_the_old_run():
+    """A default `local` run gives the schedules `pattern_start=False` gives, which is what main did
+    before the draw existed (`test_partial_moves` pins the digest of that run)."""
+    from test_search_speedups import _request
+
+    request = _request(seed=7, iterations=1_200, time_budget_s=2.0)
+
+    def options(scheduler):
+        result = scheduler.solve(request)
+        return [sorted((m.key, str(m.date)) for m in c.matches) for c in result.candidates]
+
+    assert not local_search.LocalSearchScheduler().pattern_start
+    assert not cpsat.CpSatScheduler().pattern_start
+    assert options(local_search.LocalSearchScheduler(restarts=2, workers=1)) == options(
+        local_search.LocalSearchScheduler(restarts=2, workers=1, pattern_start=False)
+    )

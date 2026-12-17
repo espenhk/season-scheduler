@@ -431,7 +431,7 @@ class _Placed:
 class CpSatScheduler:
     name = "cpsat"
 
-    def __init__(self, settings: CpSatSettings | None = None, pattern_start: bool = True) -> None:
+    def __init__(self, settings: CpSatSettings | None = None, pattern_start: bool = False) -> None:
         self.settings = settings or CpSatSettings()
         # Level 1 starts from the first draw of `assign_placeholders` (#122).
         self.pattern_start = pattern_start

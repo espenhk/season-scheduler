@@ -109,8 +109,7 @@ def test_each_solver_contributes_three_distinct_tagged_options():
     assert [r.options for r in result.runs] == [3, 3]
     for solver in ("local", "local-b"):
         own = [c for c in result.candidates if c.solver == solver]
-        # Candidates are ranked by score, and polishing can lift option 2 above option 1.
-        assert sorted(c.index for c in own) == [1, 2, 3]
+        assert [c.index for c in own] == [1, 2, 3]
         assert len({tuple(sorted(c.assignment().items())) for c in own}) == 3
 
 

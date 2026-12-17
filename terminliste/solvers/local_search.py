@@ -148,7 +148,7 @@ class LocalSearchScheduler:
     def __init__(
         self,
         settings: LocalSearchSettings | None = None,
-        pattern_start: bool = True,
+        pattern_start: bool = False,
         **overrides: float,
     ) -> None:
         # Restart i starts from the i-th draw of `assign_placeholders` (#122).

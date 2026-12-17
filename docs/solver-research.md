@@ -443,11 +443,19 @@ def assign_placeholders(
   simply the current path.
 
 **Status (#122).** Built as sketched, with `plan_competitions(team_order=...)`
-as the hook. `local` and `cpsat` take it by default; `pattern_start=False` on
-either scheduler turns it off. `assign_placeholders` also solves the objective
-with a pairwise-exchange hill climb and hands CP-SAT its answer as a hint and a
-floor, because a short solve alone ended below the hill climb's value on the
-2026 data. Hard terms are scaled by the scoring's own `HARD_PENALTY`.
+as the hook, and **off by default** for both backends: each constructor takes
+`pattern_start=True` to turn it on (`LocalSearchScheduler(pattern_start=True)`,
+`CpSatScheduler(pattern_start=True)`); the CLI and the settings dataclasses do
+not expose it. A default `local` run is therefore the run it was before, and
+`test_partial_moves` still pins its digest. The reason is the measurements below:
+the starting draw is clearly better than the heuristic, but a finished schedule
+is not measurably better, and `cpsat` got worse. `assign_placeholders` also solves
+the objective with a pairwise-exchange hill climb and hands CP-SAT its answer as
+a hint and a floor, because a short solve alone ended below the hill climb's
+value. Hard terms are scaled by the scoring's own `HARD_PENALTY`, and forced
+clashes are charged for any two teams on one ground (or one club's two sides)
+both at home in rounds pinned to one day: a single-day slot, a fixed-date or
+full-round-date round, or the final round under `final_round_same_slot`.
 
 *Combination with the random draw (#99).* `team_order` assigns teams to the
 circle method's positions, whose home/away pattern the objective reads. A random
@@ -458,50 +466,50 @@ order. Computing an assignment against a random restart's own draw would mean
 reproducing that restart's random state ahead of time, which is more than a
 small change.
 
-*Forced clashes.* The objective charges `HARD_PENALTY` when two teams on one
-ground (or one club's two sides) are both at home in rounds pinned to one day: a
-slot with a single day, or a league's final round when `final_round_same_slot`
-is in force. Dual clubs alone were not enough: on the small test world the
-joint draw put two clubs sharing a venue at home in the final round and one
-option came out infeasible.
+*CP-SAT (#91).* The draw runs on the scheduler's meter, so deterministic mode
+applies to it. Its time is capped at 3% of the budget (at least 0.2 s) and
+counted against the passes' budget. If the drawn order leaves pass 0 without a
+match-day assignment (it did on the bench `small` world at `--iterations 400`,
+seed 1, which the data order solves), the problem is rebuilt on the data order
+and retried, allowed one minimum pass past the budget so a small budget still
+yields a schedule; the result carries a note.
 
-*CP-SAT's meter (#91).* Under CP-SAT the draw runs on the scheduler's meter, so
-deterministic mode applies to it. Its time is capped at 3% of the budget (at
-least 0.2 s) and counted against the passes' budget; at `--iterations 400` a run
-ends within the budget plus that cap and a little overshoot.
-
-Measured with `scripts/measure_pattern_start.py` on a shared 4-core machine, one
-run each. The starting draw (no search, 10 seeds, 2026 without cups; circle
-method, before #99 and #139-#147, which do not change it):
+Measured with `scripts/measure_pattern_start.py` on the head after #151, the
+shared 4-core machine at load average 2.1 at the start and 3.0 at the end (other
+agents' jobs), one run each, seeds 1 to N, paired per seed. The starting draw,
+10 seeds, 2026 without cups, circle method (`draws`):
 
 | Initial schedule | Shuffle | Shuffle + `align_dual_clubs` | With the draw |
 |---|---|---|---|
 | Back-to-back home days | 25.6 | 34.7 | 38.9 |
 | Soft score (mean, sd) | 1721 (113) | 2015 (98) | 2299 (27) |
 
-The draw costs about 2-3 s per call. A full `local` solve through the benchmark
-harness (#97) on the head with the random draw and the new moves at their
-defaults (2026 world with its cups, 15000 iterations, 8 seeds, one worker),
-best option's 0-100 points:
+The draw costs about 2 s per call. Full solves through the benchmark harness
+(#97, 2026 world with its cups), best option's 0-100 points, mean (sd), paired
+difference with the over-seeds standard error:
 
-| | Without the draw | With the draw | Paired difference |
-|---|---|---|---|
-| Mean (sd) | 87.35 (0.53) | 87.64 (0.47) | +0.29 (sd 0.71, se 0.25, 1.1 se); ahead on 5 of 8 seeds |
+| Command | Without the draw | With the draw | Paired difference | Seeds ahead |
+|---|---|---|---|---|
+| `local --seeds 8 --seconds 40` | 88.22 (0.37) | 88.29 (0.47) | +0.06, 0.3 se | 3 of 8 |
+| `local --seeds 8 --iterations 15000` | 87.19 (0.48) | 87.48 (0.57) | +0.29, 1.1 se | 5 of 8 |
+| `local --seeds 8 --iterations 15000 --random-draw-share 0` | 87.47 (0.41) | 87.90 (0.47) | +0.43, 1.8 se | 4 of 8 |
+| `cpsat --seeds 8 --budget 40` | 51.01 (29.84) | 37.33 (31.00) | -13.68, -0.7 se | 3 of 8 |
+| `cpsat --world small --seeds 12 --iterations 400` | 94.22 (3.54) | 94.96 (1.69) | +0.74, 0.7 se | 5 of 12 |
 
-All 8 runs feasible in both arms; the draw adds about 2 s to time to first
-feasible.
+`cpsat` on 2026 at 40 s: feasible on 5 of 8 seeds without the draw and 3 of 8
+with it (the draw gained seeds 3 and 4 and lost 2, 5, 6 and 7; 0 of 8 runs needed
+the retry and none returned no schedule). On the small world at 400 iterations all
+12 runs were feasible in both arms and 1 of 12 (seed 1) needed the retry.
 
-Read it as follows. Before any search the draw clearly beats the heuristic. On
-top of the current defaults it is worth about +0.3 points after 15000 iterations,
-which these 8 seeds do not distinguish from nothing (1.1 se). Earlier runs,
-made before the random draw and the other changes of #139-#147 and so not
-describing the current head, had `local` +0.72 (3.0 se, 8 seeds, 4000 iterations)
-and +0.53 (2.2 se, 5 seeds, 20000 iterations), and `cpsat` at 40 s +23.6 (1.3 se,
-2 of 5 runs feasible without the draw, 4 of 5 with it). With half the restarts
-now starting from a random draw, only the circle-method ones get the assignment,
-which may explain a smaller gain. `cpsat` has not been re-measured since the
-rewrite of its objective, and Level 1 picks orientation itself, so the draw only
-fixes who plays whom there.
+Read it as follows. Before any search the draw clearly beats the heuristic, which
+is what the feature does. After a search it does not clear noise for `local` at
+either budget (0.3 and 1.1 se; 1.8 se when every restart can take it, which is
+the closest, and still short of the 2 se the defaults here are set by), and for
+`cpsat` it is worse on feasibility. So it is off by default for both, and kept
+for whoever turns it on. Earlier runs, made before the random draw and the other
+changes of #139-#151, showed more (`local` +0.72 at 3.0 se with 4000 iterations
+and 8 seeds; `cpsat` +23.6 at 1.3 se with feasibility 2 of 5 to 4 of 5); they do
+not describe this head and the larger gains did not survive its changes.
 
 **Contract.** `seed`: tie-breaking and the CP-SAT seed. `iterations`:
 deterministic limit, single worker. `time_budget_s`: capped at a few percent.

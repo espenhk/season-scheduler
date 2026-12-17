@@ -122,8 +122,7 @@ def test_the_partial_moves_reach_new_pairing_structures_only_through_a_varied_dr
 def test_a_run_with_the_partial_moves_and_the_random_draw_off_is_pinned_to_its_options():
     """With the partial moves and the random draw off, the run keeps returning the
     same options; they are ordered by score after polishing."""
-    # pattern_start=False: the joint starting draw (#122) is its own change to the starts.
-    scheduler = LocalSearchScheduler(restarts=2, workers=1, pattern_start=False, **_OFF)
+    scheduler = LocalSearchScheduler(restarts=2, workers=1, **_OFF)
     result = scheduler.solve(_request(seed=7, iterations=2_000, time_budget_s=1.0))
     fingerprint = sorted(sorted((m.key, str(m.date)) for m in c.matches) for c in result.candidates)
     # Change the hash only when the four-operator search is meant to change.
