@@ -119,14 +119,13 @@ def test_the_partial_moves_reach_new_pairing_structures_only_through_a_varied_dr
     assert moved[small] == 0
 
 
-def test_a_run_with_the_new_moves_and_the_random_draw_off_returns_the_old_options():
-    """With the partial moves and the random draw off, the run is the four-operator
-    search of before #99; the options' order is by score after polishing."""
+def test_a_run_with_the_partial_moves_and_the_random_draw_off_is_pinned_to_its_options():
+    """With the partial moves and the random draw off, the run keeps returning the
+    same options; they are ordered by score after polishing."""
     scheduler = LocalSearchScheduler(restarts=2, workers=1, **_OFF)
     result = scheduler.solve(_request(seed=7, iterations=2_000, time_budget_s=1.0))
     fingerprint = sorted(sorted((m.key, str(m.date)) for m in c.matches) for c in result.candidates)
-    # Pinned from the four-operator mix with the partial moves off; `swap_teams` proposing
-    # moves since #148 is what moved it from 856ce5d2...
+    # Change the hash only when the four-operator search is meant to change.
     assert hashlib.sha256(repr(fingerprint).encode()).hexdigest() == (
         "d153e4b0acf9011b4a799557ee24833bb02b81947dffc383f4a64b232ec80036"
     )
@@ -265,3 +264,36 @@ def test_swap_teams_leaves_a_hard_fixed_requirement_match_alone():
                 held.home_team, held.away_team
             } and working[index].home_team == held.home_team
             ls._restore(working, undo)
+
+
+def test_a_restart_hands_the_polish_phase_the_keys_its_pinned_matches_have_after_team_swaps():
+    from dataclasses import replace
+
+    from terminliste.model.calendar import build_calendar, calendars_by_competition
+    from terminliste.solvers.base import resolve_slot_plans
+    from terminliste.solvers.bench import small_request
+
+    request = small_request(seed=1)
+    calendar = build_calendar(request.world, request.season)
+    request = replace(request, slot_plans=resolve_slot_plans(request, calendar))
+    job = ls._RestartJob(
+        restart=0, restarts=1, seed=3, budget_s=5.0, iterations=1_500,
+        start_temperature=0.5, end_temperature=0.05, base_weights=(0, 0, 0, 1.0, 0, 0),
+    )
+    outcome = ls._run_restart(
+        request, calendar, calendars_by_competition(calendar, request.competitions), job
+    )
+    assert outcome.error is None
+    assert len(outcome.pinned) == 7
+    assert outcome.pinned <= {m.key for m in outcome.working}
+
+
+def test_the_swap_diagnosis_script_counts_proposals_on_the_small_world(capsys):
+    spec = importlib.util.spec_from_file_location(
+        "diagnose_swap_teams", Path(__file__).resolve().parents[2] / "scripts" / "diagnose_swap_teams.py"
+    )
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    module.main(["--world", "small", "--seeds", "1", "--iterations", "300", "--restarts", "1"])
+    out = capsys.readouterr().out
+    assert "| proposed |" in out and "refused before #148" in out

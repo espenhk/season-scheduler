@@ -74,6 +74,10 @@ small world at 4000 iterations and seeds 1–3 on the 2026 season at 20000 itera
 which runs first, was slowest). Defaults at the time: `restarts=4`, `start_temperature=0.5`,
 `end_temperature=0.05`, `operator_base_weights=(0.55, 0.20, 0.15, 0.10)`.
 
+These measurements were also taken while `swap_teams` proposed nothing (#148), so every cell with a
+non-zero swap weight ran with the swap idle; rerunning the commands now gives different numbers for those
+cells.
+
 This measurement predates the six-operator defaults of #99: the default weights are now six
 entries (`0.48, 0.17, 0.13, 0, 0.13, 0.09` since #148, `0.44, 0.16, 0.12, 0.08, 0.12, 0.08` before) and `random_draw_share` is 0.5, so the tables
 below, and `grids/local-summary.md`, rank cells against the old four-operator defaults and are
