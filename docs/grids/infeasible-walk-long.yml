@@ -1,9 +1,0 @@
-# The infeasible walk (#127) at the longer budgets, on the cells the first grid left standing.
-title: Infeasible walk, 60000 iterations and 30 s
-solver: local
-params:
-  infeasible_walk: [true]
-  infeasible_operators: [coarse, partial]
-  infeasible_penalty: [10, 30]
-runs:
-  - {worlds: ["2026"], seeds: [1, 2, 3, 4, 5, 6, 7, 8], iterations: 60000}

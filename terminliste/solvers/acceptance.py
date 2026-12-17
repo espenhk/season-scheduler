@@ -14,12 +14,13 @@ After a scorer resync `rebase(correction)` shifts any cost the rule remembers.
 All state lives in the rule, which a restart builds for itself, and is derived from
 that restart's inputs alone.
 
-The infeasible walk (#127) sits beside the rule rather than in it: while it applies,
-`_anneal` scores a move without pruning and hands the rule costs in the walk's terms
+The infeasible walk (#127) sits beside the rule and is not the general (hard, soft)
+protocol: while it is active, `_anneal` decides every move on the walk's cost
 (`PenaltyWalk.cost`: soft cost plus a finite weight per hard violation) in place of the
 scorer's, so the rule still sees one number per state and never learns what a hard
-violation is. That needs a rule whose decision uses the deltas alone (Metropolis), which
-is why the walk is limited to `annealing`.
+violation is. That only works for a rule whose decision uses the deltas alone
+(Metropolis), which is why the walk is limited to `annealing`; the next rule that wants
+a walk has to build the protocol that carries a hard count.
 """
 
 from __future__ import annotations
@@ -162,19 +163,27 @@ WALK_OPERATORS = {
 
 @dataclass(frozen=True)
 class WalkSpec:
-    """The infeasible walk: a hard violation costs `penalty` x count instead of
-    rejecting the move, with the weight moving within [`low`, `high`] (#127)."""
+    """The infeasible walk: for the first `share` of a restart's moves a hard violation
+    costs `weight` x count instead of rejecting the move (#127). The operators in
+    `operators` may add violations; every move is decided on the walk's cost."""
 
     enabled: bool = False
     operators: str = "coarse"
-    # Share of the planned moves the walk covers, from the start; the rest is pruned.
     share: float = 0.7
-    penalty: float = 10.0
-    # Per move, the weight is multiplied (current state infeasible) or divided
-    # (feasible) by 1 + rate.
-    rate: float = 0.01
-    low: float = 1.0
-    high: float = 1000.0
+    # Multiplies the annealing temperature for a decision that involves an infeasible state
+    # (the current one or the proposal) while the walk is active. At the annealer's own
+    # temperatures a violating move's soft loss alone blocks it, so the walk needs room; a
+    # move between feasible states keeps the schedule's temperature, so the hotter setting
+    # does not also heat the search the walk is meant to help.
+    temperature_scale: float = 1.0
+
+    # The weight adapts once per stretch of moves (Anagnostopoulos et al.): up by `FACTOR`
+    # if every move of the stretch ended infeasible, down if every one ended feasible.
+    START = 10.0
+    LOW = 1.0
+    HIGH = 1000.0
+    STRETCH = 50
+    FACTOR = 1.5
 
     def build(self) -> PenaltyWalk | None:
         """A fresh walk for one `_anneal` run; None when off."""
@@ -185,13 +194,18 @@ class PenaltyWalk:
     def __init__(self, spec: WalkSpec) -> None:
         self._spec = spec
         self._operators = frozenset(WALK_OPERATORS[spec.operators])
-        self.weight = min(spec.high, max(spec.low, spec.penalty))
-
-    def applies(self, progress: float, operator: int) -> bool:
-        return progress < self._spec.share and operator in self._operators
+        self.weight = spec.START
+        self._seen = 0
+        self._infeasible = 0
 
     def active(self, progress: float) -> bool:
         return progress < self._spec.share
+
+    def may_add_violations(self, operator: int) -> bool:
+        return operator in self._operators
+
+    def temperature(self, temperature: float, hard_before: int, hard_after: int) -> float:
+        return temperature * self._spec.temperature_scale if hard_before or hard_after else temperature
 
     def cost(self, cost: float, hard: int) -> float:
         """`cost` (the scorer's, with each violation at `HARD_PENALTY`) with the walk's
@@ -199,9 +213,17 @@ class PenaltyWalk:
         return cost + (self.weight - HARD_PENALTY) * hard if hard else cost
 
     def settle(self, hard: int) -> None:
-        """Raise the weight while the current state is infeasible, lower it while feasible."""
-        factor = 1.0 + self._spec.rate
-        self.weight = min(self._spec.high, self.weight * factor) if hard else max(self._spec.low, self.weight / factor)
+        """Count the state a move left; at the end of a stretch, raise the weight if all of
+        it was infeasible and lower it if all of it was feasible."""
+        self._seen += 1
+        self._infeasible += hard > 0
+        if self._seen < self._spec.STRETCH:
+            return
+        if self._infeasible == self._seen:
+            self.weight = min(self._spec.HIGH, self.weight * self._spec.FACTOR)
+        elif self._infeasible == 0:
+            self.weight = max(self._spec.LOW, self.weight / self._spec.FACTOR)
+        self._seen = self._infeasible = 0
 
 
 DEFAULT_WALK = WalkSpec()

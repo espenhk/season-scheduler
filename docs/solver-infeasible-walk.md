@@ -3,87 +3,72 @@
 `docs/solver-research.md` points out that both annealers it rests on walk through infeasible
 schedules on purpose, while `_anneal` scores with `prune=True` and rejects every move that adds a
 hard violation. This adds that walk as an option (`LocalSearchSettings.infeasible_walk`, **off by
-default**) and measures it. **Result: no gain on any budget; the default stays pruned.**
+default**). The final paired comparison against the default is not in yet (see Measurement);
+what is below is the mechanism and an exploratory sweep.
 
 ## What it does
 
-For the first `infeasible_share` (0.7) of each restart's moves, a move from one of the operators in
-`infeasible_operators` is scored without pruning and the Metropolis test sees
-`cost = soft cost + w x (hard violations)` instead of the scorer's cost (a violation is 10000 there).
-`w` starts at `infeasible_penalty` (10), is multiplied by `1 + infeasible_rate` (0.01) after every move
-while the current state is infeasible and divided by it while feasible, within
-`infeasible_penalty_min` / `infeasible_penalty_max` (1 / 1000). After the walk's share, and for the
-whole polish phase, the restart is pruned as before. Operators: `all`, `coarse` (the default: round
-swap, team swap, both partial moves) or `partial` (the two partial moves). It needs `acceptance="annealing"`.
+For the first `infeasible_share` (0.7) of each restart's moves:
 
-- **Best state.** `_anneal` still tracks the best state on the scorer's cost, in which a violation
-  outweighs any soft gain (10000 against soft totals in the low thousands), so a feasible state is never passed over for an
-  infeasible one and a restart that ends in infeasible territory returns its best feasible state
-  (test: a hot, near-free-violation walk with no pruned stretch ends infeasible and returns a feasible state no worse than it started with).
-  Nothing is returned from the current state.
-- **Frozen matches** never move: the walk changes only the accept decision, not which matches an
-  operator may touch (test: a re-plan with the walk on over all operators).
-- **Determinism.** The walk's weight lives in an object each `_anneal` run builds; `--iterations`
-  runs are identical at any worker count (test). Mode off, the default path is the same code with
-  `prune=True` and unchanged costs, and the default-digest test of #126 still passes.
-- **`DeltaScorer`** gains `proposed_hard` (the hard-violation count of the last proposal, with or
-  without pruning) and `hard_count` (the accepted state's).
+- the operators in `infeasible_operators` (`coarse`, the default: round swap, team swap and both partial moves;
+  `partial`: the two partial moves; `all`) are scored without pruning, so they may add hard violations;
+- **every** move, whatever its operator, is decided on `soft cost + w x (hard violations)` on both sides, so a
+  repair is priced at the same weight as the violation it clears (the operator set only chooses which moves may add violations);
+- a decision that involves an infeasible state (the current one or the proposal) is made at
+  `infeasible_temperature_scale` x the annealing temperature, and a decision between feasible states at the schedule's own. The
+  scale is the one extra knob, and it applies only there so that a hotter walk does not also heat the ordinary search;
+- `w` starts at 10 and adapts once per stretch of 50 moves (Anagnostopoulos et al.): x1.5 when every move of the stretch ended
+  infeasible, /1.5 when every one ended feasible, within [1, 1000]. These are constants of `WalkSpec`, not settings.
 
-### The seam
+After the share, and for the whole polish phase (which is never given a walk), moves are scored pruned as before. It needs
+`acceptance="annealing"`.
 
-#126's `AcceptanceRule` takes one cost per state and cannot weigh violations itself. The walk is
-a small object next to the rule instead of a change to the protocol: it decides whether a move is scored
-pruned, and gives the rule the walk's cost in place of the scorer's, so the rule is unchanged. That
-works because the walk is limited to annealing, whose decision uses only the delta; the
-history rules remember costs, and a weight that changes would change every remembered cost by a different amount. The
-loop keeps the best on the scorer's cost rather than the walk's.
+- **Best state.** `_anneal` tracks the best on the scorer's cost, where a violation outweighs any soft gain (10000 against soft totals in the low thousands), so a feasible state is
+  never passed over for an infeasible one and a restart that ends in infeasible territory returns its best feasible state.
+- **Frozen matches** never move: the walk changes only the accept decision.
+- **Determinism.** The walk's weight lives in an object each `_anneal` run builds; `--iterations` runs are identical at any worker
+  count. Mode off, the default path is the same code, with `prune=True` and the scorer's costs.
+- **`DeltaScorer`** gains `proposed_hard` (the hard-violation count of the last proposal, pruned or not) and `hard_count` (the accepted state's).
+- **Not the general protocol.** The walk sits beside an annealing-only rule: the rule is handed the walk's cost in place of the scorer's and never
+  learns what a hard violation is. History rules remember costs, which a moving weight would invalidate, so the combination is refused. The
+  next rule that wants a walk has to build the (hard, soft) protocol, with the rule owning `prune`.
 
 ## Cost of unpruned scoring
 
-`scripts/bench_scoring.py` (2026, 3000 moves of the annealer's own sequence, a loaded 4-core machine, so only the ratio counts):
-delta scoring 2775 scores/s pruned and 2639 unpruned (0.95x); whole loop 2437 and 2325 proposals/s. The pruned path skips
-the soft rules only for the moves that break a hard rule, which are a minority, so removing pruning costs about 5%.
-In the grid runs, moves per second with the walk on are within noise of the default (1998-2051 against 2047 on 2026 at 30 s, 2042-2244 against 2162 at
-15000 iterations; the 60000-iteration wall times follow machine load, the default ran first and slowest, so they say nothing).
+`python scripts/bench_scoring.py` (2026, 3000 moves of the annealer's own sequence, loaded 4-core machine, so only the ratio counts): delta scoring
+2775 scores/s pruned and 2639 unpruned (0.95x); the whole loop 2437 and 2325 proposals/s. Pruning saves the soft rules only for the moves that break a hard
+rule, a small minority, so unpruned scoring costs about 5% per move.
+
+## Does it engage? Exploratory sweep
+
+At the annealer's own temperatures (0.5 down to 0.05) a violating move's soft loss alone is usually far above the temperature (a median near +110 points in the
+reviewer's counts), so the walk barely engages whatever `w` is; the first version of this PR measured that and called it a null, which was not a test of the idea.
+`scripts/diagnose_infeasible_walk.py` counts, per operator, the proposals that raise the hard count, the ones accepted, and the accepted ones that
+*lost* soft score (a worsening step through infeasible space, as against a violation taken for a soft gain), plus accepted repairs and their soft loss.
+
+```
+PYTHONHASHSEED=0 python scripts/diagnose_infeasible_walk.py --world 2026 --seeds 1,2 --iterations 15000 --scale 0,1,10,30,100,300 --operators coarse
+```
+
+2026 season, seeds 1 and 2, 15000 iterations, `coarse`, summed over the walk operators and both seeds (`x` is `infeasible_temperature_scale`;
+default 4 restarts; the walk-off row is the same two seeds without the walk):
+
+| Setting | Violating proposals | Taken | Taken at a soft loss | Repairs taken | Best points (seed 1, seed 2) |
+|---|---|---|---|---|---|
+| walk off | – | – | – | – | 87.51, 86.18 |
+| x1 | 1530 | 5 | 0 | 6 | 87.51, 85.59 |
+| x10 | 1397 | 8 | 2 | 10 | 87.51, 85.74 |
+| x30 | 1336 | 15 | 5 | 19 | 86.34, 85.33 |
+| x100 | 1524 | 66 | 35 | 79 | 84.37, 84.09 |
+| x300 | 1911 | 158 | 97 | 181 | 84.90, 83.71 |
+
+(Violating proposals include the ones pruned for the non-walk operators; "taken" counts accepted proposals that raised the hard count.) So at the
+default temperatures and up to about x30 the walk takes a handful of violations per solve, and none of them as a worsening step. It starts taking worsening
+steps around x100, and there the two seeds end 2 to 3 points lower than without the walk. Two seeds on one world is an exploration, not a verdict. The PR's claim is only that, in this
+sweep, no temperature made the walk both engage and pay.
 
 ## Measurement
 
-Grids `docs/grids/infeasible-walk*.yml`, full tables with paired per-seed differences in
-[`grids/infeasible-walk-summary.md`](grids/infeasible-walk-summary.md); eight seeds per cell, 4 restarts, one worker per cell,
-`PYTHONHASHSEED=0`, iteration grids with `--jobs 2`, the seconds grid with `--jobs 1`:
-
-```
-python scripts/grid_search.py --spec docs/grids/infeasible-walk.yml --spec docs/grids/infeasible-walk-long.yml --jobs 2 --out schedules/grid-walk
-python scripts/grid_search.py --spec docs/grids/infeasible-walk-seconds.yml --jobs 1 --out schedules/grid-walk-s
-```
-
-Paired difference from the default in mean best points (± standard error; seeds ahead in brackets). Every run in
-every cell was feasible, and the median time to a first feasible report (the scorer's
-first feasible proposal; the greedy start is already feasible on the season) is the same as the default's.
-
-| Cell | small, 4000 it | 2026, 15000 it | 2026, 60000 it | 2026, 30 s |
-|---|---|---|---|---|
-| coarse, w0=10 (the setting's defaults) | +0.07 ± 0.05 (3/8) | -0.06 ± 0.17 (3/8) | -0.08 ± 0.18 (4/8) | +0.02 ± 0.19 (4/8) |
-| coarse, w0=30 | +0.12 ± 0.08 (3/8) | +0.03 ± 0.13 (3/8) | -0.12 ± 0.21 (3/8) | -0.04 ± 0.22 (4/8) |
-| partial, w0=10 | +0.07 ± 0.05 (3/8) | -0.18 ± 0.09 (0/8) | -0.04 ± 0.12 (3/8) | +0.02 ± 0.16 (4/8) |
-| partial, w0=30 | +0.12 ± 0.08 (3/8) | -0.11 ± 0.07 (0/8) | +0.03 ± 0.13 (4/8) | +0.14 ± 0.15 (6/8) |
-| all, w0=10 | +0.04 ± 0.14 (1/8) | -0.11 ± 0.16 (2/8) | not run | not run |
-| all, w0=30 | +0.17 ± 0.12 (3/8) | -0.12 ± 0.08 (1/8) | not run | not run |
-
-(w0=3 cells, in the summary, are no different.)
-
-## Result
-
-Nothing beats the default; every cell is within noise, and the one cell that leads at the seconds budget
-(`partial`, w0=30, +0.14 ± 0.15, 6 of 8 seeds ahead) is the same cell that sits at +0.03 at 60000 iterations and -0.11 at 15000, so it is
-a lead to confirm with more seeds, not a result. The default stays off.
-
-Why it does so little, from the move statistics of a small-world run: a move that adds a hard violation
-usually also loses soft score. In one 600-move run from a feasible state, 36 proposals were violating and the first ten printed had a cost rise
-of 10050 to 10160, that is 50 to 160 points of soft loss on top of the violation's own 10000, which
-at the end temperatures of 0.05 to 0.5 is rejected whatever the violation costs. The moves the research doc expected to pay (a coarse
-move that adds one rest violation a later shift clears) are not the kind that occur here: the walk would need a
-penalty well below one soft point, and then the state wanders into infeasibility instead of through it.
-
-Not measured: temperatures raised for the walk's stretch, a `swap_teams` that works (#151), walk shares other than 0.7,
-rates other than 0.01, and budgets above 60000 iterations.
+The paired comparison (eight seeds, 2026 at 15000 and 60000 iterations and 30 s, and the small world, against the default, over the temperature range above) is
+taken once on the final defaults with the reconciled grid rig, after the PRs ahead of this one have merged; the tables will be added here then. The earlier tables were
+taken with a weight that was close to inert and a pricing that differed by operator, and were dropped.

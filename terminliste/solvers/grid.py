@@ -123,13 +123,6 @@ def coerce_value(cls, name: str, value):
         if not isinstance(value, str):
             raise ValueError(f"{cls.__name__}.{name}: expected text, got {value!r}")
         return value.strip()
-    if kind is bool:
-        flag = value.strip().lower() if isinstance(value, str) else value
-        if flag in (True, "true", "yes", "on"):
-            return True
-        if flag in (False, "false", "no", "off"):
-            return False
-        raise ValueError(f"{cls.__name__}.{name}: expected true or false, got {value!r}")
     if typing.get_origin(kind) is tuple:
         if not isinstance(value, (list, tuple)):
             raise ValueError(f"{cls.__name__}.{name}: expected a list of numbers, got {value!r}")
@@ -350,8 +343,6 @@ class GridRow:
     verdict: str = ""
     # Per-seed differences to the default over the seeds both ran: mean, standard error, seeds ahead.
     paired: tuple[float, float | None, int, int] | None = None
-    # Mean over the ok runs of moves made per wall second (setup and polish included).
-    moves_per_s: float | None = None
 
 
 def _se(row: SummaryRow) -> float | None:
@@ -401,11 +392,6 @@ def paired_difference(
     return mean, se, sum(d > 0 for d in diffs), len(diffs)
 
 
-def _moves_per_s(records: Iterable[CellRecord]) -> float | None:
-    rates = [r.iterations / r.elapsed_s for r in records if r.status == "ok" and r.elapsed_s > 0 and r.iterations]
-    return sum(rates) / len(rates) if rates else None
-
-
 def grid_rows(records: Iterable[CellRecord]) -> dict[tuple, list[GridRow]]:
     """Per (world, solver, budget): one row per settings, best mean first, with the default's verdicts.
 
@@ -420,10 +406,7 @@ def grid_rows(records: Iterable[CellRecord]) -> dict[tuple, list[GridRow]]:
     out = {}
     for group, by_settings in groups.items():
         default_key = settings_key(resolve(group[1], {}))
-        rows = [
-            GridRow(s, summarize(rs)[0], s == default_key, moves_per_s=_moves_per_s(rs))
-            for s, rs in by_settings.items()
-        ]
+        rows = [GridRow(s, summarize(rs)[0], s == default_key) for s, rs in by_settings.items()]
         default = next((r for r in rows if r.is_default), None)
         for row in rows:
             if default is not None and not row.is_default:
@@ -456,8 +439,8 @@ def grid_to_markdown(records: Iterable[CellRecord], level: int = 3) -> str:
         lines = [
             f"{'#' * level} {world} / {solver} / {budget:g} {unit} ({seeds} seeds per cell)",
             "",
-            "| Rank | Settings | Cells ok | Feasible | Best pts mean | sd | min–max | Δ vs default (± SE) | Paired Δ (± SE) | Seeds ahead | Verdict | Wall s | Moves/s | First feasible s (median) |",
-            "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|",
+            "| Rank | Settings | Cells ok | Feasible | Best pts mean | sd | min–max | Δ vs default (± SE) | Paired Δ (± SE) | Seeds ahead | Verdict | Wall s |",
+            "|---|---|---|---|---|---|---|---|---|---|---|---|",
         ]
         for rank, row in enumerate(rows, 1):
             s = row.summary
@@ -475,8 +458,7 @@ def grid_to_markdown(records: Iterable[CellRecord], level: int = 3) -> str:
             lines.append(
                 f"| {rank} | {name} | {s.ok}/{s.cells} | {feasible} | {_f(s.best_points_mean, 2)} | "
                 f"{_f(s.best_points_sd, 2)} | {_f(s.best_points_min)}–{_f(s.best_points_max)} | "
-                f"{delta} | {paired} | {ahead} | {'–' if row.is_default else row.verdict} | {_f(s.elapsed_mean_s)} | "
-                f"{_f(row.moves_per_s, 0)} | {_f(s.first_feasible_median_s, 2)} |"
+                f"{delta} | {paired} | {ahead} | {'–' if row.is_default else row.verdict} | {_f(s.elapsed_mean_s)} |"
             )
         wins = [describe(solver, r.settings) for r in rows if r.verdict == "better"]
         lines += [

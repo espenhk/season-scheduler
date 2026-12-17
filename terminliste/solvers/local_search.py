@@ -656,12 +656,11 @@ def _anneal(
     result. Without, the move count follows the measured pace so the run fills
     `budget_s`. Cooling follows move progress either way.
 
-    With the infeasible walk on (#127), the operators it covers are scored without
-    pruning for the first share of the moves, and the rule decides on costs that price
-    each hard violation at the walk's weight. The state returned is the best by the
-    scorer's cost, in which a violation outweighs any soft gain, so a feasible state seen
-    is never passed over for an infeasible one, and an ending in infeasible territory
-    falls back to it.
+    With the infeasible walk on (#127), for the first share of the moves the operators it
+    covers are scored without pruning and every decision is priced by the walk (a violation
+    costs its adaptive weight). The state returned is the best by the scorer's cost, in which
+    a violation outweighs any soft gain, so a feasible state seen is never passed over for an
+    infeasible one, and an ending in infeasible territory falls back to it.
     """
     if any(m.slot is None for m in matches):
         plans = request.slot_plans or resolve_slot_plans(
@@ -724,8 +723,11 @@ def _anneal(
         operator = moves.last_operator
         tried[operator] += 1
 
-        walking = penalty_walk is not None and penalty_walk.applies(anneal_progress, operator)
-        new_cost, hard_ids = scorer.propose([entry[0] for entry in undo], prune=not walking)
+        walking = penalty_walk is not None and penalty_walk.active(anneal_progress)
+        # The operator set only decides which moves may add a violation; while the walk is
+        # active every decision, repairs included, is priced by it.
+        prune = not (walking and penalty_walk.may_add_violations(operator))
+        new_cost, hard_ids = scorer.propose([entry[0] for entry in undo], prune=prune)
         stats.investigated += 1
         if hard_ids:
             stats.hard_violation_scenarios += 1
@@ -736,6 +738,7 @@ def _anneal(
         if walking:
             decided_new = penalty_walk.cost(new_cost, scorer.proposed_hard)
             decided_current = penalty_walk.cost(current_cost, current_hard)
+            temperature = penalty_walk.temperature(temperature, current_hard, scorer.proposed_hard)
         else:
             decided_new, decided_current = new_cost, current_cost
         delta = decided_new - decided_current
@@ -763,7 +766,7 @@ def _anneal(
             _restore(matches, undo)
             scorer.reject()
         rule.settle(current_cost, new_best)
-        if penalty_walk is not None and penalty_walk.active(anneal_progress):
+        if walking:
             penalty_walk.settle(current_hard)
 
         if done % _REWEIGHT_EVERY == 0:

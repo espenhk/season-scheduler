@@ -11,15 +11,15 @@ from test_replan_frozen import FREEZE, _spec
 from test_replan_frozen import _request as _replan_request
 from test_search_speedups import _request
 
+from terminliste.model.calendar import build_calendar, calendars_by_competition
 from terminliste.replan import check_frozen
 from terminliste.scoring.base import HARD_PENALTY, ScheduleIndex
 from terminliste.scoring.incremental import DeltaScorer
 from terminliste.solvers import local_search as ls
 from terminliste.solvers.acceptance import AcceptanceSpec, PenaltyWalk, WalkSpec
-from terminliste.solvers.grid import resolve
 from terminliste.solvers.settings import LocalSearchSettings
 
-WALK = {"infeasible_walk": True, "infeasible_operators": "all", "infeasible_penalty": 2.0}
+WALK = {"infeasible_walk": True, "infeasible_operators": "all", "infeasible_temperature_scale": 20.0}
 
 
 def _solve(seed: int = 7, iterations: int = 1_500, workers: int = 1, **settings):
@@ -32,7 +32,7 @@ def _solve(seed: int = 7, iterations: int = 1_500, workers: int = 1, **settings)
 
 def test_the_walk_is_off_by_default_and_off_changes_nothing():
     assert LocalSearchSettings().infeasible_walk is False
-    assert _solve() == _solve(infeasible_walk=False, infeasible_operators="all", infeasible_penalty=50.0)
+    assert _solve() == _solve(infeasible_walk=False, infeasible_operators="all", infeasible_temperature_scale=50.0)
 
 
 def test_the_walk_changes_the_search_and_is_deterministic_at_any_worker_count():
@@ -76,8 +76,8 @@ def _anneal_from_feasible(walk: WalkSpec, iterations: int = 600, temperature: fl
 
 
 def test_a_walk_that_ends_infeasible_returns_the_best_feasible_state(monkeypatch):
-    # A near-free violation, a hot run and no pruned stretch: the walk ends in infeasible territory.
-    walk = WalkSpec(True, "all", 2.0, 0.01, 0.0, 0.01, 0.01)
+    # A hot run and no pruned stretch: the walk ends in infeasible territory.
+    walk = WalkSpec(True, "all", 2.0)
     accepted = []
     keep = DeltaScorer.accept
     monkeypatch.setattr(DeltaScorer, "accept", lambda self: (accepted.append(self.proposed_hard), keep(self))[1])
@@ -128,31 +128,85 @@ def test_pruning_still_reports_the_count_but_returns_infinity():
     pytest.fail("no one-day shift broke a hard rule")
 
 
-def test_the_penalty_rises_while_infeasible_falls_while_feasible_and_stays_in_bounds():
-    walk = PenaltyWalk(WalkSpec(True, "all", 0.7, 10.0, 0.1, 5.0, 20.0))
-    assert walk.weight == 10.0
+def test_the_weight_adapts_once_per_stretch_and_stays_in_bounds():
+    walk = PenaltyWalk(WalkSpec(True))
+    stretch = WalkSpec.STRETCH
+    assert walk.weight == WalkSpec.START
+    for _ in range(stretch - 1):
+        walk.settle(1)
+    assert walk.weight == WalkSpec.START  # not mid-stretch
     walk.settle(1)
-    assert walk.weight == pytest.approx(11.0)
-    for _ in range(100):
+    assert walk.weight == pytest.approx(WalkSpec.START * WalkSpec.FACTOR)
+    for _ in range(stretch):  # a mixed stretch leaves it alone
+        walk.settle(len(str(_)) % 2)
+    assert walk.weight == pytest.approx(WalkSpec.START * WalkSpec.FACTOR)
+    for _ in range(100 * stretch):
         walk.settle(2)
-    assert walk.weight == 20.0
-    for _ in range(100):
+    assert walk.weight == WalkSpec.HIGH
+    for _ in range(100 * stretch):
         walk.settle(0)
-    assert walk.weight == 5.0
+    assert walk.weight == WalkSpec.LOW
 
 
 def test_the_walk_prices_a_violation_at_its_weight_and_leaves_a_feasible_cost_alone():
-    walk = PenaltyWalk(WalkSpec(True, "all", 0.7, 10.0))
+    walk = PenaltyWalk(WalkSpec(True))
     assert walk.cost(-300.0, 0) == -300.0
-    assert walk.cost(2 * HARD_PENALTY - 300.0, 2) == pytest.approx(-300.0 + 20.0)
+    assert walk.cost(2 * HARD_PENALTY - 300.0, 2) == pytest.approx(-300.0 + 2 * WalkSpec.START)
+    assert walk.cost(float("inf"), 1) == float("inf")
 
 
-def test_the_operator_set_and_share_decide_where_the_walk_applies():
-    walk = PenaltyWalk(WalkSpec(True, "partial", 0.5))
-    assert walk.applies(0.1, 4) and walk.applies(0.4, 5)
-    assert not walk.applies(0.1, 0) and not walk.applies(0.1, 1) and not walk.applies(0.6, 4)
-    assert PenaltyWalk(WalkSpec(True, "all", 0.5)).applies(0.1, 0)
-    assert not PenaltyWalk(WalkSpec(True, "coarse", 0.5)).applies(0.1, 2)
+def test_the_operator_set_share_and_temperature_scale():
+    walk = PenaltyWalk(WalkSpec(True, "partial", 0.5, 4.0))
+    assert walk.may_add_violations(4) and walk.may_add_violations(5)
+    assert not walk.may_add_violations(0) and not walk.may_add_violations(1)
+    assert walk.active(0.4) and not walk.active(0.6)
+    assert walk.temperature(0.25, 0, 0) == 0.25
+    assert walk.temperature(0.25, 1, 0) == 1.0 and walk.temperature(0.25, 0, 2) == 1.0
+    assert PenaltyWalk(WalkSpec(True, "all")).may_add_violations(0)
+    assert not PenaltyWalk(WalkSpec(True, "coarse")).may_add_violations(2)
+
+
+def test_every_decision_while_the_walk_is_active_is_priced_by_the_walk(monkeypatch):
+    """From an infeasible state, a repair by any operator reaches the rule at the walk's
+    weight, not at the scorer's 10000 per violation (which accepts it at any soft loss)."""
+    best, request, _ = _anneal_from_feasible(WalkSpec())
+    scorer = DeltaScorer(best, request.constraints, request.ctx)
+    rng = random.Random(2)
+    for _ in range(2000):
+        index = rng.randrange(len(best))
+        before = best[index].date
+        best[index].date = before + timedelta(days=rng.choice([-1, 1]))
+        scorer.propose([index], prune=False)
+        if scorer.proposed_hard:
+            break
+        best[index].date = before
+        scorer.reject()
+    assert scorer.proposed_hard
+    start = [replace(m) for m in best]  # the state with one violation
+
+    deltas, repairs = [], []
+    rule_class = type(AcceptanceSpec().build(1, 1, 0))
+    keep_propose, keep_accept = DeltaScorer.propose, rule_class.accept
+
+    def spy_propose(self, changed, prune=False):
+        result = keep_propose(self, changed, prune)
+        repairs.append(self.proposed_hard < self.hard_count)
+        return result
+
+    def spy_accept(self, delta, new_cost, current_cost, temperature, rng):
+        deltas.append(delta)
+        return keep_accept(self, delta, new_cost, current_cost, temperature, rng)
+
+    monkeypatch.setattr(DeltaScorer, "propose", spy_propose)
+    monkeypatch.setattr(rule_class, "accept", spy_accept)
+    calendars = calendars_by_competition(build_calendar(request.world, request.season), request.competitions)
+    ls._anneal(
+        start, set(), request, calendars, seed=5, budget_s=1.0, start_temperature=0.5,
+        end_temperature=0.05, iterations=400, walk=WalkSpec(True, "partial", 0.9),
+    )
+    during = deltas[: int(0.8 * len(deltas))]
+    assert any(repairs[: len(during)]), "no repair was proposed during the walk"
+    assert all(d == float("inf") or abs(d) < HARD_PENALTY / 2 for d in during)
 
 
 def test_an_off_spec_builds_no_walk():
@@ -176,22 +230,13 @@ def test_the_polish_phase_stays_pruned(monkeypatch):
         {"infeasible_operators": "shift"},
         {"infeasible_share": 1.0},
         {"infeasible_share": 0.0},
-        {"infeasible_rate": 0.0},
-        {"infeasible_penalty_min": 0.0},
-        {"infeasible_penalty": 0.5},
-        {"infeasible_penalty": 2000.0},
+        {"infeasible_temperature_scale": 0.0},
         {"infeasible_walk": True, "acceptance": "late_acceptance"},
     ],
 )
 def test_invalid_walk_settings_are_refused(overrides):
     with pytest.raises(ValueError):
         LocalSearchSettings.from_overrides(overrides)
-
-
-def test_the_grid_rig_sweeps_the_walk_fields():
-    cell = resolve("local", {"infeasible_walk": "true", "infeasible_penalty": "5", "infeasible_operators": "partial"})
-    assert cell["infeasible_walk"] is True and cell["infeasible_penalty"] == 5.0
-    assert cell["infeasible_operators"] == "partial"
 
 
 def test_a_replan_with_the_walk_on_never_moves_a_frozen_match():
