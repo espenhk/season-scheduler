@@ -141,11 +141,11 @@ def test_reweighting_follows_the_improvements_and_never_starves_an_operator():
     base = list(moves._weights)
     assert sum(base) == pytest.approx(1.0)
 
-    moves.reweight([0, 0, 0, 0])
+    moves.reweight([0] * 6)
     assert moves._weights == pytest.approx(base, abs=0.01)
 
     for _ in range(12):
-        moves.reweight([0, 60, 0, 0])
+        moves.reweight([0, 60, 0, 0, 0, 0])
     weights = moves._weights
     assert sum(weights) == pytest.approx(1.0)
     assert weights[1] > 0.6
@@ -155,13 +155,13 @@ def test_reweighting_follows_the_improvements_and_never_starves_an_operator():
 def test_every_operator_is_still_drawn_after_reweighting():
     _, moves, _ = _moves_and_scorer()
     for _ in range(20):
-        moves.reweight([0, 0, 0, 200])
+        moves.reweight([0, 0, 0, 200, 0, 0])
     rng = random.Random(1)
     drawn = set()
     for _ in range(4_000):
         moves.apply(rng)
         drawn.add(moves.last_operator)
-    assert drawn == {0, 1, 2, 3}
+    assert drawn == set(range(6))
 
 
 # -- day domains ---------------------------------------------------------------

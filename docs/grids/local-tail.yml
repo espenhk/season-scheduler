@@ -1,12 +1,14 @@
-# End temperature x operator base weights (9 cells, the defaults among them).
+# End temperature x operator base weights (9 cells, the defaults among them). The weights are
+# the four-operator mixes measured before #99 with the two partial moves at 0, so those cells
+# are unchanged; the defaults are now the six-operator ones.
 title: End temperature x operator base weights
 solver: local
 params:
   end_temperature: [0.02, 0.05, 0.1]
   operator_base_weights:
-    - [0.55, 0.20, 0.15, 0.10]
-    - [0.40, 0.30, 0.20, 0.10]
-    - [0.70, 0.15, 0.10, 0.05]
+    - [0.55, 0.20, 0.15, 0.10, 0, 0]
+    - [0.40, 0.30, 0.20, 0.10, 0, 0]
+    - [0.70, 0.15, 0.10, 0.05, 0, 0]
 runs:
   - {worlds: [small], seeds: [1, 2, 3, 4, 5], iterations: 4000}
   - {worlds: ["2026"], seeds: [1, 2, 3], iterations: 20000}

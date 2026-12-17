@@ -40,14 +40,14 @@ from ..contingency import (
 )
 from .base import HARD_PENALTY, Constraint, EvalContext, ScheduleIndex
 
-_Fields = tuple[str, str, str, date]
+_Fields = tuple[str, str, str, date, int]
 _ZERO = (0.0, 0)
 _MISSING = object()
 _EMPTY: dict = {}
 
 
 def _fields_of(match) -> _Fields:
-    return (match.home_team, match.away_team, match.venue, match.date)
+    return (match.home_team, match.away_team, match.venue, match.date, match.round_index)
 
 
 class LiveIndex(ScheduleIndex):
@@ -74,6 +74,10 @@ class LiveIndex(ScheduleIndex):
         self.by_leg: dict[tuple[str, int], list] = {}
         for match in matches:
             self.by_leg.setdefault((match.competition_id, match.leg), []).append(match)
+        # Round membership follows `round_index`, which a partial move rewrites (#99).
+        self.by_round: dict[tuple[str, int], list] = {}
+        for match in matches:
+            self.by_round.setdefault((match.competition_id, match.round_index), []).append(match)
         self._log: list[tuple] = []
 
     @property
@@ -108,7 +112,7 @@ class LiveIndex(ScheduleIndex):
             new = _fields_of(match)
             if old == new:
                 continue
-            old_home, old_away, old_venue, old_day = old
+            old_home, old_away, old_venue, old_day, old_round = old
             if (old_venue, old_day) != (new[2], new[3]):
                 self._edit(
                     self.by_venue_date,
@@ -123,6 +127,11 @@ class LiveIndex(ScheduleIndex):
             if old_day != new[3]:
                 self._edit(self.by_date, old_day, _without(self.by_date.get(old_day, []), match))
                 self._edit(self.by_date, new[3], [*self.by_date.get(new[3], []), match])
+            if old_round != new[4]:
+                competition_id = match.competition_id
+                before, after = (competition_id, old_round), (competition_id, new[4])
+                self._edit(self.by_round, before, _without(self.by_round.get(before, []), match))
+                self._edit(self.by_round, after, [*self.by_round.get(after, []), match])
             for team in (old_home, old_away):
                 if team not in (new[0], new[1]):
                     self._set_idx(team, self.team_idx[team] - {i})
@@ -390,7 +399,7 @@ class ContingencyTracker:
         team_days = footprint.team_days
         venue_days = footprint.venue_days
         home_days = footprint.home_days
-        for home, away, venue, day in states:
+        for home, away, venue, day, _round in states:
             if (venue, day) in venue_days or (home, day) in home_days:
                 return True
             days = team_days.get(home)
@@ -426,7 +435,7 @@ class ContingencyTracker:
 
 def _key_of(fields: _Fields, match) -> str:
     """`match.key` as it was with `fields` (the key embeds the orientation)."""
-    return f"{match.competition_id}:{match.round_index}:{fields[0]}-{fields[1]}"
+    return f"{match.competition_id}:{fields[4]}:{fields[0]}-{fields[1]}"
 
 
 class DeltaScorer:
@@ -452,11 +461,6 @@ class DeltaScorer:
         self._club_of: dict[str, str] = {
             team: club for club, teams in self._club_teams.items() for team in teams
         }
-        self._round_matches: dict[tuple[str, int], list] = {}
-        for match in matches:
-            self._round_matches.setdefault((match.competition_id, match.round_index), []).append(
-                match
-            )
         planners = {
             id(c.planner): c.planner
             for c in constraints
@@ -468,6 +472,10 @@ class DeltaScorer:
         self.tracker: ContingencyTracker | None = None
 
         self.resync()
+
+    @property
+    def _round_matches(self) -> dict[tuple[str, int], list]:
+        return self.live.by_round
 
     # -- full (re)computation ------------------------------------------------
 
@@ -675,7 +683,9 @@ class DeltaScorer:
             units["competition"] = dict.fromkeys(matches[i].competition_id for i in changed)
         if "round" in used:
             units["round"] = dict.fromkeys(
-                (matches[i].competition_id, matches[i].round_index) for i in changed
+                (matches[i].competition_id, round_index)
+                for i, before in zip(changed, old_fields, strict=True)
+                for round_index in (matches[i].round_index, before[4])
             )
         if self._has_order_only:
             units["team_order"] = self._teams_reordered(changed, old_fields)

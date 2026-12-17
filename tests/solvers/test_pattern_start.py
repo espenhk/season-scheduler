@@ -208,22 +208,69 @@ def test_team_order_must_be_a_permutation(world, season, competitions, calendar,
         )
 
 
-def test_local_restart_takes_the_matching_assignment(monkeypatch, make_request, slot_plans):
+def test_circle_restarts_take_the_assignments_in_order_and_random_draw_restarts_none(
+    monkeypatch, make_request, slot_plans
+):
     drawn = [{"a": ["x"]}, {"a": ["y"]}]
     seen = []
 
     def spy(*args, **kwargs):
-        seen.append(kwargs.get("team_order"))
+        seen.append((kwargs.get("random_draw"), kwargs.get("team_order")))
         raise ValueError("stop")
 
-    monkeypatch.setattr(local_search, "assign_placeholders", lambda *a, **k: drawn)
+    monkeypatch.setattr(local_search, "assign_placeholders", lambda *a, **k: drawn[: a[2]])
     monkeypatch.setattr(local_search, "build_initial_schedule", spy)
-    local_search.LocalSearchScheduler(restarts=3, workers=1).solve(make_request())
-    assert seen == [drawn[0], drawn[1], None]
+
+    local_search.LocalSearchScheduler(restarts=4, workers=1, random_draw_share=0.5).solve(make_request())
+    assert seen == [(False, drawn[0]), (True, None), (False, drawn[1]), (True, None)]
 
     seen.clear()
-    local_search.LocalSearchScheduler(restarts=2, workers=1, pattern_start=False).solve(make_request())
-    assert seen == [None, None]
+    local_search.LocalSearchScheduler(restarts=2, workers=1, random_draw_share=0.0).solve(make_request())
+    assert seen == [(False, drawn[0]), (False, drawn[1])]
+
+    seen.clear()
+    local_search.LocalSearchScheduler(
+        restarts=2, workers=1, random_draw_share=0.0, pattern_start=False
+    ).solve(make_request())
+    assert seen == [(False, None), (False, None)]
+
+
+def test_a_team_order_cannot_be_combined_with_a_random_draw(world, season, competitions, calendar, slot_plans):
+    import random
+
+    men = competitions[0]
+    with pytest.raises(ValueError, match="random_draw"):
+        plan_competitions(
+            world, season, [men], calendar, random.Random(1), slot_plans=slot_plans,
+            random_draw=True, team_order={men.id: list(men.teams)},
+        )
+
+
+def test_both_features_on_give_valid_schedules_identical_at_one_and_two_workers():
+    """Draws for the circle restarts, random draws for the rest, on the small world."""
+    from collections import Counter
+
+    from test_search_speedups import _request
+
+    request = _request(seed=3, iterations=1_200, time_budget_s=5.0)
+
+    def run(workers):
+        scheduler = local_search.LocalSearchScheduler(
+            restarts=4, workers=workers, random_draw_share=0.5, pattern_start=True
+        )
+        return scheduler.solve(request)
+
+    one, two, again = run(1), run(2), run(1)
+    keys = [[sorted((m.key, str(m.date)) for m in c.matches) for c in r.candidates] for r in (one, two, again)]
+    assert keys[0] == keys[1] == keys[2]
+    for candidate in one.candidates:
+        assert candidate.score.feasible
+        for competition in request.competitions:
+            matches = [m for m in candidate.matches if m.competition_id == competition.id]
+            assert len(matches) == competition.total_matches
+            per_round = Counter((m.round_index, t) for m in matches for t in (m.home_team, m.away_team))
+            assert set(per_round.values()) == {1}
+            assert set(Counter(frozenset((m.home_team, m.away_team)) for m in matches).values()) == {2}
 
 
 @pytest.mark.skipif(not HAS_ORTOOLS, reason="needs ortools")

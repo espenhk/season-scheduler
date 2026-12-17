@@ -349,6 +349,9 @@ at a finite penalty, as [4] and [7] do, is worth measuring.
 
 **Effort.** M.
 
+*Built in #99; measured in `docs/solver-benchmark.md`, where it showed no
+score difference at the sample sizes run.*
+
 ### 2. `alns`: fix-and-optimise on top of the annealer (reshapes #101)
 
 **Why.** It is the combination the evidence supports: a strong search to get

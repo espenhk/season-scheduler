@@ -9,7 +9,7 @@ table goes to <out>/summary.md.
     python scripts/grid_search.py --world small --iterations 4000 --seeds 1,2,3 \\
         --param restarts=2,4,8 --param start_temperature=0.25,0.5,1
     python scripts/grid_search.py --spec docs/grids/local-schedule.yml --spec docs/grids/local-tail.yml --out schedules/grid
-    python scripts/grid_search.py --world 2026 --param 'operator_base_weights=[0.55,0.2,0.15,0.1],[0.4,0.3,0.2,0.1]'
+    python scripts/grid_search.py --world 2026 --param 'operator_base_weights=[0.55,0.2,0.15,0.1,0,0],[0.4,0.3,0.2,0.1,0,0]'
 
 Parameters are field names of the solver's settings object; a value may be a
 `[a,b,...]` list. The default settings are always run as the reference. Each

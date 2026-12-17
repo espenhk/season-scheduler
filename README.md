@@ -116,7 +116,7 @@ gitignored `data/.refdata_cache/`, never to `data/*.yml`. See
 - **`terminliste/solvers/`** — two interchangeable backends behind one
   `Scheduler` protocol:
   - `local_search.py` (default): greedy construction + simulated annealing
-    over four move operators, in two phases (issue espenhk/espenhk-hobby-projects#98). Phase one explores:
+    over six move operators, in two phases (issue espenhk/espenhk-hobby-projects#98). Phase one explores:
     several restarts, each a fresh greedy build under its own seed, annealed
     independently — good for covering ground broadly. Phase two polishes:
     each shortlisted candidate is annealed further from its own final state,
@@ -345,9 +345,16 @@ attached to the round for the whole search. Greedy placement picks each
 match's day inside its slot: the default day unless a UEFA leg, cup date,
 shared venue or dual-club home clash makes another day cheaper, so a Thursday
 leg pushes a team to Sunday/Monday and a Tuesday/Wednesday leg to
-Saturday/Sunday through the rest rule. Local search has four moves: shift a
+Saturday/Sunday through the rest rule. Local search has six moves: shift a
 match to another day of its slot, swap two rounds' slots within a leg, flip a
-mirrored home/away pair, and swap two teams' labels. Proposals that would put a
+mirrored home/away pair, swap two teams' labels, and two partial moves that
+change who meets whom in which round: exchange the rounds of one closed loop
+of two rounds' matches, or of one chain of two teams' shared opponents
+(matches keep their teams and orientation, so every pair still meets once per
+leg). Half the restarts start from a random round-robin draw instead of the
+circle-method one, because on the circle draw a 12-team league has no partial
+move to make. `operator_base_weights` (a zero switches a move off) and
+`random_draw_share` are in `LocalSearchSettings`. Proposals that would put a
 team on a blackout, cup or UEFA date, or break rest, are dropped before the
 scorer runs. CP-SAT's candidate dates per fixture are the slot's allowed days.
 Solvers place matches only on their slot's days; `match_window_days` does not
@@ -562,7 +569,7 @@ reused as they are.
   `DATE`.
 - The local solver starts from the schedule being revised and moves only open
   matches within their slot (`shift_day`, and `flip_orientation` for a pair
-  with both legs open; `swap_rounds` and `swap_teams` are off); CP-SAT keeps
+  with both legs open; `swap_rounds`, `swap_teams` and the two partial moves are off); CP-SAT keeps
   the rounds and orientation too and solves the match days with frozen ones
   fixed, so it returns one option. The soft `schedule_stability` rule
   (`-10` per fixture off its old date, only present in a re-plan) keeps what the
