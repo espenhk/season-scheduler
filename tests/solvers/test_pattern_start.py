@@ -363,3 +363,21 @@ def test_the_draw_stays_inside_the_iteration_budget_plus_its_cap(monkeypatch, it
     assert result.candidates and result.best.score.feasible
     # CP-SAT may run a deterministic limit over by about half again.
     assert meter.now() <= meter.budget_s + 1.5 * cap
+
+
+def test_two_teams_on_one_ground_are_not_both_home_in_the_pinned_final_round():
+    """m0 and m7 share a venue, and a league's final round is pinned to one day."""
+    from test_search_speedups import _request
+
+    from terminliste.solvers.base import resolve_slot_plans
+
+    request = _request(seed=3, iterations=400)
+    plans = resolve_slot_plans(request, build_calendar(request.world, request.season))
+    league = next(c for c in request.competitions if "m0" in c.teams)
+    orders = _solve_heuristic(_build_objective(request, plans, list(request.competitions)), 1, seed=1)[0]
+    pattern = _pattern(league)
+    final = league.rounds - 1
+    at_home = [t for t in ("m0", "m7") if orders[league.id].index(t) in {
+        p for p, rounds in enumerate(pattern.home) if final in rounds
+    }]
+    assert len(at_home) < 2

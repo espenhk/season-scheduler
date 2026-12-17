@@ -457,6 +457,13 @@ order. Computing an assignment against a random restart's own draw would mean
 reproducing that restart's random state ahead of time, which is more than a
 small change.
 
+*Forced clashes.* The objective charges `HARD_PENALTY` when two teams on one
+ground (or one club's two sides) are both at home in rounds pinned to one day: a
+slot with a single day, or a league's final round when `final_round_same_slot`
+is in force. Dual clubs alone were not enough: on the small test world the
+joint draw put two clubs sharing a venue at home in the final round and one
+option came out infeasible.
+
 *CP-SAT's meter (#91).* Under CP-SAT the draw runs on the scheduler's meter, so
 deterministic mode applies to it. Its time is capped at 3% of the budget (at
 least 0.5 s) and counted against the passes' budget; at `--iterations 400` a run

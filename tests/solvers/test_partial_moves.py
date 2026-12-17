@@ -122,7 +122,8 @@ def test_the_partial_moves_reach_new_pairing_structures_only_through_a_varied_dr
 def test_a_run_with_the_new_moves_and_the_random_draw_off_returns_the_old_options():
     """The same set of options as before #99; their order is by score after
     polishing, which can differ from the old pick order."""
-    scheduler = LocalSearchScheduler(restarts=2, workers=1, **_OFF)
+    # The joint starting draw (#122) is its own change to the starts, so it is off here too.
+    scheduler = LocalSearchScheduler(restarts=2, workers=1, pattern_start=False, **_OFF)
     result = scheduler.solve(_request(seed=7, iterations=2_000, time_budget_s=1.0))
     fingerprint = sorted(sorted((m.key, str(m.date)) for m in c.matches) for c in result.candidates)
     # Taken from the options the solver gave before the partial moves existed.

@@ -177,42 +177,79 @@ def _build_objective(
     back_to_back = by_id.get("consecutive_home_days")
     clash = by_id.get("club_home_clash")
     venue_clash = by_id.get("venue_double_booking")
+    final_pinned = "final_round_same_slot" in by_id
+    rounds_of = {league.id: league.rounds for league in leagues}
+
+    def one_day(league_id: str, round_index: int):
+        """What a round's matches are all pinned to: its only day, or (for a pinned final
+        round) a marker that holds within the league; None when the day can still vary."""
+        days = slot_plans[league_id].slot_of(round_index).days
+        if len(days) == 1:
+            return days[0]
+        if final_pinned and round_index == rounds_of[league_id] - 1:
+            return (league_id, "final")
+        return None
+
+    # Two teams on one ground, or one club's two sides, both at home in rounds pinned to the
+    # same day, make a forced clash.
+    pairs: list[tuple[str, str, object]] = []
+    teams = list(league_of_team)
+    for i, first in enumerate(teams):
+        for second in teams[i + 1 :]:
+            if world.team(first).home_venue == world.team(second).home_venue:
+                pairs.append((first, second, venue_clash))
+    same_ground = {(a, b) for a, b, _ in pairs}
     for club in world.dual_clubs():
         seniors = [t.id for t in club.teams if t.level == "senior" and t.id in league_of_team]
         for first, second in combinations(seniors, 2):
-            first_league, second_league = league_of_team[first], league_of_team[second]
-            if first_league == second_league:
-                continue
-            shared_ground = world.team(first).home_venue == world.team(second).home_venue
-            clash_rule = venue_clash if shared_ground else clash
-            first_plan, second_plan = slot_plans[first_league], slot_plans[second_league]
-            first_anchors, second_anchors = first_plan.anchors, second_plan.anchors
-            weight = (
-                max(_team_weight(back_to_back, first), _team_weight(back_to_back, second))
-                if back_to_back is not None
-                else 0.0
-            )
-            for p, home_p in enumerate(patterns[first_league].home):
-                for q, home_q in enumerate(patterns[second_league].home):
-                    adjacent = sum(
+            if (first, second) not in same_ground and (second, first) not in same_ground:
+                pairs.append((first, second, clash))
+
+    dual_pairs = {
+        (first, second)
+        for club in world.dual_clubs()
+        for first, second in combinations(
+            [t.id for t in club.teams if t.level == "senior" and t.id in league_of_team], 2
+        )
+        if league_of_team[first] != league_of_team[second]
+    }
+    for first, second, clash_rule in pairs:
+        first_league, second_league = league_of_team[first], league_of_team[second]
+        first_anchors, second_anchors = slot_plans[first_league].anchors, slot_plans[second_league].anchors
+        cross = (first, second) in dual_pairs or (second, first) in dual_pairs
+        weight = (
+            max(_team_weight(back_to_back, first), _team_weight(back_to_back, second))
+            if back_to_back is not None and cross
+            else 0.0
+        )
+        first_days = [one_day(first_league, r) for r in range(rounds_of[first_league])]
+        second_days = [one_day(second_league, r) for r in range(rounds_of[second_league])]
+        for p, home_p in enumerate(patterns[first_league].home):
+            for q, home_q in enumerate(patterns[second_league].home):
+                if first_league == second_league and p == q:
+                    continue
+                adjacent = (
+                    sum(
                         1
                         for r in home_p
                         for s in home_q
                         if abs((first_anchors[r] - second_anchors[s]).days) == 1
                     )
-                    forced = 0
-                    if clash_rule is not None:
-                        forced = sum(
-                            1
-                            for r in home_p
-                            for s in home_q
-                            if len(first_plan.slot_of(r).days) == 1
-                            and first_plan.slot_of(r).days == second_plan.slot_of(s).days
-                        )
-                    value = adjacent * weight
-                    if forced:
-                        value -= forced * clash_rule.weight * HARD_PENALTY
-                    objective.add_pair((first_league, first), (second_league, second), (p, q), value)
+                    if weight and first_league != second_league
+                    else 0
+                )
+                forced = 0
+                if clash_rule is not None:
+                    forced = sum(
+                        1
+                        for r in home_p
+                        for s in home_q
+                        if first_days[r] is not None
+                        and first_days[r] == second_days[s]
+                        and (first_league != second_league or r == s)
+                    )
+                value = adjacent * weight - forced * (clash_rule.weight * HARD_PENALTY if clash_rule else 0)
+                objective.add_pair((first_league, first), (second_league, second), (p, q), value)
     return objective
 
 
