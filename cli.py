@@ -294,6 +294,15 @@ def cmd_generate(args: argparse.Namespace) -> int:
         progress=_print_progress if live else None,
     )
 
+    # `--restarts` tunes local search and `--workers` CP-SAT; each solver ignores the other's.
+    overrides = {
+        "local": {"restarts": args.restarts} if args.restarts is not None else {},
+        "cpsat": {"workers": args.workers} if args.workers is not None else {},
+    }
+
+    def make_scheduler(name: str):
+        return get_scheduler(name, overrides[name])
+
     announced = False
 
     def announce(scheduler) -> None:
@@ -305,7 +314,7 @@ def cmd_generate(args: argparse.Namespace) -> int:
                 print(f"  ⚠ {warning}")
 
     try:
-        result = solve_many(solver_names, request, get_scheduler, announce)
+        result = solve_many(solver_names, request, make_scheduler, announce)
     except RuntimeError as exc:
         if live:
             print()
@@ -729,6 +738,13 @@ def _european_report_data(world, season, frame):
     return display_competitions, resolved_legs
 
 
+def _positive_int(text: str) -> int:
+    value = int(text)
+    if value < 1:
+        raise argparse.ArgumentTypeError("must be at least 1")
+    return value
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(dest="command", required=True)
@@ -770,6 +786,20 @@ def build_parser() -> argparse.ArgumentParser:
             "the same --seed and N then give the same schedule (a time-budgeted run adapts "
             "to machine speed and is not reproducible)"
         ),
+    )
+    p_generate.add_argument(
+        "--restarts",
+        type=_positive_int,
+        default=None,
+        metavar="N",
+        help="local solver only: independent annealing restarts (default 4)",
+    )
+    p_generate.add_argument(
+        "--workers",
+        type=_positive_int,
+        default=None,
+        metavar="N",
+        help="cpsat only: search worker threads (default: this machine's CPU count)",
     )
     p_generate.add_argument(
         "--scenarios",

@@ -41,7 +41,7 @@ import random
 import time
 from bisect import bisect_left
 from collections.abc import Sequence
-from dataclasses import dataclass, replace
+from dataclasses import asdict, dataclass, replace
 from datetime import date
 
 from ..contingency import plan_for
@@ -71,6 +71,7 @@ from .base import (
 )
 from .domains import DayDomains
 from .greedy import build_initial_schedule
+from .settings import LocalSearchSettings
 
 
 @dataclass(slots=True)
@@ -133,19 +134,16 @@ class LocalSearchScheduler:
     # the polish phase (espenhk/espenhk-hobby-projects#98), which cools from `end_temperature` down to
     # `polish_end_temperature` — near hill-climbing, to fix the last trouble
     # spots rather than explore again.
-    def __init__(
-        self,
-        restarts: int = 4,
-        start_temperature: float = 0.5,
-        end_temperature: float = 0.05,
-        polish_fraction: float = 0.25,
-        polish_end_temperature: float = 0.01,
-    ) -> None:
-        self.restarts = restarts
-        self.start_temperature = start_temperature
-        self.end_temperature = end_temperature
-        self.polish_fraction = polish_fraction
-        self.polish_end_temperature = polish_end_temperature
+    def __init__(self, settings: LocalSearchSettings | None = None, **overrides: float) -> None:
+        settings = settings or LocalSearchSettings()
+        if overrides:
+            settings = LocalSearchSettings.from_overrides({**asdict(settings), **overrides})
+        self.settings = settings
+        self.restarts = settings.restarts
+        self.start_temperature = settings.start_temperature
+        self.end_temperature = settings.end_temperature
+        self.polish_fraction = settings.polish_fraction
+        self.polish_end_temperature = settings.polish_end_temperature
 
     def solve(self, request: SolveRequest) -> SolverResult:
         started = time.perf_counter()
