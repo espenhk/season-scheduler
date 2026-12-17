@@ -27,7 +27,9 @@ python scripts/grid_search.py --spec docs/grids/local-schedule.yml --spec docs/g
 - **Parallelism.** `--jobs` forked worker processes (default: cpu count), one cell each. Each cell's
   solver is held to one worker (`workers=1`, a real field of both settings objects) so cells do not
   fight over cores. If a grid sweeps `workers` itself, its values are used as given; a cell with
-  `workers=1` is the same cell as the default one. In `--iterations` mode the numbers do not depend
+  `workers=1` is the same cell as the default one. Such cells run more processes than `--jobs`
+  suggests, so with `--jobs` above 1 the rig prints a note that they compete for cores (wall times,
+  and time-budget scores, are then not comparable); use `--jobs 1` for them. In `--iterations` mode the numbers do not depend
   on `--jobs`. `--time-budget` cells are paced by the clock, so run them with `--jobs 1` or a few.
   Where `fork` is unavailable the rig runs in one process and says so.
 - **Resume.** Each finished run is appended to `<out>/cells.csv`, keyed by (world, solver, resolved

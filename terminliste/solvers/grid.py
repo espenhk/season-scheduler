@@ -302,6 +302,13 @@ def run_grid(
             "(set PYTHONHASHSEED to a fixed value)",
             file=sys.stderr,
         )
+    if jobs > 1 and any(json.loads(t.settings).get("workers", 1) != 1 for t in todo):
+        print(
+            "grid: some cells use more than one worker (None is one per restart, up to the CPU count) "
+            f"and --jobs is {jobs}, so cells will compete for cores: wall times, and the scores of "
+            "time-budget runs, are not comparable; use --jobs 1",
+            file=sys.stderr,
+        )
     for world in {t.world for t in todo}:
         if world not in _REQUESTS:
             _REQUESTS[world] = WORLDS[world]()

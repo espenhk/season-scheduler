@@ -332,3 +332,13 @@ def test_flags_replace_a_specs_runs_blocks(tmp_path):
     assert done.returncode == 0, done.stderr
     assert "1 grid(s)" in done.stderr
     assert done.stdout.count("small / local / 100 iter") == 1
+
+
+def test_a_workers_sweep_under_several_jobs_prints_a_core_competition_note(tmp_path, capsys):
+    cells = g.expand_grid("local", {"workers": [2]})
+    g.run_grid(_tasks(cells, seeds=(1,), iterations=100), tmp_path / "a.csv", jobs=2)
+    assert "compete for cores" in capsys.readouterr().err
+    g.run_grid(_tasks(cells, seeds=(1,), iterations=100), tmp_path / "b.csv", jobs=1)
+    assert "compete for cores" not in capsys.readouterr().err
+    g.run_grid(_tasks([cells[0]], seeds=(1,), iterations=100), tmp_path / "c.csv", jobs=2)
+    assert "compete for cores" not in capsys.readouterr().err
