@@ -37,11 +37,15 @@ rather than one more blind draw.
 from __future__ import annotations
 
 import math
+import multiprocessing
+import os
+import queue
 import random
 import time
 from bisect import bisect_left
 from collections.abc import Sequence
-from dataclasses import asdict, dataclass, replace
+from concurrent.futures import FIRST_COMPLETED, ProcessPoolExecutor, wait
+from dataclasses import asdict, dataclass, field, replace
 from datetime import date
 
 from ..contingency import plan_for
@@ -146,6 +150,12 @@ class LocalSearchScheduler:
         self.polish_end_temperature = settings.polish_end_temperature
         self.operator_base_weights = settings.operator_base_weights
 
+    def _worker_count(self) -> int:
+        workers = self.settings.workers
+        if workers is None:
+            workers = min(self.restarts, os.cpu_count() or 1)
+        return max(1, min(workers, self.restarts))
+
     def solve(self, request: SolveRequest) -> SolverResult:
         started = time.perf_counter()
         calendar = build_calendar(request.world, request.season)
@@ -154,18 +164,12 @@ class LocalSearchScheduler:
         request = replace(request, slot_plans=slot_plans)
         explore_budget_s = request.time_budget_s * (1 - self.polish_fraction)
         polish_budget_s = request.time_budget_s * self.polish_fraction
-        budget_per_restart = explore_budget_s / max(1, self.restarts)
         iterations_per_restart = polish_iterations_total = None
         if request.iterations is not None:
             polish_iterations_total = round(request.iterations * self.polish_fraction)
             explore_iterations = request.iterations - polish_iterations_total
             iterations_per_restart = max(1, explore_iterations // max(1, self.restarts))
         replan = request.replan
-        domains = DayDomains(
-            by_competition, request.commitments, replan.freeze_before if replan else None
-        )
-        reported_empty_domains = False
-
         candidates: list[Candidate] = []
         # Parallel to `candidates`: each restart's final annealed state and
         # pinned set, so the polish phase can resume exactly where the restart
@@ -180,88 +184,48 @@ class LocalSearchScheduler:
                 "so short rest is a hard violation here (only --solver cpsat relaxes it)"
             )
         overall_stats = SearchStats()
+        reported_empty_domains = False
 
-        for restart in range(self.restarts):
-            seed = request.seed + restart * 7919
-            try:
-                if replan is not None:
-                    initial, pinned, pin_warnings = list(replan.reference), set(replan.pinned_keys), []
-                else:
-                    initial, pinned, pin_warnings = build_initial_schedule(
-                        request.world,
-                        request.season,
-                        request.competitions,
-                        seed,
-                        calendar,
-                        cup_schedules=request.cup_schedules,
-                        commitments=request.commitments,
-                        slot_plans=slot_plans,
-                    )
-            except ValueError as exc:
-                notes.append(f"restart {restart}: {exc}")
-                continue
-            for warning in pin_warnings:
-                if warning not in notes:
-                    notes.append(warning)
-
-            working = [
-                WorkingMatch(
-                    competition_id=m.competition_id,
-                    home_team=m.home_team,
-                    away_team=m.away_team,
-                    leg=m.leg,
-                    round_index=m.round_index,
-                    date=m.date,
-                    venue=m.venue,
-                    slot=slot_plans[m.competition_id].slot_of(m.round_index),
+        workers = self._worker_count()
+        if workers > 1 and not _CAN_FORK:
+            notes.append(
+                info(
+                    f"parallel restarts need the fork start method, which this platform lacks; "
+                    f"ran the {self.restarts} restarts in one process instead of {workers} workers"
                 )
-                for m in initial
-            ]
-
-            if not reported_empty_domains:
-                reported_empty_domains = True
-                stuck = domains.empty_fixtures([m for m in working if m.key not in pinned])
-                if stuck:
-                    notes.append(
-                        f"{len(stuck)} fixture(s) have no day in their round's slot that clears "
-                        f"the blackouts and hard commitments, e.g. {stuck[0].key} — a data or "
-                        "planning problem the search cannot fix"
-                    )
-
-            best, iterations, restart_stats = _anneal(
-                working,
-                pinned,
-                request,
-                by_competition,
-                seed=seed,
+            )
+            workers = 1
+        # Restarts run `workers` at a time, so each may use that much more of the budget.
+        waves = -(-self.restarts // workers)
+        budget_per_restart = explore_budget_s / waves
+        jobs = [
+            _RestartJob(
+                restart=restart,
+                restarts=self.restarts,
+                seed=request.seed + restart * 7919,
                 budget_s=budget_per_restart,
+                iterations=iterations_per_restart,
                 start_temperature=self.start_temperature,
                 end_temperature=self.end_temperature,
-                restart_index=restart,
-                total_restarts=self.restarts,
-                iterations=iterations_per_restart,
                 base_weights=self.operator_base_weights,
             )
-            total_iterations += iterations
-            overall_stats += restart_stats
-
-            matches = [m.to_match() for m in best]
-            matches.sort(key=lambda m: (m.date, m.competition_id, m.home_team))
-            matches = assign_kickoff_times(
-                matches, request.competitions, request.season.fixed_requirements, _kickoffs(request)
-            )
-            detail_ctx = _with_detail(request.ctx)
-            score = evaluate(matches, request.constraints, detail_ctx)
-            candidates.append(
-                Candidate(
-                    matches=matches,
-                    score=score,
-                    label=f"Candidate (seed {seed})",
-                    seed=seed,
-                    round_slots=_round_slots(best),
-                )
-            )
-            restart_states.append((best, pinned))
+            for restart in range(self.restarts)
+        ]
+        for outcome in _run_restarts(request, calendar, by_competition, jobs, workers):
+            if outcome.error is not None:
+                notes.append(outcome.error)
+                continue
+            for warning in outcome.warnings:
+                if warning not in notes:
+                    notes.append(warning)
+            if not reported_empty_domains:
+                reported_empty_domains = True
+                if outcome.stuck_note:
+                    notes.append(outcome.stuck_note)
+            total_iterations += outcome.iterations
+            overall_stats += outcome.stats
+            candidates.append(outcome.candidate)
+            restart_states.append((outcome.working, outcome.pinned))
 
         if replan is not None:
             # Every restart starts from the same schedule, so several often end on one.
@@ -308,6 +272,191 @@ class LocalSearchScheduler:
             search_stats=overall_stats,
             slot_plans=slot_plans,
         )
+
+
+@dataclass
+class _RestartJob:
+    restart: int
+    restarts: int
+    seed: int
+    budget_s: float
+    iterations: int | None
+    start_temperature: float
+    end_temperature: float
+    base_weights: tuple[float, float, float, float]
+
+
+@dataclass
+class _RestartOutcome:
+    error: str | None = None
+    warnings: list[str] = field(default_factory=list)
+    stuck_note: str | None = None
+    candidate: Candidate | None = None
+    working: list[WorkingMatch] = field(default_factory=list)
+    pinned: set[str] = field(default_factory=set)
+    iterations: int = 0
+    stats: SearchStats = field(default_factory=SearchStats)
+
+
+def _run_restart(
+    request: SolveRequest,
+    calendar: SeasonCalendar,
+    by_competition: dict[str, SeasonCalendar],
+    job: _RestartJob,
+) -> _RestartOutcome:
+    """One restart from a fresh greedy schedule. Everything it draws comes from
+    `job.seed`, so the result does not depend on when or where it runs."""
+    replan = request.replan
+    slot_plans = request.slot_plans
+    try:
+        if replan is not None:
+            initial, pinned, pin_warnings = list(replan.reference), set(replan.pinned_keys), []
+        else:
+            initial, pinned, pin_warnings = build_initial_schedule(
+                request.world,
+                request.season,
+                request.competitions,
+                job.seed,
+                calendar,
+                cup_schedules=request.cup_schedules,
+                commitments=request.commitments,
+                slot_plans=slot_plans,
+            )
+    except ValueError as exc:
+        return _RestartOutcome(error=f"restart {job.restart}: {exc}")
+
+    working = [
+        WorkingMatch(
+            competition_id=m.competition_id,
+            home_team=m.home_team,
+            away_team=m.away_team,
+            leg=m.leg,
+            round_index=m.round_index,
+            date=m.date,
+            venue=m.venue,
+            slot=slot_plans[m.competition_id].slot_of(m.round_index),
+        )
+        for m in initial
+    ]
+
+    domains = DayDomains(
+        by_competition, request.commitments, replan.freeze_before if replan else None
+    )
+    stuck = domains.empty_fixtures([m for m in working if m.key not in pinned])
+    stuck_note = (
+        f"{len(stuck)} fixture(s) have no day in their round's slot that clears "
+        f"the blackouts and hard commitments, e.g. {stuck[0].key} — a data or "
+        "planning problem the search cannot fix"
+        if stuck
+        else None
+    )
+
+    best, iterations, stats = _anneal(
+        working,
+        pinned,
+        request,
+        by_competition,
+        seed=job.seed,
+        budget_s=job.budget_s,
+        start_temperature=job.start_temperature,
+        end_temperature=job.end_temperature,
+        restart_index=job.restart,
+        total_restarts=job.restarts,
+        iterations=job.iterations,
+        base_weights=job.base_weights,
+    )
+
+    matches = [m.to_match() for m in best]
+    matches.sort(key=lambda m: (m.date, m.competition_id, m.home_team))
+    matches = assign_kickoff_times(
+        matches, request.competitions, request.season.fixed_requirements, _kickoffs(request)
+    )
+    score = evaluate(matches, request.constraints, _with_detail(request.ctx))
+    candidate = Candidate(
+        matches=matches,
+        score=score,
+        label=f"Candidate (seed {job.seed})",
+        seed=job.seed,
+        round_slots=_round_slots(best),
+    )
+    return _RestartOutcome(
+        warnings=list(pin_warnings),
+        stuck_note=stuck_note,
+        candidate=candidate,
+        working=best,
+        pinned=pinned,
+        iterations=iterations,
+        stats=stats,
+    )
+
+
+# Forked workers inherit the parent's string-hash seed, which the search's results depend on;
+# spawned ones would break same-seed reproducibility across worker counts (#143).
+_CAN_FORK = "fork" in multiprocessing.get_all_start_methods()
+
+# Set in each pool worker so its restart can report progress to the parent.
+_progress_queue: multiprocessing.Queue | None = None
+
+
+def _init_worker(progress_queue: multiprocessing.Queue) -> None:
+    global _progress_queue
+    _progress_queue = progress_queue
+
+
+def _run_restart_in_worker(
+    request: SolveRequest,
+    calendar: SeasonCalendar,
+    by_competition: dict[str, SeasonCalendar],
+    job: _RestartJob,
+) -> _RestartOutcome:
+    if _progress_queue is not None:
+        request = replace(request, progress=_progress_queue.put)
+    return _run_restart(request, calendar, by_competition, job)
+
+
+def _run_restarts(
+    request: SolveRequest,
+    calendar: SeasonCalendar,
+    by_competition: dict[str, SeasonCalendar],
+    jobs: list[_RestartJob],
+    workers: int,
+) -> list[_RestartOutcome]:
+    """The outcomes in restart order, whichever order the restarts finish in."""
+    if workers == 1:
+        return [_run_restart(request, calendar, by_competition, job) for job in jobs]
+
+    progress = request.progress
+    updates = multiprocessing.Queue()
+    # A callback can't be pickled; workers send updates through the queue instead.
+    shipped = replace(request, progress=None)
+    outcomes: list[_RestartOutcome | None] = [None] * len(jobs)
+
+    def forward() -> None:
+        while True:
+            try:
+                update = updates.get_nowait()
+            except queue.Empty:
+                return
+            if progress is not None:
+                progress(update)
+
+    with ProcessPoolExecutor(
+        max_workers=workers,
+        mp_context=multiprocessing.get_context("fork"),
+        initializer=_init_worker,
+        initargs=(updates,),
+    ) as pool:
+        pending = {
+            pool.submit(_run_restart_in_worker, shipped, calendar, by_competition, job): index
+            for index, job in enumerate(jobs)
+        }
+        while pending:
+            done, _ = wait(pending, timeout=0.2, return_when=FIRST_COMPLETED)
+            forward()
+            for future in done:
+                outcomes[pending.pop(future)] = future.result()
+    forward()
+    return [o for o in outcomes if o is not None]
 
 
 def _kickoffs(request: SolveRequest) -> dict[str, str | None] | None:

@@ -32,6 +32,8 @@ class LocalSearchSettings(_Overridable):
     end_temperature: float = 0.05
     polish_fraction: float = 0.25
     polish_end_temperature: float = 0.01
+    # Restarts run this many at a time; `None` is one per restart, up to the CPU count.
+    workers: int | None = None
     # Shift, round swap, orientation flip, team swap: the share of draws each gets
     # before the adaptive reweighting starts.
     operator_base_weights: tuple[float, float, float, float] = (0.55, 0.20, 0.15, 0.10)

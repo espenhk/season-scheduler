@@ -294,9 +294,12 @@ def cmd_generate(args: argparse.Namespace) -> int:
         progress=_print_progress if live else None,
     )
 
-    # `--restarts` tunes local search and `--workers` CP-SAT; each solver ignores the other's.
+    # `--restarts` tunes local search only; `--workers` both (parallel restarts, CP-SAT threads).
     overrides = {
-        "local": {"restarts": args.restarts} if args.restarts is not None else {},
+        "local": {
+            **({"restarts": args.restarts} if args.restarts is not None else {}),
+            **({"workers": args.workers} if args.workers is not None else {}),
+        },
         "cpsat": {
             **({"workers": args.workers} if args.workers is not None else {}),
             **({"deterministic": True} if args.deterministic else {}),
@@ -823,8 +826,9 @@ def build_parser() -> argparse.ArgumentParser:
         default=None,
         metavar="N",
         help=(
-            "cpsat only: search worker threads (default: this machine's CPU count); "
-            "ignored in deterministic mode"
+            "parallelism: cpsat search threads (ignored in deterministic mode), or "
+            "local-search restarts run at once (default: CPU count for cpsat; one per "
+            "restart, up to the CPU count, for local)"
         ),
     )
     p_generate.add_argument(
