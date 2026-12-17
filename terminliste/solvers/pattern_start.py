@@ -17,7 +17,6 @@ from __future__ import annotations
 import os
 import random
 from dataclasses import dataclass, field
-from datetime import timedelta
 from itertools import combinations
 
 from ..model.schema import Competition
@@ -39,7 +38,6 @@ _DETERMINISTIC_LIMIT = 1.0
 
 _HILL_CLIMB_STARTS_PER_OPTION = 4
 
-_ONE_DAY = timedelta(days=1)
 
 Key = tuple[str, str]  # (competition id, team id)
 

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import copy
+import importlib.util
 
 import pytest
 
@@ -21,12 +22,7 @@ from terminliste.solvers.pattern_start import (
     assign_placeholders,
 )
 
-try:
-    import ortools  # noqa: F401
-
-    HAS_ORTOOLS = True
-except ImportError:
-    HAS_ORTOOLS = False
+HAS_ORTOOLS = importlib.util.find_spec("ortools") is not None
 
 
 @pytest.fixture(scope="module")
