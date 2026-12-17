@@ -119,15 +119,15 @@ def test_the_partial_moves_reach_new_pairing_structures_only_through_a_varied_dr
     assert moved[small] == 0
 
 
-def test_a_run_with_the_new_moves_and_the_random_draw_off_returns_the_old_options():
-    """The same set of options as before #99; their order is by score after
-    polishing, which can differ from the old pick order."""
+def test_a_run_with_the_partial_moves_and_the_random_draw_off_is_pinned_to_its_options():
+    """With the partial moves and the random draw off, the run keeps returning the
+    same options; they are ordered by score after polishing."""
     scheduler = LocalSearchScheduler(restarts=2, workers=1, **_OFF)
     result = scheduler.solve(_request(seed=7, iterations=2_000, time_budget_s=1.0))
     fingerprint = sorted(sorted((m.key, str(m.date)) for m in c.matches) for c in result.candidates)
-    # Taken from the options the solver gave before the partial moves existed.
+    # Change the hash only when the four-operator search is meant to change.
     assert hashlib.sha256(repr(fingerprint).encode()).hexdigest() == (
-        "856ce5d294556a61a0a2702f1f8bb9b1018f78bfe08ae62acc23fd342107fc71"
+        "d153e4b0acf9011b4a799557ee24833bb02b81947dffc383f4a64b232ec80036"
     )
 
 
@@ -195,3 +195,105 @@ def test_the_arm_benchmark_script_runs_and_prints_paired_differences_and_operato
     out = capsys.readouterr().out
     assert "| both |" in out and "Diff vs off" in out
     assert "swap_round_loop" in out
+
+
+# -- swap_teams on pinned rounds (#148) ----------------------------------------
+
+
+def _small_moves(**request_changes):
+    """A `_MoveSet` that draws only `swap_teams`, on the small two-league world."""
+    from dataclasses import replace
+
+    from terminliste.model.calendar import build_calendar
+    from terminliste.solvers.bench import small_request
+    from terminliste.solvers.greedy import build_initial_schedule
+
+    request = replace(small_request(seed=1), **request_changes)
+    calendar = build_calendar(request.world, request.season)
+    initial, pinned, _ = build_initial_schedule(
+        request.world, request.season, request.competitions, 1, calendar
+    )
+    working = [
+        ls.WorkingMatch(
+            competition_id=m.competition_id, home_team=m.home_team, away_team=m.away_team,
+            leg=m.leg, round_index=m.round_index, date=m.date, venue=m.venue,
+        )
+        for m in initial
+    ]
+    plans = request.slot_plans or ls.resolve_slot_plans(request, calendar)
+    ls._assign_missing_slots(working, plans)
+    calendars = {c.id: calendar for c in request.competitions}
+    moves = ls._MoveSet(working, pinned, request, calendars, base_weights=(0, 0, 0, 1.0, 0, 0))
+    return request, working, pinned, moves
+
+
+def test_swap_teams_proposes_a_swap_although_every_team_plays_in_a_pinned_round():
+    _, working, pinned, moves = _small_moves()
+    pinned_dates = {i: m.date for i, m in enumerate(working) if m.key in pinned}
+    assert pinned_dates
+    rng = random.Random(1)
+    proposed = 0
+    for _ in range(200):
+        undo = moves.apply(rng)
+        if undo is None:
+            continue
+        proposed += 1
+        assert {i: working[i].date for i in pinned_dates} == pinned_dates
+        _assert_valid_double_round_robin(working)
+        ls._restore(working, undo)
+    assert proposed > 0
+
+
+def test_swap_teams_leaves_a_hard_fixed_requirement_match_alone():
+    from terminliste.model.schema import FixedRequirement
+
+    request, working, pinned, _ = _small_moves()
+    held = next(m for m in working if m.key in pinned)
+    requirement = FixedRequirement(
+        id="r", date=held.date, home_team=held.home_team, competition=held.competition_id
+    )
+    season = request.season.model_copy(update={"fixed_requirements": [requirement]})
+    _, working, pinned, moves = _small_moves(season=season)
+    index = next(i for i, m in enumerate(working) if m.key == held.key)
+    assert moves._requirement_indexes == {index}
+    rng = random.Random(2)
+    for _ in range(300):
+        undo = moves.apply(rng)
+        if undo is not None:
+            assert {working[index].home_team, working[index].away_team} == {
+                held.home_team, held.away_team
+            } and working[index].home_team == held.home_team
+            ls._restore(working, undo)
+
+
+def test_a_restart_hands_the_polish_phase_the_keys_its_pinned_matches_have_after_team_swaps():
+    from dataclasses import replace
+
+    from terminliste.model.calendar import build_calendar, calendars_by_competition
+    from terminliste.solvers.base import resolve_slot_plans
+    from terminliste.solvers.bench import small_request
+
+    request = small_request(seed=1)
+    calendar = build_calendar(request.world, request.season)
+    request = replace(request, slot_plans=resolve_slot_plans(request, calendar))
+    job = ls._RestartJob(
+        restart=0, restarts=1, seed=3, budget_s=5.0, iterations=1_500,
+        start_temperature=0.5, end_temperature=0.05, base_weights=(0, 0, 0, 1.0, 0, 0),
+    )
+    outcome = ls._run_restart(
+        request, calendar, calendars_by_competition(calendar, request.competitions), job
+    )
+    assert outcome.error is None
+    assert len(outcome.pinned) == 7
+    assert outcome.pinned <= {m.key for m in outcome.working}
+
+
+def test_the_swap_diagnosis_script_counts_proposals_on_the_small_world(capsys):
+    spec = importlib.util.spec_from_file_location(
+        "diagnose_swap_teams", Path(__file__).resolve().parents[2] / "scripts" / "diagnose_swap_teams.py"
+    )
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    module.main(["--world", "small", "--seeds", "1", "--iterations", "300", "--restarts", "1"])
+    out = capsys.readouterr().out
+    assert "| proposed |" in out and "refused before #148" in out
