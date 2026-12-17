@@ -893,6 +893,9 @@ def _search_stats_view(stats: SearchStats) -> dict | None:
         "hard_violation_pct": 100.0 * stats.hard_violation_scenarios / stats.investigated,
         "difficulty": stats.difficulty,
         "difficulty_label": _DIFFICULTY_COPY.get(stats.difficulty, ""),
+        # A backend that solves passes rather than sampling scenarios has no difficulty read-out.
+        "sampled": stats.samples_scenarios,
+        "unit": "scenario" if stats.samples_scenarios else "solved pass",
         "breakdown": breakdown,
     }
 
@@ -1900,6 +1903,7 @@ def _stats_json(stats: SearchStats) -> dict:
         "hard_violation_scenarios": stats.hard_violation_scenarios,
         "feasible_rate": round(stats.feasible_rate, 4),
         "difficulty": stats.difficulty,
+        "samples_scenarios": stats.samples_scenarios,
         "hard_violation_counts": dict(stats.hard_violation_counts.most_common()),
     }
 

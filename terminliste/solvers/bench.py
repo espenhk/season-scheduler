@@ -11,6 +11,8 @@ from __future__ import annotations
 
 import csv
 import io
+import json
+import os
 import statistics
 import sys
 import time
@@ -58,6 +60,21 @@ class CellRecord:
     # Pairwise share of fixtures placed on different dates across the options.
     divergence_mean: float | None = None
     divergence_min: float | None = None
+    # The solver-settings overrides this run used, as sorted compact JSON ("{}" = defaults).
+    settings: str = "{}"
+    # PYTHONHASHSEED when set: local search depends on string hash order, so numbers
+    # repeat only within one value of it (#143).
+    hashseed: str = ""
+
+
+def _plain(value):
+    return [_plain(v) for v in value] if isinstance(value, (list, tuple)) else value
+
+
+def settings_key(settings: dict | None) -> str:
+    """Canonical text of a settings-overrides dict, so equal settings compare equal."""
+    plain = {k: _plain(v) for k, v in (settings or {}).items()}
+    return json.dumps(plain, sort_keys=True, separators=(",", ":"))
 
 
 def run_cell(
@@ -70,12 +87,15 @@ def run_cell(
     time_budget_s: float | None = None,
     scheduler: Scheduler | None = None,
     scheduler_factory: SchedulerFactory | None = None,
+    settings: dict | None = None,
 ) -> CellRecord:
     """Solve `request` once and measure it.
 
     The scheduler is `scheduler` if given, else `scheduler_factory(solver)`, else
-    the registered one. With `iterations` the budget is a move count (local
-    search only; others ignore it and use `time_budget_s`).
+    the registered one. With `iterations` the budget is a fixed amount of work: a
+    move count for local search, deterministic single-worker search for CP-SAT.
+    `settings` is only recorded, so a caller that built the scheduler from overrides
+    can say which.
     """
     if iterations is None and time_budget_s is None:
         raise ValueError("give iterations or time_budget_s")
@@ -87,6 +107,8 @@ def run_cell(
         seed=seed,
         budget_kind=budget_kind,
         budget=float(iterations if iterations is not None else time_budget_s),
+        settings=settings_key(settings),
+        hashseed=os.environ.get("PYTHONHASHSEED", ""),
     )
 
     started = time.perf_counter()
@@ -149,6 +171,8 @@ class SummaryRow:
     best_points_mean: float | None
     best_points_min: float | None
     best_points_max: float | None
+    # Sample standard deviation across the ok cells; None below two.
+    best_points_sd: float | None
     mean_points_mean: float | None
     # Median over the cells that reported one, and how many did.
     first_feasible_median_s: float | None
@@ -188,6 +212,7 @@ def summarize(records: Iterable[CellRecord]) -> list[SummaryRow]:
                 best_points_mean=_mean(points),
                 best_points_min=min(points) if points else None,
                 best_points_max=max(points) if points else None,
+                best_points_sd=statistics.stdev(points) if len(points) > 1 else None,
                 mean_points_mean=_mean(c.mean_points for c in ok),
                 first_feasible_median_s=statistics.median(firsts) if firsts else None,
                 first_feasible_cells=len(firsts),
@@ -208,6 +233,30 @@ def records_to_csv(records: Iterable[CellRecord]) -> str:
     for record in records:
         writer.writerow({k: "" if v is None else v for k, v in asdict(record).items()})
     return out.getvalue()
+
+
+def record_from_row(row: dict[str, str]) -> CellRecord:
+    """One CSV row back into a record; absent columns keep their defaults, bad values raise ValueError."""
+    kinds = {f.name: f.type for f in fields(CellRecord)}
+    values = {}
+    for name, raw in row.items():
+        kind = kinds.get(name)
+        if kind is None or raw is None or (raw == "" and "None" in kind):
+            continue
+        if kind == "str":
+            values[name] = raw
+        elif kind == "bool":
+            values[name] = raw == "True"
+        elif kind == "int":
+            values[name] = int(raw)
+        else:
+            values[name] = float(raw)
+    return CellRecord(**values)
+
+
+def records_from_csv(text: str) -> list[CellRecord]:
+    """Read back what `records_to_csv` wrote."""
+    return [record_from_row(row) for row in csv.DictReader(io.StringIO(text))]
 
 
 def _cell(value: float | None, digits: int = 1) -> str:

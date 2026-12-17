@@ -271,6 +271,7 @@ def _solve_exact(
     request: SolveRequest,
     count: int,
     warm_start: dict[str, list[str]],
+    meter=None,
 ) -> list[dict[str, list[str]]]:
     """The first option never scores below `warm_start`: a short solve can end
     short of a hill climb's optimum."""
@@ -307,19 +308,24 @@ def _solve_exact(
         for position, team in enumerate(order):
             model.AddHint(x[(league, team, position)], 1)
 
-    deterministic = request.iterations is not None
+    deterministic = meter.deterministic if meter is not None else request.iterations is not None
     per_solve = max(_MIN_TIME_S, _TIME_SHARE * request.time_budget_s) / count
     found: list[dict[str, list[str]]] = []
     for index in range(count):
-        solver = cp_model.CpSolver()
-        solver.parameters.random_seed = request.seed + index
-        if deterministic:
-            solver.parameters.num_workers = 1
-            solver.parameters.max_deterministic_time = _DETERMINISTIC_LIMIT / count
+        seconds = _DETERMINISTIC_LIMIT / count if deterministic else per_solve
+        if meter is not None:
+            solver = meter.solver(cp_model, seconds, request.seed + index)
+            status = meter.solve(solver, model)
         else:
-            solver.parameters.num_workers = min(4, os.cpu_count() or 1)
-            solver.parameters.max_time_in_seconds = per_solve
-        status = solver.Solve(model)
+            solver = cp_model.CpSolver()
+            solver.parameters.random_seed = request.seed + index
+            if deterministic:
+                solver.parameters.num_workers = 1
+                solver.parameters.max_deterministic_time = seconds
+            else:
+                solver.parameters.num_workers = min(4, os.cpu_count() or 1)
+                solver.parameters.max_time_in_seconds = seconds
+            status = solver.Solve(model)
         if status not in (cp_model.OPTIMAL, cp_model.FEASIBLE):
             break
         orders = {
@@ -342,6 +348,7 @@ def assign_placeholders(
     request: SolveRequest,
     slot_plans: dict[str, SlotPlan],
     count: int,
+    meter=None,
 ) -> list[dict[str, list[str]]]:
     """Up to `count` team orders per league, best first, each differing from
     the ones before it.
@@ -357,6 +364,10 @@ def assign_placeholders(
     `time_budget_s`. A re-plan reuses its fixtures, so it gets no orders. Falls
     back to a pairwise-exchange hill climb on the same objective when OR-Tools
     is missing or finds nothing.
+
+    `meter` is CP-SAT's budget meter: when given, the solve is built and run
+    through it, so deterministic mode (one worker, deterministic limit) and its
+    virtual clock cover the draw too.
     """
     if request.replan is not None or count < 1:
         return []
@@ -371,4 +382,4 @@ def assign_placeholders(
     except ImportError:
         return _solve_heuristic(objective, count, request.seed)
     heuristic = _solve_heuristic(objective, count, request.seed)
-    return _solve_exact(cp_model, objective, request, count, heuristic[0]) or heuristic
+    return _solve_exact(cp_model, objective, request, count, heuristic[0], meter) or heuristic

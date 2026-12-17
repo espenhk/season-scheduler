@@ -242,3 +242,51 @@ def test_cpsat_takes_the_first_assignment(monkeypatch, make_request):
     with pytest.raises(Stop):
         cpsat.CpSatScheduler().solve(make_request())
     assert captured["team_order"] == {"a": ["x"]}
+
+
+@pytest.mark.skipif(not HAS_ORTOOLS, reason="needs ortools")
+def test_the_draw_runs_on_the_cpsat_meter_and_charges_its_virtual_time():
+    from test_solver_contract import _cpsat_request
+
+    from terminliste.solvers.base import resolve_slot_plans
+    from terminliste.solvers.cpsat import _Meter
+    from terminliste.solvers.settings import CpSatSettings
+
+    request = replace(_cpsat_request(), iterations=None, time_budget_s=20.0)
+    plans = resolve_slot_plans(request, build_calendar(request.world, request.season))
+
+    def draw():
+        meter = _Meter(request, CpSatSettings(deterministic=True))
+        return assign_placeholders(request, plans, 1, meter), meter
+
+    (first, meter), (second, _) = draw(), draw()
+    assert meter.deterministic and meter.solves >= 1 and meter.now() > 0
+    assert first == second
+
+
+@pytest.mark.skipif(not HAS_ORTOOLS, reason="needs ortools")
+def test_deterministic_flag_with_the_draw_gives_identical_schedules_across_hash_seeds():
+    import os
+    import subprocess
+    import sys
+    from pathlib import Path
+
+    repo = Path(__file__).resolve().parents[2]
+    script = (
+        "import dataclasses, hashlib, json, sys\n"
+        f"sys.path[:0] = [{str(repo / 'tests' / 'solvers')!r}, {str(repo / 'tests')!r}, {str(repo)!r}]\n"
+        "from test_solver_contract import _cpsat_request\n"
+        "from terminliste.solvers import get_scheduler\n"
+        "request = dataclasses.replace(_cpsat_request(top_n=2), seed=7, time_budget_s=20.0)\n"
+        "result = get_scheduler('cpsat', {'deterministic': True}).solve(request)\n"
+        "cells = [sorted((k, str(v)) for k, v in c.assignment().items()) for c in result.candidates]\n"
+        "print(hashlib.md5(json.dumps(cells).encode()).hexdigest())\n"
+    )
+    prints = []
+    for hash_seed in ("1", "1", "2"):
+        env = {**os.environ, "PYTHONHASHSEED": hash_seed}
+        done = subprocess.run(
+            [sys.executable, "-c", script], env=env, cwd=repo, capture_output=True, text=True, check=True
+        )
+        prints.append(done.stdout.strip().splitlines()[-1])
+    assert len(set(prints)) == 1, prints

@@ -7,6 +7,7 @@ from types import SimpleNamespace
 import pytest
 from test_solver_contract import HAS_ORTOOLS, _cpsat_request, _fail_level_two, _get_scheduler
 
+from terminliste.solvers.cpsat import _Meter
 from terminliste.solvers.settings import CpSatSettings
 
 pytestmark = pytest.mark.skipif(not HAS_ORTOOLS, reason="needs ortools")
@@ -14,8 +15,11 @@ pytestmark = pytest.mark.skipif(not HAS_ORTOOLS, reason="needs ortools")
 CONFLICT = [("men", 2), ("men", 5)]
 
 
-# Only the settings are read once the model builder is faked out.
-_NO_PROBLEM = SimpleNamespace(settings=CpSatSettings())
+# Only the settings, request seed and meter are read once the model builder is faked out.
+_REQUEST = SimpleNamespace(iterations=None, time_budget_s=1.0, seed=1)
+_NO_PROBLEM = SimpleNamespace(
+    settings=CpSatSettings(), request=_REQUEST, meter=_Meter(_REQUEST, CpSatSettings())
+)
 
 
 def _problem():

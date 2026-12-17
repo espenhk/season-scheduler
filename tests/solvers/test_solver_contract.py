@@ -181,7 +181,8 @@ def test_search_stats_account_for_every_scenario_investigated(solver_name):
     assert stats.investigated > 0
     assert stats.feasible + stats.hard_violation_scenarios == stats.investigated
     assert 0.0 <= stats.feasible_rate <= 1.0
-    assert stats.difficulty in ("easy", "moderate", "hard")
+    # CP-SAT's scenarios are solved passes, not a sample, so it has no difficulty (#91).
+    assert stats.difficulty in (("easy", "moderate", "hard") if solver_name == "local" else ("unknown",))
     if stats.hard_violation_scenarios:
         assert stats.hard_violation_counts
         assert all(count > 0 for count in stats.hard_violation_counts.values())
@@ -561,6 +562,7 @@ class _Stub:
     def __init__(self, status, name):
         self.parameters = type("P", (), {})()
         self._status, self._name = status, name
+        self.num_branches, self.deterministic_time = 0, 0.0
 
     def Solve(self, model):
         return self._status

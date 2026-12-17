@@ -4,7 +4,8 @@
 and budgets and records, per run, the best and mean option score, whether the
 best option is feasible, time to first feasible, iterations and how far apart
 the options are. The logic lives in `terminliste/solvers/bench.py`
-(`run_cell`, `summarize`) so a grid search can import it.
+(`run_cell`, `summarize`) so a grid search can import it; `scripts/grid_search.py`
+does, see [solver-grid-search.md](solver-grid-search.md).
 
 ## What the columns mean
 
@@ -15,13 +16,20 @@ the options are. The logic lives in `terminliste/solvers/bench.py`
 - **First feasible** is the wall time until the search first reported a
   feasible scenario (a proposed move with no hard violation) through its
   progress callback, so it is as coarse as those updates (about 1/40 of a
-  restart). CP-SAT reports no progress, shown as `–`.
-- **Iterations** is the local search move count; CP-SAT does not count them (0).
+  restart). CP-SAT calls progress once per pass and per Level 1 attempt, so its
+  figure is only as fine as those; `–` means no feasible option appeared before the run ended.
+- **Iterations** is the local search move count; for CP-SAT it is the number of
+  search branches the solves explored, which is not comparable across backends.
+  The measurements below predate the progress calls and the branch count, so
+  their CP-SAT rows show `–` and 0.
 - **Divergence** is the mean pairwise share of fixtures placed on different
   dates among a run's options.
-- `--iterations N` fixes local search's move count, so its scores are the same
-  on any machine; only the wall-clock columns then vary. CP-SAT ignores it and
-  runs on `--cpsat-seconds`.
+- `--iterations N` fixes the work: local search's move count, and for CP-SAT its
+  deterministic mode (one worker, `N x 0.005` deterministic seconds, at least 400 iterations), so scores
+  are the same on any machine and only the wall-clock columns vary. A deterministic
+  CP-SAT run is much weaker than the default all-worker run for the same effort;
+  pass `--cpsat-seconds S` to keep CP-SAT on a wall-clock budget with all its workers
+  (what the tables below used).
 
 ## Measurements
 
