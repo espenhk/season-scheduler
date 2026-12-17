@@ -49,6 +49,7 @@ tests having run first.
 | `scripts/bench_scoring.py` | `scoring`, `solvers`, `report`, `integration` (`tests/scoring/test_incremental.py` builds its schedule through it) |
 | `scripts/bench_solvers.py` | `scripts`, `solvers`, `integration` (its smoke test is `tests/solvers/test_bench.py`) |
 | `scripts/bench_partial_moves.py` | `solvers`, `integration` (its smoke test is in `tests/solvers/test_partial_moves.py`) |
+| `scripts/diagnose_swap_teams.py` | `solvers`, `integration` (its smoke test is in `tests/solvers/test_partial_moves.py`) |
 | `scripts/grid_search.py`, `docs/grids/**` | `scripts`, `solvers`, `integration` (`tests/solvers/test_grid_search.py` runs the script) |
 | `cli.py` | `integration` — nothing under `tests/` imports `cli.py` directly; `tests/integration/test_replan.py` runs `generate` through it as a subprocess, but most commands have no coverage beyond that |
 | `data/**` | **all** |
