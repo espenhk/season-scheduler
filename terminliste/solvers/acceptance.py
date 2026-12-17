@@ -13,6 +13,13 @@ the annealer does (the Metropolis test), so a default run's stream is unchanged.
 After a scorer resync `rebase(correction)` shifts any cost the rule remembers.
 All state lives in the rule, which a restart builds for itself, and is derived from
 that restart's inputs alone.
+
+The infeasible walk (#127) sits beside the rule rather than in it: while it applies,
+`_anneal` scores a move without pruning and hands the rule costs in the walk's terms
+(`PenaltyWalk.cost`: soft cost plus a finite weight per hard violation) in place of the
+scorer's, so the rule still sees one number per state and never learns what a hard
+violation is. That needs a rule whose decision uses the deltas alone (Metropolis), which
+is why the walk is limited to `annealing`.
 """
 
 from __future__ import annotations
@@ -21,6 +28,8 @@ import math
 import random
 from dataclasses import dataclass
 from typing import Protocol
+
+from ..scoring.base import HARD_PENALTY
 
 KINDS = ("annealing", "late_acceptance", "step_counting")
 
@@ -176,3 +185,62 @@ class _StepCounting(_Threshold):
 
     def rebase(self, correction: float) -> None:
         self._bound += correction
+
+
+# Operator indexes of `_MoveSet`: shift, round swap, flip, team swap, partial round
+# swap, partial team swap.
+WALK_OPERATORS = {
+    "all": (0, 1, 2, 3, 4, 5),
+    "coarse": (1, 3, 4, 5),
+    "partial": (4, 5),
+}
+
+
+@dataclass(frozen=True)
+class WalkSpec:
+    """The infeasible walk: a hard violation costs `penalty` x count instead of
+    rejecting the move, with the weight moving within [`low`, `high`] (#127)."""
+
+    enabled: bool = False
+    operators: str = "coarse"
+    # Share of the planned moves the walk covers, from the start; the rest is pruned.
+    share: float = 0.7
+    penalty: float = 10.0
+    # Per move, the weight is multiplied (current state infeasible) or divided
+    # (feasible) by 1 + rate.
+    rate: float = 0.01
+    low: float = 1.0
+    high: float = 1000.0
+
+    def build(self, *, polishing: bool = False) -> PenaltyWalk | None:
+        """A fresh walk for one `_anneal` run; None when off, and in the polish phase,
+        which stays pruned."""
+        if not self.enabled or polishing:
+            return None
+        return PenaltyWalk(self)
+
+
+class PenaltyWalk:
+    def __init__(self, spec: WalkSpec) -> None:
+        self._spec = spec
+        self._operators = frozenset(WALK_OPERATORS[spec.operators])
+        self.weight = min(spec.high, max(spec.low, spec.penalty))
+
+    def applies(self, progress: float, operator: int) -> bool:
+        return progress < self._spec.share and operator in self._operators
+
+    def active(self, progress: float) -> bool:
+        return progress < self._spec.share
+
+    def cost(self, cost: float, hard: int) -> float:
+        """`cost` (the scorer's, with each violation at `HARD_PENALTY`) with the walk's
+        weight on the violations instead; unchanged for a feasible state."""
+        return cost + (self.weight - HARD_PENALTY) * hard if hard else cost
+
+    def settle(self, hard: int) -> None:
+        """Raise the weight while the current state is infeasible, lower it while feasible."""
+        factor = 1.0 + self._spec.rate
+        self.weight = min(self._spec.high, self.weight * factor) if hard else max(self._spec.low, self.weight / factor)
+
+
+DEFAULT_WALK = WalkSpec()

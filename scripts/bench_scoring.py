@@ -110,8 +110,13 @@ def bench_full(request, working, pinned, calendars, count: int, seed: int) -> fl
     return done / spent
 
 
-def bench_delta(request, working, pinned, calendars, count: int, seed: int) -> tuple[float, float]:
-    """(scores/s of the scorer alone, proposals/s including move generation)."""
+def bench_delta(
+    request, working, pinned, calendars, count: int, seed: int, prune: bool = True
+) -> tuple[float, float]:
+    """(scores/s of the scorer alone, proposals/s including move generation).
+
+    A pruned and an unpruned run take the same decisions, since a move that adds a
+    violation costs 10000 more either way and is never accepted at this temperature."""
     scorer = DeltaScorer(working, request.constraints, request.ctx)
     moves = ls._MoveSet(working, pinned, request, calendars, live=scorer.live)
     rng = random.Random(seed)
@@ -123,7 +128,7 @@ def bench_delta(request, working, pinned, calendars, count: int, seed: int) -> t
         if undo is None:
             continue
         started = time.perf_counter()
-        cost, _ = scorer.propose([entry[0] for entry in undo], prune=True)
+        cost, _ = scorer.propose([entry[0] for entry in undo], prune=prune)
         spent += time.perf_counter() - started
         done += 1
         delta = cost - scorer.cost
@@ -174,6 +179,8 @@ def main() -> None:
     print(f"full re-score : {full:9,.0f} scores/s")
     print(f"delta scoring : {delta:9,.0f} scores/s  ({delta / full:.1f}x)")
     print(f"whole loop    : {whole:9,.0f} proposals/s with move generation")
+    unpruned, whole_unpruned = bench_delta(request, _copy(working), pinned, calendars, args.moves, args.seed, prune=False)
+    print(f"unpruned      : {unpruned:9,.0f} scores/s ({unpruned / delta:.2f}x pruned), whole loop {whole_unpruned:,.0f} proposals/s")
     if args.rules:
         spent = rule_times(request, _copy(working), pinned, calendars, 300, args.seed)
         total = sum(spent.values())

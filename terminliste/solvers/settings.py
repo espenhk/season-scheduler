@@ -10,7 +10,7 @@ import os
 from dataclasses import dataclass, fields, replace
 from typing import Any, Self
 
-from .acceptance import KINDS, AcceptanceSpec
+from .acceptance import KINDS, WALK_OPERATORS, AcceptanceSpec, WalkSpec
 
 
 class _Overridable:
@@ -59,6 +59,19 @@ class LocalSearchSettings(_Overridable):
     reheat: bool = False
     reheat_idle_share: float = 0.2
     reheat_temperature_share: float = 0.5
+    # The infeasible walk (#127), off by default: for the first `infeasible_share` of each
+    # restart's moves, the operators in `infeasible_operators` ("all", "coarse": round swap,
+    # team swap and the partial moves, or "partial") may take a move that adds hard violations,
+    # at `infeasible_penalty` per violation, raised or lowered by `infeasible_rate` per move
+    # while the current state is infeasible or feasible, within the two bounds. The rest of
+    # the restart, and the polish phase, rejects such moves as before. Annealing only.
+    infeasible_walk: bool = False
+    infeasible_operators: str = "coarse"
+    infeasible_share: float = 0.7
+    infeasible_penalty: float = 10.0
+    infeasible_rate: float = 0.01
+    infeasible_penalty_min: float = 1.0
+    infeasible_penalty_max: float = 1000.0
 
     def __post_init__(self) -> None:
         weights = tuple(self.operator_base_weights)
@@ -86,6 +99,36 @@ class LocalSearchSettings(_Overridable):
         for name in ("reheat_idle_share", "reheat_temperature_share"):
             if not 0.0 < getattr(self, name) <= 1.0:
                 raise ValueError(f"{name} must be above 0 and at most 1, got {getattr(self, name)}")
+        if not isinstance(self.infeasible_walk, bool):
+            raise ValueError(f"infeasible_walk must be true or false, got {self.infeasible_walk!r}")
+        if self.infeasible_walk and self.acceptance != "annealing":
+            raise ValueError(f"infeasible_walk applies to annealing only, not {self.acceptance}")
+        if self.infeasible_operators not in WALK_OPERATORS:
+            raise ValueError(
+                f"infeasible_operators must be one of {', '.join(WALK_OPERATORS)}, got {self.infeasible_operators!r}"
+            )
+        # Below 1 so every restart ends on a pruned stretch.
+        if not 0.0 < self.infeasible_share < 1.0:
+            raise ValueError(f"infeasible_share must be above 0 and below 1, got {self.infeasible_share}")
+        for name in ("infeasible_rate", "infeasible_penalty_min"):
+            if not getattr(self, name) > 0.0:
+                raise ValueError(f"{name} must be above 0, got {getattr(self, name)}")
+        if not self.infeasible_penalty_min <= self.infeasible_penalty <= self.infeasible_penalty_max:
+            raise ValueError(
+                "infeasible_penalty must lie within infeasible_penalty_min and infeasible_penalty_max, got "
+                f"{self.infeasible_penalty_min} <= {self.infeasible_penalty} <= {self.infeasible_penalty_max}"
+            )
+
+    def walk_spec(self) -> WalkSpec:
+        return WalkSpec(
+            self.infeasible_walk,
+            self.infeasible_operators,
+            self.infeasible_share,
+            self.infeasible_penalty,
+            self.infeasible_rate,
+            self.infeasible_penalty_min,
+            self.infeasible_penalty_max,
+        )
 
     def acceptance_spec(self) -> AcceptanceSpec:
         return AcceptanceSpec(
