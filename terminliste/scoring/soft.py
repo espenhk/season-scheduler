@@ -127,7 +127,7 @@ class ConsecutiveHomeDays:
                 # Both orders count — either team may take the Saturday — and
                 # each adjacency is still visited once, since `day` ranges only
                 # over the first team's home dates.
-                for day in first_days:
+                for day in sorted(first_days):
                     for earlier, later, other_day in (
                         (first, second, day + _ONE_DAY),
                         (second, first, day - _ONE_DAY),
@@ -201,7 +201,7 @@ class ConsecutiveAwayDays:
                     self._weight_by_team.get(first, self.weight),
                     self._weight_by_team.get(second, self.weight),
                 )
-                for day in first_days:
+                for day in sorted(first_days):
                     for earlier, later, other_day in (
                         (first, second, day + _ONE_DAY),
                         (second, first, day - _ONE_DAY),

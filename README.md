@@ -127,8 +127,10 @@ gitignored `data/.refdata_cache/`, never to `data/*.yml`. See
     skips the soft rules, and the share of each operator among the moves
     adapts to which ones have been improving the schedule. `cli.py generate
     --iterations N` runs exactly N moves instead of pacing to the time
-    budget, so the same `--seed` and N give the same schedule; a
-    time-budgeted run adapts to machine speed and is not reproducible.
+    budget, so the same `--seed` and N give the same schedule in any
+    process, whatever `PYTHONHASHSEED` it starts with (summed costs follow
+    insertion or sorted order, never set order); a time-budgeted run adapts
+    to machine speed and is not reproducible.
     `python scripts/bench_scoring.py` measures scores per second;
     `python scripts/bench_solvers.py` measures what each solver delivers
     (best and mean option score, feasibility, time to first feasible,
