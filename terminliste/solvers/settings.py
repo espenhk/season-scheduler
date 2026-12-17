@@ -50,3 +50,12 @@ class CpSatSettings(_Overridable):
     # The least time a pass is worth starting with: each level's solve gets a second.
     min_pass_budget_s: float = 2.0
     pass_count_slack: float = 0.05
+    # What the model charges for steering that is not a scorer rule, in points
+    # (soft weights come from the request's constraints instead) (#90).
+    slot_drift_price: float = 0.3
+    extra_slot_price: float = 2.0
+    exposed_day_price: float = 1.0
+    no_escape_price: float = 30.0
+    # Well above any real soft weight, so a relaxed `min_rest_days` is only
+    # traded away when the model has no legal alternative.
+    min_rest_relax_price: float = 500.0

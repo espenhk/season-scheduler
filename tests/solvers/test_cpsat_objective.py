@@ -1,0 +1,149 @@
+"""CP-SAT's objective prices what the scorer scores, with the scorer's weights (#90)."""
+
+from __future__ import annotations
+
+import re
+from datetime import date
+from pathlib import Path
+
+import factories as f
+import pytest
+from test_solver_contract import HAS_ORTOOLS, _get_scheduler, _small_world
+
+from terminliste.model.schema import FixedRequirement, RivalryFixture
+from terminliste.model.travel import ApiTravelModel
+from terminliste.scoring.base import EvalContext
+from terminliste.scoring.registry import build_constraints
+from terminliste.scoring.soft import PreferredWeekday, ScheduleStability
+from terminliste.solvers import cpsat
+from terminliste.solvers.base import SolveRequest
+
+needs_ortools = pytest.mark.skipif(not HAS_ORTOOLS, reason="needs ortools")
+
+_BUDGET_S = 20.0
+# How far below local search's 0-100 points CP-SAT may land on the small world.
+# Measured on this world at 20s: CP-SAT 96.6-98.5, local search 86.4-87.2.
+_CROSS_BACKEND_MARGIN_POINTS = 3.0
+
+
+def _request(world, season, competitions, seed=1, budget=None) -> SolveRequest:
+    return SolveRequest(
+        world=world, season=season, competitions=competitions,
+        constraints=build_constraints(world, season, competitions),
+        ctx=EvalContext(world=world, season=season, travel=ApiTravelModel(world)),
+        seed=seed, top_n=1, time_budget_s=budget or _BUDGET_S,
+    )
+
+
+def _rule(result, rule_id):
+    return next(r for r in result.best.score.results if r.constraint_id == rule_id)
+
+
+def test_no_soft_weight_literal_is_left_in_the_cp_sat_model():
+    source = Path(cpsat.__file__).read_text()
+    assert not re.search(r"weights\.get\([^)]*,\s*\d", source)
+    assert not re.search(r"_dual_weight|_comfort_weight", source)
+    assert not re.search(r"^_[A-Z_]*WEIGHT\s*=", source, re.MULTILINE)
+
+
+def test_prices_come_from_the_request_constraints():
+    world, season, competitions = _small_world()
+    men, women = competitions
+    women = women.model_copy(update={"weights": {"preferred_weekday": 9.0}})
+    prices = cpsat._Prices(
+        [PreferredWeekday(competitions=[men, women], weight=2.5), ScheduleStability(reference={}, weight=7.0)],
+        [men, women],
+    )
+
+    assert prices.competition("preferred_weekday", men) == 2.5
+    assert prices.competition("preferred_weekday", women) == 9.0
+    assert prices.team("preferred_weekday", "m0") == 2.5
+    assert prices.team("preferred_weekday", "w0") == 9.0
+    assert prices.base("schedule_stability") == 7.0
+    assert prices.teams_max("preferred_weekday", ["m0", "w0"]) == 9.0
+
+
+def test_a_rule_missing_from_the_request_costs_nothing():
+    world, season, (men, women) = _small_world()
+    prices = cpsat._Prices([], [men, women])
+
+    assert prices.competition("home_away_breaks", men) == 0.0
+    assert prices.team("rest_comfort", "m0") == 0.0
+    assert prices.base("expected_disruption") == 0.0
+    assert prices.rule("grass_season_edge") is None
+
+
+@pytest.fixture(scope="module")
+def modelled_rules():
+    """One CP-SAT solve of a world that gives each newly modelled rule something to do."""
+    world, season, competitions = _small_world()
+    # Priced high enough that the solve settles it inside the test's budget.
+    competitions = [c.model_copy(update={"weights": {"grass_season_edge": 30.0}}) for c in competitions]
+    venues = [
+        v.model_copy(update={"surface": "artificial"}) if v.id in {"v0", "v1", "v2"} else v
+        for v in world.venues.values()
+    ]
+    world = f.world(list(world.clubs.values()), venues, competitions)
+    season = f.season(
+        competitions=["men", "women"], start=date(2026, 3, 1), end=date(2026, 9, 30),
+        fixed_requirements=[
+            FixedRequirement(
+                id="m1_june", date=date(2026, 6, 14), home_team="m1", competition="men",
+                hard=False, weight=500.0,
+            )
+        ],
+        rivalry_fixtures=[
+            RivalryFixture(
+                id="m2_m3", date=date(2026, 6, 21), competition="men",
+                team_even_year_home="m2", team_odd_year_home="m3", weight=500.0,
+            )
+        ],
+    )
+    return world, _get_scheduler("cpsat").solve(_request(world, season, competitions))
+
+
+@needs_ortools
+def test_grass_clubs_start_the_season_away_where_a_pairing_allows(modelled_rules):
+    world, result = modelled_rules
+    round_one = [m for m in result.best.matches if m.round_index == 0]
+    grass_hosts_artificial = [
+        m for m in round_one
+        if world.home_venue_of(m.home_team).surface == "grass"
+        and world.home_venue_of(m.away_team).surface != "grass"
+    ]
+
+    assert round_one and not grass_hosts_artificial
+
+
+@needs_ortools
+def test_grass_home_matches_mostly_stay_inside_their_playable_window(modelled_rules):
+    _, result = modelled_rules
+
+    # Unpriced, a 20s solve of this world leaves about twenty outside it.
+    assert _rule(result, "grass_season_edge").count <= 5
+
+
+@needs_ortools
+def test_a_preferred_requirement_gets_its_date(modelled_rules):
+    _, result = modelled_rules
+
+    assert _rule(result, "fixed_requirement_preferred").count == 0
+
+
+@needs_ortools
+def test_a_rivalry_fixture_lands_on_its_date(modelled_rules):
+    _, result = modelled_rules
+
+    assert _rule(result, "rivalry_fixture_on_date").count == 1
+
+
+@needs_ortools
+def test_cp_sat_scores_no_worse_than_local_search_on_the_small_world():
+    world, season, competitions = _small_world()
+    scores = {}
+    for name in ("cpsat", "local"):
+        result = _get_scheduler(name).solve(_request(world, season, competitions, budget=_BUDGET_S))
+        assert result.best.score.hard_violations == 0
+        scores[name] = result.best.score.points
+
+    assert scores["cpsat"] >= scores["local"] - _CROSS_BACKEND_MARGIN_POINTS, scores

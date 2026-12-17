@@ -41,7 +41,6 @@ from ..model.slots import RoundSlot, max_compatible_slots, slots_compatible
 from ..rounds.commitments import CommitmentSet
 from ..rounds.kickoff import assign_kickoff_times
 from ..scoring.base import evaluate
-from ..scoring.soft import EXPECTED_DISRUPTION_WEIGHT
 from ..slot_planner import CONTINGENT_FREE_TEAMS, SlotPlan, contingent_slot_cost
 from .base import (
     Candidate,
@@ -59,17 +58,6 @@ from .greedy import PlannedCompetition, plan_competitions
 from .settings import CpSatSettings
 
 _ONE_DAY = timedelta(days=1)
-
-# Well above any real soft weight, so a relaxed `min_rest_days` is only traded
-# away when the model has no legal alternative.
-_MIN_REST_RELAX_PENALTY = 500.0
-
-# Level 1 prices (points, scaled by `_scaled`): leaving the planner's slot for
-# a round, and playing a round outside a weekend.
-_SLOT_DRIFT_WEIGHT = 0.3
-_EXTRA_SLOT_WEIGHT = 2.0
-_EXPOSED_DAY_WEIGHT = 1.0
-_NO_ESCAPE_WEIGHT = 30.0
 
 # Assumption literal of the cap that keeps a pass's match days apart from the
 # earlier options'; not a rule, so a failure it causes holds for that pass only.
@@ -149,6 +137,7 @@ class _Problem:
     ):
         self.request = request
         self.settings = settings or CpSatSettings()
+        self.prices = _Prices(request.constraints, request.competitions)
         # Leagues that keep every slot over the contingent-clash allowance.
         self.unfiltered = unfiltered
         self.world: World = request.world
@@ -298,6 +287,35 @@ class _LevelOne:
 class _LevelOneSolution:
     slot_of: dict[tuple[str, int], int]
     flipped: dict[tuple[str, frozenset], bool]
+
+
+class _Prices:
+    """The soft weights in force, read from the request's constraint objects so
+    the objective prices what the scorer scores; a rule that is not in the
+    request costs nothing (#90)."""
+
+    def __init__(self, constraints, competitions) -> None:
+        self._rules = {c.id: c for c in constraints}
+        self._competition_of = {t: c for c in competitions for t in c.teams}
+
+    def rule(self, rule_id: str):
+        """The request's constraint object for `rule_id`, or None."""
+        return self._rules.get(rule_id)
+
+    def base(self, rule_id: str) -> float:
+        rule = self._rules.get(rule_id)
+        return rule.weight if rule is not None else 0.0
+
+    def competition(self, rule_id: str, competition) -> float:
+        rule = self._rules.get(rule_id)
+        return competition.weights.get(rule_id, rule.weight) if rule is not None else 0.0
+
+    def team(self, rule_id: str, team_id: str) -> float:
+        competition = self._competition_of.get(team_id)
+        return self.competition(rule_id, competition) if competition is not None else 0.0
+
+    def teams_max(self, rule_id: str, team_ids: list[str]) -> float:
+        return max((self.team(rule_id, t) for t in team_ids), default=0.0)
 
 
 @dataclass
@@ -501,11 +519,6 @@ class CpSatScheduler:
 
 
 # -- re-plan ------------------------------------------------------------------
-
-# What a fixture is worth staying on its old date; the scorer's `schedule_stability`
-# rule charges the same (#13).
-_STAY_WEIGHT = 10.0
-
 
 def _solve_replan(cp_model, problem: _Problem, started: float, slot_plans) -> SolverResult:
     """Revise a schedule: rounds, orientation and frozen dates are fixed, so
@@ -904,6 +917,7 @@ def _repair_coverage(
 def _build_level_one(cp_model, problem: _Problem, cuts, tried) -> _LevelOne:
     model = cp_model.CpModel()
     season = problem.season
+    settings, prices = problem.settings, problem.prices
     assumptions: dict[str, object] = {}
 
     def assume(name: str):
@@ -1130,7 +1144,7 @@ def _build_level_one(cp_model, problem: _Problem, cuts, tried) -> _LevelOne:
                     model.AddHint(x[(lg.id, r, s)], 1 if s == planned_slot else 0)
             for s in domain[(lg.id, r)]:
                 if lg.slots[s].kind != "weekend":
-                    terms.append((-_scaled(_EXTRA_SLOT_WEIGHT), x[(lg.id, r, s)]))
+                    terms.append((-_scaled(settings.extra_slot_price), x[(lg.id, r, s)]))
                 crowded = contingent_slot_cost(lg.slots[s])
                 stuck = sum(
                     _no_escape(
@@ -1139,16 +1153,16 @@ def _build_level_one(cp_model, problem: _Problem, cuts, tried) -> _LevelOne:
                     for fx in lg.round_fixtures[r]
                 )
                 if crowded or stuck:
-                    terms.append((-_scaled(crowded + _NO_ESCAPE_WEIGHT * stuck), x[(lg.id, r, s)]))
+                    terms.append((-_scaled(crowded + settings.no_escape_price * stuck), x[(lg.id, r, s)]))
             if planned_slot is not None:
                 drift = model.NewIntVar(0, len(lg.slots), f"drift_{lg.id}_{r}")
                 model.Add(drift >= pos[(lg.id, r)] - planned_slot)
                 model.Add(drift >= planned_slot - pos[(lg.id, r)])
-                terms.append((-_scaled(_SLOT_DRIFT_WEIGHT), drift))
+                terms.append((-_scaled(settings.slot_drift_price), drift))
 
         # Runs of three or more home or away matches.
-        break_weight = competition.weights.get("home_away_breaks", 8.0)
-        for team in lg.teams:
+        break_weight = prices.competition("home_away_breaks", competition)
+        for team in lg.teams if break_weight else ():
             for r in range(lg.rounds - 2):
                 window = [home(lg, team, r + k) for k in range(3)]
                 broken = model.NewBoolVar(f"break_{team}_{r}")
@@ -1157,9 +1171,9 @@ def _build_level_one(cp_model, problem: _Problem, cuts, tried) -> _LevelOne:
                 terms.append((-_scaled(break_weight), broken))
 
         # Home/away drift within each half of the season.
-        balance_weight = competition.weights.get("home_away_balance", 6.0)
+        balance_weight = prices.competition("home_away_balance", competition)
         midpoint = lg.rounds // 2
-        for team in lg.teams:
+        for team in lg.teams if balance_weight else ():
             for first, last in ((0, midpoint), (midpoint, lg.rounds)):
                 size = last - first
                 if size == 0:
@@ -1179,8 +1193,8 @@ def _build_level_one(cp_model, problem: _Problem, cuts, tried) -> _LevelOne:
                 lg_a, lg_b = _league_of(problem, team_a), _league_of(problem, team_b)
                 if lg_a is None or lg_b is None:
                     continue
-                weight = _dual_weight(problem.planned, [team_a, team_b], "consecutive_home_days", 25.0)
-                for sa, slot_a in enumerate(lg_a.slots):
+                weight = prices.teams_max("consecutive_home_days", [team_a, team_b])
+                for sa, slot_a in enumerate(lg_a.slots if weight else ()):
                     for sb, slot_b in enumerate(lg_b.slots):
                         if not _can_be_adjacent(slot_a, slot_b):
                             continue
@@ -1188,6 +1202,55 @@ def _build_level_one(cp_model, problem: _Problem, cuts, tried) -> _LevelOne:
                         model.AddImplication(both, home_at(lg_a, team_a, sa))
                         model.AddImplication(both, home_at(lg_b, team_b, sb))
                         terms.append((_scaled(weight), both))
+
+    # Rules that depend on which side hosts a round or which slot it sits in (#90).
+    def host_on_date(lg: _League, home_team: str, away_team: str | None, day: date, weight: float, label: str):
+        """Reward `home_team` hosting `away_team` (anyone when None) on `day`."""
+        hits = []
+        for r in range(lg.rounds):
+            fixture = lg.team_fixture[(home_team, r)]
+            opponent = fixture.away_team if fixture.home_team == home_team else fixture.home_team
+            if away_team not in (None, opponent):
+                continue
+            for s in domain[(lg.id, r)]:
+                slot = lg.slots[s]
+                if day not in slot.days or day not in problem.fixture_days(lg, home_team, opponent, slot):
+                    continue
+                hit = model.NewBoolVar(f"{label}_{r}_{s}")
+                model.AddImplication(hit, x[(lg.id, r, s)])
+                model.AddImplication(hit, home(lg, home_team, r))
+                hits.append(hit)
+        model.AddAtMostOne(hits)
+        terms.extend((_scaled(weight), hit) for hit in hits)
+
+    preferred = prices.rule("fixed_requirement_preferred")
+    for requirement in preferred.requirements if preferred else ():
+        lg = problem.by_id.get(requirement.competition)
+        if lg is not None and requirement.home_team in lg.teams:
+            host_on_date(lg, requirement.home_team, None, requirement.date, requirement.weight, f"pref_{requirement.id}")
+
+    rivalry = prices.rule("rivalry_fixture_on_date")
+    for fixture in rivalry.fixtures if rivalry else ():
+        lg = problem.by_id.get(fixture.competition)
+        home_team, away_team = rivalry.sides(fixture)
+        if lg is not None and home_team in lg.teams and away_team in lg.teams:
+            host_on_date(lg, home_team, away_team, fixture.date, fixture.weight, f"rival_{fixture.id}")
+
+    edge = prices.rule("grass_season_edge")
+    for lg in problem.leagues:
+        for team in lg.teams:
+            venue = problem.world.home_venue_of(team)
+            if venue.surface != "grass":
+                continue
+            away_weight = prices.team("grass_away_round_one", team)
+            if away_weight:
+                terms.append((_scaled(away_weight), home(lg, team, 0).Not()))
+            edge_weight = prices.team("grass_season_edge", team)
+            for s, slot in enumerate(lg.slots if edge_weight else ()):
+                # The slot's kindest day: an optimistic price, Level 2 prices the day.
+                outside = min(edge.days_outside_window(d, venue.lat) for d in slot.days)
+                if outside:
+                    terms.append((-_scaled(edge_weight * outside / 7), home_at(lg, team, s, exact=True)))
 
     # -- diversity ---------------------------------------------------------------
     total_rounds = sum(lg.rounds for lg in problem.leagues)
@@ -1392,6 +1455,7 @@ def _build_level_two(
     model = cp_model.CpModel()
     world = problem.world
     season = problem.season
+    settings, prices = problem.settings, problem.prices
     assumptions: dict[str, object] = {}
 
     def assume(name: str):
@@ -1464,7 +1528,7 @@ def _build_level_two(
             if relax:
                 ok = model.NewBoolVar(f"restok_{team_id}_{start}")
                 model.Add(sum(window) <= 1).OnlyEnforceIf(ok)
-                relax_terms.append((_scaled(_MIN_REST_RELAX_PENALTY), ok))
+                relax_terms.append((_scaled(settings.min_rest_relax_price), ok))
             else:
                 model.Add(sum(window) <= 1).OnlyEnforceIf(rest_lit)
 
@@ -1501,8 +1565,8 @@ def _build_level_two(
     for item in placed:
         competition = competitions[item.fixture.competition_id]
         wanted = WEEKDAYS.index(competition.preferred_weekday)
-        weekday_weight = competition.weights.get("preferred_weekday", 4.0)
-        venue_weight = competition.weights.get("soft_venue_preference", 5.0)
+        weekday_weight = prices.competition("preferred_weekday", competition)
+        venue_weight = prices.competition("soft_venue_preference", competition)
         for d, var in days[item.index].items():
             if d.weekday() == wanted:
                 terms.append((_scaled(weekday_weight), var))
@@ -1512,13 +1576,13 @@ def _build_level_two(
     # Same price scale as the scorer's `expected_disruption`, so a day near a
     # commitment the team only maybe reaches is steered away from (#8). The
     # fallbacks themselves are planned after solving (#9).
-    contingent_weight = EXPECTED_DISRUPTION_WEIGHT
+    contingent_weight = prices.base("expected_disruption")
     for item in placed:
         teams = (item.fixture.home_team, item.fixture.away_team)
         if _no_escape(problem.commitments, teams, list(days[item.index])):
             for d, var in days[item.index].items():
                 if _exposed(problem.commitments, teams, d):
-                    terms.append((-_scaled(_NO_ESCAPE_WEIGHT), var))
+                    terms.append((-_scaled(settings.no_escape_price), var))
         for team_id in teams:
             for commitment in problem.commitments.contingent_for(team_id):
                 for d, var in days[item.index].items():
@@ -1527,14 +1591,14 @@ def _build_level_two(
                         # The flat part keeps exposed days rare: the more days
                         # an exposed match has, the likelier it has a fallback (#9).
                         penalty = contingent_weight * (
-                            shortfall * commitment.reached_probability + _EXPOSED_DAY_WEIGHT
+                            shortfall * commitment.reached_probability + settings.exposed_day_price
                         )
                         terms.append((-_scaled(penalty), var))
 
     for club in world.dual_clubs():
         seniors = [t.id for t in club.teams if t.level == "senior"]
-        weight = _dual_weight(problem.planned, seniors, "consecutive_home_days", 25.0)
-        for i, team_a in enumerate(seniors):
+        weight = prices.teams_max("consecutive_home_days", seniors)
+        for i, team_a in enumerate(seniors if weight else ()):
             for team_b in seniors[i + 1:]:
                 for (team_id, d), vars_a in list(home_on_date.items()):
                     if team_id != team_a:
@@ -1557,7 +1621,7 @@ def _build_level_two(
         minimum = minimum_by_team.get(team_id, 1)
         if comfortable <= minimum:
             continue
-        weight = _comfort_weight(problem.planned, team_id)
+        weight = prices.team("rest_comfort", team_id)
         for length in range(minimum + 1, comfortable + 1):
             for start in sorted(set(team_days)):
                 window = [
@@ -1575,7 +1639,33 @@ def _build_level_two(
         for item in placed:
             old = replan.reference_dates.get(item.key)
             if item.key not in replan.pinned_keys and old in days[item.index]:
-                terms.append((_scaled(_STAY_WEIGHT), days[item.index][old]))
+                terms.append((_scaled(prices.base("schedule_stability")), days[item.index][old]))
+
+    edge = prices.rule("grass_season_edge")
+    for item in placed:
+        venue = world.venue(item.venue)
+        weight = prices.team("grass_season_edge", item.fixture.home_team)
+        if venue.surface != "grass" or not weight:
+            continue
+        for d, var in days[item.index].items():
+            outside = edge.days_outside_window(d, venue.lat)
+            if outside:
+                terms.append((-_scaled(weight * outside / 7), var))
+
+    preferred = prices.rule("fixed_requirement_preferred")
+    for requirement in preferred.requirements if preferred else ():
+        for item in placed:
+            if (item.fixture.home_team, item.fixture.competition_id) == (requirement.home_team, requirement.competition):
+                if requirement.date in days[item.index]:
+                    terms.append((_scaled(requirement.weight), days[item.index][requirement.date]))
+
+    rivalry = prices.rule("rivalry_fixture_on_date")
+    for fixture in rivalry.fixtures if rivalry else ():
+        sides = rivalry.sides(fixture)
+        for item in placed:
+            if (item.fixture.competition_id, item.fixture.home_team, item.fixture.away_team) == (fixture.competition, *sides):
+                if fixture.date in days[item.index]:
+                    terms.append((_scaled(fixture.weight), days[item.index][fixture.date]))
 
     for earlier in previous_dates:
         same = [
@@ -1782,26 +1872,11 @@ def _scaled(weight: float) -> int:
     return int(round(weight * 10))
 
 
-def _dual_weight(planned, team_ids: list[str], key: str, default: float) -> float:
-    best = default
-    for plan in planned:
-        if any(t in plan.competition.teams for t in team_ids):
-            best = max(best, plan.competition.weights.get(key, default))
-    return best
-
-
 def _comfort_for(planned, team_id: str) -> int:
     for plan in planned:
         if team_id in plan.competition.teams:
             return plan.competition.comfortable_gap_days
     return 0
-
-
-def _comfort_weight(planned, team_id: str) -> float:
-    for plan in planned:
-        if team_id in plan.competition.teams:
-            return plan.competition.weights.get("rest_comfort", 3.0)
-    return 3.0
 
 
 __all__ = ["CpSatScheduler"]
