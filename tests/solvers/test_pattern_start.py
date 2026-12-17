@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import copy
 import importlib.util
+from dataclasses import replace
 
 import pytest
 
@@ -18,6 +19,7 @@ from terminliste.solvers.greedy import build_initial_schedule, plan_competitions
 from terminliste.solvers.pattern_start import (
     _build_objective,
     _far_enough,
+    _pattern,
     _solve_heuristic,
     assign_placeholders,
 )
@@ -129,6 +131,38 @@ def test_weights_come_from_the_constraint_objects(make_request, slot_plans, comp
 
     heavier = [doubled(c) if isinstance(c, ConsecutiveHomeDays) else c for c in constraints]
     assert strongest(heavier) == pytest.approx(strongest(constraints) * 2)
+
+
+def test_a_forced_clash_outweighs_the_adjacencies_sharing_its_positions(
+    world, make_request, slot_plans, competitions
+):
+    """Both leagues' round 0 is one shared day, so two sides of a club at home
+    there is a forced clash; no number of back-to-back weekends buys it."""
+    first = slot_plans[competitions[0].id].chosen[0]
+    day = first.default_day
+    squeezed = {}
+    for competition in competitions:
+        plan = slot_plans[competition.id]
+        only = replace(plan.chosen[0], start=day, end=day, days=(day,), default_day=day)
+        squeezed[competition.id] = replace(plan, chosen=[only, *plan.chosen[1:]])
+    request = make_request(slot_plans=squeezed)
+    objective = _build_objective(request, squeezed, list(competitions))
+    assert any(v < -1000 for row in objective.pair.values() for v in row.values())
+
+    orders = _solve_heuristic(objective, 1, seed=1)[0]
+    patterns = {c.id: _pattern(c) for c in competitions}
+    position = {
+        (league, team): i for league, order in orders.items() for i, team in enumerate(order)
+    }
+    for club in world.dual_clubs():
+        at_home = [
+            league.id
+            for league in competitions
+            for team in club.teams
+            if team.id in league.teams
+            and position[(league.id, team.id)] in patterns[league.id].home[0]
+        ]
+        assert len(at_home) < 2, club.name
 
 
 def test_replan_and_zero_count_get_no_orders(make_request, slot_plans):

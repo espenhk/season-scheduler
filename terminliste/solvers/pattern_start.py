@@ -21,11 +21,9 @@ from itertools import combinations
 
 from ..model.schema import Competition
 from ..rounds.round_robin import generate_fixtures
+from ..scoring.base import HARD_PENALTY
 from ..slot_planner import SlotPlan
 from .base import SolveRequest
-
-# A hard rule outweighs any soft preference sharing the same assignment.
-_HARD_SCALE = 100.0
 
 # CP-SAT takes integer coefficients.
 _COEFFICIENT_SCALE = 100
@@ -142,7 +140,7 @@ def _build_objective(
                         if (days := plan.slot_of(round_index).days)
                         and all(day in blocked for day in days)
                     )
-                    objective.add_unary(key, position, -shut * blackout.weight * _HARD_SCALE)
+                    objective.add_unary(key, position, -shut * blackout.weight * HARD_PENALTY)
                 for constraint, kind in requirements:
                     for requirement in constraint.requirements:
                         if requirement.competition != league.id or requirement.home_team != team:
@@ -153,7 +151,7 @@ def _build_objective(
                             reward = (
                                 requirement.weight
                                 if kind == "soft"
-                                else constraint.weight * _HARD_SCALE
+                                else constraint.weight * HARD_PENALTY
                             )
                             objective.add_unary(key, position, reward)
 
@@ -213,7 +211,7 @@ def _build_objective(
                         )
                     value = adjacent * weight
                     if forced:
-                        value -= forced * clash_rule.weight * _HARD_SCALE
+                        value -= forced * clash_rule.weight * HARD_PENALTY
                     objective.add_pair((first_league, first), (second_league, second), (p, q), value)
     return objective
 
