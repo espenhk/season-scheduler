@@ -1,4 +1,4 @@
-# 2026-27 UEFA Conference League qualifying — issue #29.
+# 2026-27 UEFA Conference League qualifying — issue espenhk/espenhk-hobby-projects#29.
 #
 # format: european, movable: false — see champions_league_2026.yml's header
 # for the general shape of this file and its sourcing/verification notes.
@@ -39,7 +39,7 @@ min_rest_days: 2
 
 # Conference League qualifying plays Thursday, so a Tue-Thu window resolves
 # to its Thursday rather than its Tuesday — see
-# champions_league_main_2026.yml's header (#112).
+# champions_league_main_2026.yml's header (espenhk/espenhk-hobby-projects#112).
 matchday_weekdays: [thursday]
 
 european_rounds:

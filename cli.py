@@ -272,7 +272,7 @@ def cmd_generate(args: argparse.Namespace) -> int:
     except ValueError as exc:
         print(f"FAIL: {exc}", file=sys.stderr)
         return 1
-    # Terminal only (#34): piped output would fill a CI log with
+    # Terminal only (espenhk/espenhk-hobby-projects#34): piped output would fill a CI log with
     # carriage-return updates that mean nothing once flattened to lines.
     live = sys.stdout.isatty()
     request = SolveRequest(
@@ -601,7 +601,7 @@ def cmd_refresh_travel_times(args: argparse.Namespace) -> int:
 
 
 def _print_progress(update: ProgressUpdate) -> None:
-    """Live "how's it going" line (#34), overwritten in place."""
+    """Live "how's it going" line (espenhk/espenhk-hobby-projects#34), overwritten in place."""
     pct = 100 * update.iterations / max(1, update.total_iterations)
     stats = update.stats
     feasible_pct = 100 * stats.feasible_rate if stats.investigated else 0.0
@@ -707,7 +707,7 @@ def _european_report_data(world, season, frame):
     the frame's flattened commitment list, which is shaped
     for conflict-checking.
 
-    A main tournament (#79) has no `european_rounds`, which is all the report
+    A main tournament (espenhk/espenhk-hobby-projects#79) has no `european_rounds`, which is all the report
     knows how to display, so `build_main_tournament_rounds_for_display` adapts its
     matchdays and knockout rounds into that shape onto a display-only copy of
     the competition.
@@ -756,8 +756,8 @@ def build_parser() -> argparse.ArgumentParser:
         help=(
             "seconds (default 180 — the 2026 season's European qualifying "
             "commitments need real search headroom over a Europe-free season "
-            "to reliably reach a feasible schedule; see README's 'Suggested "
-            "next steps')"
+            "to reliably reach a feasible schedule; see README's "
+            "'Quickstart')"
         ),
     )
     p_generate.add_argument(

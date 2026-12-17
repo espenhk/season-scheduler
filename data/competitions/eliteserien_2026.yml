@@ -8,7 +8,7 @@ format: league
 # Eliteserien's own strong colour, the men's top-flight family (#36); see the colour test in tests/report/test_render.py.
 color: "#0369a1"
 
-# This project generates and dates Eliteserien's fixtures — issue #31's
+# This project generates and dates Eliteserien's fixtures — issue espenhk/espenhk-hobby-projects#31's
 # "scheduler-controlled" case, as opposed to a cup or European competition,
 # whose real-world dates the solver only schedules around (movable: false —
 # see cup_men_2027.yml and champions_league_2026.yml).

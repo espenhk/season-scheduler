@@ -1,4 +1,4 @@
-"""Greedy, local search and CP-SAT agree on which commitments are hard (#112, #8).
+"""Greedy, local search and CP-SAT agree on which commitments are hard (espenhk/espenhk-hobby-projects#112, #8).
 
 Local search scores with the hard rule and starts from the greedy placement,
 so checking the greedy cost, CP-SAT's candidate domain and

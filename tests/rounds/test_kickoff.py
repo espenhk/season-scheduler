@@ -56,7 +56,7 @@ def test_assign_kickoff_times_honours_an_explicit_fixed_requirement():
     assert result[0].kickoff_time == "22:00"
 
 
-# -- tv_time_spread (issue #76) ----------------------------------------------
+# -- tv_time_spread (issue espenhk/espenhk-hobby-projects#76) ----------------------------------------------
 
 
 def test_tv_time_spread_shapes_a_round_early_late_and_primary():

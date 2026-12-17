@@ -1,4 +1,4 @@
-# 2026-27 UEFA Europa League — the main tournament, issue #79.
+# 2026-27 UEFA Europa League — the main tournament, issue espenhk/espenhk-hobby-projects#79.
 #
 # format: european, movable: false, is_main_tournament: true — see
 # champions_league_main_2026.yml's header for the general shape of this
@@ -10,7 +10,7 @@
 # `on_loss_main` on those rounds (#8).
 #
 # matchday_weekdays: Thursday — see champions_league_main_2026.yml's header
-# (#112). The final is a confirmed Wednesday `forced_date`, which a
+# (espenhk/espenhk-hobby-projects#112). The final is a confirmed Wednesday `forced_date`, which a
 # matchday weekday never overrides.
 #
 # verified: false — see champions_league_main_2026.yml's header for

@@ -9,7 +9,7 @@ format: league
 color: "#86198f"
 
 # Scheduler-controlled, same as eliteserien_2026.yml — see its comment and
-# issue #31.
+# issue espenhk/espenhk-hobby-projects#31.
 movable: true
 
 # Double round-robin, same as Eliteserien: every pairing meets twice, once

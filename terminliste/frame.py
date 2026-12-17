@@ -1,7 +1,7 @@
 """The season frame: the fixed reservations a league calendar is planned
-around, resolved before any league match is placed (#110).
+around, resolved before any league match is placed (espenhk/espenhk-hobby-projects#110).
 
-UEFA match weeks come first (#112): each leg of each European round, with
+UEFA match weeks come first (espenhk/espenhk-hobby-projects#112): each leg of each European round, with
 the teams that might play it. Cup days follow (#5): each cup round's resolved
 date, midweek (`cup_week`) or on a league weekend (`cup_weekend`). The frame
 also holds the season's `CommitmentSet` (#8): every cup and UEFA date with the
