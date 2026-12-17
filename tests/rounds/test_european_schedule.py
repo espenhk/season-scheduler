@@ -58,7 +58,7 @@ def test_windowed_leg_falls_back_to_window_start_when_every_day_is_blacked_out()
     assert blacked_out is True
 
 
-# -- resolve_leg_date: matchday_weekdays (#79, #112) -------------------------
+# -- resolve_leg_date: matchday_weekdays (espenhk/espenhk-hobby-projects#79, espenhk/espenhk-hobby-projects#112) -------------------------
 
 
 def test_matchday_weekday_is_picked_over_the_plain_earliest_day():
@@ -114,7 +114,7 @@ def test_matchday_weekday_never_overrides_a_forced_date():
 
 
 def test_resolve_all_legs_applies_the_competition_matchday():
-    # A Tue-Thu Conference League window resolves to its Thursday (#112).
+    # A Tue-Thu Conference League window resolves to its Thursday (espenhk/espenhk-hobby-projects#112).
     comp = f.competition(
         "uecl",
         ["brann"],
@@ -720,7 +720,7 @@ def test_cli_report_data_and_frame_commitments_agree_on_excluded_range_dates():
     assert commitment_dates == report_dates == (date(2026, 7, 22), date(2026, 7, 28))
 
 
-# -- main tournaments (issue #79) ----------------------------------------------
+# -- main tournaments (issue espenhk/espenhk-hobby-projects#79) ----------------------------------------------
 
 
 def test_resolve_main_stages_labels_matchdays_and_knockout_legs():

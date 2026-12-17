@@ -238,6 +238,19 @@ def test_a_partial_schedule_is_refused(work):
     assert "not a complete season" in run.stderr
 
 
+def test_a_schedule_with_an_unusable_given_round_names_that_problem(work):
+    folder, _, _ = work
+    bad = json.loads((folder / "stale.json").read_text())
+    bad["options"][0]["matches"][0]["round"] = 99
+    (folder / "bad_round.json").write_text(json.dumps(bad))
+    run = _cli("generate", "--from-schedule", str(folder / "bad_round.json"))
+
+    assert run.returncode == 1
+    assert "outside 1-" in run.stderr
+    assert "rounds unknown" in run.stderr
+    assert "add a `round` column" not in run.stderr
+
+
 def test_a_replan_refuses_to_overwrite_the_schedule_it_revises(work):
     folder, _, _ = work
     before = (folder / "base" / "2026.json").read_text()

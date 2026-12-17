@@ -41,7 +41,7 @@ sys.path.insert(0, str(PROJECT_ROOT))
 from terminliste.contingency import plan_for  # noqa: E402
 from terminliste.external_schedule import (  # noqa: E402
     ExternalScheduleError,
-    load_external_schedule,
+    drop_round_rules,
     load_schedule,
 )
 from terminliste.frame import build_season_frame  # noqa: E402
@@ -84,6 +84,8 @@ from terminliste.solvers import (  # noqa: E402
     SolveRequest,
     SolverResult,
     get_scheduler,
+    parse_solver_names,
+    solve_many,
 )
 
 # TheSportsDB's league-name string per competition. Unconfirmed against a live
@@ -265,8 +267,12 @@ def cmd_generate(args: argparse.Namespace) -> int:
         return 1
     _print_slot_plans(world, season, competitions, slot_plans)
 
-    scheduler = get_scheduler(args.solver)
-    # Terminal only (#34): piped output would fill a CI log with
+    try:
+        solver_names = parse_solver_names(args.solver)
+    except ValueError as exc:
+        print(f"FAIL: {exc}", file=sys.stderr)
+        return 1
+    # Terminal only (espenhk/espenhk-hobby-projects#34): piped output would fill a CI log with
     # carriage-return updates that mean nothing once flattened to lines.
     live = sys.stdout.isatty()
     request = SolveRequest(
@@ -288,11 +294,18 @@ def cmd_generate(args: argparse.Namespace) -> int:
         progress=_print_progress if live else None,
     )
 
-    print(f"\nSolving with {scheduler.name} (budget {args.time_budget:.0f}s, seed {args.seed})...")
-    for warning in frame_warnings:
-        print(f"  ⚠ {warning}")
+    announced = False
+
+    def announce(scheduler) -> None:
+        nonlocal announced
+        print(f"\nSolving with {scheduler.name} (budget {args.time_budget:.0f}s, seed {args.seed})...")
+        if not announced:
+            announced = True
+            for warning in frame_warnings:
+                print(f"  ⚠ {warning}")
+
     try:
-        result = scheduler.solve(request)
+        result = solve_many(solver_names, request, get_scheduler, announce)
     except RuntimeError as exc:
         if live:
             print()
@@ -348,6 +361,9 @@ def cmd_generate(args: argparse.Namespace) -> int:
         for line in result.best.replan.summary_lines(world, season.year):
             print(f"  {line}")
     print(f"\nWrote {html_path} and {json_path}")
+    if args.require_feasible and not result.best.score.feasible:
+        print("FAIL: the best option does not satisfy every hard rule.", file=sys.stderr)
+        return 2
     return 0
 
 
@@ -418,16 +434,18 @@ def cmd_score(args: argparse.Namespace) -> int:
     travel = ApiTravelModel(world)
 
     try:
-        matches, warnings = load_external_schedule(Path(args.schedule), world)
+        schedule = load_schedule(Path(args.schedule), world)
     except ExternalScheduleError as exc:
         print(f"FAIL: {exc}", file=sys.stderr)
         return 1
 
+    matches = schedule.matches
     if not matches:
         print("FAIL: schedule file contained no matches.", file=sys.stderr)
         return 1
 
-    warnings = [*warnings, *frame_warnings]
+    constraints = drop_round_rules(constraints, schedule.unknown_rounds)
+    warnings = [*schedule.warnings, *frame_warnings]
     ctx = EvalContext(world=world, season=season, travel=travel, detail=True)
     score = evaluate(matches, constraints, ctx)
 
@@ -583,7 +601,7 @@ def cmd_refresh_travel_times(args: argparse.Namespace) -> int:
 
 
 def _print_progress(update: ProgressUpdate) -> None:
-    """Live "how's it going" line (#34), overwritten in place."""
+    """Live "how's it going" line (espenhk/espenhk-hobby-projects#34), overwritten in place."""
     pct = 100 * update.iterations / max(1, update.total_iterations)
     stats = update.stats
     feasible_pct = 100 * stats.feasible_rate if stats.investigated else 0.0
@@ -610,11 +628,22 @@ def _print_search_stats(stats: SearchStats) -> None:
 
 
 def _print_summary(result: SolverResult) -> None:
-    print(f"\n{len(result.candidates)} option(s), {result.iterations} iterations, "
-          f"{result.elapsed_s:.1f}s elapsed")
-    _print_search_stats(result.search_stats)
+    if result.runs:
+        print(f"\n{len(result.candidates)} option(s), best first; {result.elapsed_s:.1f}s combined")
+    else:
+        print(f"\n{len(result.candidates)} option(s), {result.iterations} iterations, "
+              f"{result.elapsed_s:.1f}s elapsed")
+        _print_search_stats(result.search_stats)
     for note in result.notes:
         print(f"  note: {note}")
+    # Each backend's own figures: scenarios and iterations are not comparable across them.
+    for run in result.runs:
+        if run.status != "ok":
+            print(f"  {run.solver}: {run.status} — {run.message}")
+            continue
+        iterations = f"{run.iterations:,} iterations, " if run.iterations else ""
+        print(f"  {run.solver}: {run.options} option(s), {iterations}{run.elapsed_s:.1f}s")
+        _print_search_stats(run.search_stats)
     for candidate in result.candidates:
         badge = "feasible" if candidate.score.feasible else f"{candidate.score.hard_violations} HARD VIOLATIONS"
         print(f"  {candidate.label}: {candidate.score.points:.0f}/100 ({badge})")
@@ -678,7 +707,7 @@ def _european_report_data(world, season, frame):
     the frame's flattened commitment list, which is shaped
     for conflict-checking.
 
-    A main tournament (#79) has no `european_rounds`, which is all the report
+    A main tournament (espenhk/espenhk-hobby-projects#79) has no `european_rounds`, which is all the report
     knows how to display, so `build_main_tournament_rounds_for_display` adapts its
     matchdays and knockout rounds into that shape onto a display-only copy of
     the competition.
@@ -709,7 +738,15 @@ def build_parser() -> argparse.ArgumentParser:
 
     p_generate = sub.add_parser("generate", help="solve a season and write an HTML + JSON report")
     p_generate.add_argument("--season", default="2026")
-    p_generate.add_argument("--solver", choices=["local", "cpsat"], default="local")
+    p_generate.add_argument(
+        "--solver",
+        action="append",
+        metavar="{local,cpsat}",
+        help=(
+            "solver to run; repeat or comma-separate to compare several "
+            "(e.g. --solver local --solver cpsat), each giving --top-n options. Default: local"
+        ),
+    )
     p_generate.add_argument("--seed", type=int, default=42)
     p_generate.add_argument("--top-n", type=int, default=3)
     p_generate.add_argument(
@@ -719,8 +756,8 @@ def build_parser() -> argparse.ArgumentParser:
         help=(
             "seconds (default 180 — the 2026 season's European qualifying "
             "commitments need real search headroom over a Europe-free season "
-            "to reliably reach a feasible schedule; see README's 'Suggested "
-            "next steps')"
+            "to reliably reach a feasible schedule; see README's "
+            "'Quickstart')"
         ),
     )
     p_generate.add_argument(
@@ -768,7 +805,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_generate.add_argument(
         "--from-option",
         metavar="LABEL",
-        help="with --from-schedule: which option of a generate JSON to revise, e.g. 'Option 2' (default the first)",
+        help="with --from-schedule: which option of a generate JSON to revise, by label: 'Option 2', or 'cpsat 2' from a multi-solver run (default the first)",
     )
     p_generate.add_argument(
         "--outcomes",
@@ -779,6 +816,11 @@ def build_parser() -> argparse.ArgumentParser:
         ),
     )
     p_generate.add_argument("--out", default=str(SCHEDULES_ROOT))
+    p_generate.add_argument(
+        "--require-feasible",
+        action="store_true",
+        help="exit 2 (after writing the report) when the best option breaks a hard rule",
+    )
     p_generate.set_defaults(func=cmd_generate)
 
     p_score = sub.add_parser("score", help="score a real or proposed schedule (CSV/JSON) against the rules")
@@ -789,7 +831,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     p_explain = sub.add_parser("explain", help="print a generated schedule's score breakdown")
     p_explain.add_argument("schedule_json")
-    p_explain.add_argument("--option", default=None, help="only this option's label, e.g. 'Option 1'")
+    p_explain.add_argument("--option", default=None, help="only this option's label: 'Option 1', or 'cpsat 1' from a multi-solver run")
     p_explain.add_argument(
         "--scenarios",
         type=int,
@@ -826,9 +868,9 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     return args.func(args)
 
 

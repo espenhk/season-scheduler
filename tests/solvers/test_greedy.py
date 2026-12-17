@@ -1,4 +1,4 @@
-"""Unit tests for `solvers/greedy.py`'s round-pin resolution (#94).
+"""Unit tests for `solvers/greedy.py`'s round-pin resolution (espenhk/espenhk-hobby-projects#94).
 
 A pinned round — a league's final, or a hard `FullRoundRequirement`'s — must
 clear hard cup and European commitments the same way every other

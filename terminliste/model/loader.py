@@ -449,7 +449,7 @@ def _validate_european_rounds(competition: Competition) -> list[str]:
 
     Mirrors `_validate_cup_rounds`, plus `entrants` — a European
     competition's rounds don't all share one team list the way a cup's do.
-    `_validate_main_tournament_rounds` covers a main tournament (#79) instead.
+    `_validate_main_tournament_rounds` covers a main tournament (espenhk/espenhk-hobby-projects#79) instead.
     """
     errors: list[str] = []
     if competition.format != "european":
@@ -536,7 +536,7 @@ def _validate_european_cascade(world: World) -> list[str]:
 
 
 def _validate_main_tournament_rounds(competition: Competition) -> list[str]:
-    """Structural check for a main tournament's (#79) `league_phase_matchdays`
+    """Structural check for a main tournament's (espenhk/espenhk-hobby-projects#79) `league_phase_matchdays`
     and `knockout_rounds`: one of the two non-empty, ids unique within each
     list, and the same ordering sanity `_validate_cup_rounds` applies."""
     errors: list[str] = []
@@ -652,7 +652,7 @@ def _validate_league_formats(world: World) -> list[str]:
 
 
 def _validate_competition_colors(world: World) -> list[str]:
-    """Every competition declares its own report colour (#77), and no two
+    """Every competition declares its own report colour (espenhk/espenhk-hobby-projects#77), and no two
     share one — matching colours would be indistinguishable as dots on the
     season report's month calendar."""
     errors: list[str] = []

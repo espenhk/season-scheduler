@@ -48,7 +48,7 @@ from ..scoring.registry import (
 )
 from ..scoring.soft import PreferredWeekday
 from ..slot_planner import search_space_log10
-from ..solvers.base import Candidate, SearchStats, SolverResult, severity_of
+from ..solvers.base import Candidate, SearchStats, SolverResult, SolverRun, severity_of
 from . import payload
 from .contingency_view import (
     KIND_LABELS,
@@ -65,7 +65,7 @@ TEMPLATE_DIR = Path(__file__).parent / "templates"
 
 REPO_URL = "https://github.com/espenhk/season-scheduler"
 
-# Fallback for a competition with no declared `color` (#77). The loader
+# Fallback for a competition with no declared `color` (espenhk/espenhk-hobby-projects#77). The loader
 # catches this in the shipped data, but a `World` built without it — a test
 # factory, say — can still lack one.
 _DEFAULT_COMP_COLOR = {"fg": "var(--muted)", "bg": "var(--line)"}
@@ -208,6 +208,8 @@ def render_report(
         run_facts=_run_facts(result),
         options=options,
         comparison=comparison,
+        solver_groups=_solver_groups(result, options),
+        slot_plans_solver=result.slot_plans_solver,
         search_stats=_search_stats_view(result.search_stats),
         all_clubs=sorted(world.clubs.values(), key=lambda c: c.name),
         warnings=warnings or [],
@@ -315,9 +317,57 @@ def _run_facts(result: SolverResult) -> dict:
     return {
         "solver": result.solver,
         "seeds": seeds if seeds != [0] else [],
+        # Iterations mean different things to each backend; a multi-solver run
+        # shows them per solver instead (#81).
         "iterations": result.iterations,
-        "elapsed": f"{result.elapsed_s:.1f}s",
+        "elapsed": f"{result.elapsed_s:.1f}s" + (" combined" if result.runs else ""),
     }
+
+
+def _rule_effects(candidate: Candidate) -> list[str]:
+    """The rules that moved this option most, compactly: hard violations first,
+    then the three biggest soft movers."""
+    results = _ordered_results(candidate.score)
+    hard = [f"{rule_name(r.constraint_id)} ×{r.count}" for r in results if r.kind == "hard" and r.count]
+    soft = [r for r in results if r.kind != "hard" and round(r.total, 1)][:3]
+    return hard + [f"{rule_name(r.constraint_id)} {_signed(r.total)}" for r in soft]
+
+
+def _solver_groups(result: SolverResult, options: list[dict]) -> list[dict]:
+    """Options grouped by solver, with each run's own time and search stats, or
+    [] for a one-solver run (#81). `index` is the option's tab in `options`."""
+    groups = []
+    for run in result.runs:
+        rows = sorted(
+            (
+                {
+                    "label": option["label"],
+                    "index": i,
+                    "solver_index": candidate.index,
+                    "points": option["points_text"],
+                    "hard": candidate.score.hard_violations,
+                    "soft": round(candidate.score.soft_total, 1),
+                    "effects": _rule_effects(candidate),
+                }
+                for i, (candidate, option) in enumerate(zip(result.candidates, options, strict=True))
+                if candidate.solver == run.solver
+            ),
+            key=lambda row: row["solver_index"],
+        )
+        ok = run.status == "ok"
+        groups.append(
+            {
+                "solver": run.solver,
+                "status": run.status,
+                "message": run.message,
+                # Only the whole run is timed, so it is shown once per solver.
+                "elapsed": f"{run.elapsed_s:.1f}s" if ok else "",
+                "iterations": run.iterations,
+                "stats": _search_stats_view(run.search_stats) if ok else None,
+                "rows": rows,
+            }
+        )
+    return groups
 
 
 def _build_option(
@@ -767,7 +817,7 @@ def _slot_views(world: World, season: Season, result: SolverResult) -> list[dict
 def _season_exclusions(world: World, season: Season) -> list[dict]:
     """Every date this season blacks out — global and venue-scoped, single
     dates and ranges alike — sorted by start date for the "Season exclusions"
-    overview (#33). Merged here rather than in the template, which would
+    overview (espenhk/espenhk-hobby-projects#33). Merged here rather than in the template, which would
     render four separately-sorted blocks and put every range after every
     single date.
     """
@@ -820,7 +870,7 @@ _DIFFICULTY_COPY = {
 
 
 def _search_stats_view(stats: SearchStats) -> dict | None:
-    """How hard the search had to work (#34), shaped for the template. `None`
+    """How hard the search had to work (espenhk/espenhk-hobby-projects#34), shaped for the template. `None`
     when nothing was tracked, as on the imported-schedule path, which builds a
     `SolverResult` without running a search."""
     if not stats.investigated:
@@ -948,7 +998,7 @@ def _result_row(
         "more": max(0, len([e for e in result.events if e.detail]) - (8 if full else 3)),
         # Per-team/per-club occurrence counts, shown instead of the raw
         # example list when a "biggest upsides"/"problems" entry is expanded
-        # (#61).
+        # (espenhk/espenhk-hobby-projects#61).
         "occurrences": _entity_counts(world, result),
         "pinned": pinned.get(result.constraint_id, 0),
         "coverage": _coverage(result),
@@ -1008,7 +1058,7 @@ def _entity_counts(world: World, result: ConstraintResult) -> list[dict]:
 
 
 def _competition_colors(world: World) -> dict[str, dict]:
-    """One (text, background) colour pair per competition id (#77), the
+    """One (text, background) colour pair per competition id (espenhk/espenhk-hobby-projects#77), the
     background a light tint of the same hue so a competition's calendar dot
     and its combined-view tag read as one colour. A competition with no
     `color` is omitted; callers fall back to `_DEFAULT_COMP_COLOR`."""
@@ -1023,7 +1073,7 @@ def _calendar_legend(
     world: World, competition_colors: dict[str, dict], only: set[str] | None = None
 ) -> list[dict]:
     """Competition name -> dot colour, for the month calendar's colour key
-    (#77). A dot's `title` only surfaces on desktop hover, no help on the
+    (espenhk/espenhk-hobby-projects#77). A dot's `title` only surfaces on desktop hover, no help on the
     phone this view targets, so the legend is how a reader learns what a
     colour means. `only` keeps the competitions that have a date in view."""
     return sorted(
@@ -1088,7 +1138,7 @@ def _club_event_counts(world: World, result: ConstraintResult | None) -> dict[st
 def _club_headlines(world: World, candidate: Candidate, dual_club_ids: set[str]) -> dict[str, list[dict]]:
     """The same three headline numbers as `_headlines`, narrowed to one club's
     matches — what the calendar's club filter shows once a club is selected
-    (#61). Keyed by club id and consumed as JSON, never rendered server-side,
+    (espenhk/espenhk-hobby-projects#61). Keyed by club id and consumed as JSON, never rendered server-side,
     since the selection happens client-side.
     """
     score = candidate.score
@@ -1393,7 +1443,7 @@ def _combined_calendar_view(entries: list[dict], extra_days: list[date] | None =
     into one calendar, grouped by ISO week.
 
     Round numbers don't line up across competitions running different round
-    counts, so week-of-year is the only grouping that interleaves them (#24).
+    counts, so week-of-year is the only grouping that interleaves them (espenhk/espenhk-hobby-projects#24).
     The sort key falls back to a cup entry's team name where a league entry
     has `home`, so both shapes interleave by date without a KeyError.
 
@@ -1440,7 +1490,7 @@ def _combined_list_view(entries: list[dict]) -> list[dict]:
 
 
 def _month_calendar_view(entries: list[dict]) -> tuple[list[dict], list[dict]]:
-    """A month-grid calendar (#77): one cell per day, with at most one dot per
+    """A month-grid calendar (espenhk/espenhk-hobby-projects#77): one cell per day, with at most one dot per
     competition that has something on it.
 
     Returns `(months, day_details)` — the grid itself, one entry per month
@@ -1496,7 +1546,7 @@ def _month_grid(month_start: date) -> dict:
 
 
 def _day_competitions(day_entries: list[dict]) -> list[str]:
-    """One competition id per competition present on the day (#77), however
+    """One competition id per competition present on the day (espenhk/espenhk-hobby-projects#77), however
     many of its matches fall on it, ordered by competition name."""
     names = {entry["competition_id"]: entry["competition_name"] for entry in day_entries}
     return sorted(names, key=lambda cid: names[cid])
@@ -1735,7 +1785,7 @@ def _european_round_date_label(leg_dates: tuple[date, date]) -> str:
 def _fairness_rows(world: World, candidate: Candidate) -> list[dict]:
     """Per-team/per-club view of every soft rule that can play favourites, so
     a schedule showering one team in rewards another never sees is visible
-    before it's accepted (#23).
+    before it's accepted (espenhk/espenhk-hobby-projects#23).
 
     Discovered from `candidate.score.soft_results()` rather than a maintained
     id list: a rule earns a row the moment its events carry `team_ids`, so a
@@ -1813,7 +1863,7 @@ def _fairness_row(constraint_id: str, entries: list[tuple[str, int, str]], by: s
         "max": hi,
         # Flagged when best-to-worst spread is at least as wide as the average
         # count, and at least 2, so one stray event on an otherwise-flat rule
-        # doesn't trip it (#23).
+        # doesn't trip it (espenhk/espenhk-hobby-projects#23).
         "flagged": hi > 0 and (hi - lo) >= max(2, round(mean)),
     }
 
@@ -1843,6 +1893,36 @@ def _round_date_label(entries: list[dict]) -> str:
     return f"{short_date(days[0])} – {short_date(days[-1])}"
 
 
+def _stats_json(stats: SearchStats) -> dict:
+    return {
+        "investigated": stats.investigated,
+        "feasible": stats.feasible,
+        "hard_violation_scenarios": stats.hard_violation_scenarios,
+        "feasible_rate": round(stats.feasible_rate, 4),
+        "difficulty": stats.difficulty,
+        "hard_violation_counts": dict(stats.hard_violation_counts.most_common()),
+    }
+
+
+def _run_json(run: SolverRun) -> dict:
+    """One backend's own figures; a multi-solver run has no combined stats (#81)."""
+    return {
+        "solver": run.solver,
+        "status": run.status,
+        "options": run.options,
+        **({"message": run.message} if run.message else {}),
+        **(
+            {
+                "elapsed_s": round(run.elapsed_s, 2),
+                "iterations": run.iterations,
+                "search_stats": _stats_json(run.search_stats),
+            }
+            if run.status == "ok"
+            else {}
+        ),
+    }
+
+
 def write_json(
     result: SolverResult, output_path: Path, locked: frozenset[str] = frozenset()
 ) -> Path:
@@ -1853,20 +1933,18 @@ def write_json(
     stats = result.search_stats
     payload = {
         "solver": result.solver,
-        "iterations": result.iterations,
+        **({} if result.runs else {"iterations": result.iterations}),
         "elapsed_s": round(result.elapsed_s, 2),
         "notes": [{"text": str(n), "severity": severity_of(n)} for n in result.notes],
-        "search_stats": {
-            "investigated": stats.investigated,
-            "feasible": stats.feasible,
-            "hard_violation_scenarios": stats.hard_violation_scenarios,
-            "feasible_rate": round(stats.feasible_rate, 4),
-            "difficulty": stats.difficulty,
-            "hard_violation_counts": dict(stats.hard_violation_counts.most_common()),
-        },
+        **(
+            {"solvers": [_run_json(run) for run in result.runs]}
+            if result.runs
+            else {"search_stats": _stats_json(stats)}
+        ),
         "options": [
             {
                 "label": candidate.label,
+                **({"solver": candidate.solver, "index": candidate.index} if candidate.solver else {}),
                 "seed": candidate.seed,
                 "hard_violations": candidate.score.hard_violations,
                 "soft_total": round(candidate.score.soft_total, 2),
