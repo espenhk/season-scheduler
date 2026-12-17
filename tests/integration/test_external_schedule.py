@@ -51,6 +51,23 @@ def test_unknown_team_raises_a_clear_error(tmp_path, world):
         load_external_schedule(path, world)
 
 
+def test_a_team_outside_the_rows_competition_raises_a_clear_error(tmp_path, world):
+    path = tmp_path / "schedule.csv"
+    _write_csv(
+        path,
+        [
+            {"competition": "toppserien_2026", "date": "2026-04-18", "home_team": "viking_m", "away_team": "brann_w", "venue": ""},
+            {"competition": "toppserien_2026", "date": "2026-04-19", "home_team": "roa_w", "away_team": "brann_m", "venue": ""},
+        ],
+    )
+    with pytest.raises(ExternalScheduleError) as excinfo:
+        load_external_schedule(path, world)
+    message = str(excinfo.value)
+    assert "2 problem(s)" in message
+    assert "entry 1: home team 'viking_m' is not in competition 'toppserien_2026'" in message
+    assert "entry 2: away team 'brann_m' is not in competition 'toppserien_2026'" in message
+
+
 def test_missing_csv_column_raises_a_clear_error(tmp_path, world):
     path = tmp_path / "schedule.csv"
     with path.open("w", newline="", encoding="utf-8") as fh:

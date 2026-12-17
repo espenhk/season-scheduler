@@ -5,14 +5,21 @@ permissions:
   contents: read
 
 on:
+  # Unfiltered, so a file no caller's paths: cover is still tested once it lands.
+  push:
+    branches: [main]
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
     branches: [main]
     paths:
+      - "terminliste/__init__.py"
+      - "terminliste/display.py"
       - "terminliste/model/**"
+      - "terminliste/rounds/__init__.py"
       - "terminliste/rounds/cup_schedule.py"
       - "terminliste/rounds/european_schedule.py"
       - "data/**"
+      - "tests/model/**"
       - "tests/conftest.py"
       - "tests/factories.py"
       - "conftest.py"
