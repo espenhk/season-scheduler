@@ -469,9 +469,9 @@ Read it as follows. Before any search the draw is clearly ahead of the
 heuristic. For `local` it stays ahead after a search, by about 0.7 points at
 4000 iterations (3 se) and 0.5 at 20000 (2.2 se), on a few seeds each: a small,
 fairly consistent gain, not a large one, and it adds about 1.5 s to the time to
-first feasible. For `cpsat` the 40 s runs are mostly infeasible on this world
-(2 of 5 without, 4 of 5 with), so the points are dominated by whether a seed got
-there; 1.3 se is suggestive at best. Level 1 also flips each pairing's
+first feasible. For `cpsat` only 2 of 5 runs reach a feasible schedule in 40 s
+without the draw and 4 of 5 with it, so the points mostly reflect which seeds got
+feasible; 1.3 se is suggestive at best. Level 1 also flips each pairing's
 orientation itself, so the draw only fixes who plays whom.
 
 **Contract.** `seed`: tie-breaking and the CP-SAT seed. `iterations`:
