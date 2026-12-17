@@ -218,11 +218,11 @@ def test_local_restart_takes_the_matching_assignment(monkeypatch, make_request, 
 
     monkeypatch.setattr(local_search, "assign_placeholders", lambda *a, **k: drawn)
     monkeypatch.setattr(local_search, "build_initial_schedule", spy)
-    local_search.LocalSearchScheduler(restarts=3).solve(make_request())
+    local_search.LocalSearchScheduler(restarts=3, workers=1).solve(make_request())
     assert seen == [drawn[0], drawn[1], None]
 
     seen.clear()
-    local_search.LocalSearchScheduler(restarts=2, pattern_start=False).solve(make_request())
+    local_search.LocalSearchScheduler(restarts=2, workers=1, pattern_start=False).solve(make_request())
     assert seen == [None, None]
 
 

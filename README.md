@@ -40,9 +40,18 @@ trade for not making every run wait longer than it usually needs.
 Solver tuning values live in `terminliste/solvers/settings.py`, one frozen
 dataclass per backend (`LocalSearchSettings`, `CpSatSettings`); `from_overrides`
 builds one from a dict of field names. `--restarts N` sets local search's
-restarts and `--workers N` CP-SAT's search workers, which default to this
+restarts. `--workers N` is CP-SAT's search workers, which default to this
 machine's CPU count (the count was a literal 8 before, so CP-SAT runs differ on
-machines with another core count).
+machines with another core count), and for local search the number of restarts
+run at once in separate processes (default: one per restart, up to the CPU
+count; `1` runs them in this process). Each restart seeds from `--seed` and its
+index alone, so an `--iterations` run gives the same schedule at any worker
+count, provided the `fork` start method exists (Windows has none: there the
+restarts run in one process and the result says so). The search depends on
+string-hash order, which only forked workers inherit from the parent (#143).
+A time-budgeted run gives each restart `budget / ceil(restarts /
+workers)` seconds, so more workers means more moves per restart in the same
+wall-clock time.
 
 Repeat `--solver` (or comma-separate it) to compare backends on the same input:
 `--solver local --solver cpsat` yields `--top-n` (default 3) options per solver,
