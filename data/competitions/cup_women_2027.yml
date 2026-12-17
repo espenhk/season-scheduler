@@ -1,19 +1,19 @@
 # The 2026-27 Norwegian Football Cup (NM kvinner), women's side. Toppserien
-# clubs enter at Round 2 — Round 1 (9 Sep 2026) is lower-division only and
+# clubs enter at Round 2 — Round 1 (September 2026) is lower-division only and
 # is not modelled here, since this project does not track those clubs.
 #
 # Rounds are schedulable, not fixed — see cup_men_2027.yml's header and
 # `terminliste/rounds/cup_schedule.py` for how forced_date/window_start/
 # window_end/preferred_weekday work.
 #
-# verified: false — Round 2's date is NFF-confirmed via web search; NFF has
-# not yet published windows beyond Round 2, so Round 3 onward are estimated
-# using the same month-by-month cadence as the men's spring 2027 stretch
-# (NFF has only said "spring 2027" and "end of May" for the final) — see
-# each round's `note`.
+# verified: false — Round 2, Round 3 and the final are NFF-published dates
+# (read 2026-12-10). Unconfirmed: the quarter-final and semi-final dates, still
+# estimates (NFF's 2027 hovedterminliste PDF could not be read reliably), and
+# Round 3's day: NFF's fixture list has Sunday 21 March, its hovedterminliste
+# article says 20 March.
 # sources:
-#   - "fotball.no: NM Kvinner 2027 — Slik spilles første runde (Round 1: 9 Sep 2026, Round 2: 21 Oct 2026, Toppserien enters at Round 2)"
-#   - "vg.no: NFF tar grep — flytter også kvinnens NM-finale til våren (women's final also moved to spring)"
+#   - "https://www.fotball.no/fotballdata/turnering/hjem/?fiksId=211130&underside=kamper (NFF fixture list: Round 2 and Round 3 match dates)"
+#   - "https://www.fotball.no/tema/nff-nyheter/2026/se-hovedterminlistene-for-2027/ (final 22 May 2027; Round 3 given as 20 Mar)"
 id: cup_women_2027
 name: NM Cupen 2026/27 (kvinner)
 short_name: "NM26/27(k)"
@@ -48,34 +48,42 @@ min_rest_days: 2
 # Early rounds are played against lower divisions, so a top-flight side usually
 # advances; the competition default (0.5) covers the later rounds (#8).
 cup_rounds:
+  # An override cannot precede its round's date, so a round's `forced_date` is
+  # its earliest match day and the clubs that played later are overridden.
   - id: r2
     name: Round 2
     advance_probability: 0.85
-    forced_date: 2026-10-21
-    note: "Confirmed — NFF terminliste. Toppserien enters at Round 2; Round 1 (9 Sep 2026) is lower-division only."
+    forced_date: 2026-10-08
+    team_overrides:
+      aalesund_w: 2026-10-20
+      bodo_glimt_w: 2026-10-20
+      honefoss_w: 2026-10-20
+      stabak_w: 2026-10-20
+      brann_w: 2026-10-21
+      lsk_kvinner_w: 2026-10-21
+      molde_w: 2026-10-21
+      rosenborg_w: 2026-10-21
+      valerenga_w: 2026-10-21
+      lyn_w: 2027-02-25
+    note: "Main dates Tue 20 and Wed 21 Oct 2026. Haugesund and Røa played Thu 8 Oct; Kolbotn – Lyn is set for Thu 25 Feb 2027."
   - id: r3
     name: Round 3
     advance_probability: 0.85
-    window_start: 2027-03-01
-    window_end: 2027-03-31
-    granularity: month
-    note: "NFF places the remaining rounds in spring 2027 with no narrower window yet; estimated at March 2027."
+    forced_date: 2027-03-21
+    note: "Sun 21 Mar 2027 in NFF's fixture list; NFF's hovedterminliste article says 20 March."
   - id: qf
     name: Quarter-final
     window_start: 2027-04-01
     window_end: 2027-04-30
     granularity: month
-    note: "Estimated — spring 2027, no NFF window published yet; assumed April 2027."
+    note: "Estimated, unconfirmed — no NFF date read; assumed April 2027."
   - id: sf
     name: Semi-final
     window_start: 2027-05-01
-    window_end: 2027-05-20
+    window_end: 2027-05-19
     granularity: month
-    note: "Estimated — spring 2027, no NFF window published yet; assumed early-to-mid May 2027, ahead of the final."
+    note: "Estimated, unconfirmed — no NFF date read; assumed early-to-mid May 2027, ahead of the final."
   - id: final
     name: Final
-    preferred_weekday: sunday
-    window_start: 2027-05-24
-    window_end: 2027-05-31
-    granularity: week
-    note: "NFF has said the final is planned for the end of May 2027, traditionally the same weekend as the men's final."
+    forced_date: 2027-05-22
+    note: "Sat 22 May 2027 (NFF hovedterminliste 2027), the first women's final played in spring."
