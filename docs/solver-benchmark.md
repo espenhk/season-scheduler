@@ -1,0 +1,244 @@
+# Solver benchmark: what each backend delivers
+
+`scripts/bench_solvers.py` (#97) runs each solver on a world at several seeds
+and budgets and records, per run, the best and mean option score, whether the
+best option is feasible, time to first feasible, iterations and how far apart
+the options are. The logic lives in `terminliste/solvers/bench.py`
+(`run_cell`, `summarize`) so a grid search can import it; `scripts/grid_search.py`
+does, see [solver-grid-search.md](solver-grid-search.md).
+
+## What the columns mean
+
+- **Points** are `Score.points`, the 0-100 quality scale; any hard violation
+  caps it at 20 and decays below. *Best* is the top-ranked option, *mean option* the
+  average over the `top_n` (3) options.
+- **Feasible** counts runs whose best option has no hard violation.
+- **First feasible** is the wall time until the search first reported a
+  feasible scenario (a proposed move with no hard violation) through its
+  progress callback, so it is as coarse as those updates (about 1/40 of a
+  restart). CP-SAT calls progress once per pass and per Level 1 attempt, so its
+  figure is only as fine as those; `–` means no feasible option appeared before the run ended.
+- **Iterations** is the local search move count; for CP-SAT it is the number of
+  search branches the solves explored, which is not comparable across backends.
+  The measurements below predate the progress calls and the branch count, so
+  their CP-SAT rows show `–` and 0.
+- **Divergence** is the mean pairwise share of fixtures placed on different
+  dates among a run's options.
+- `--iterations N` fixes the work: local search's move count, and for CP-SAT its
+  deterministic mode (one worker, `N x 0.005` deterministic seconds, at least 400 iterations), so scores
+  are the same on any machine and only the wall-clock columns vary. A deterministic
+  CP-SAT run is much weaker than the default all-worker run for the same effort;
+  pass `--cpsat-seconds S` to keep CP-SAT on a wall-clock budget with all its workers
+  (what the tables below used).
+
+## Measurements
+
+Taken on 2026-12-17 on a shared 4-core machine (other agents were running
+builds and tests at the same time, so wall-clock figures and anything paced by
+time are noisy and the 2026 runs are deliberately small). Seeds are the
+numbers listed; OR-Tools 9.15.
+
+**Small world** (8 + 6 teams, the solver contract tests' world):
+
+```
+python scripts/bench_solvers.py --world small --seeds 1,2,3,4,5 --iterations 4000 --cpsat-seconds 10
+```
+
+| World | Solver | Budget | Cells ok | Feasible | Best pts (mean, min–max) | Mean option pts | First feasible, median | Iterations | Wall s | Divergence |
+|---|---|---|---|---|---|---|---|---|---|---|
+| small | local | 4000 iter | 5/5 | 5/5 | 86.5 (86.1–86.8) | 85.3 | 0.0 s (5/5) | 3999 | 0.8 | 0.95 |
+| small | cpsat | 10 s | 5/5 | 5/5 | 97.3 (96.7–98.1) | 94.2 | – | 0 | 10.2 | 0.95 |
+
+```
+python scripts/bench_solvers.py --world small --seeds 1,2,3 --seconds 5
+```
+
+| World | Solver | Budget | Cells ok | Feasible | Best pts (mean, min–max) | Mean option pts | First feasible, median | Iterations | Wall s | Divergence |
+|---|---|---|---|---|---|---|---|---|---|---|
+| small | local | 5 s | 3/3 | 3/3 | 86.8 (86.3–87.2) | 85.7 | 0.0 s (3/3) | 29759 | 5.0 | 0.97 |
+| small | cpsat | 5 s | 3/3 | 3/3 | 95.8 (92.2–98.0) | 94.4 | – | 0 | 5.5 | 0.96 |
+
+**2026 season** (Eliteserien + Toppserien; few seeds and short budgets,
+because the runs share the machine):
+
+```
+python scripts/bench_solvers.py --world 2026 --solver local --seeds 1,2,3 --iterations 20000
+```
+
+| World | Solver | Budget | Cells ok | Feasible | Best pts (mean, min–max) | Mean option pts | First feasible, median | Iterations | Wall s | Divergence |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 2026 | local | 20000 iter | 3/3 | 3/3 | 87.3 (87.2–87.4) | 86.6 | 0.1 s (3/3) | 19998 | 9.2 | 0.99 |
+
+```
+python scripts/bench_solvers.py --world 2026 --seeds 1,2 --seconds 60
+```
+
+| World | Solver | Budget | Cells ok | Feasible | Best pts (mean, min–max) | Mean option pts | First feasible, median | Iterations | Wall s | Divergence |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 2026 | local | 60 s | 2/2 | 2/2 | 87.4 (87.2–87.6) | 86.7 | 0.1 s (2/2) | 121502 | 60.3 | 0.99 |
+| 2026 | cpsat | 60 s | 2/2 | 1/2 | 47.8 (15.6–80.0) | 34.7 | – | 0 | 59.4 | 0.87 |
+
+## Reading them
+
+- Two or three seeds cannot rank the solvers on the 2026 data, and 60 s is a
+  third of the default 180 s budget. What the runs do show: local search
+  returned a feasible best option in every 2026 run; CP-SAT at 60 s found one in
+  one of two (seed 1 ended infeasible at 15.6 points), consistent with
+  CP-SAT needing more than a minute on the full season.
+- On the small world CP-SAT scores about ten points higher than local search at
+  the same 5 s, with both always feasible.
+- "First feasible" is near zero for local search everywhere, so it does not yet
+  separate configurations; it matters for solvers that start from an
+  infeasible schedule.
+- These figures are one machine, one afternoon. Use them as a starting point
+  and re-run the commands to compare a change, not as thresholds.
+
+## Partial moves and the random draw (#99)
+
+`scripts/bench_partial_moves.py` runs four arms of `LocalSearchSettings` on the
+same seeds through `run_cell`, one scheduler per arm (4 restarts, one worker,
+the 2026 world with both leagues), and prints each arm's best-option points, its
+per-seed difference from `off`, and how often each operator was drawn, proposed
+a move and had it accepted:
+
+Since #148 the numbers below no longer reproduce from these commands. They were taken while `swap_teams`
+proposed nothing, so every arm's 0.10 or 0.08 swap share was idle. The `off` and `draw` arms still use
+`(0.55, 0.20, 0.15, 0.10, 0, 0)`, whose swap now works, and `moves` and `both` use the default, whose
+swap is 0, so an arm's difference from `off` now also contains a team-swap on/off difference.
+
+- `off`: `operator_base_weights=(0.55, 0.20, 0.15, 0.10, 0, 0)`, `random_draw_share=0`; what the solver did before #99.
+- `moves`: the default weights `(0.44, 0.16, 0.12, 0.08, 0.12, 0.08)`, `random_draw_share=0`.
+- `draw`: the old weights, `random_draw_share=0.5`.
+- `both`: the defaults.
+
+```
+PYTHONHASHSEED=0 python scripts/bench_partial_moves.py --world 2026 --seeds 1,2,3,4,5,6,7,8 --iterations 15000
+PYTHONHASHSEED=0 python scripts/bench_partial_moves.py --world 2026 --seeds 1,2,3,4,5,6,7,8 --iterations 60000
+PYTHONHASHSEED=0 python scripts/bench_partial_moves.py --world 2026 --seeds 1,2,3,4,5,6,7,8 --seconds 40
+```
+
+Points are `Score.points` of the best option. The difference columns pair each
+arm with `off` on the same seed; "ahead" counts seeds where the arm scored
+higher. Every run was feasible. Taken on a shared 4-core machine with other
+jobs running, so the 40 s rows (the arms get different move counts per second)
+are noisier than the iteration rows and will not reproduce digit for digit; arms
+alternate within each seed so they share the load, which was not measured. The
+15000 and 60000 iteration rows and the operator counts were regenerated on the
+branch head with the commands above (the 40 s rows and the 15000 rows predate
+the merge of #146, which did not change the 15000 figures).
+
+| Budget | Arm | Best pts mean | sd | Diff vs off, mean | Diff sd | Seeds ahead |
+|---|---|---|---|---|---|---|
+| 15000 iter | off | 86.86 | 0.41 | – | – | – |
+| 15000 iter | moves | 86.85 | 0.22 | -0.01 | 0.46 | 4/8 |
+| 15000 iter | draw | 86.60 | 0.58 | -0.26 | 0.51 | 1/8 |
+| 15000 iter | both | 86.77 | 0.41 | -0.09 | 0.44 | 2/8 |
+| 60000 iter | off | 87.45 | 0.24 | – | – | – |
+| 60000 iter | moves | 87.59 | 0.25 | +0.14 | 0.33 | 5/8 |
+| 60000 iter | draw | 87.40 | 0.25 | -0.05 | 0.26 | 2/8 |
+| 60000 iter | both | 87.96 | 0.52 | +0.51 | 0.68 | 7/8 |
+| 40 s | off | 87.45 | 0.21 | – | – | – |
+| 40 s | moves | 87.95 | 0.34 | +0.50 | 0.48 | 7/8 |
+| 40 s | draw | 87.50 | 0.22 | +0.04 | 0.30 | 2/8 |
+| 40 s | both | 88.15 | 0.61 | +0.70 | 0.64 | 7/8 |
+
+Operator counts (draws / proposals / accepted, summed over the eight seeds, the
+polish phase included), 60000 iterations:
+
+| Operator | off | both |
+|---|---|---|
+| shift_day | 330275 / 307714 / 10292 | 296887 / 275847 / 9389 |
+| swap_rounds | 99541 / 71531 / 490 | 81761 / 58528 / 345 |
+| flip_orientation | 109357 / 100755 / 1943 | 112806 / 103586 / 2192 |
+| swap_teams | 40518 / 0 / 0 | 34422 / 0 / 0 |
+| swap_round_loop | 0 / 0 / 0 | 76951 / 19997 / 604 |
+| swap_team_chain | 0 / 0 / 0 | 51046 / 22042 / 318 |
+
+The other budgets' counts print from the same command. `swap_teams` produced no
+move in any arm (#148), so its draws are idle and nothing here is attributable
+to it.
+
+**Per budget.** At 15000 iterations no arm differs from `off` (every mean
+difference is under one sd, `both` is 0.09 behind). At 60000 iterations `both`
+is ahead on 7 of 8 seeds, +0.51 on average; `moves` alone is +0.14 and `draw`
+alone -0.05, so the gain shows only when the moves have a varied draw to work
+on, which is what the research predicted. At a 40 s budget, the cost of the new
+moves' idle and chain work (fewer moves per second: about 411k shift draws in
+`both` against 520k in `off`) does not stop the gain: `both` is +0.70 on 7 of 8
+seeds and `moves` alone +0.50 on 7 of 8, `draw` alone nothing.
+
+**Defaults, and the row behind each.** The defaults stay on. The new moves'
+weights `0.12` and `0.08` rest on the 40 s and 60000-iteration rows, where
+`moves` and `both` are ahead; no other weight values were tried, so the numbers
+support "on" and say nothing on whether these particular values are best.
+`random_draw_share=0.5` rests on the `both` rows against `moves` (60000: +0.51
+against +0.14; 40 s: +0.70 against +0.50); `draw` alone is flat everywhere, and
+no other share was tried. At 15000 iterations, which is a smaller budget than
+a default `generate` run reaches (a 180 s run is many times that), the defaults
+cost about 0.1 points, within noise.
+
+What these runs do not show: any other weights or share, each league alone (a
+single league's request fails the rules that tie the two leagues together, so
+its points are not comparable), or letting the two operators past `prune=True`
+at a finite penalty, which is `_anneal`'s acceptance rule and #126's to rework.
+
+## The team swap (#148)
+
+`swap_teams` proposed nothing on the 2026 season, or on the small world: of every draw, 84% were
+refused because one of the two teams had a *pinned* match, and the rest because the swapped match
+landed on a blocked day. Every team plays in a pinned round (each league's final round is pinned to
+one date, `FinalRoundSameSlot`), so the pinned test refused every pair. The guard dates from the
+operator's first commit; the history before the repo split is squashed, so there is no commit at
+which it fired alongside the pins.
+
+Draws of the operator, counted by why each returned no proposal, from
+`PYTHONHASHSEED=0 python scripts/diagnose_swap_teams.py --world 2026 --seeds 1,2 --iterations 3000 --restarts 3`
+(the team-swap-on mix `0.44, 0.16, 0.12, 0.08, 0.12, 0.08`, adaptive reweighting on, one worker; each
+seed runs once with `random_draw_share=0` (every restart on the circle draw) and once with 0.5 (restart 1 of 3 on the random draw, so 5 of 6 restarts start from the circle draw); only the operator's own draws
+are counted). Before #148 the first row's rule refused all of them:
+
+| 2026 season, 1449 draws | Count | Share |
+|---|---|---|
+| pair touches a pinned match (the old rule: refused) | 1449 | 100% |
+| of which proposed now | 597 | 41.2% |
+| of which refused now: a hard fixed requirement names a team in the pair | 587 | 40.5% |
+| of which refused now: the relabelled match lands on a blackout, cup or European date | 265 | 18.3% |
+
+The counts depend on the mix and the restart split (a reviewer's probe with another split gave the same shares); the 2026 rows were taken on this branch; the old rule's refusals are by construction (its test is the
+first thing the operator checks, and every team plays in a pinned round). The small world
+(`--world small`): all 1305 draws touch a pinned match and all 1305 are proposed now.
+
+A round pin fixes a date for the whole round, whoever plays in it, and a team swap leaves every date
+where it is, so it may relabel those matches. A hard `FixedRequirement` names its home team on its
+date, so a pair that includes that team is still refused. A team swap renames the key of a pinned
+match, and the polish phase re-reads each restart's pinned keys, so `_run_restart` now hands it the
+keys as they are after the restart.
+
+**Does it earn a weight?** In the run above the swap was drawn 1449 times, proposed 597 and had 126
+accepted (21%). That does not make it pay. The
+`docs/grids/local-swap-teams.yml` grid compares the old default (`0.44, 0.16, 0.12, 0.08, 0.12, 0.08`)
+with the swap at 0 and its share spread over the others (`0.48, 0.17, 0.13, 0, 0.13, 0.09`), 8 seeds on
+the 2026 season (full table in [`grids/local-swap-teams-summary.md`](grids/local-swap-teams-summary.md)).
+Paired per seed from the rig's `cells.csv` (the rig's own table is unpaired), swap on minus swap off,
+best-option points:
+
+| Budget | Mean diff | sd | se | Seeds ahead |
+|---|---|---|---|---|
+| 6000 iterations | +0.23 | 0.52 | 0.18 | 5/8 |
+| 20000 iterations | -0.27 | 0.35 | 0.12 | 2/8 |
+| 20 s | -0.56 | 0.38 | 0.14 | 1/8 |
+
+At equal moves the two are level (6000) or the swap slightly behind (20000); under a clock the swap is
+behind because each proposal rewrites a team pair's whole season, so the run makes fewer moves (about
+19300 against 25500 moves in 20 s; the 20 s row depends on the machine's load: an earlier run of the
+same grid on a busier machine had 13200 against 20200 moves and swap off ahead on 6 of 8 seeds, +0.45).
+The reviewer of #151 also tried a swap weight of 0.04: swap on minus off was +0.43 (7/8 seeds) at 6000
+iterations, -0.04 at 20000 and -0.17 at 20 s, so a small share helps only at the shortest budget.
+The default is now the swap at 0. The
+operator stays in `_MoveSet` and runs when a weight is set above 0, and the layer it searches (which
+club sits on which draw line) is then searched by the starting draw alone: the circle or random
+draw, the joint draw and `align_dual_clubs`.
+
+Measured here: one world and one set of other weights, seeds 1-8. Not measured: other swap weights
+(only 0.08 against 0), the swap on a league without a pinned final round, or a cheaper swap that
+checks fewer matches before it proposes.

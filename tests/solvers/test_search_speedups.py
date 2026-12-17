@@ -64,7 +64,10 @@ def test_a_time_budgeted_run_uses_the_budget_it_is_given():
     assert long.iterations > 1.5 * short.iterations
 
 
-def _moves_and_scorer(seed: int = 5):
+_ALL_SIX = (0.40, 0.15, 0.10, 0.10, 0.15, 0.10)
+
+
+def _moves_and_scorer(seed: int = 5, base_weights=None):
     world, season, competitions = _small_world()
     calendar = build_calendar(world, season)
     plans = plan_slots(world, season, competitions, calendar)
@@ -86,7 +89,10 @@ def _moves_and_scorer(seed: int = 5):
     )
     scorer = DeltaScorer(working, request.constraints, request.ctx)
     calendars = calendars_by_competition(calendar, competitions)
-    return working, ls._MoveSet(working, pinned, request, calendars, live=scorer.live), scorer
+    moves = ls._MoveSet(
+        working, pinned, request, calendars, live=scorer.live, base_weights=base_weights
+    )
+    return working, moves, scorer
 
 
 def test_scattered_idle_draws_do_not_end_a_run_early(monkeypatch):
@@ -137,15 +143,15 @@ def test_the_live_index_neighbour_check_agrees_with_scanning_every_match():
 
 
 def test_reweighting_follows_the_improvements_and_never_starves_an_operator():
-    _, moves, _ = _moves_and_scorer()
+    _, moves, _ = _moves_and_scorer(base_weights=_ALL_SIX)
     base = list(moves._weights)
     assert sum(base) == pytest.approx(1.0)
 
-    moves.reweight([0, 0, 0, 0])
+    moves.reweight([0] * 6)
     assert moves._weights == pytest.approx(base, abs=0.01)
 
     for _ in range(12):
-        moves.reweight([0, 60, 0, 0])
+        moves.reweight([0, 60, 0, 0, 0, 0])
     weights = moves._weights
     assert sum(weights) == pytest.approx(1.0)
     assert weights[1] > 0.6
@@ -153,15 +159,15 @@ def test_reweighting_follows_the_improvements_and_never_starves_an_operator():
 
 
 def test_every_operator_is_still_drawn_after_reweighting():
-    _, moves, _ = _moves_and_scorer()
+    _, moves, _ = _moves_and_scorer(base_weights=_ALL_SIX)
     for _ in range(20):
-        moves.reweight([0, 0, 0, 200])
+        moves.reweight([0, 0, 0, 200, 0, 0])
     rng = random.Random(1)
     drawn = set()
     for _ in range(4_000):
         moves.apply(rng)
         drawn.add(moves.last_operator)
-    assert drawn == {0, 1, 2, 3}
+    assert drawn == set(range(6))
 
 
 # -- day domains ---------------------------------------------------------------

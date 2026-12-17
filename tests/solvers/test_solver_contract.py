@@ -181,7 +181,8 @@ def test_search_stats_account_for_every_scenario_investigated(solver_name):
     assert stats.investigated > 0
     assert stats.feasible + stats.hard_violation_scenarios == stats.investigated
     assert 0.0 <= stats.feasible_rate <= 1.0
-    assert stats.difficulty in ("easy", "moderate", "hard")
+    # CP-SAT's scenarios are solved passes, not a sample, so it has no difficulty (#91).
+    assert stats.difficulty in (("easy", "moderate", "hard") if solver_name == "local" else ("unknown",))
     if stats.hard_violation_scenarios:
         assert stats.hard_violation_counts
         assert all(count > 0 for count in stats.hard_violation_counts.values())
@@ -561,6 +562,7 @@ class _Stub:
     def __init__(self, status, name):
         self.parameters = type("P", (), {})()
         self._status, self._name = status, name
+        self.num_branches, self.deterministic_time = 0, 0.0
 
     def Solve(self, model):
         return self._status
@@ -625,12 +627,12 @@ def test_cpsat_reports_a_level_two_timeout_as_a_timeout(monkeypatch):
 def test_cpsat_later_options_use_different_slots_from_earlier_ones():
     result = _get_scheduler("cpsat").solve(_cpsat_request(top_n=2, budget=40.0))
 
-    from terminliste.solvers.cpsat import _SLOT_REUSE_SHARE
+    from terminliste.solvers.settings import CpSatSettings
 
     assert len(result.candidates) == 2, result.notes
     first, second = (c.round_slots for c in result.candidates)
     shared = sum(1 for key, slot in first.items() if second[key] == slot)
-    assert shared <= int(len(first) * _SLOT_REUSE_SHARE), (shared, len(first))
+    assert shared <= int(len(first) * CpSatSettings().slot_reuse_share), (shared, len(first))
 
 
 @pytest.mark.skipif(not HAS_ORTOOLS, reason="needs ortools")
@@ -966,7 +968,7 @@ def test_cpsat_level_two_prefers_a_day_clear_of_a_contingent_commitment():
     from terminliste.model.calendar import build_calendar
     from terminliste.model.schema import WEEKDAYS
     from terminliste.solvers.base import resolve_slot_plans
-    from terminliste.solvers.cpsat import _build_level_two, _Placed, _Problem
+    from terminliste.solvers.cpsat import _build_level_two, _Placed, _Prices, _Problem
 
     world, season, competitions = _small_world()
     base = _cpsat_request()
@@ -983,9 +985,12 @@ def test_cpsat_level_two_prefers_a_day_clear_of_a_contingent_commitment():
     assert clear, "the competition's preferred weekday must be in the slot"
     target = clear[0]
     # The preferred weekday is the cheapest day, so only the contingent penalty
-    # (3.0 x 2 x 1.0 > the 4.0 weekday bonus) can move the match off it.
+    # (3.0 x 2 x 1.0 > the 1.0 weekday bonus) can move the match off it.
     problem.commitments = f.commitment_set(
         f.commitment(team, target, hard=False, probability=1.0, min_rest_days=1, source="cup")
+    )
+    problem.prices = _Prices(
+        build_constraints(world, season, competitions, problem.commitments), competitions
     )
     fixture = men.team_fixture[(team, 3)]
 

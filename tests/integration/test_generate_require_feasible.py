@@ -33,7 +33,7 @@ def _run(monkeypatch, out: Path, *flags: str, feasible: bool) -> int:
                     candidate.score.hard_violations = 1
             return result
 
-    monkeypatch.setattr(cli, "get_scheduler", lambda _name: Stub())
+    monkeypatch.setattr(cli, "get_scheduler", lambda _name, _overrides=None: Stub())
     monkeypatch.setattr(sys, "argv", ["cli.py", *FAST, "--out", str(out), *flags])
     return cli.main()
 
@@ -63,7 +63,7 @@ def test_infeasible_best_fails_even_if_a_later_option_is_feasible(monkeypatch, t
             result.candidates[0].score.hard_violations = 1
             return result
 
-    monkeypatch.setattr(cli, "get_scheduler", lambda _name: Stub())
+    monkeypatch.setattr(cli, "get_scheduler", lambda _name, _overrides=None: Stub())
     argv = ["cli.py", "generate", "--top-n", "2", "--scenarios", "0", "--iterations", "1"]
     monkeypatch.setattr(sys, "argv", [*argv, "--out", str(tmp_path), "--require-feasible"])
     assert cli.main() == 2

@@ -6,6 +6,7 @@ in `terminliste/rounds/round_robin.py`, not in the solver or the data.
 
 from __future__ import annotations
 
+import random
 from collections import Counter
 
 import pytest
@@ -13,6 +14,7 @@ import pytest
 from terminliste.rounds.round_robin import (
     circle_method_rounds,
     generate_fixtures,
+    random_round_robin_rounds,
     swap_teams,
 )
 
@@ -145,3 +147,70 @@ def test_swap_teams_preserves_round_robin_validity():
     original_t2_rounds = {f.round_index for f in fixtures if "t2" in (f.home_team, f.away_team)}
     swapped_t5_rounds = {f.round_index for f in swapped if "t5" in (f.home_team, f.away_team)}
     assert original_t2_rounds == swapped_t5_rounds
+
+
+# -- random draw (#99) ---------------------------------------------------------
+
+def _loops(round_a, round_b) -> list[int]:
+    """Sizes of the closed loops two rounds form over the teams."""
+    neighbours: dict[str, list[str]] = {}
+    for pairs in (round_a, round_b):
+        for x, y in pairs:
+            neighbours.setdefault(x, []).append(y)
+            neighbours.setdefault(y, []).append(x)
+    seen: set[str] = set()
+    sizes = []
+    for team in neighbours:
+        if team in seen:
+            continue
+        stack, size = [team], 0
+        seen.add(team)
+        while stack:
+            current = stack.pop()
+            size += 1
+            for other in neighbours[current]:
+                if other not in seen:
+                    seen.add(other)
+                    stack.append(other)
+        sizes.append(size)
+    return sizes
+
+
+@pytest.mark.parametrize("size", [2, 3, 5, 12, 16])
+def test_a_random_draw_is_a_valid_single_round_robin(size):
+    teams = [f"t{i}" for i in range(size)]
+    for seed in range(8):
+        rounds = random_round_robin_rounds(teams, random.Random(seed))
+        assert len(rounds) == (size - 1 if size % 2 == 0 else size)
+        met = [frozenset(pair) for pairs in rounds for pair in pairs]
+        assert len(met) == len(set(met)) == size * (size - 1) // 2
+        for pairs in rounds:
+            playing = [t for pair in pairs for t in pair]
+            assert len(playing) == len(set(playing))
+
+
+def test_a_random_draw_follows_its_seed_and_differs_between_seeds():
+    teams = [f"t{i}" for i in range(12)]
+    first = random_round_robin_rounds(teams, random.Random(1))
+    assert first == random_round_robin_rounds(teams, random.Random(1))
+    assert first != random_round_robin_rounds(teams, random.Random(2))
+
+
+def test_a_partial_round_swap_has_something_to_move_on_a_random_draw_of_12_but_not_the_circle_one():
+    teams = [f"t{i}" for i in range(12)]
+    circle = circle_method_rounds(teams)
+    assert all(
+        _loops(a, b) == [12] for i, a in enumerate(circle) for b in circle[i + 1 :]
+    ), "circle method on 12 teams: every pair of rounds is one loop"
+
+    drawn = random_round_robin_rounds(teams, random.Random(0))
+    assert any(len(_loops(a, b)) > 1 for i, a in enumerate(drawn) for b in drawn[i + 1 :])
+
+
+def test_generate_fixtures_with_a_random_draw_keeps_the_mirrored_second_leg():
+    teams = [f"t{i}" for i in range(12)]
+    fixtures = generate_fixtures("lg", teams, 2, draw_rng=random.Random(3))
+    first = {(x.home_team, x.away_team) for x in fixtures if x.leg == 1}
+    second = {(x.away_team, x.home_team) for x in fixtures if x.leg == 2}
+    assert first == second and len(first) == 66
+    assert {x.round_index for x in fixtures} == set(range(22))
