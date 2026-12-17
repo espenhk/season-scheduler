@@ -234,28 +234,28 @@ def records_to_csv(records: Iterable[CellRecord]) -> str:
     return out.getvalue()
 
 
-def records_from_csv(text: str) -> list[CellRecord]:
-    """Read back what `records_to_csv` wrote; columns it lacks keep their defaults."""
+def record_from_row(row: dict[str, str]) -> CellRecord:
+    """One CSV row back into a record; absent columns keep their defaults, bad values raise ValueError."""
     kinds = {f.name: f.type for f in fields(CellRecord)}
-    records = []
-    for row in csv.DictReader(io.StringIO(text)):
-        values = {}
-        for name, raw in row.items():
-            kind = kinds.get(name)
-            if kind is None or (raw == "" and "None" in kind):
-                continue
-            if raw == "" and kind == "str":
-                values[name] = ""
-            elif kind == "str":
-                values[name] = raw
-            elif kind == "bool":
-                values[name] = raw == "True"
-            elif kind == "int":
-                values[name] = int(raw)
-            else:
-                values[name] = float(raw)
-        records.append(CellRecord(**values))
-    return records
+    values = {}
+    for name, raw in row.items():
+        kind = kinds.get(name)
+        if kind is None or raw is None or (raw == "" and "None" in kind):
+            continue
+        if kind == "str":
+            values[name] = raw
+        elif kind == "bool":
+            values[name] = raw == "True"
+        elif kind == "int":
+            values[name] = int(raw)
+        else:
+            values[name] = float(raw)
+    return CellRecord(**values)
+
+
+def records_from_csv(text: str) -> list[CellRecord]:
+    """Read back what `records_to_csv` wrote."""
+    return [record_from_row(row) for row in csv.DictReader(io.StringIO(text))]
 
 
 def _cell(value: float | None, digits: int = 1) -> str:

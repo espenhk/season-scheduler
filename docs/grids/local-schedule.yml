@@ -1,5 +1,9 @@
 # Annealing schedule: restarts x start temperature (9 cells, the defaults 4 / 0.5 among them).
+title: Restarts x start temperature
 solver: local
 params:
   restarts: [2, 4, 8]
   start_temperature: [0.25, 0.5, 1.0]
+runs:
+  - {worlds: [small], seeds: [1, 2, 3, 4, 5], iterations: 4000}
+  - {worlds: ["2026"], seeds: [1, 2, 3], iterations: 20000}

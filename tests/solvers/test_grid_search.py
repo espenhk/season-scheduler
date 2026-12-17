@@ -6,18 +6,18 @@ import csv
 import io
 import subprocess
 import sys
-from dataclasses import fields
 from pathlib import Path
 
 import pytest
 
-from terminliste.solvers import LocalSearchSettings
+from terminliste.solvers import CpSatSettings, LocalSearchSettings
 from terminliste.solvers import grid as g
 from terminliste.solvers.bench import (
     CellRecord,
     records_from_csv,
     records_to_csv,
     settings_key,
+    small_request,
     summarize,
 )
 
@@ -35,14 +35,14 @@ def _scores(records):
 
 def test_a_grid_expands_to_its_cells_with_the_defaults_first():
     cells = g.expand_grid("local", PARAMS)
-    assert cells[0] == {}
+    assert cells[0] == g.resolve("local", {})
     assert len(cells) == 5
-    assert {"restarts": 1, "start_temperature": 0.3} in cells
+    assert g.resolve("local", {"restarts": 1, "start_temperature": 0.3}) in cells
 
 
 def test_a_value_equal_to_the_default_merges_into_the_default_cell():
     cells = g.expand_grid("local", {"restarts": [LocalSearchSettings().restarts]})
-    assert cells == [{}]
+    assert cells == [g.resolve("local", {})]
 
 
 def test_unknown_names_and_invalid_values_fail_before_any_run():
@@ -65,7 +65,7 @@ def test_param_flags_parse_numbers_and_bracketed_lists():
 def test_random_sampling_keeps_the_defaults_and_is_seeded():
     cells = g.expand_grid("local", {"restarts": [1, 2, 3, 5, 6, 7]})
     a = g.sample_cells(cells, 2, seed=5)
-    assert a[0] == {} and len(a) == 3
+    assert a[0] == cells[0] and len(a) == 3
     assert a == g.sample_cells(cells, 2, seed=5)
     assert len(g.sample_cells(cells, 99)) == len(cells)
 
@@ -87,10 +87,10 @@ def test_resume_skips_finished_cells(tmp_path):
 def test_a_failed_cell_is_run_again_and_the_summary_keeps_the_latest(tmp_path):
     path = tmp_path / "cells.csv"
     failed = CellRecord(world="small", solver="local", seed=1, budget_kind="iterations", budget=300.0,
-                        status="failed", message="boom")
+                        status="failed", message="boom", settings=settings_key(g.resolve("local", {})))
     path.write_text(records_to_csv([failed]))
     ran = []
-    records = g.run_grid(_tasks([{}], seeds=(1,)), path, jobs=1, on_record=ran.append)
+    records = g.run_grid(_tasks([g.resolve("local", {})], seeds=(1,)), path, jobs=1, on_record=ran.append)
     assert len(ran) == 1
     rows = g.grid_rows(records)[("small", "local", "iterations", 300.0)]
     assert rows[0].summary.ok == 1
@@ -104,14 +104,103 @@ def test_jobs_one_and_two_give_the_same_numbers(tmp_path):
     assert _scores(one) == _scores(two)
 
 
-def test_cells_are_held_to_one_worker_when_the_field_exists():
-    names = {f.name for f in fields(LocalSearchSettings)}
-    got = g._solver_overrides("local", {"restarts": 2})
-    if "workers" in names:
-        assert got == {"workers": 1, "restarts": 2}
-        assert g._solver_overrides("local", {"workers": 3})["workers"] == 3
-    else:
-        assert got == {"restarts": 2}
+def _spy_get_scheduler(monkeypatch):
+    seen = []
+    real = g.get_scheduler
+
+    def spy(name, overrides=None):
+        seen.append(overrides)
+        return real(name, overrides)
+
+    monkeypatch.setattr(g, "get_scheduler", spy)
+    return seen
+
+
+def test_each_cells_solver_is_held_to_one_worker(monkeypatch):
+    seen = _spy_get_scheduler(monkeypatch)
+    g._REQUESTS["small"] = small_request()
+    task = _tasks([g.resolve("local", {"restarts": 2})], seeds=(1,), iterations=50)[0]
+    assert g._run_task(task).status == "ok"
+    assert seen[0]["workers"] == 1 and seen[0]["restarts"] == 2
+    # The built settings really carry it.
+    assert LocalSearchSettings.from_overrides(seen[0]).workers == 1
+
+
+def test_sweeping_workers_is_not_overridden_and_one_worker_is_the_default_cell():
+    cells = g.expand_grid("local", {"workers": [1, 2, 4]})
+    assert [c.get("workers") for c in cells] == [None, 2, 4]
+    default = LocalSearchSettings().workers
+    # A value equal to the settings object's own default is a different cell from the rig's one-worker default.
+    cells = g.expand_grid("cpsat", {"workers": [1, 2, CpSatSettings().workers]})
+    assert len(cells) == (3 if CpSatSettings().workers > 2 else 2)
+    assert default is None or isinstance(default, int)
+
+
+def test_equal_settings_are_one_cell_however_they_are_written():
+    assert len(g.expand_grid("local", {"start_temperature": [1, 1.0, "1", "1.0"]})) == 2
+    assert len(g.expand_grid("local", {"restarts": [2, 2.0, "2"]})) == 2
+
+
+def test_values_are_coerced_and_checked_against_the_field_types():
+    assert g.resolve("local", {"start_temperature": "1e-2"})["start_temperature"] == 0.01
+    for bad in ({"restarts": 2.5}, {"restarts": 0}, {"restarts": -1}, {"start_temperature": "hot"},
+                {"start_temperature": 0}, {"start_temperature": -0.1}, {"polish_fraction": 1.5},
+                {"restarts": True}, {"operator_base_weights": "0.5,0.5"}):
+        with pytest.raises(ValueError, match="LocalSearchSettings"):
+            g.expand_grid("local", {next(iter(bad)): [next(iter(bad.values()))]})
+    with pytest.raises(ValueError, match="non-empty list"):
+        g.expand_grid("local", {"restarts": 2})
+
+
+def test_a_row_is_reused_only_for_the_exact_settings_it_ran_with(tmp_path):
+    path = tmp_path / "cells.csv"
+    old = CellRecord(world="small", solver="local", seed=1, budget_kind="iterations", budget=300.0,
+                     best_points=50.0, settings="{}")  # "defaults" as of some other version
+    path.write_text(records_to_csv([old]))
+    ran = []
+    g.run_grid(_tasks([g.resolve("local", {})], seeds=(1,)), path, jobs=1, on_record=ran.append)
+    assert len(ran) == 1
+    ran.clear()
+    g.run_grid(_tasks([g.resolve("local", {})], seeds=(1,)), path, jobs=1, on_record=ran.append)
+    assert ran == []
+
+
+def test_rows_made_under_another_hash_seed_are_refused(tmp_path, monkeypatch):
+    path = tmp_path / "cells.csv"
+    monkeypatch.setenv("PYTHONHASHSEED", "0")
+    g.run_grid(_tasks([g.resolve("local", {})], seeds=(1,)), path, jobs=1)
+    monkeypatch.setenv("PYTHONHASHSEED", "5")
+    with pytest.raises(ValueError, match="PYTHONHASHSEED '0'"):
+        g.run_grid(_tasks([g.resolve("local", {})], seeds=(1,)), path, jobs=1)
+    monkeypatch.setenv("PYTHONHASHSEED", "0")
+    ran = []
+    g.run_grid(_tasks([g.resolve("local", {})], seeds=(1,)), path, jobs=1, on_record=ran.append)
+    assert ran == []
+
+
+def test_an_interrupted_last_row_is_cut_off_and_rerun(tmp_path, capsys):
+    path = tmp_path / "cells.csv"
+    cells = g.expand_grid("local", {"restarts": [1]})
+    g.run_grid(_tasks(cells, seeds=(1,)), path, jobs=1)
+    text = path.read_text()
+    path.write_text(text[: text.rindex("\n", 0, len(text) - 1) + 40])  # cut inside the last row
+    ran = []
+    records = g.run_grid(_tasks(cells, seeds=(1,)), path, jobs=1, on_record=ran.append)
+    assert len(ran) == 1 and len(records) == 2
+    assert "dropped 1 incomplete row" in capsys.readouterr().err
+    rows = list(csv.DictReader(io.StringIO(path.read_text())))
+    assert len(rows) == 2 and all(r["settings"].startswith("{") for r in rows)
+    assert g.grid_to_markdown(records)
+
+
+def test_an_unavailable_backend_is_a_record_not_a_crash(tmp_path, monkeypatch):
+    monkeypatch.setitem(sys.modules, "terminliste.solvers.cpsat", None)
+    g._REQUESTS["small"] = small_request()
+    task = g.make_tasks(["small"], "cpsat", [g.resolve("cpsat", {})], [1], "seconds", 1)[0]
+    records = g.run_grid([task], tmp_path / "c.csv", jobs=1)
+    assert [r.status for r in records] == ["unavailable"]
+    table = g.grid_to_markdown(records)
+    assert "did not finish" in table and "cpsat" in table.split("did not finish")[1]
 
 
 def test_records_round_trip_through_csv():
@@ -163,7 +252,7 @@ def test_the_script_runs_a_grid_resumes_and_reports(tmp_path):
     ]
     first = subprocess.run(cmd, capture_output=True, text=True, cwd=ROOT, timeout=300)
     assert first.returncode == 0, first.stderr
-    assert "5 cells x 2 seeds x 1 worlds = 10 runs" in first.stderr
+    assert "1 grid(s), 10 runs" in first.stderr
     assert "defaults **(default)**" in first.stdout
     assert (tmp_path / "summary.md").read_text().startswith("### small / local")
     second = subprocess.run(cmd, capture_output=True, text=True, cwd=ROOT, timeout=300)
@@ -183,3 +272,28 @@ def test_the_script_rejects_a_bad_param_with_a_message(tmp_path):
 def test_the_committed_grid_specs_are_valid_for_the_current_settings(spec):
     loaded = g.load_spec(spec)
     assert len(g.expand_grid(loaded["solver"], loaded["params"])) >= 2
+
+
+def test_several_specs_with_per_world_runs_write_one_combined_summary(tmp_path):
+    specs = []
+    for name, param in (("a", "restarts: [1]"), ("b", "restarts: [2]")):
+        path = tmp_path / f"{name}.yml"
+        path.write_text(
+            f"title: Grid {name}\nsolver: local\nparams:\n  {param}\n"
+            "runs:\n  - {worlds: [small], seeds: [1, 2], iterations: 150}\n"
+            "  - {worlds: [small], seeds: [1], iterations: 100}\n"
+        )
+        specs += ["--spec", str(path)]
+    out = tmp_path / "out"
+    done = subprocess.run(
+        [sys.executable, str(ROOT / "scripts" / "grid_search.py"), *specs, "--jobs", "1", "--out", str(out),
+         "--summary-out", str(tmp_path / "docs" / "summary.md")],
+        capture_output=True, text=True, cwd=ROOT, timeout=300,
+    )
+    assert done.returncode == 0, done.stderr
+    summary = (tmp_path / "docs" / "summary.md").read_text()
+    assert summary == (out / "summary.md").read_text()
+    assert summary.index("### Grid a") < summary.index("### Grid b")
+    assert summary.count("small / local / 150 iter (2 seeds per cell)") == 2
+    # The defaults are measured once for both grids.
+    assert len(list(csv.DictReader(io.StringIO((out / "cells.csv").read_text())))) == 3 * 2 + 3
