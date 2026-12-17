@@ -194,7 +194,7 @@ which it fired alongside the pins.
 Draws of the operator, counted by why each returned no proposal, from
 `PYTHONHASHSEED=0 python scripts/diagnose_swap_teams.py --world 2026 --seeds 1,2 --iterations 3000 --restarts 3`
 (the team-swap-on mix `0.44, 0.16, 0.12, 0.08, 0.12, 0.08`, adaptive reweighting on, one worker; each
-seed runs once on the circle starting draw and once on the random one; only the operator's own draws
+seed runs once with `random_draw_share=0` (every restart on the circle draw) and once with 0.5 (restart 1 of 3 on the random draw, so 5 of 6 restarts start from the circle draw); only the operator's own draws
 are counted). Before #148 the first row's rule refused all of them:
 
 | 2026 season, 1449 draws | Count | Share |

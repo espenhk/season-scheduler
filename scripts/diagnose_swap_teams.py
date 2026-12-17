@@ -2,7 +2,7 @@
 """Count why `swap_teams` returns no proposal, and how often its proposals are accepted (#148).
 
 Runs local search through the benchmark harness, one worker, with `--restarts` restarts per
-seed, once with the circle starting draw and once with the random one, on the team-swap-on mix
+seed, once with `random_draw_share=0` (every restart on the circle draw) and once with 0.5 (restart 1 of 3 on the random draw), on the team-swap-on mix
 (0.44, 0.16, 0.12, 0.08, 0.12, 0.08). Every draw of the operator is classified by the first rule
 that refuses it, in the order the operator checks them; "touches a pinned match" counts the draws
 the pre-#148 rule would have refused, whatever else applies.
