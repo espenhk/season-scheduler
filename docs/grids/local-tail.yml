@@ -1,0 +1,8 @@
+# End temperature x operator base weights (9 cells, the defaults among them).
+solver: local
+params:
+  end_temperature: [0.02, 0.05, 0.1]
+  operator_base_weights:
+    - [0.55, 0.20, 0.15, 0.10]
+    - [0.40, 0.30, 0.20, 0.10]
+    - [0.70, 0.15, 0.10, 0.05]

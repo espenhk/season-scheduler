@@ -1,0 +1,5 @@
+# Annealing schedule: restarts x start temperature (9 cells, the defaults 4 / 0.5 among them).
+solver: local
+params:
+  restarts: [2, 4, 8]
+  start_temperature: [0.25, 0.5, 1.0]

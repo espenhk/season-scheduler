@@ -11,6 +11,8 @@ on:
     paths:
       - "terminliste/solvers/**"
       - "scripts/bench_solvers.py"
+      - "scripts/grid_search.py"
+      - "docs/grids/**"
       - "terminliste/slot_planner.py"
       - "terminliste/frame.py"
       - "terminliste/replan.py"
