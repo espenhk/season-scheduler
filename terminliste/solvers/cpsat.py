@@ -339,6 +339,10 @@ class _Placed:
 class CpSatScheduler:
     name = "cpsat"
 
+    def __init__(self, pattern_start: bool = True) -> None:
+        # Level 1 starts from the first draw of `assign_placeholders` (#122).
+        self.pattern_start = pattern_start
+
     def solve(self, request: SolveRequest) -> SolverResult:
         try:
             from ortools.sat.python import cp_model
@@ -351,7 +355,7 @@ class CpSatScheduler:
         started = time.perf_counter()
         calendar = build_calendar(request.world, request.season)
         slot_plans = resolve_slot_plans(request, calendar)
-        draws = assign_placeholders(request, slot_plans, 1)
+        draws = assign_placeholders(request, slot_plans, 1) if self.pattern_start else []
         team_order = draws[0] if draws else None
         problem = _Problem(request, calendar, slot_plans, team_order=team_order)
 

@@ -439,30 +439,40 @@ def assign_placeholders(
   simply the current path.
 
 **Status (#122).** Built as sketched, with `plan_competitions(team_order=...)`
-as the hook. `local` restart *i* takes assignment *i* (`pattern_start=False`
-turns it off), `cpsat` the first. `assign_placeholders` also solves the
-objective with a pairwise-exchange hill climb and hands CP-SAT its answer as a
-hint, because a short solve alone ended below the hill climb's value on the 2026
-data. Measured on the 2026 data with `scripts/measure_pattern_start.py`
-(figures from the one run each, on a shared 4-core machine; the #97 harness had
-not landed):
+as the hook. `local` restart *i* takes assignment *i* and `cpsat` the first;
+`LocalSearchScheduler(pattern_start=False)` and `CpSatScheduler(pattern_start=False)`
+turn it off. `assign_placeholders` also solves the objective with a
+pairwise-exchange hill climb and hands CP-SAT its answer as a hint and a floor,
+because a short solve alone ended below the hill climb's value on the 2026
+data. Hard terms are scaled by the scoring's own `HARD_PENALTY`.
 
-| What | Shuffle | Shuffle + `align_dual_clubs` | With the draw |
+Measured with `scripts/measure_pattern_start.py` on a shared 4-core machine,
+one run each. The starting draw (no search, 10 seeds, 2026 without cups):
+
+| Initial schedule | Shuffle | Shuffle + `align_dual_clubs` | With the draw |
 |---|---|---|---|
-| Initial schedule, back-to-back home days (10 seeds, no search) | 25.6 | 34.7 | 38.2 (at least as many on every seed) |
-| Initial schedule, soft score | 1721 | 2015 | 2272 |
-| `local`, 4000 iterations, 4 restarts, soft score (8 seeds) | | 2573 | 2676 |
-| `local`, 20000 iterations (5 seeds) | | 2812 | 2844 |
-| `cpsat`, 40 s (5 seeds) | | 853 | 1195 |
+| Back-to-back home days | 25.6 | 34.7 | 38.9 |
+| Soft score (mean, sd) | 1721 (113) | 2015 (98) | 2299 (27) |
 
-Before any search the draw clearly beats the heuristic: more back-to-back
-weekends on every seed, and about 2 s per call. After a search the edge shrinks
-with the iteration count (+103, then +32 soft points) and sits inside the
-seed-to-seed spread (a standard deviation of roughly 90 for `local`; `cpsat`
-ranged from 381 to 1635 across seeds), so the effect on a finished schedule is
-not established by these runs. The `cpsat` difference in particular is a
-mean over five wildly different results, and its Level 1 flips each pairing's
-orientation anyway, so the draw only fixes who plays whom.
+The draw costs about 2-3 s per call. Full solves through the benchmark harness
+(#97, `terminliste/solvers/bench.py`, the 2026 world with its cups), best
+option's 0-100 points, mean (sd) over seeds, difference over the Welch standard
+error of the difference:
+
+| Solver, budget | Without the draw | With the draw | Difference | Seeds ahead | Feasible without / with |
+|---|---|---|---|---|---|
+| `local`, 4000 iterations, 8 seeds | 85.85 (0.44) | 86.57 (0.52) | +0.72, 3.0 se | 6 of 8 | 8/8, 8/8 |
+| `local`, 20000 iterations, 5 seeds | 87.22 (0.17) | 87.75 (0.52) | +0.53, 2.2 se | 4 of 5 | 5/5, 5/5 |
+| `cpsat`, 40 s, 5 seeds | 38.09 (32.46) | 61.73 (26.28) | +23.6, 1.3 se | 4 of 5 | 2/5, 4/5 |
+
+Read it as follows. Before any search the draw is clearly ahead of the
+heuristic. For `local` it stays ahead after a search, by about 0.7 points at
+4000 iterations (3 se) and 0.5 at 20000 (2.2 se), on a few seeds each: a small,
+fairly consistent gain, not a large one, and it adds about 1.5 s to the time to
+first feasible. For `cpsat` the 40 s runs are mostly infeasible on this world
+(2 of 5 without, 4 of 5 with), so the points are dominated by whether a seed got
+there; 1.3 se is suggestive at best. Level 1 also flips each pairing's
+orientation itself, so the draw only fixes who plays whom.
 
 **Contract.** `seed`: tie-breaking and the CP-SAT seed. `iterations`:
 deterministic limit, single worker. `time_budget_s`: capped at a few percent.

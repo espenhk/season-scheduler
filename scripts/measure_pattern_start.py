@@ -3,18 +3,20 @@
 
 `draws` compares back-to-back home days of the initial schedule, before any
 search, for a shuffle, a shuffle plus `align_dual_clubs`, and the draw from
-`assign_placeholders`. `local` and `cpsat` compare a full solve with and
-without the draw. Small on purpose: a handful of seeds, so read the spread
-before the mean.
+`assign_placeholders`. `local` and `cpsat` run the benchmark harness's cells
+(`terminliste/solvers/bench.py`, #97) with and without the draw and report each
+arm's mean and sd of the best option's points and the se of the difference.
+Small on purpose: a handful of seeds.
 
     python scripts/measure_pattern_start.py draws [--seeds 10]
-    python scripts/measure_pattern_start.py local [--seeds 8] [--iterations 4000]
+    python scripts/measure_pattern_start.py local [--seeds 8] [--iterations 4000] [--world 2026]
     python scripts/measure_pattern_start.py cpsat [--seeds 5] [--budget 40]
 """
 
 from __future__ import annotations
 
 import argparse
+import math
 import statistics
 import sys
 import time
@@ -29,9 +31,11 @@ from terminliste.model.travel import ApiTravelModel  # noqa: E402
 from terminliste.scoring.base import EvalContext, evaluate  # noqa: E402
 from terminliste.scoring.registry import build_constraints  # noqa: E402
 from terminliste.slot_planner import plan_slots  # noqa: E402
-from terminliste.solvers import cpsat, local_search  # noqa: E402
 from terminliste.solvers.base import SolveRequest  # noqa: E402
+from terminliste.solvers.bench import WORLDS, run_cell, summarize, summary_to_markdown  # noqa: E402
+from terminliste.solvers.cpsat import CpSatScheduler  # noqa: E402
 from terminliste.solvers.greedy import build_initial_schedule  # noqa: E402
+from terminliste.solvers.local_search import LocalSearchScheduler  # noqa: E402
 from terminliste.solvers.pattern_start import assign_placeholders  # noqa: E402
 
 
@@ -87,38 +91,34 @@ def draws(seeds: int) -> None:
     print(f"assign_placeholders: {statistics.mean(elapsed):.1f}s per call (mean)")
 
 
-def _solves(label_runs, seeds: int, run) -> None:
-    for label, patch in label_runs:
-        rows = []
-        for seed in range(1, seeds + 1):
-            score = run(seed, patch)
-            rows.append((score.soft_total, score.result("consecutive_home_days").count))
-            print(f"{label} seed {seed}: soft {rows[-1][0]:.1f}, back-to-back {rows[-1][1]}, "
-                  f"hard violations {score.hard_violations}", flush=True)
-        _report(label, rows)
+def _sd(values: list[float]) -> float:
+    return statistics.stdev(values) if len(values) > 1 else 0.0
 
 
-def local(seeds: int, iterations: int) -> None:
-    setup = _setup()
-
-    def run(seed, pattern_start):
-        request = _request(setup, seed, top_n=1, iterations=iterations, time_budget_s=60)
-        result = local_search.LocalSearchScheduler(pattern_start=pattern_start).solve(request)
-        return result.best.score
-
-    _solves([("local", False), ("local+draw", True)], seeds, run)
-
-
-def cp_sat(seeds: int, budget: float) -> None:
-    setup = _setup()
-    real = cpsat.assign_placeholders
-
-    def run(seed, enabled):
-        cpsat.assign_placeholders = real if enabled else (lambda *a, **k: [])
-        request = _request(setup, seed, top_n=1, time_budget_s=budget)
-        return cpsat.CpSatScheduler().solve(request).best.score
-
-    _solves([("cpsat", False), ("cpsat+draw", True)], seeds, run)
+def solves(solver: str, world: str, seeds: int, **budget) -> None:
+    """The harness's cells for `solver` without and with the draw, per seed."""
+    request = WORLDS[world]()
+    request.top_n = 1
+    arms = {}
+    for label, flag in (("without", False), ("with", True)):
+        cls = LocalSearchScheduler if solver == "local" else CpSatScheduler
+        arms[label] = [
+            run_cell(
+                request, solver, world=world, seed=seed, scheduler=cls(pattern_start=flag), **budget
+            )
+            for seed in range(1, seeds + 1)
+        ]
+        print(summary_to_markdown(summarize(arms[label])), flush=True)
+    points = {k: [c.best_points for c in v if c.status == "ok"] for k, v in arms.items()}
+    off, on = points["without"], points["with"]
+    se = math.sqrt(_sd(off) ** 2 / len(off) + _sd(on) ** 2 / len(on))
+    gain = statistics.mean(on) - statistics.mean(off)
+    print(
+        f"{solver} on {world}: best points without {statistics.mean(off):.2f} (sd {_sd(off):.2f}), "
+        f"with {statistics.mean(on):.2f} (sd {_sd(on):.2f}); difference {gain:+.2f}, "
+        f"se {se:.2f} ({gain / se if se else float('nan'):.1f} se), "
+        f"ahead on {sum(a > b for a, b in zip(on, off, strict=True))} of {len(on)} seeds"
+    )
 
 
 if __name__ == "__main__":
@@ -131,10 +131,12 @@ if __name__ == "__main__":
     p = sub.add_parser("cpsat")
     p.add_argument("--seeds", type=int, default=5)
     p.add_argument("--budget", type=float, default=40.0)
+    for p in sub.choices.values():
+        p.add_argument("--world", choices=sorted(WORLDS), default="2026")
     args = parser.parse_args()
     if args.mode == "draws":
         draws(args.seeds)
     elif args.mode == "local":
-        local(args.seeds, args.iterations)
+        solves("local", args.world, args.seeds, iterations=args.iterations)
     else:
-        cp_sat(args.seeds, args.budget)
+        solves("cpsat", args.world, args.seeds, time_budget_s=args.budget)
