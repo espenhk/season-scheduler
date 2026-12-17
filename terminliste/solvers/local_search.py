@@ -560,7 +560,6 @@ def _polish_candidates(
             iterations=per_candidate_iterations,
             base_weights=base_weights,
             acceptance=acceptance,
-            polishing=True,
         )
         total_iterations += iterations
         stats += restart_stats
@@ -643,7 +642,6 @@ def _anneal(
     iterations: int | None = None,
     base_weights: Sequence[float] | None = None,
     acceptance: AcceptanceSpec = DEFAULT_ACCEPTANCE,
-    polishing: bool = False,
 ) -> tuple[list[WorkingMatch], int, SearchStats]:
     """Anneal `matches` in place and return the best state seen.
 
@@ -672,9 +670,7 @@ def _anneal(
     paced = iterations is None
     total_iterations = _PROVISIONAL_ITERATIONS if paced else max(1, iterations)
     next_pace = _FIRST_PACE
-    rule = acceptance.build(
-        start_temperature, end_temperature, current_cost, reheat_allowed=not polishing
-    )
+    rule = acceptance.build(start_temperature, end_temperature, current_cost)
     stats = SearchStats()
     # Throttled by iteration count: a clock poll every iteration would be the
     # one genuinely costly thing in this loop. ~40 updates per restart is
@@ -696,7 +692,7 @@ def _anneal(
             report_every = max(1, total_iterations // 40)
 
         anneal_progress = done / max(1, total_iterations - 1)
-        temperature = rule.temperature(anneal_progress, total_iterations)
+        temperature = rule.temperature(anneal_progress)
 
         undo = moves.apply(rng)
         if undo is None:

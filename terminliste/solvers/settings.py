@@ -54,11 +54,6 @@ class LocalSearchSettings(_Overridable):
     # "step_counting"; the last two use `history_length` moves of memory and no temperature.
     acceptance: str = "annealing"
     history_length: int = 200
-    # Annealing only: jump back to `reheat_temperature_share` of the start temperature
-    # after `reheat_idle_share` of the planned moves without a new best.
-    reheat: bool = False
-    reheat_idle_share: float = 0.2
-    reheat_temperature_share: float = 0.5
 
     def __post_init__(self) -> None:
         weights = tuple(self.operator_base_weights)
@@ -79,22 +74,9 @@ class LocalSearchSettings(_Overridable):
             raise ValueError(f"acceptance must be one of {', '.join(KINDS)}, got {self.acceptance!r}")
         if isinstance(self.history_length, bool) or not isinstance(self.history_length, int) or self.history_length < 1:
             raise ValueError(f"history_length must be a whole number of at least 1, got {self.history_length!r}")
-        if not isinstance(self.reheat, bool):
-            raise ValueError(f"reheat must be true or false, got {self.reheat!r}")
-        if self.reheat and self.acceptance != "annealing":
-            raise ValueError(f"reheat applies to annealing only, not {self.acceptance}")
-        for name in ("reheat_idle_share", "reheat_temperature_share"):
-            if not 0.0 < getattr(self, name) <= 1.0:
-                raise ValueError(f"{name} must be above 0 and at most 1, got {getattr(self, name)}")
 
     def acceptance_spec(self) -> AcceptanceSpec:
-        return AcceptanceSpec(
-            self.acceptance,
-            self.history_length,
-            self.reheat,
-            self.reheat_idle_share,
-            self.reheat_temperature_share,
-        )
+        return AcceptanceSpec(self.acceptance, self.history_length)
 
 
 @dataclass(frozen=True)

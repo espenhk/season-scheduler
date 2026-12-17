@@ -123,13 +123,6 @@ def coerce_value(cls, name: str, value):
         if not isinstance(value, str):
             raise ValueError(f"{cls.__name__}.{name}: expected text, got {value!r}")
         return value.strip()
-    if kind is bool:
-        flag = value.strip().lower() if isinstance(value, str) else value
-        if flag in (True, "true", "yes", "on"):
-            return True
-        if flag in (False, "false", "no", "off"):
-            return False
-        raise ValueError(f"{cls.__name__}.{name}: expected true or false, got {value!r}")
     if typing.get_origin(kind) is tuple:
         if not isinstance(value, (list, tuple)):
             raise ValueError(f"{cls.__name__}.{name}: expected a list of numbers, got {value!r}")
