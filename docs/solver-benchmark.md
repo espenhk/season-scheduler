@@ -176,3 +176,58 @@ What these runs do not show: any other weights or share, each league alone (a
 single league's request fails the rules that tie the two leagues together, so
 its points are not comparable), or letting the two operators past `prune=True`
 at a finite penalty, which is `_anneal`'s acceptance rule and #126's to rework.
+
+## The team swap (#148)
+
+`swap_teams` proposed nothing on the 2026 season, or on the small world: of every draw, 84% were
+refused because one of the two teams had a *pinned* match, and the rest because the swapped match
+landed on a blocked day. Every team plays in a pinned round (each league's final round is pinned to
+one date, `FinalRoundSameSlot`), so the pinned test refused every pair. The guard dates from the
+operator's first commit; the history before the repo split is squashed, so there is no commit at
+which it fired alongside the pins.
+
+Draws of the operator, counted by why each returned no proposal (2026 season, seeds 1 and 2, three
+restarts each, 3000 moves per restart, circle and random starting draws; `swap_teams` only, the other
+operators' draws are not in it):
+
+| Reason | Before | After |
+|---|---|---|
+| a team in the pair has a pinned match | 981 (84.4%) | 0 |
+| a hard fixed requirement names a team in the pair | – | 587 (40.6%) |
+| the relabelled match lands on a venue or calendar blackout | 182 (15.6%) | 255 (17.6%) |
+| the relabelled match lands on a team's cup or European date | 0 | 13 (0.9%) |
+| proposed | 0 | 590 (40.8%) |
+
+Small world, same counts: all 1142 draws refused by a pin before, all 1287 proposed after.
+
+A round pin fixes a date for the whole round, whoever plays in it, and a team swap leaves every date
+where it is, so it may relabel those matches. A hard `FixedRequirement` names its home team on its
+date, so a pair that includes that team is still refused. A team swap renames the key of a pinned
+match, and the polish phase re-reads each restart's pinned keys, so `_run_restart` now hands it the
+keys as they are after the restart.
+
+**Does it earn a weight?** With the swap proposing, 4 seeds at 6000 iterations: 1337 proposals from
+3227 draws, 231 accepted (17%; `shift_day` accepts 6%). That does not make it pay. The
+`docs/grids/local-swap-teams.yml` grid compares the old default (`0.44, 0.16, 0.12, 0.08, 0.12, 0.08`)
+with the swap at 0 and its share spread over the others (`0.48, 0.17, 0.13, 0, 0.13, 0.09`), 8 seeds on
+the 2026 season (full table in [`grids/local-swap-teams-summary.md`](grids/local-swap-teams-summary.md)).
+Paired per seed, swap on minus swap off, best-option points:
+
+| Budget | Mean diff | sd | se | Seeds ahead |
+|---|---|---|---|---|
+| 6000 iterations | +0.23 | 0.52 | 0.18 | 5/8 |
+| 20000 iterations | -0.27 | 0.35 | 0.12 | 2/8 |
+| 20 s | -0.56 | 0.38 | 0.14 | 1/8 |
+
+At equal moves the two are level (6000) or the swap slightly behind (20000); under a clock the swap is
+behind because each proposal rewrites a team pair's whole season, so the run makes fewer moves (about
+19300 against 25500 moves in 20 s; the 20 s row depends on the machine's load: an earlier run of the
+same grid on a busier machine had 13200 against 20200 moves and swap off ahead on 6 of 8 seeds, +0.45).
+The default is now the swap at 0. The
+operator stays in `_MoveSet` and runs when a weight is set above 0, and the layer it searches (which
+club sits on which draw line) is then searched by the starting draw alone: the circle or random
+draw, the joint draw and `align_dual_clubs`.
+
+Measured here: one world and one set of other weights, seeds 1-8. Not measured: other swap weights
+(only 0.08 against 0), the swap on a league without a pinned final round, or a cheaper swap that
+checks fewer matches before it proposes.

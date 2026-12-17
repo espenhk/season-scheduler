@@ -75,7 +75,7 @@ which runs first, was slowest). Defaults at the time: `restarts=4`, `start_tempe
 `end_temperature=0.05`, `operator_base_weights=(0.55, 0.20, 0.15, 0.10)`.
 
 This measurement predates the six-operator defaults of #99: the default weights are now six
-entries (`0.44, 0.16, 0.12, 0.08, 0.12, 0.08`) and `random_draw_share` is 0.5, so the tables
+entries (`0.48, 0.17, 0.13, 0, 0.13, 0.09` since #148, `0.44, 0.16, 0.12, 0.08, 0.12, 0.08` before) and `random_draw_share` is 0.5, so the tables
 below, and `grids/local-summary.md`, rank cells against the old four-operator defaults and are
 not regenerated yet (#149). The weight cells in `grids/local-tail.yml` carry `0, 0` for the two
 partial moves, which keeps them identical to the four-operator mixes measured here. Weights are

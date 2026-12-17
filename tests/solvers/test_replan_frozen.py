@@ -55,8 +55,13 @@ def _request(spec=None, commitments=None, seed=5, parts=None, **overrides) -> So
 @pytest.fixture(scope="module")
 def base():
     """A fresh season, with a kickoff time on one frozen match that no
-    assignment rule would produce."""
-    result = _get_scheduler("local").solve(_request())
+    assignment rule would produce. Searched with the pre-#148 operator mix: the
+    out-of-date-order test below needs a base whose neighbours leave the victim
+    match room to move alone, and not every searched base does."""
+    from terminliste.solvers import get_scheduler
+
+    mix = (0.44, 0.16, 0.12, 0.08, 0.12, 0.08)
+    result = get_scheduler("local", {"operator_base_weights": mix}).solve(_request())
     matches = list(result.best.matches)
     first = next(i for i, m in enumerate(matches) if m.date < FREEZE)
     matches[first] = matches[first].model_copy(update={"kickoff_time": "13:37"})
