@@ -176,6 +176,14 @@
     border: 0; background: none; padding: 0; color: var(--ink); font: inherit; font-weight: 700;
     text-decoration: underline; text-underline-offset: 3px; cursor: pointer;
   }
+  {% if solver_groups %}
+  .solvers { margin: 28px 0 0; }
+  .solvers h2 { margin: 0; font-size: 18px; letter-spacing: -0.01em; }
+  .solvers h3 { margin: 18px 0 0; font-size: 15px; }
+  .solvers h3 small { font-weight: 400; color: var(--muted); }
+  .solvers .desc { margin: 4px 0 0; }
+  .solver-effects { font-size: 12.5px; color: var(--muted); }
+  {% endif %}
   .cmp-seed { color: var(--muted); font-size: 12px; font-weight: 400; margin-left: 6px; white-space: nowrap; }
   .cmp .cmp-tag { white-space: normal; margin: 4px 0 0; }
   .cmp-what {
@@ -1269,6 +1277,42 @@
   {% if data_caveat %}<div>⚠ {{ data_caveat }}</div>{% endif %}
 </div>
 {% endif %}
+{% if solver_groups %}
+
+<section class="solvers" aria-labelledby="solvers-title">
+  <h2 id="solvers-title">Solvers side by side</h2>
+  <p class="desc">Every option is scored by the same rules, best first in the tabs. A solver is timed for its whole run, not per option, so its time is shown once per solver. The rule effects are the hard rules broken and the three biggest soft movers; <a href="#compare-title">the comparison table</a> has every rule.</p>
+  {% for group in solver_groups %}
+  <h3>{{ group.solver }}{% if group.status == 'ok' %} <small>· {{ group.rows|length }} option{{ '' if group.rows|length == 1 else 's' }} in {{ group.elapsed }} (whole run)</small>{% endif %}</h3>
+  {% if group.status != 'ok' %}
+  <p class="notes error" role="alert">{{ 'Unavailable' if group.status == 'unavailable' else 'Failed' }}: {{ group.message }}</p>
+  {% else %}
+  {% if group.stats %}
+  <p class="desc">
+    {% if group.iterations %}{{ '{:,}'.format(group.iterations) }} iterations · {% endif %}{{ '{:,}'.format(group.stats.investigated) }} scenarios investigated ·
+    {{ '%.0f'|format(group.stats.feasible_pct) }}% viable ·
+    <span class="difficulty-pill difficulty-{{ group.stats.difficulty }}">{{ group.stats.difficulty }}</span>
+    {%- if group.stats.breakdown %} · most common dead end: {{ group.stats.breakdown[0].name }} ({{ '{:,}'.format(group.stats.breakdown[0].count) }}){% endif %}
+  </p>
+  {% endif %}
+  <div class="cmp-wrap">
+    <table class="cmp">
+      <thead><tr><th scope="col">Option</th><th scope="col">Score</th><th scope="col">Hard violations</th><th scope="col">Soft points</th><th scope="col">Rule effects</th></tr></thead>
+      <tbody>
+        {% for row in group.rows %}
+        <tr>
+          <th scope="row"><button type="button" class="cmp-open" data-option="{{ row.index }}">{{ row.label }}</button></th>
+          <td>{{ row.points }}</td><td>{{ row.hard }}</td><td>{{ row.soft }}</td>
+          <td class="solver-effects">{{ row.effects|join(' · ') or '—' }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+  {% endfor %}
+</section>
+{% endif %}
 
 {% if comparison %}
 <section class="compare" aria-labelledby="compare-title">
@@ -1793,7 +1837,7 @@
     <div class="desc">
       Solver <b>{{ run_facts.solver }}</b>
       {%- if run_facts.seeds %} · option seeds {{ run_facts.seeds|join(', ') }}{% endif %}
-      {%- if run_facts.iterations %} · {{ '{:,}'.format(run_facts.iterations) }} iterations{% endif %}
+      {%- if run_facts.iterations and not solver_groups %} · {{ '{:,}'.format(run_facts.iterations) }} iterations{% endif %}
       · {{ run_facts.elapsed }}
     </div>
     {% for note in info_notes %}<div class="desc">{{ note }}</div>{% endfor %}
@@ -1840,10 +1884,13 @@
       <summary>
         Round slots
         <span style="font-weight:400;color:var(--muted)">
-          · {% for view in slot_views %}{{ view.name }}: {{ view.rounds }} rounds in {{ view.candidates }} candidate slots{% if view.overlapping %} ({{ view.overlapping }} overlap a weekend){% endif %}{{ '; ' if not loop.last }}{% endfor %}
+          · {% if slot_plans_solver %}{{ slot_plans_solver }}'s plan · {% endif %}{% for view in slot_views %}{{ view.name }}: {{ view.rounds }} rounds in {{ view.candidates }} candidate slots{% if view.overlapping %} ({{ view.overlapping }} overlap a weekend){% endif %}{{ '; ' if not loop.last }}{% endfor %}
         </span>
       </summary>
       <div class="item-body">
+        {% if slot_plans_solver %}
+        <div class="desc">Slots planned by {{ slot_plans_solver }}, the first solver that ran. They are shown once and do not follow the option tabs: another solver's options may place rounds in other slots.</div>
+        {% endif %}
         {% for view in slot_views %}
         <div class="desc" style="font-weight:700;margin-top:8px">{{ view.name }}</div>
         <div class="desc">

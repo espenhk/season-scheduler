@@ -24,7 +24,7 @@ from __future__ import annotations
 
 import time
 from collections import defaultdict
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, timedelta
 from typing import NamedTuple
 
@@ -46,6 +46,7 @@ from .base import (
     SearchStats,
     SolveRequest,
     SolverResult,
+    SolverUnavailableError,
     error,
     info,
     resolve_slot_plans,
@@ -78,6 +79,10 @@ _FIRST_SOLVE_SHARE = 0.4
 # Share of a pass's remaining time one conflict shrink may spend.
 _SHRINK_BUDGET_SHARE = 0.25
 _LEVEL_ONE_BUDGET_SHARE = 0.3
+# The least time a pass is worth starting with: each level's solve gets a second.
+_MIN_PASS_BUDGET_S = 2.0
+# Setup time already spent must not cost an exact multiple of the floor a whole pass (#87).
+_PASS_COUNT_SLACK = 0.05
 _MAX_LISTED = 12
 
 
@@ -264,7 +269,7 @@ class CpSatScheduler:
         try:
             from ortools.sat.python import cp_model
         except ImportError as exc:  # pragma: no cover - exercised by absence
-            raise RuntimeError(
+            raise SolverUnavailableError(
                 "the cpsat solver needs OR-Tools — install it with "
                 "`poetry install --with football-scheduler-cpsat` or `pip install ortools`"
             ) from exc
@@ -296,10 +301,17 @@ class CpSatScheduler:
         season_deadline = started + request.time_budget_s
 
         learned: list[tuple[_LevelOneSolution, list | None]] = []
+        short_of_budget = False
         for pass_index in range(request.top_n):
-            # Time an earlier pass left over goes to the later ones.
             now = time.perf_counter()
-            deadline = now + (season_deadline - now) / (request.top_n - pass_index)
+            left = season_deadline - now
+            affordable = int(left / _MIN_PASS_BUDGET_S + _PASS_COUNT_SLACK)
+            if pass_index and affordable < 1:
+                short_of_budget = True
+                break
+            # Time an earlier pass left over goes to the later ones, and a budget too
+            # small for every pass is split over the passes it can pay for (#87).
+            deadline = now + left / min(request.top_n - pass_index, max(1, affordable))
             known_conflicts = len(learned)
             outcome = _run_pass(
                 cp_model, problem, previous, previous_dates, pass_index, deadline, stats, notes,
@@ -340,6 +352,12 @@ class CpSatScheduler:
             previous.append(level_one)
             previous_dates.append({m.key: m.date for m in matches})
 
+        if short_of_budget:
+            notes.append(
+                f"{pass_index} of {request.top_n} options attempted: the "
+                f"{request.time_budget_s:g}s time budget leaves under {_MIN_PASS_BUDGET_S:g}s "
+                "for each further one"
+            )
         chosen = select_diverse(candidates, request.top_n)
         for position, candidate in enumerate(chosen, start=1):
             candidate.label = f"Option {position}"
@@ -389,7 +407,7 @@ def _solve_replan(cp_model, problem: _Problem, started: float, slot_plans) -> So
     spec = request.replan
     notes: list[str] = []
     stats = SearchStats()
-    placed, problem_note = _place_replan(problem)
+    placed, problem_note = _place_replan(problem, notes)
     if problem_note:
         stats.hard_violation_counts.update(["no_day_for_fixture"])
         return SolverResult(
@@ -467,11 +485,11 @@ def _solve_replan(cp_model, problem: _Problem, started: float, slot_plans) -> So
     )
 
 
-def _place_replan(problem: _Problem):
+def _place_replan(problem: _Problem, notes: list[str] | None = None):
     """The re-plan's fixtures as Level 2 sees them: a frozen match has its one
     old day, an open one the days of its round's slot it may take from the
     freeze date on. Returns `(placed, note)`; `note` names a fixture left with
-    no day."""
+    no day. A required date the fixture cannot take is warned about in `notes`."""
     spec = problem.request.replan
     reference = {m.key: m for m in spec.reference}
     placed: list[_Placed] = []
@@ -487,6 +505,21 @@ def _place_replan(problem: _Problem):
                     for d in problem.fixture_days(lg, fixture.home_team, fixture.away_team, slot)
                     if spec.freeze_before is None or d >= spec.freeze_before
                 ]
+                forced = _forced_day(problem, lg, fixture, slot)
+                # A required date already behind the freeze can no longer be met.
+                if forced is not None and forced in slot.days and (
+                    spec.freeze_before is None or forced >= spec.freeze_before
+                ):
+                    if forced in days:
+                        days = [forced]
+                    elif days and notes is not None:
+                        # A usable revision beats none; the scorer reports the broken rule.
+                        notes.append(Note(
+                            f"{fixture.home_team} v {fixture.away_team} in {lg.id} round "
+                            f"{fixture.round_index + 1} cannot take its required date {forced} "
+                            "(blackout or hard commitment); it is placed on another day and "
+                            "the rule that fixes the date shows as violated"
+                        ))
             if not days:
                 return [], (
                     f"no day for {fixture.home_team} v {fixture.away_team} in {lg.id} round "
@@ -1082,7 +1115,8 @@ def _slot_plans(problem: _Problem, solution: _LevelOneSolution) -> dict[str, Slo
     plans: dict[str, SlotPlan] = {}
     for lg in problem.leagues:
         chosen = [lg.slots[solution.slot_of[(lg.id, r)]] for r in range(lg.rounds)]
-        plan = SlotPlan(lg.id, lg.rounds, lg.slot_plan.candidates, chosen)
+        # The planner's warnings are about its own slots; the ones chosen here get theirs below.
+        plan = replace(lg.slot_plan, chosen=chosen, warnings=[])
         for round_index, slot in plan.clashing_rounds.items():
             teams = ", ".join(problem.world.team_label(t) for t in slot)
             plan.warnings.append(
@@ -1103,27 +1137,12 @@ def _place(problem: _Problem, solution: _LevelOneSolution):
     Returns `(placed, error)`; `error` names a fixture left with no day.
     """
     placed: list[_Placed] = []
-    season = problem.season
     for lg in problem.leagues:
-        pins = {q.date for q in season.full_round_requirements if q.hard and q.competition == lg.id}
-        fixed = _fixed_round_dates(lg)
-        required: dict[tuple[str, int], date] = {}
-        for requirement in season.fixed_requirements:
-            if requirement.hard and requirement.competition == lg.id:
-                for r in range(lg.rounds):
-                    slot = lg.slots[solution.slot_of[(lg.id, r)]]
-                    if slot.contains(requirement.date) and requirement.date in slot.days:
-                        fixture = lg.team_fixture[(requirement.home_team, r)]
-                        if _oriented(fixture, solution, lg).home_team == requirement.home_team:
-                            required[(fixture.competition_id, id(fixture))] = requirement.date
         for fixture in lg.plan.fixtures:
             oriented = _oriented(fixture, solution, lg)
             slot = lg.slots[solution.slot_of[(lg.id, fixture.round_index)]]
             days = list(problem.fixture_days(lg, oriented.home_team, oriented.away_team, slot))
-            pinned = fixed.get(fixture.round_index) or next(
-                (d for d in pins if slot.contains(d) and d in slot.days), None
-            )
-            forced = required.get((fixture.competition_id, id(fixture)), pinned)
+            forced = _forced_day(problem, lg, oriented, slot)
             if forced is not None:
                 days = [d for d in days if d == forced]
             if fixture.round_index == lg.rounds - 1:
@@ -1141,6 +1160,33 @@ def _place(problem: _Problem, solution: _LevelOneSolution):
                 )
             )
     return placed, None
+
+
+def _forced_day(problem: _Problem, lg: _League, fixture: Fixture, slot: RoundSlot) -> date | None:
+    """The one day the hard pinned-date rules leave `fixture`, as oriented, in
+    `slot`: a fixed requirement its home side hosts, else the round's TV-fixed
+    date, else a full round's date."""
+    season = problem.season
+
+    def held(day: date) -> bool:
+        return slot.contains(day) and day in slot.days
+
+    for requirement in season.fixed_requirements:
+        if (
+            requirement.hard
+            and requirement.competition == lg.id
+            and requirement.home_team == fixture.home_team
+            and held(requirement.date)
+        ):
+            return requirement.date
+    return _fixed_round_dates(lg).get(fixture.round_index) or next(
+        (
+            q.date
+            for q in season.full_round_requirements
+            if q.hard and q.competition == lg.id and held(q.date)
+        ),
+        None,
+    )
 
 
 def _oriented(fixture: Fixture, solution: _LevelOneSolution, lg: _League) -> Fixture:
