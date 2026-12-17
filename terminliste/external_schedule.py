@@ -196,12 +196,20 @@ def _parse_date(raw: str, path: Path, where: object) -> date:
 def _validate_entries(world: World, entries: list[RawEntry], path: Path) -> None:
     errors: list[str] = []
     for i, entry in enumerate(entries, start=1):
-        if entry.competition_id not in world.competitions:
+        competition = world.competitions.get(entry.competition_id)
+        if competition is None:
             errors.append(f"entry {i}: unknown competition {entry.competition_id!r}")
-        if entry.home_team not in world.teams:
-            errors.append(f"entry {i}: unknown home team {entry.home_team!r}")
-        if entry.away_team not in world.teams:
-            errors.append(f"entry {i}: unknown away team {entry.away_team!r}")
+        # A competition that declares no roster (a European main stage) has
+        # nothing to check a team against.
+        roster = set(competition.teams) if competition is not None else set()
+        for side, team_id in (("home", entry.home_team), ("away", entry.away_team)):
+            if team_id not in world.teams:
+                errors.append(f"entry {i}: unknown {side} team {team_id!r}")
+            elif roster and team_id not in roster:
+                errors.append(
+                    f"entry {i}: {side} team {team_id!r} is not in competition "
+                    f"{entry.competition_id!r}"
+                )
         if entry.home_team == entry.away_team:
             errors.append(f"entry {i}: {entry.home_team!r} scheduled to play itself")
         if entry.venue is not None and entry.venue not in world.venues:

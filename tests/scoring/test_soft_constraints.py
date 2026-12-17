@@ -559,3 +559,56 @@ def test_tv_time_spread_penalises_a_collision_with_another_competition():
     ]
     result = evaluate(clear, [constraint], _ctx(world, season))
     assert result.result("tv_time_spread").total == 0.0
+
+
+# -- fixed_requirement_preferred ------------------------------------------
+
+
+def test_a_missed_soft_fixed_requirement_costs_its_own_weight_and_stays_feasible():
+    from terminliste.model.schema import FixedRequirement
+    from terminliste.scoring.registry import build_constraints
+
+    v1, v2 = f.venue("v1"), f.venue("v2")
+    t1 = f.team("t1", "c1", "v1")
+    t2 = f.team("t2", "c2", "v2")
+    clubs = [f.club("c1", [t1]), f.club("c2", [t2])]
+    comp = f.competition("comp", ["t1", "t2"])
+    world = f.world(clubs, [v1, v2], [comp])
+    cheap = FixedRequirement(
+        id="cheap", date=date(2026, 5, 16), home_team="t1", competition="comp", hard=False, weight=7.0
+    )
+    dear = FixedRequirement(
+        id="dear", date=date(2026, 6, 20), home_team="t2", competition="comp", hard=False, weight=40.0
+    )
+    season = f.season(competitions=["comp"], fixed_requirements=[cheap, dear])
+    constraints = build_constraints(world, season, [comp])
+    assert "fixed_requirement" not in {c.id for c in constraints}
+
+    def preferred(matches):
+        score = evaluate(matches, constraints, _ctx(world, season))
+        result = score.result("fixed_requirement_preferred")
+        assert result.kind == "soft"
+        assert score.hard_violations == 0
+        return result
+
+    both_met = [
+        f.match("comp", "t1", "t2", date(2026, 5, 16), "v1", leg=1, round_index=0),
+        f.match("comp", "t2", "t1", date(2026, 6, 20), "v2", leg=2, round_index=1),
+    ]
+    assert preferred(both_met).total == 0
+
+    cheap_missed = [
+        f.match("comp", "t1", "t2", date(2026, 5, 17), "v1", leg=1, round_index=0),
+        f.match("comp", "t2", "t1", date(2026, 6, 20), "v2", leg=2, round_index=1),
+    ]
+    result = preferred(cheap_missed)
+    assert (result.total, result.count) == (-7.0, 1)
+    assert [e.delta for e in result.events] == [-7.0]
+
+    both_missed = [
+        f.match("comp", "t1", "t2", date(2026, 5, 17), "v1", leg=1, round_index=0),
+        f.match("comp", "t2", "t1", date(2026, 6, 21), "v2", leg=2, round_index=1),
+    ]
+    result = preferred(both_missed)
+    assert (result.total, result.count) == (-47.0, 2)
+    assert sorted(e.delta for e in result.events) == [-40.0, -7.0]
