@@ -18,7 +18,9 @@ machine can, fetch the JSON there and hand it to this script instead:
 Either way the job is the same: match each fixture's team names against
 `data/clubs.yml` for the target competition and write rows in the format
 `external_schedule.py` expects, venue left blank so the loader falls back to
-each home team's registered one. Matching is the part worth automating — an
+each home team's registered one. Each row carries the source's round number
+and its kickoff in Norwegian local time, blank where the source has neither.
+Matching is the part worth automating — an
 API rarely spells a club the way `data/clubs.yml` does ("FK Bodø/Glimt" vs
 "Bodø/Glimt") — and doing it by hand for ~450 fixtures is the tedium this
 removes.
@@ -41,12 +43,14 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import re
 import sys
 import urllib.parse
 from dataclasses import dataclass
-from datetime import date
+from datetime import UTC, date
 from datetime import datetime as _datetime
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 DATA_ROOT = PROJECT_ROOT / "data"
@@ -56,7 +60,10 @@ sys.path.insert(0, str(PROJECT_ROOT))
 from terminliste.model.loader import DataError, World, load_world  # noqa: E402
 from terminliste.refdata.client import API_BASE, FetchError, fetch_json  # noqa: E402
 
-CSV_FIELDNAMES = ["competition", "date", "home_team", "away_team", "venue"]
+CSV_FIELDNAMES = ["competition", "date", "home_team", "away_team", "venue", "round", "kickoff_time"]
+
+# Both APIs timestamp in UTC; kickoffs in `data/` are local wall-clock times.
+_LOCAL_TZ = ZoneInfo("Europe/Oslo")
 
 # Normalized away on both sides so "Bodø/Glimt", "Bodo/Glimt" and
 # "Bodø / Glimt" collapse to one key.
@@ -82,6 +89,9 @@ class RawFixture:
     event_date: date
     home_name: str
     away_name: str
+    round_number: int | None = None
+    # HH:MM, local time.
+    kickoff_time: str | None = None
 
 
 @dataclass
@@ -195,8 +205,40 @@ def _parse_thesportsdb(payload: dict) -> list[RawFixture]:
             event_date = _datetime.strptime(date_raw, "%Y-%m-%d").date()
         except ValueError:
             continue
-        fixtures.append(RawFixture(event_date=event_date, home_name=home, away_name=away))
+        event_date, kickoff = _thesportsdb_kickoff(event_date, raw.get("strTime"))
+        fixtures.append(
+            RawFixture(
+                event_date=event_date,
+                home_name=home,
+                away_name=away,
+                round_number=_round_number(raw.get("intRound")),
+                kickoff_time=kickoff,
+            )
+        )
     return fixtures
+
+
+def _thesportsdb_kickoff(day: date, time_raw: object) -> tuple[date, str | None]:
+    """`dateEvent` + `strTime` are UTC: the local date and HH:MM they name.
+
+    Midnight UTC is read as "no time set" — the API's placeholder, and never
+    a real kickoff in Norway.
+    """
+    try:
+        clock = _datetime.strptime(str(time_raw or "")[:8], "%H:%M:%S").time()
+    except ValueError:
+        return day, None
+    if clock.hour == 0 and clock.minute == 0:
+        return day, None
+    local = _datetime.combine(day, clock, tzinfo=UTC).astimezone(_LOCAL_TZ)
+    return local.date(), local.strftime("%H:%M")
+
+
+def _round_number(raw: object) -> int | None:
+    """The trailing number of a round label: TheSportsDB's `"7"`,
+    API-Football's `"Regular Season - 7"`. None for a label without one."""
+    found = re.search(r"(\d+)\s*$", str(raw or ""))
+    return int(found.group(1)) if found and int(found.group(1)) > 0 else None
 
 
 def _parse_api_football(payload: dict) -> list[RawFixture]:
@@ -206,17 +248,29 @@ def _parse_api_football(payload: dict) -> list[RawFixture]:
         if not date_raw:
             continue
         try:
-            # api-sports.io timestamps carry a full offset; only the date
-            # half matters here.
-            event_date = _datetime.fromisoformat(date_raw).date()
+            kickoff = _datetime.fromisoformat(date_raw)
         except ValueError:
             continue
+        # api-sports.io timestamps carry a full offset; one without is taken
+        # as already local. Midnight UTC, or a TBD status, is "no time set".
+        time_set = ((row.get("fixture") or {}).get("status") or {}).get("short") != "TBD"
+        if kickoff.tzinfo is not None:
+            time_set = time_set and kickoff.astimezone(UTC).time() != _datetime.min.time()
+            kickoff = kickoff.astimezone(_LOCAL_TZ)
         teams = row.get("teams") or {}
         home = (teams.get("home") or {}).get("name") or ""
         away = (teams.get("away") or {}).get("name") or ""
         if not home or not away:
             continue
-        fixtures.append(RawFixture(event_date=event_date, home_name=home, away_name=away))
+        fixtures.append(
+            RawFixture(
+                event_date=kickoff.date(),
+                home_name=home,
+                away_name=away,
+                round_number=_round_number((row.get("league") or {}).get("round")),
+                kickoff_time=kickoff.strftime("%H:%M") if time_set else None,
+            )
+        )
     return fixtures
 
 
@@ -242,6 +296,7 @@ def convert(
     """Match every fixture and split into (rows to write, problems to report)."""
     competition = world.competition(competition_id)
     team_ids = list(competition.teams)
+    last_round = competition.rounds if competition.format == "league" else None
 
     rows: list[dict] = []
     problems: list[str] = []
@@ -273,6 +328,16 @@ def convert(
             if not allow_fuzzy:
                 continue
 
+        round_number = fixture.round_number
+        if round_number is not None and last_round is not None and round_number > last_round:
+            # A play-off or cup tie filed under the league: the loader then
+            # reports the league's rounds as unknown rather than trusting it.
+            problems.append(
+                f"{fixture.event_date}: {home_id} v {away_id} is labelled round {round_number}, "
+                f"past {competition.name}'s {last_round} — round left blank"
+            )
+            round_number = None
+
         rows.append(
             {
                 "competition": competition_id,
@@ -280,6 +345,8 @@ def convert(
                 "home_team": home_id,
                 "away_team": away_id,
                 "venue": "",
+                "round": "" if round_number is None else str(round_number),
+                "kickoff_time": fixture.kickoff_time or "",
             }
         )
 
