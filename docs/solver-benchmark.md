@@ -109,8 +109,11 @@ Points are `Score.points` of the best option. The difference columns pair each
 arm with `off` on the same seed; "ahead" counts seeds where the arm scored
 higher. Every run was feasible. Taken on a shared 4-core machine with other
 jobs running, so the 40 s rows (the arms get different move counts per second)
-are noisier than the iteration rows; arms alternate within each seed so they
-share the load.
+are noisier than the iteration rows and will not reproduce digit for digit; arms
+alternate within each seed so they share the load, which was not measured. The
+15000 and 60000 iteration rows and the operator counts were regenerated on the
+branch head with the commands above (the 40 s rows and the 15000 rows predate
+the merge of #146, which did not change the 15000 figures).
 
 | Budget | Arm | Best pts mean | sd | Diff vs off, mean | Diff sd | Seeds ahead |
 |---|---|---|---|---|---|---|
@@ -119,8 +122,8 @@ share the load.
 | 15000 iter | draw | 86.60 | 0.58 | -0.26 | 0.51 | 1/8 |
 | 15000 iter | both | 86.77 | 0.41 | -0.09 | 0.44 | 2/8 |
 | 60000 iter | off | 87.45 | 0.24 | – | – | – |
-| 60000 iter | moves | 87.57 | 0.23 | +0.11 | 0.30 | 5/8 |
-| 60000 iter | draw | 87.41 | 0.25 | -0.04 | 0.27 | 2/8 |
+| 60000 iter | moves | 87.59 | 0.25 | +0.14 | 0.33 | 5/8 |
+| 60000 iter | draw | 87.40 | 0.25 | -0.05 | 0.26 | 2/8 |
 | 60000 iter | both | 87.96 | 0.52 | +0.51 | 0.68 | 7/8 |
 | 40 s | off | 87.45 | 0.21 | – | – | – |
 | 40 s | moves | 87.95 | 0.34 | +0.50 | 0.48 | 7/8 |
@@ -132,12 +135,12 @@ polish phase included), 60000 iterations:
 
 | Operator | off | both |
 |---|---|---|
-| shift_day | 330277 / 307716 / 10292 | 297176 / 276138 / 9383 |
-| swap_rounds | 99540 / 71530 / 490 | 81772 / 58520 / 357 |
-| flip_orientation | 109357 / 100754 / 1943 | 112455 / 103242 / 2194 |
-| swap_teams | 40519 / 0 / 0 | 34520 / 0 / 0 |
-| swap_round_loop | 0 / 0 / 0 | 77234 / 20041 / 606 |
-| swap_team_chain | 0 / 0 / 0 | 50977 / 22059 / 317 |
+| shift_day | 330275 / 307714 / 10292 | 296887 / 275847 / 9389 |
+| swap_rounds | 99541 / 71531 / 490 | 81761 / 58528 / 345 |
+| flip_orientation | 109357 / 100755 / 1943 | 112806 / 103586 / 2192 |
+| swap_teams | 40518 / 0 / 0 | 34422 / 0 / 0 |
+| swap_round_loop | 0 / 0 / 0 | 76951 / 19997 / 604 |
+| swap_team_chain | 0 / 0 / 0 | 51046 / 22042 / 318 |
 
 The other budgets' counts print from the same command. `swap_teams` produced no
 move in any arm (#148), so its draws are idle and nothing here is attributable
@@ -145,8 +148,8 @@ to it.
 
 **Per budget.** At 15000 iterations no arm differs from `off` (every mean
 difference is under one sd, `both` is 0.09 behind). At 60000 iterations `both`
-is ahead on 7 of 8 seeds, +0.51 on average; `moves` alone is +0.11 and `draw`
-alone -0.04, so the gain shows only when the moves have a varied draw to work
+is ahead on 7 of 8 seeds, +0.51 on average; `moves` alone is +0.14 and `draw`
+alone -0.05, so the gain shows only when the moves have a varied draw to work
 on, which is what the research predicted. At a 40 s budget, the cost of the new
 moves' idle and chain work (fewer moves per second: about 411k shift draws in
 `both` against 520k in `off`) does not stop the gain: `both` is +0.70 on 7 of 8
@@ -157,7 +160,7 @@ weights `0.12` and `0.08` rest on the 40 s and 60000-iteration rows, where
 `moves` and `both` are ahead; no other weight values were tried, so the numbers
 support "on" and say nothing on whether these particular values are best.
 `random_draw_share=0.5` rests on the `both` rows against `moves` (60000: +0.51
-against +0.11; 40 s: +0.70 against +0.50); `draw` alone is flat everywhere, and
+against +0.14; 40 s: +0.70 against +0.50); `draw` alone is flat everywhere, and
 no other share was tried. At 15000 iterations, which is a smaller budget than
 a default `generate` run reaches (a 180 s run is many times that), the defaults
 cost about 0.1 points, within noise.
