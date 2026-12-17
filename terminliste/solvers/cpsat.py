@@ -82,7 +82,7 @@ _FIRST_SOLVE_SHARE = 0.4
 _SHRINK_BUDGET_SHARE = 0.25
 _LEVEL_ONE_BUDGET_SHARE = 0.3
 # Share of the budget the last pass on a filtered problem leaves for the retry without
-# the filter; an earlier pass's share already covers it (#121).
+# the filter (at least one pass floor); an earlier pass's share already covers it (#121).
 _RESTORE_RESERVE_SHARE = 0.1
 # Assumption literal of the cap that keeps a pass's match days apart from the
 # earlier options'; not a rule, so a failure it causes holds for that pass only.
@@ -92,6 +92,11 @@ _MIN_PASS_BUDGET_S = 2.0
 # Setup time already spent must not cost an exact multiple of the floor a whole pass (#87).
 _PASS_COUNT_SLACK = 0.05
 _MAX_LISTED = 12
+
+
+def _pass_divisor(passes_left: int, affordable: int) -> int:
+    """How many passes the time left is split over: all of them, or those it can pay for (#87)."""
+    return min(passes_left, max(1, affordable))
 
 
 class _Failure(Enum):
@@ -381,14 +386,13 @@ class CpSatScheduler:
                 break
             # Time an earlier pass left over goes to the later ones, and a budget too
             # small for every pass is split over the passes it can pay for (#87).
-            deadline = now + left / min(request.top_n - pass_index, max(1, affordable))
+            deadline = now + left / _pass_divisor(request.top_n - pass_index, affordable)
             known_conflicts = len(learned)
             retryable = bool(problem.filtered) and not restored and not candidates
             if retryable:
-                if pass_index == request.top_n - 1:
-                    deadline = min(
-                        deadline, season_deadline - _RESTORE_RESERVE_SHARE * request.time_budget_s
-                    )
+                if _pass_divisor(request.top_n - pass_index, affordable) == 1:
+                    reserve = max(_RESTORE_RESERVE_SHARE * request.time_budget_s, _MIN_PASS_BUDGET_S)
+                    deadline = min(deadline, max(season_deadline - reserve, now + _MIN_PASS_BUDGET_S))
                 stats_mark = copy.deepcopy(stats)
                 notes_mark = len(notes)
             outcome = _run_pass(
@@ -427,7 +431,9 @@ class CpSatScheduler:
                     if not n.startswith("cpsat level ")
                 )
                 now = time.perf_counter()
-                deadline = now + (season_deadline - now) / (request.top_n - pass_index)
+                left = season_deadline - now
+                affordable = int(left / _MIN_PASS_BUDGET_S + _PASS_COUNT_SLACK)
+                deadline = now + left / _pass_divisor(request.top_n - pass_index, affordable)
                 outcome = _run_pass(
                     cp_model, problem, previous, previous_dates, pass_index, deadline, stats,
                     notes, learned,
