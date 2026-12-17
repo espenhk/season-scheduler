@@ -3,17 +3,16 @@
 
     python scripts/fetch_real_schedule.py \\
         --competition eliteserien_2026 \\
-        --thesportsdb-league-id 4328 \\
+        --thesportsdb-league-id 4358 \\
         --season 2026 \\
-        --out baselines/sources/eliteserien_toppserien_2026_full.csv
+        --out baselines/sources/eliteserien_toppserien_2026.csv
 
-If this machine can't reach the API directly — this sandbox can't; see
-`baselines/SOURCING_FIXTURES.md` — but curl or a browser on some other
-machine can, fetch the JSON there and hand it to this script instead:
-
-    curl "https://www.thesportsdb.com/api/v1/json/3/eventsseason.php?id=4328&s=2026" -o el.json
-    python scripts/fetch_real_schedule.py --competition eliteserien_2026 \\
-        --from-json el.json --out baselines/sources/eliteserien_toppserien_2026_full.csv
+That fetches one round at a time (`eventsround.php`, paced): TheSportsDB's free
+key caps `eventsseason.php` at 15 events but returns a whole round per call.
+To convert files fetched elsewhere instead, pass one or more to `--from-file`
+(alias `--from-json`); the files of one league are merged before conversion.
+`--schema nff` reads the markdown/pipe table of NFF's own calendar export
+(fotball.no `DownloadTournamentExcelCalendar`), the primary source.
 
 Either way the job is the same: match each fixture's team names against
 `data/clubs.yml` for the target competition and write rows in the format
@@ -45,6 +44,7 @@ import csv
 import json
 import re
 import sys
+import time
 import urllib.parse
 from dataclasses import dataclass
 from datetime import UTC, date
@@ -58,7 +58,12 @@ DATA_ROOT = PROJECT_ROOT / "data"
 sys.path.insert(0, str(PROJECT_ROOT))
 
 from terminliste.model.loader import DataError, World, load_world  # noqa: E402
-from terminliste.refdata.client import API_BASE, FetchError, fetch_json  # noqa: E402
+from terminliste.refdata.client import FetchError, fetch_json  # noqa: E402
+
+# TheSportsDB's free test key; the older key `3` is retired and answers 403.
+API_BASE = "https://www.thesportsdb.com/api/v1/json/123"
+# Pause between per-round requests: the free tier is shared and rate-limited.
+_REQUEST_PAUSE_S = 2.0
 
 CSV_FIELDNAMES = ["competition", "date", "home_team", "away_team", "venue", "round", "kickoff_time"]
 
@@ -74,6 +79,15 @@ _DIACRITIC_MAP = str.maketrans("æøåÆØÅ", "aoaAOA")
 # than the only one, so a name that needs the qualifier still matches; no two
 # clubs in `data/clubs.yml` differ only by one of these.
 _CLUB_TOKENS = {"fk", "sk", "il", "bk", "ik", "kvinner", "damer", "fotball"}
+
+# Source spellings no normalization reaches, mapped to the club they mean. Each
+# entry is a reviewed fact rather than a fuzzy guess; the gender comes from
+# the competition's own roster as for every other match.
+_CLUB_ALIASES = {
+    "hamkam": "hamkam",
+    "kfum kameratene oslo": "kfum_oslo",
+    "roa fotball elite": "roa",
+}
 
 # Below this length, "is it a substring of the API name" stops meaning "is it
 # probably the same club" — "Åsane" contains "san", Sandefjord's short_name.
@@ -176,6 +190,9 @@ def resolve_team(world: World, team_ids: list[str], api_name: str) -> tuple[str 
     exact_matches = {
         team_id for team_id in team_ids if api_key in _team_candidates(world, team_id)
     }
+    alias_club = _CLUB_ALIASES.get(api_key)
+    if alias_club and not exact_matches:
+        exact_matches = {t for t in team_ids if world.team(t).club_id == alias_club}
     if len(exact_matches) == 1:
         return next(iter(exact_matches)), False
     if len(exact_matches) > 1:
@@ -274,9 +291,48 @@ def _parse_api_football(payload: dict) -> list[RawFixture]:
     return fixtures
 
 
+_NFF_COLUMNS = {"runde": "round", "dato": "date", "tid": "time", "hjemmelag": "home", "bortelag": "away"}
+
+
+def _parse_nff(payload: dict) -> list[RawFixture]:
+    """NFF's calendar export as a markdown table (`| Runde | Dato | ... |`).
+
+    Dates are ISO and `Tid` is already Norwegian local time; a row without a
+    parseable date or team is skipped like the other parsers do.
+    """
+    fixtures = []
+    columns: dict[str, int] = {}
+    for line in payload.get("text", "").splitlines():
+        cells = [c.strip() for c in line.strip().strip("|").split("|")]
+        if cells and cells[0].lower() == "runde":
+            columns = {_NFF_COLUMNS[c.lower()]: i for i, c in enumerate(cells) if c.lower() in _NFF_COLUMNS}
+            continue
+        if not columns or set(line.strip()) <= set("|-: "):
+            continue
+        try:
+            row = {key: cells[i] for key, i in columns.items()}
+            event_date = _datetime.strptime(row["date"], "%Y-%m-%d").date()
+        except (IndexError, ValueError):
+            continue
+        if not row["home"] or not row["away"]:
+            continue
+        clock = re.fullmatch(r"(\d{1,2}):(\d{2})", row["time"])
+        fixtures.append(
+            RawFixture(
+                event_date=event_date,
+                home_name=row["home"],
+                away_name=row["away"],
+                round_number=_round_number(row["round"]),
+                kickoff_time=f"{int(clock[1]):02d}:{clock[2]}" if clock else None,
+            )
+        )
+    return fixtures
+
+
 PARSERS = {
     "thesportsdb": _parse_thesportsdb,
     "api-football": _parse_api_football,
+    "nff": _parse_nff,
 }
 
 
@@ -394,8 +450,14 @@ def main() -> int:
     parser.add_argument(
         "--schema", choices=sorted(PARSERS), default="thesportsdb", help="source JSON shape"
     )
-    parser.add_argument("--from-json", help="parse a previously saved API response instead of fetching")
-    parser.add_argument("--thesportsdb-league-id", help="numeric league id, e.g. 4328")
+    parser.add_argument(
+        "--from-json",
+        "--from-file",
+        dest="from_files",
+        nargs="+",
+        help="parse previously saved response file(s) instead of fetching; several are merged",
+    )
+    parser.add_argument("--thesportsdb-league-id", help="numeric league id: 4358 Eliteserien, 5208 Toppserien")
     parser.add_argument("--season", help="API season string, e.g. 2026 or 2025-2026")
     parser.add_argument(
         "--append", action="store_true", help="merge into an existing --out file rather than overwrite"
@@ -420,7 +482,7 @@ def main() -> int:
         return 1
 
     try:
-        payload = _load_payload(args)
+        payload = _load_payload(args, world.competition(args.competition))
     except ConversionError as exc:
         print(f"FAIL: {exc}", file=sys.stderr)
         return 1
@@ -439,6 +501,12 @@ def main() -> int:
     for problem in problems:
         print(f"  ⚠ {problem}")
     print(f"\nMatched {len(rows)} of {len(fixtures)} fixtures for {args.competition}.")
+    print("Team-name resolutions (source spelling -> team id):")
+    team_ids = list(world.competition(args.competition).teams)
+    names = sorted({n for f in fixtures for n in (f.home_name, f.away_name)})
+    for name in names:
+        team_id, fuzzy = resolve_team(world, team_ids, name)
+        print(f"  {name!r} -> {team_id}{' (fuzzy)' if fuzzy else ''}")
 
     if not rows:
         print("FAIL: nothing matched — check --schema and the team-name output above.", file=sys.stderr)
@@ -459,37 +527,56 @@ def main() -> int:
     return 0
 
 
-def _load_payload(args: argparse.Namespace) -> dict:
-    if args.from_json:
-        path = Path(args.from_json)
+def _load_payload(args: argparse.Namespace, competition) -> dict:
+    if args.from_files:
+        return _merge_payloads(args.schema, [Path(f) for f in args.from_files])
+
+    if args.schema != "thesportsdb":
+        raise ConversionError(
+            f"--schema {args.schema} has no built-in fetch path — use --from-file "
+            "with a file fetched by curl or a browser instead"
+        )
+    if not args.thesportsdb_league_id or not args.season:
+        raise ConversionError("--thesportsdb-league-id and --season are required without --from-json")
+    if competition.format != "league":
+        raise ConversionError(f"{competition.id} is not a league: round-by-round fetching needs one")
+
+    # Returned as the raw payload so it runs through the same
+    # `_parse_thesportsdb` as --from-json: one conversion path, not two that
+    # could drift apart. A round per call because `eventsseason.php` is capped
+    # on the free key.
+    league_id = urllib.parse.quote(args.thesportsdb_league_id)
+    season = urllib.parse.quote(args.season)
+    events: list[dict] = []
+    for round_number in range(1, competition.rounds + 1):
+        if round_number > 1:
+            time.sleep(_REQUEST_PAUSE_S)
+        url = f"{API_BASE}/eventsround.php?id={league_id}&r={round_number}&s={season}"
+        try:
+            events += fetch_json(url).get("events") or []
+        except FetchError as exc:
+            raise ConversionError(str(exc)) from None
+    return {"events": events}
+
+
+def _merge_payloads(schema: str, paths: list[Path]) -> dict:
+    """One payload from several saved files of the same league."""
+    merged: dict = {"events": [], "response": [], "text": ""}
+    for path in paths:
         if not path.exists():
             raise ConversionError(f"no such file: {path}")
+        if schema == "nff":
+            merged["text"] += path.read_text(encoding="utf-8") + "\n"
+            continue
         try:
             payload = json.loads(path.read_text(encoding="utf-8"))
         except json.JSONDecodeError as exc:
             raise ConversionError(f"{path} is not valid JSON: {exc}") from None
         if not isinstance(payload, dict):
             raise ConversionError(f"{path}: expected a JSON object at the top level")
-        return payload
-
-    if args.schema != "thesportsdb":
-        raise ConversionError(
-            f"--schema {args.schema} has no built-in fetch path — use --from-json "
-            "with a file fetched by curl or a browser instead"
-        )
-    if not args.thesportsdb_league_id or not args.season:
-        raise ConversionError("--thesportsdb-league-id and --season are required without --from-json")
-
-    # Returned as the raw payload so it runs through the same
-    # `_parse_thesportsdb` as --from-json: one conversion path, not two that
-    # could drift apart.
-    league_id = urllib.parse.quote(args.thesportsdb_league_id)
-    season = urllib.parse.quote(args.season)
-    url = f"{API_BASE}/eventsseason.php?id={league_id}&s={season}"
-    try:
-        return fetch_json(url)
-    except FetchError as exc:
-        raise ConversionError(str(exc)) from None
+        merged["events"] += payload.get("events") or []
+        merged["response"] += payload.get("response") or []
+    return merged
 
 
 if __name__ == "__main__":

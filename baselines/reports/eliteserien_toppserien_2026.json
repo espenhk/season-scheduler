@@ -1,24 +1,23 @@
 {
   "id": "eliteserien_toppserien_2026",
-  "name": "2026 Eliteserien + Toppserien — opening rounds",
+  "name": "2026 Eliteserien + Toppserien — played season",
   "season": "2026",
-  "verified": false,
-  "retrieved": "2026-08-16",
-  "coverage": "partial",
-  "num_matches": 14,
+  "verified": true,
+  "retrieved": "2026-12-17",
+  "coverage": "complete",
+  "num_matches": 372,
   "feasible": false,
-  "hard_violations": 21,
+  "hard_violations": 96,
   "expected_hard_violations": [
-    "full_round_on_date (16): every Eliteserien club is flagged as having no match on 2026-05-16, because this baseline stops in March. One violation per club, not one per schedule.",
-    "fixed_requirement (5): the four named 16 May home fixtures (Vålerenga, Brann, Rosenborg, Viking), plus Molde at home on 2026-07-18 for Moldejazz. All fall outside the dates this file covers."
+    "blackout_dates (9): three separate causes, all of them the real calendar disagreeing with an estimated entry in data/seasons/2026.yml. (1) Seven Eliteserien matches on 29-30 May (round 11) fall in the 26 May - 3 Jul 'World Cup break' range; the league actually played through 30 May and then paused until round 13 on 11 July, so the range start is wrong. (2) Vålerenga v Brann (Toppserien, round 10) was played at Intility Arena on 13 June, inside the venue's 13-14 June 'Concert and teardown' blackout. (3) Kristiansund v Vålerenga (round 26) was played on Monday 9 November, the first day of the men's 9-17 Nov FIFA window.",
+    "leg_ordering (75): one cause. NFF's round 12 (all eight matches) was played on 24-25 October, after rounds 13-24, so first meetings finish on 25 October while 75 second-leg matches (nearly all of rounds 16-24, plus two catch-up matches played in April) had already been played. The rule assumes round order is date order, which the real calendar does not keep.",
+    "reserve_date_unused (5): five rearranged matches were played on dates data/seasons/2026.yml reserves for postponements: Sarpsborg 08 v Bodø/Glimt and Tromsø v Lillestrøm on 15 April, Bodø/Glimt v HamKam and Lillestrøm v Viking on 22 July, Vålerenga v Hønefoss (women) on 19 August. That is the use the reserve dates exist for; the rule counts any match on them.",
+    "cup_round_conflict (1): Viking plays Eliteserien round 20 on 4 September, one rest day after the men's NM Cupen round 1 date of 2 September in data/competitions/cup_men_2027.yml; the rule asks for two. Not verified against the real cup draw.",
+    "contingency_coverage (6): six round 8 matches on 8-10 May have no fallback date if both clubs reach the cup final. The real calendar did not keep a spare date for that case; the rule is a generator preference, not a property any published list has to meet."
   ],
-  "soft_total": 42.29,
-  "points": 0.1,
+  "soft_total": 203.58,
+  "points": 0.0,
   "coverage_warnings": [
-    "Eliteserien: 112 pair(s) never meet (expected 2 meetings each) — e.g. Aalesunds FK v FK Bodø/Glimt",
-    "Eliteserien: 8 pair(s) meet a different number of times than 2 — e.g. Aalesunds FK v Lillestrøm SK met 1 time(s)",
-    "Toppserien: 60 pair(s) never meet (expected 2 meetings each) — e.g. Aalesunds FK Kvinner v FK Bodø/Glimt Kvinner",
-    "Toppserien: 6 pair(s) meet a different number of times than 2 — e.g. Aalesunds FK Kvinner v Vålerenga Fotball Kvinner met 1 time(s)",
     "NM Cupen 2026/27 (menn): Round 2 override for FK Bodø/Glimt falls on blackout date Thu 1 Oct",
     "NM Cupen 2026/27 (menn): Round 2 override for KFUM Oslo falls on blackout date Wed 30 Sep",
     "NM Cupen 2026/27 (menn): Round 2 override for Lillestrøm SK falls on blackout date Thu 1 Oct",
@@ -33,8 +32,8 @@
     {
       "constraint": "blackout_dates",
       "kind": "hard",
-      "total": 0.0,
-      "count": 0
+      "total": -9.0,
+      "count": 9
     },
     {
       "constraint": "club_home_clash",
@@ -45,14 +44,14 @@
     {
       "constraint": "consecutive_away_days",
       "kind": "soft",
-      "total": 0.0,
-      "count": 0
+      "total": 118.6,
+      "count": 12
     },
     {
       "constraint": "consecutive_home_days",
       "kind": "soft",
-      "total": 0.0,
-      "count": 0
+      "total": 275.0,
+      "count": 11
     },
     {
       "constraint": "contingency_collision",
@@ -63,20 +62,20 @@
     {
       "constraint": "contingency_coverage",
       "kind": "hard",
-      "total": 0.0,
-      "count": 0
+      "total": -6.0,
+      "count": 6
     },
     {
       "constraint": "cup_round_conflict",
       "kind": "hard",
-      "total": 0.0,
-      "count": 0
+      "total": -1.0,
+      "count": 1
     },
     {
       "constraint": "expected_disruption",
       "kind": "soft",
-      "total": 0.0,
-      "count": 0
+      "total": -34.8,
+      "count": 6
     },
     {
       "constraint": "final_round_same_slot",
@@ -87,14 +86,14 @@
     {
       "constraint": "fixed_requirement",
       "kind": "hard",
-      "total": -5.0,
-      "count": 5
+      "total": 0.0,
+      "count": 0
     },
     {
       "constraint": "full_round_on_date",
       "kind": "hard",
-      "total": -16.0,
-      "count": 16
+      "total": 0.0,
+      "count": 0
     },
     {
       "constraint": "grass_away_round_one",
@@ -105,32 +104,32 @@
     {
       "constraint": "grass_season_edge",
       "kind": "soft",
-      "total": -13.71,
-      "count": 2
+      "total": -81.21,
+      "count": 18
     },
     {
       "constraint": "home_away_balance",
       "kind": "soft",
-      "total": 0.0,
-      "count": 0
+      "total": -72.0,
+      "count": 12
     },
     {
       "constraint": "home_away_breaks",
       "kind": "soft",
-      "total": 0.0,
-      "count": 0
+      "total": -128.0,
+      "count": 16
     },
     {
       "constraint": "late_kickoff_long_travel",
       "kind": "soft",
-      "total": 0.0,
-      "count": 0
+      "total": -6.0,
+      "count": 1
     },
     {
       "constraint": "leg_ordering",
       "kind": "hard",
-      "total": 0.0,
-      "count": 0
+      "total": -75.0,
+      "count": 75
     },
     {
       "constraint": "min_rest_days",
@@ -147,32 +146,32 @@
     {
       "constraint": "preferred_weekday",
       "kind": "soft",
-      "total": 40.0,
-      "count": 10
+      "total": 780.0,
+      "count": 195
     },
     {
       "constraint": "reserve_date_unused",
       "kind": "hard",
-      "total": 0.0,
-      "count": 0
+      "total": -5.0,
+      "count": 5
     },
     {
       "constraint": "rest_comfort",
       "kind": "soft",
-      "total": 0.0,
-      "count": 0
+      "total": -639.0,
+      "count": 127
     },
     {
       "constraint": "rivalry_fixture_on_date",
       "kind": "soft",
-      "total": 0.0,
-      "count": 0
+      "total": 20.0,
+      "count": 1
     },
     {
       "constraint": "soft_venue_preference",
       "kind": "soft",
-      "total": 0.0,
-      "count": 0
+      "total": -45.0,
+      "count": 9
     },
     {
       "constraint": "tv_time_spread",
@@ -238,15 +237,6 @@
       "competition": "eliteserien_2026",
       "round": 1,
       "leg": 1,
-      "home": "sarpsborg08_m",
-      "away": "bodo_glimt_m",
-      "venue": "sarpsborg_stadion"
-    },
-    {
-      "date": "2026-03-15",
-      "competition": "eliteserien_2026",
-      "round": 1,
-      "leg": 1,
       "home": "tromso_m",
       "away": "fredrikstad_m",
       "venue": "romssa_arena"
@@ -277,6 +267,24 @@
       "home": "molde_w",
       "away": "brann_w",
       "venue": "aker_stadion"
+    },
+    {
+      "date": "2026-03-21",
+      "competition": "eliteserien_2026",
+      "round": 2,
+      "leg": 1,
+      "home": "start_m",
+      "away": "aalesund_m",
+      "venue": "sor_arena"
+    },
+    {
+      "date": "2026-03-21",
+      "competition": "eliteserien_2026",
+      "round": 2,
+      "leg": 1,
+      "home": "viking_m",
+      "away": "molde_m",
+      "venue": "sr_bank_arena"
     },
     {
       "date": "2026-03-21",
@@ -313,6 +321,3219 @@
       "home": "valerenga_w",
       "away": "aalesund_w",
       "venue": "intility_arena"
+    },
+    {
+      "date": "2026-03-22",
+      "competition": "eliteserien_2026",
+      "round": 2,
+      "leg": 1,
+      "home": "brann_m",
+      "away": "tromso_m",
+      "venue": "brann_stadion"
+    },
+    {
+      "date": "2026-03-22",
+      "competition": "eliteserien_2026",
+      "round": 2,
+      "leg": 1,
+      "home": "fredrikstad_m",
+      "away": "kfum_oslo_m",
+      "venue": "fredrikstad_stadion"
+    },
+    {
+      "date": "2026-03-22",
+      "competition": "eliteserien_2026",
+      "round": 2,
+      "leg": 1,
+      "home": "rosenborg_m",
+      "away": "valerenga_m",
+      "venue": "lerkendal_stadion"
+    },
+    {
+      "date": "2026-03-22",
+      "competition": "eliteserien_2026",
+      "round": 2,
+      "leg": 1,
+      "home": "sandefjord_m",
+      "away": "sarpsborg08_m",
+      "venue": "jotun_arena"
+    },
+    {
+      "date": "2026-03-28",
+      "competition": "toppserien_2026",
+      "round": 2,
+      "leg": 1,
+      "home": "aalesund_w",
+      "away": "stabak_w",
+      "venue": "color_line_stadion"
+    },
+    {
+      "date": "2026-03-28",
+      "competition": "toppserien_2026",
+      "round": 2,
+      "leg": 1,
+      "home": "brann_w",
+      "away": "rosenborg_w",
+      "venue": "brann_stadion"
+    },
+    {
+      "date": "2026-03-28",
+      "competition": "toppserien_2026",
+      "round": 2,
+      "leg": 1,
+      "home": "haugesund_w",
+      "away": "valerenga_w",
+      "venue": "haugesund_stadion"
+    },
+    {
+      "date": "2026-03-28",
+      "competition": "toppserien_2026",
+      "round": 2,
+      "leg": 1,
+      "home": "honefoss_w",
+      "away": "molde_w",
+      "venue": "aka_arena"
+    },
+    {
+      "date": "2026-03-28",
+      "competition": "toppserien_2026",
+      "round": 2,
+      "leg": 1,
+      "home": "lyn_w",
+      "away": "lsk_kvinner_w",
+      "venue": "kringsjaa_kunstgress"
+    },
+    {
+      "date": "2026-03-28",
+      "competition": "toppserien_2026",
+      "round": 2,
+      "leg": 1,
+      "home": "roa_w",
+      "away": "bodo_glimt_w",
+      "venue": "roa_kunstgress"
+    },
+    {
+      "date": "2026-04-01",
+      "competition": "toppserien_2026",
+      "round": 3,
+      "leg": 1,
+      "home": "bodo_glimt_w",
+      "away": "brann_w",
+      "venue": "aspmyra_stadion"
+    },
+    {
+      "date": "2026-04-01",
+      "competition": "toppserien_2026",
+      "round": 3,
+      "leg": 1,
+      "home": "haugesund_w",
+      "away": "aalesund_w",
+      "venue": "haugesund_stadion"
+    },
+    {
+      "date": "2026-04-01",
+      "competition": "toppserien_2026",
+      "round": 3,
+      "leg": 1,
+      "home": "lsk_kvinner_w",
+      "away": "stabak_w",
+      "venue": "araasen_stadion"
+    },
+    {
+      "date": "2026-04-01",
+      "competition": "toppserien_2026",
+      "round": 3,
+      "leg": 1,
+      "home": "molde_w",
+      "away": "lyn_w",
+      "venue": "aker_stadion"
+    },
+    {
+      "date": "2026-04-01",
+      "competition": "toppserien_2026",
+      "round": 3,
+      "leg": 1,
+      "home": "rosenborg_w",
+      "away": "honefoss_w",
+      "venue": "lerkendal_stadion"
+    },
+    {
+      "date": "2026-04-01",
+      "competition": "toppserien_2026",
+      "round": 3,
+      "leg": 1,
+      "home": "valerenga_w",
+      "away": "roa_w",
+      "venue": "intility_arena"
+    },
+    {
+      "date": "2026-04-06",
+      "competition": "eliteserien_2026",
+      "round": 3,
+      "leg": 1,
+      "home": "hamkam_m",
+      "away": "brann_m",
+      "venue": "briskeby_arena"
+    },
+    {
+      "date": "2026-04-06",
+      "competition": "eliteserien_2026",
+      "round": 3,
+      "leg": 1,
+      "home": "kristiansund_m",
+      "away": "bodo_glimt_m",
+      "venue": "kristiansund_stadion"
+    },
+    {
+      "date": "2026-04-06",
+      "competition": "eliteserien_2026",
+      "round": 3,
+      "leg": 1,
+      "home": "molde_m",
+      "away": "lillestrom_m",
+      "venue": "aker_stadion"
+    },
+    {
+      "date": "2026-04-06",
+      "competition": "eliteserien_2026",
+      "round": 3,
+      "leg": 1,
+      "home": "sarpsborg08_m",
+      "away": "start_m",
+      "venue": "sarpsborg_stadion"
+    },
+    {
+      "date": "2026-04-06",
+      "competition": "eliteserien_2026",
+      "round": 3,
+      "leg": 1,
+      "home": "tromso_m",
+      "away": "rosenborg_m",
+      "venue": "romssa_arena"
+    },
+    {
+      "date": "2026-04-06",
+      "competition": "eliteserien_2026",
+      "round": 3,
+      "leg": 1,
+      "home": "valerenga_m",
+      "away": "viking_m",
+      "venue": "intility_arena"
+    },
+    {
+      "date": "2026-04-07",
+      "competition": "eliteserien_2026",
+      "round": 3,
+      "leg": 1,
+      "home": "aalesund_m",
+      "away": "fredrikstad_m",
+      "venue": "color_line_stadion"
+    },
+    {
+      "date": "2026-04-07",
+      "competition": "eliteserien_2026",
+      "round": 3,
+      "leg": 1,
+      "home": "kfum_oslo_m",
+      "away": "sandefjord_m",
+      "venue": "kfum_arena"
+    },
+    {
+      "date": "2026-04-11",
+      "competition": "eliteserien_2026",
+      "round": 4,
+      "leg": 1,
+      "home": "lillestrom_m",
+      "away": "start_m",
+      "venue": "araasen_stadion"
+    },
+    {
+      "date": "2026-04-11",
+      "competition": "eliteserien_2026",
+      "round": 4,
+      "leg": 1,
+      "home": "tromso_m",
+      "away": "kristiansund_m",
+      "venue": "romssa_arena"
+    },
+    {
+      "date": "2026-04-11",
+      "competition": "eliteserien_2026",
+      "round": 4,
+      "leg": 1,
+      "home": "viking_m",
+      "away": "bodo_glimt_m",
+      "venue": "sr_bank_arena"
+    },
+    {
+      "date": "2026-04-12",
+      "competition": "eliteserien_2026",
+      "round": 4,
+      "leg": 1,
+      "home": "aalesund_m",
+      "away": "kfum_oslo_m",
+      "venue": "color_line_stadion"
+    },
+    {
+      "date": "2026-04-12",
+      "competition": "eliteserien_2026",
+      "round": 4,
+      "leg": 1,
+      "home": "brann_m",
+      "away": "sandefjord_m",
+      "venue": "brann_stadion"
+    },
+    {
+      "date": "2026-04-12",
+      "competition": "eliteserien_2026",
+      "round": 4,
+      "leg": 1,
+      "home": "fredrikstad_m",
+      "away": "valerenga_m",
+      "venue": "fredrikstad_stadion"
+    },
+    {
+      "date": "2026-04-12",
+      "competition": "eliteserien_2026",
+      "round": 4,
+      "leg": 1,
+      "home": "molde_m",
+      "away": "hamkam_m",
+      "venue": "aker_stadion"
+    },
+    {
+      "date": "2026-04-12",
+      "competition": "eliteserien_2026",
+      "round": 4,
+      "leg": 1,
+      "home": "rosenborg_m",
+      "away": "sarpsborg08_m",
+      "venue": "lerkendal_stadion"
+    },
+    {
+      "date": "2026-04-15",
+      "competition": "eliteserien_2026",
+      "round": 1,
+      "leg": 1,
+      "home": "sarpsborg08_m",
+      "away": "bodo_glimt_m",
+      "venue": "sarpsborg_stadion"
+    },
+    {
+      "date": "2026-04-15",
+      "competition": "eliteserien_2026",
+      "round": 15,
+      "leg": 1,
+      "home": "tromso_m",
+      "away": "lillestrom_m",
+      "venue": "romssa_arena"
+    },
+    {
+      "date": "2026-04-18",
+      "competition": "eliteserien_2026",
+      "round": 5,
+      "leg": 1,
+      "home": "bodo_glimt_m",
+      "away": "aalesund_m",
+      "venue": "aspmyra_stadion"
+    },
+    {
+      "date": "2026-04-18",
+      "competition": "eliteserien_2026",
+      "round": 5,
+      "leg": 1,
+      "home": "sandefjord_m",
+      "away": "rosenborg_m",
+      "venue": "jotun_arena"
+    },
+    {
+      "date": "2026-04-18",
+      "competition": "eliteserien_2026",
+      "round": 5,
+      "leg": 1,
+      "home": "viking_m",
+      "away": "brann_m",
+      "venue": "sr_bank_arena"
+    },
+    {
+      "date": "2026-04-19",
+      "competition": "eliteserien_2026",
+      "round": 5,
+      "leg": 1,
+      "home": "hamkam_m",
+      "away": "kfum_oslo_m",
+      "venue": "briskeby_arena"
+    },
+    {
+      "date": "2026-04-19",
+      "competition": "eliteserien_2026",
+      "round": 5,
+      "leg": 1,
+      "home": "kristiansund_m",
+      "away": "fredrikstad_m",
+      "venue": "kristiansund_stadion"
+    },
+    {
+      "date": "2026-04-19",
+      "competition": "eliteserien_2026",
+      "round": 5,
+      "leg": 1,
+      "home": "sarpsborg08_m",
+      "away": "tromso_m",
+      "venue": "sarpsborg_stadion"
+    },
+    {
+      "date": "2026-04-19",
+      "competition": "eliteserien_2026",
+      "round": 5,
+      "leg": 1,
+      "home": "start_m",
+      "away": "molde_m",
+      "venue": "sor_arena"
+    },
+    {
+      "date": "2026-04-19",
+      "competition": "eliteserien_2026",
+      "round": 5,
+      "leg": 1,
+      "home": "valerenga_m",
+      "away": "lillestrom_m",
+      "venue": "intility_arena"
+    },
+    {
+      "date": "2026-04-24",
+      "competition": "toppserien_2026",
+      "round": 4,
+      "leg": 1,
+      "home": "aalesund_w",
+      "away": "rosenborg_w",
+      "venue": "color_line_stadion"
+    },
+    {
+      "date": "2026-04-25",
+      "competition": "eliteserien_2026",
+      "round": 6,
+      "leg": 1,
+      "home": "fredrikstad_m",
+      "away": "viking_m",
+      "venue": "fredrikstad_stadion"
+    },
+    {
+      "date": "2026-04-25",
+      "competition": "eliteserien_2026",
+      "round": 6,
+      "leg": 1,
+      "home": "rosenborg_m",
+      "away": "brann_m",
+      "venue": "lerkendal_stadion"
+    },
+    {
+      "date": "2026-04-25",
+      "competition": "toppserien_2026",
+      "round": 4,
+      "leg": 1,
+      "home": "honefoss_w",
+      "away": "haugesund_w",
+      "venue": "aka_arena"
+    },
+    {
+      "date": "2026-04-25",
+      "competition": "toppserien_2026",
+      "round": 4,
+      "leg": 1,
+      "home": "lsk_kvinner_w",
+      "away": "molde_w",
+      "venue": "araasen_stadion"
+    },
+    {
+      "date": "2026-04-25",
+      "competition": "toppserien_2026",
+      "round": 4,
+      "leg": 1,
+      "home": "lyn_w",
+      "away": "bodo_glimt_w",
+      "venue": "kringsjaa_kunstgress"
+    },
+    {
+      "date": "2026-04-25",
+      "competition": "toppserien_2026",
+      "round": 4,
+      "leg": 1,
+      "home": "roa_w",
+      "away": "brann_w",
+      "venue": "roa_kunstgress"
+    },
+    {
+      "date": "2026-04-25",
+      "competition": "toppserien_2026",
+      "round": 4,
+      "leg": 1,
+      "home": "stabak_w",
+      "away": "valerenga_w",
+      "venue": "nadderud_stadion"
+    },
+    {
+      "date": "2026-04-26",
+      "competition": "eliteserien_2026",
+      "round": 6,
+      "leg": 1,
+      "home": "aalesund_m",
+      "away": "kristiansund_m",
+      "venue": "color_line_stadion"
+    },
+    {
+      "date": "2026-04-26",
+      "competition": "eliteserien_2026",
+      "round": 6,
+      "leg": 1,
+      "home": "hamkam_m",
+      "away": "start_m",
+      "venue": "briskeby_arena"
+    },
+    {
+      "date": "2026-04-26",
+      "competition": "eliteserien_2026",
+      "round": 6,
+      "leg": 1,
+      "home": "kfum_oslo_m",
+      "away": "sarpsborg08_m",
+      "venue": "kfum_arena"
+    },
+    {
+      "date": "2026-04-26",
+      "competition": "eliteserien_2026",
+      "round": 6,
+      "leg": 1,
+      "home": "lillestrom_m",
+      "away": "bodo_glimt_m",
+      "venue": "araasen_stadion"
+    },
+    {
+      "date": "2026-04-26",
+      "competition": "eliteserien_2026",
+      "round": 6,
+      "leg": 1,
+      "home": "molde_m",
+      "away": "valerenga_m",
+      "venue": "aker_stadion"
+    },
+    {
+      "date": "2026-04-26",
+      "competition": "eliteserien_2026",
+      "round": 6,
+      "leg": 1,
+      "home": "tromso_m",
+      "away": "sandefjord_m",
+      "venue": "romssa_arena"
+    },
+    {
+      "date": "2026-04-28",
+      "competition": "toppserien_2026",
+      "round": 14,
+      "leg": 1,
+      "home": "brann_w",
+      "away": "haugesund_w",
+      "venue": "brann_stadion"
+    },
+    {
+      "date": "2026-04-29",
+      "competition": "eliteserien_2026",
+      "round": 17,
+      "leg": 2,
+      "home": "tromso_m",
+      "away": "brann_m",
+      "venue": "romssa_arena"
+    },
+    {
+      "date": "2026-04-29",
+      "competition": "toppserien_2026",
+      "round": 14,
+      "leg": 1,
+      "home": "rosenborg_w",
+      "away": "molde_w",
+      "venue": "lerkendal_stadion"
+    },
+    {
+      "date": "2026-04-29",
+      "competition": "toppserien_2026",
+      "round": 14,
+      "leg": 2,
+      "home": "valerenga_w",
+      "away": "stabak_w",
+      "venue": "intility_arena"
+    },
+    {
+      "date": "2026-04-30",
+      "competition": "eliteserien_2026",
+      "round": 18,
+      "leg": 1,
+      "home": "bodo_glimt_m",
+      "away": "start_m",
+      "venue": "aspmyra_stadion"
+    },
+    {
+      "date": "2026-05-01",
+      "competition": "eliteserien_2026",
+      "round": 7,
+      "leg": 1,
+      "home": "viking_m",
+      "away": "rosenborg_m",
+      "venue": "sr_bank_arena"
+    },
+    {
+      "date": "2026-05-02",
+      "competition": "eliteserien_2026",
+      "round": 7,
+      "leg": 1,
+      "home": "brann_m",
+      "away": "fredrikstad_m",
+      "venue": "brann_stadion"
+    },
+    {
+      "date": "2026-05-02",
+      "competition": "toppserien_2026",
+      "round": 5,
+      "leg": 1,
+      "home": "haugesund_w",
+      "away": "lyn_w",
+      "venue": "haugesund_stadion"
+    },
+    {
+      "date": "2026-05-02",
+      "competition": "toppserien_2026",
+      "round": 5,
+      "leg": 1,
+      "home": "molde_w",
+      "away": "aalesund_w",
+      "venue": "aker_stadion"
+    },
+    {
+      "date": "2026-05-02",
+      "competition": "toppserien_2026",
+      "round": 5,
+      "leg": 1,
+      "home": "roa_w",
+      "away": "rosenborg_w",
+      "venue": "roa_kunstgress"
+    },
+    {
+      "date": "2026-05-02",
+      "competition": "toppserien_2026",
+      "round": 5,
+      "leg": 1,
+      "home": "valerenga_w",
+      "away": "lsk_kvinner_w",
+      "venue": "intility_arena"
+    },
+    {
+      "date": "2026-05-03",
+      "competition": "eliteserien_2026",
+      "round": 7,
+      "leg": 1,
+      "home": "kristiansund_m",
+      "away": "hamkam_m",
+      "venue": "kristiansund_stadion"
+    },
+    {
+      "date": "2026-05-03",
+      "competition": "eliteserien_2026",
+      "round": 7,
+      "leg": 1,
+      "home": "lillestrom_m",
+      "away": "sarpsborg08_m",
+      "venue": "araasen_stadion"
+    },
+    {
+      "date": "2026-05-03",
+      "competition": "eliteserien_2026",
+      "round": 7,
+      "leg": 1,
+      "home": "sandefjord_m",
+      "away": "aalesund_m",
+      "venue": "jotun_arena"
+    },
+    {
+      "date": "2026-05-03",
+      "competition": "eliteserien_2026",
+      "round": 7,
+      "leg": 1,
+      "home": "start_m",
+      "away": "tromso_m",
+      "venue": "sor_arena"
+    },
+    {
+      "date": "2026-05-03",
+      "competition": "eliteserien_2026",
+      "round": 7,
+      "leg": 1,
+      "home": "valerenga_m",
+      "away": "kfum_oslo_m",
+      "venue": "intility_arena"
+    },
+    {
+      "date": "2026-05-03",
+      "competition": "toppserien_2026",
+      "round": 5,
+      "leg": 1,
+      "home": "bodo_glimt_w",
+      "away": "stabak_w",
+      "venue": "aspmyra_stadion"
+    },
+    {
+      "date": "2026-05-03",
+      "competition": "toppserien_2026",
+      "round": 5,
+      "leg": 1,
+      "home": "brann_w",
+      "away": "honefoss_w",
+      "venue": "brann_stadion"
+    },
+    {
+      "date": "2026-05-04",
+      "competition": "eliteserien_2026",
+      "round": 7,
+      "leg": 1,
+      "home": "bodo_glimt_m",
+      "away": "molde_m",
+      "venue": "aspmyra_stadion"
+    },
+    {
+      "date": "2026-05-08",
+      "competition": "eliteserien_2026",
+      "round": 8,
+      "leg": 1,
+      "home": "hamkam_m",
+      "away": "valerenga_m",
+      "venue": "briskeby_arena"
+    },
+    {
+      "date": "2026-05-08",
+      "competition": "toppserien_2026",
+      "round": 6,
+      "leg": 1,
+      "home": "aalesund_w",
+      "away": "lyn_w",
+      "venue": "color_line_stadion"
+    },
+    {
+      "date": "2026-05-08",
+      "competition": "toppserien_2026",
+      "round": 6,
+      "leg": 1,
+      "home": "brann_w",
+      "away": "stabak_w",
+      "venue": "brann_stadion"
+    },
+    {
+      "date": "2026-05-08",
+      "competition": "toppserien_2026",
+      "round": 6,
+      "leg": 1,
+      "home": "honefoss_w",
+      "away": "valerenga_w",
+      "venue": "aka_arena"
+    },
+    {
+      "date": "2026-05-08",
+      "competition": "toppserien_2026",
+      "round": 6,
+      "leg": 1,
+      "home": "lsk_kvinner_w",
+      "away": "haugesund_w",
+      "venue": "araasen_stadion"
+    },
+    {
+      "date": "2026-05-08",
+      "competition": "toppserien_2026",
+      "round": 6,
+      "leg": 1,
+      "home": "molde_w",
+      "away": "roa_w",
+      "venue": "aker_stadion"
+    },
+    {
+      "date": "2026-05-08",
+      "competition": "toppserien_2026",
+      "round": 6,
+      "leg": 1,
+      "home": "rosenborg_w",
+      "away": "bodo_glimt_w",
+      "venue": "lerkendal_stadion"
+    },
+    {
+      "date": "2026-05-09",
+      "competition": "eliteserien_2026",
+      "round": 8,
+      "leg": 1,
+      "home": "sarpsborg08_m",
+      "away": "fredrikstad_m",
+      "venue": "sarpsborg_stadion"
+    },
+    {
+      "date": "2026-05-10",
+      "competition": "eliteserien_2026",
+      "round": 8,
+      "leg": 1,
+      "home": "kfum_oslo_m",
+      "away": "viking_m",
+      "venue": "kfum_arena"
+    },
+    {
+      "date": "2026-05-10",
+      "competition": "eliteserien_2026",
+      "round": 8,
+      "leg": 1,
+      "home": "rosenborg_m",
+      "away": "lillestrom_m",
+      "venue": "lerkendal_stadion"
+    },
+    {
+      "date": "2026-05-10",
+      "competition": "eliteserien_2026",
+      "round": 8,
+      "leg": 1,
+      "home": "sandefjord_m",
+      "away": "kristiansund_m",
+      "venue": "jotun_arena"
+    },
+    {
+      "date": "2026-05-10",
+      "competition": "eliteserien_2026",
+      "round": 8,
+      "leg": 1,
+      "home": "tromso_m",
+      "away": "molde_m",
+      "venue": "romssa_arena"
+    },
+    {
+      "date": "2026-05-15",
+      "competition": "toppserien_2026",
+      "round": 7,
+      "leg": 1,
+      "home": "aalesund_w",
+      "away": "honefoss_w",
+      "venue": "color_line_stadion"
+    },
+    {
+      "date": "2026-05-15",
+      "competition": "toppserien_2026",
+      "round": 7,
+      "leg": 1,
+      "home": "bodo_glimt_w",
+      "away": "lsk_kvinner_w",
+      "venue": "aspmyra_stadion"
+    },
+    {
+      "date": "2026-05-15",
+      "competition": "toppserien_2026",
+      "round": 7,
+      "leg": 2,
+      "home": "haugesund_w",
+      "away": "brann_w",
+      "venue": "haugesund_stadion"
+    },
+    {
+      "date": "2026-05-15",
+      "competition": "toppserien_2026",
+      "round": 7,
+      "leg": 1,
+      "home": "lyn_w",
+      "away": "roa_w",
+      "venue": "kringsjaa_kunstgress"
+    },
+    {
+      "date": "2026-05-15",
+      "competition": "toppserien_2026",
+      "round": 7,
+      "leg": 1,
+      "home": "stabak_w",
+      "away": "rosenborg_w",
+      "venue": "nadderud_stadion"
+    },
+    {
+      "date": "2026-05-15",
+      "competition": "toppserien_2026",
+      "round": 7,
+      "leg": 1,
+      "home": "valerenga_w",
+      "away": "molde_w",
+      "venue": "intility_arena"
+    },
+    {
+      "date": "2026-05-16",
+      "competition": "eliteserien_2026",
+      "round": 9,
+      "leg": 1,
+      "home": "bodo_glimt_m",
+      "away": "tromso_m",
+      "venue": "aspmyra_stadion"
+    },
+    {
+      "date": "2026-05-16",
+      "competition": "eliteserien_2026",
+      "round": 9,
+      "leg": 1,
+      "home": "brann_m",
+      "away": "kfum_oslo_m",
+      "venue": "brann_stadion"
+    },
+    {
+      "date": "2026-05-16",
+      "competition": "eliteserien_2026",
+      "round": 9,
+      "leg": 1,
+      "home": "fredrikstad_m",
+      "away": "hamkam_m",
+      "venue": "fredrikstad_stadion"
+    },
+    {
+      "date": "2026-05-16",
+      "competition": "eliteserien_2026",
+      "round": 9,
+      "leg": 1,
+      "home": "lillestrom_m",
+      "away": "sandefjord_m",
+      "venue": "araasen_stadion"
+    },
+    {
+      "date": "2026-05-16",
+      "competition": "eliteserien_2026",
+      "round": 9,
+      "leg": 1,
+      "home": "molde_m",
+      "away": "kristiansund_m",
+      "venue": "aker_stadion"
+    },
+    {
+      "date": "2026-05-16",
+      "competition": "eliteserien_2026",
+      "round": 9,
+      "leg": 1,
+      "home": "rosenborg_m",
+      "away": "aalesund_m",
+      "venue": "lerkendal_stadion"
+    },
+    {
+      "date": "2026-05-16",
+      "competition": "eliteserien_2026",
+      "round": 9,
+      "leg": 1,
+      "home": "valerenga_m",
+      "away": "sarpsborg08_m",
+      "venue": "intility_arena"
+    },
+    {
+      "date": "2026-05-16",
+      "competition": "eliteserien_2026",
+      "round": 9,
+      "leg": 1,
+      "home": "viking_m",
+      "away": "start_m",
+      "venue": "sr_bank_arena"
+    },
+    {
+      "date": "2026-05-20",
+      "competition": "eliteserien_2026",
+      "round": 8,
+      "leg": 1,
+      "home": "aalesund_m",
+      "away": "brann_m",
+      "venue": "color_line_stadion"
+    },
+    {
+      "date": "2026-05-20",
+      "competition": "eliteserien_2026",
+      "round": 2,
+      "leg": 1,
+      "home": "lillestrom_m",
+      "away": "kristiansund_m",
+      "venue": "araasen_stadion"
+    },
+    {
+      "date": "2026-05-20",
+      "competition": "eliteserien_2026",
+      "round": 8,
+      "leg": 2,
+      "home": "start_m",
+      "away": "bodo_glimt_m",
+      "venue": "sor_arena"
+    },
+    {
+      "date": "2026-05-24",
+      "competition": "eliteserien_2026",
+      "round": 10,
+      "leg": 1,
+      "home": "bodo_glimt_m",
+      "away": "brann_m",
+      "venue": "aspmyra_stadion"
+    },
+    {
+      "date": "2026-05-24",
+      "competition": "eliteserien_2026",
+      "round": 10,
+      "leg": 1,
+      "home": "kristiansund_m",
+      "away": "viking_m",
+      "venue": "kristiansund_stadion"
+    },
+    {
+      "date": "2026-05-25",
+      "competition": "eliteserien_2026",
+      "round": 10,
+      "leg": 1,
+      "home": "hamkam_m",
+      "away": "lillestrom_m",
+      "venue": "briskeby_arena"
+    },
+    {
+      "date": "2026-05-25",
+      "competition": "eliteserien_2026",
+      "round": 10,
+      "leg": 1,
+      "home": "kfum_oslo_m",
+      "away": "rosenborg_m",
+      "venue": "kfum_arena"
+    },
+    {
+      "date": "2026-05-25",
+      "competition": "eliteserien_2026",
+      "round": 10,
+      "leg": 1,
+      "home": "sandefjord_m",
+      "away": "fredrikstad_m",
+      "venue": "jotun_arena"
+    },
+    {
+      "date": "2026-05-25",
+      "competition": "eliteserien_2026",
+      "round": 10,
+      "leg": 1,
+      "home": "sarpsborg08_m",
+      "away": "molde_m",
+      "venue": "sarpsborg_stadion"
+    },
+    {
+      "date": "2026-05-25",
+      "competition": "eliteserien_2026",
+      "round": 10,
+      "leg": 1,
+      "home": "start_m",
+      "away": "valerenga_m",
+      "venue": "sor_arena"
+    },
+    {
+      "date": "2026-05-25",
+      "competition": "eliteserien_2026",
+      "round": 10,
+      "leg": 1,
+      "home": "tromso_m",
+      "away": "aalesund_m",
+      "venue": "romssa_arena"
+    },
+    {
+      "date": "2026-05-26",
+      "competition": "toppserien_2026",
+      "round": 8,
+      "leg": 1,
+      "home": "brann_w",
+      "away": "lyn_w",
+      "venue": "brann_stadion"
+    },
+    {
+      "date": "2026-05-26",
+      "competition": "toppserien_2026",
+      "round": 8,
+      "leg": 1,
+      "home": "lsk_kvinner_w",
+      "away": "honefoss_w",
+      "venue": "araasen_stadion"
+    },
+    {
+      "date": "2026-05-26",
+      "competition": "toppserien_2026",
+      "round": 8,
+      "leg": 2,
+      "home": "molde_w",
+      "away": "rosenborg_w",
+      "venue": "aker_stadion"
+    },
+    {
+      "date": "2026-05-26",
+      "competition": "toppserien_2026",
+      "round": 8,
+      "leg": 1,
+      "home": "roa_w",
+      "away": "aalesund_w",
+      "venue": "roa_kunstgress"
+    },
+    {
+      "date": "2026-05-26",
+      "competition": "toppserien_2026",
+      "round": 8,
+      "leg": 1,
+      "home": "stabak_w",
+      "away": "haugesund_w",
+      "venue": "nadderud_stadion"
+    },
+    {
+      "date": "2026-05-26",
+      "competition": "toppserien_2026",
+      "round": 8,
+      "leg": 1,
+      "home": "valerenga_w",
+      "away": "bodo_glimt_w",
+      "venue": "intility_arena"
+    },
+    {
+      "date": "2026-05-29",
+      "competition": "eliteserien_2026",
+      "round": 11,
+      "leg": 1,
+      "home": "aalesund_m",
+      "away": "hamkam_m",
+      "venue": "color_line_stadion"
+    },
+    {
+      "date": "2026-05-29",
+      "competition": "eliteserien_2026",
+      "round": 11,
+      "leg": 1,
+      "home": "brann_m",
+      "away": "sarpsborg08_m",
+      "venue": "brann_stadion"
+    },
+    {
+      "date": "2026-05-29",
+      "competition": "eliteserien_2026",
+      "round": 11,
+      "leg": 1,
+      "home": "fredrikstad_m",
+      "away": "start_m",
+      "venue": "fredrikstad_stadion"
+    },
+    {
+      "date": "2026-05-29",
+      "competition": "eliteserien_2026",
+      "round": 11,
+      "leg": 1,
+      "home": "kfum_oslo_m",
+      "away": "tromso_m",
+      "venue": "kfum_arena"
+    },
+    {
+      "date": "2026-05-29",
+      "competition": "eliteserien_2026",
+      "round": 11,
+      "leg": 1,
+      "home": "rosenborg_m",
+      "away": "bodo_glimt_m",
+      "venue": "lerkendal_stadion"
+    },
+    {
+      "date": "2026-05-29",
+      "competition": "eliteserien_2026",
+      "round": 11,
+      "leg": 1,
+      "home": "valerenga_m",
+      "away": "kristiansund_m",
+      "venue": "intility_arena"
+    },
+    {
+      "date": "2026-05-29",
+      "competition": "toppserien_2026",
+      "round": 9,
+      "leg": 1,
+      "home": "honefoss_w",
+      "away": "stabak_w",
+      "venue": "aka_arena"
+    },
+    {
+      "date": "2026-05-30",
+      "competition": "eliteserien_2026",
+      "round": 11,
+      "leg": 1,
+      "home": "molde_m",
+      "away": "sandefjord_m",
+      "venue": "aker_stadion"
+    },
+    {
+      "date": "2026-05-30",
+      "competition": "toppserien_2026",
+      "round": 9,
+      "leg": 1,
+      "home": "aalesund_w",
+      "away": "brann_w",
+      "venue": "color_line_stadion"
+    },
+    {
+      "date": "2026-05-30",
+      "competition": "toppserien_2026",
+      "round": 9,
+      "leg": 1,
+      "home": "haugesund_w",
+      "away": "roa_w",
+      "venue": "haugesund_stadion"
+    },
+    {
+      "date": "2026-05-30",
+      "competition": "toppserien_2026",
+      "round": 9,
+      "leg": 1,
+      "home": "rosenborg_w",
+      "away": "lsk_kvinner_w",
+      "venue": "lerkendal_stadion"
+    },
+    {
+      "date": "2026-05-31",
+      "competition": "toppserien_2026",
+      "round": 9,
+      "leg": 1,
+      "home": "lyn_w",
+      "away": "valerenga_w",
+      "venue": "kringsjaa_kunstgress"
+    },
+    {
+      "date": "2026-06-13",
+      "competition": "toppserien_2026",
+      "round": 10,
+      "leg": 1,
+      "home": "haugesund_w",
+      "away": "bodo_glimt_w",
+      "venue": "haugesund_stadion"
+    },
+    {
+      "date": "2026-06-13",
+      "competition": "toppserien_2026",
+      "round": 10,
+      "leg": 1,
+      "home": "lsk_kvinner_w",
+      "away": "aalesund_w",
+      "venue": "araasen_stadion"
+    },
+    {
+      "date": "2026-06-13",
+      "competition": "toppserien_2026",
+      "round": 10,
+      "leg": 1,
+      "home": "lyn_w",
+      "away": "rosenborg_w",
+      "venue": "kringsjaa_kunstgress"
+    },
+    {
+      "date": "2026-06-13",
+      "competition": "toppserien_2026",
+      "round": 10,
+      "leg": 1,
+      "home": "roa_w",
+      "away": "honefoss_w",
+      "venue": "roa_kunstgress"
+    },
+    {
+      "date": "2026-06-13",
+      "competition": "toppserien_2026",
+      "round": 10,
+      "leg": 1,
+      "home": "stabak_w",
+      "away": "molde_w",
+      "venue": "nadderud_stadion"
+    },
+    {
+      "date": "2026-06-13",
+      "competition": "toppserien_2026",
+      "round": 10,
+      "leg": 1,
+      "home": "valerenga_w",
+      "away": "brann_w",
+      "venue": "intility_arena"
+    },
+    {
+      "date": "2026-06-20",
+      "competition": "toppserien_2026",
+      "round": 11,
+      "leg": 1,
+      "home": "aalesund_w",
+      "away": "bodo_glimt_w",
+      "venue": "color_line_stadion"
+    },
+    {
+      "date": "2026-06-20",
+      "competition": "toppserien_2026",
+      "round": 11,
+      "leg": 1,
+      "home": "honefoss_w",
+      "away": "lyn_w",
+      "venue": "aka_arena"
+    },
+    {
+      "date": "2026-06-20",
+      "competition": "toppserien_2026",
+      "round": 11,
+      "leg": 1,
+      "home": "molde_w",
+      "away": "haugesund_w",
+      "venue": "aker_stadion"
+    },
+    {
+      "date": "2026-06-20",
+      "competition": "toppserien_2026",
+      "round": 11,
+      "leg": 1,
+      "home": "rosenborg_w",
+      "away": "valerenga_w",
+      "venue": "lerkendal_stadion"
+    },
+    {
+      "date": "2026-06-20",
+      "competition": "toppserien_2026",
+      "round": 11,
+      "leg": 1,
+      "home": "stabak_w",
+      "away": "roa_w",
+      "venue": "nadderud_stadion"
+    },
+    {
+      "date": "2026-06-21",
+      "competition": "toppserien_2026",
+      "round": 11,
+      "leg": 1,
+      "home": "brann_w",
+      "away": "lsk_kvinner_w",
+      "venue": "brann_stadion"
+    },
+    {
+      "date": "2026-07-11",
+      "competition": "eliteserien_2026",
+      "round": 13,
+      "leg": 1,
+      "home": "aalesund_m",
+      "away": "molde_m",
+      "venue": "color_line_stadion"
+    },
+    {
+      "date": "2026-07-11",
+      "competition": "eliteserien_2026",
+      "round": 13,
+      "leg": 1,
+      "home": "fredrikstad_m",
+      "away": "lillestrom_m",
+      "venue": "fredrikstad_stadion"
+    },
+    {
+      "date": "2026-07-11",
+      "competition": "eliteserien_2026",
+      "round": 13,
+      "leg": 1,
+      "home": "tromso_m",
+      "away": "valerenga_m",
+      "venue": "romssa_arena"
+    },
+    {
+      "date": "2026-07-12",
+      "competition": "eliteserien_2026",
+      "round": 13,
+      "leg": 1,
+      "home": "brann_m",
+      "away": "start_m",
+      "venue": "brann_stadion"
+    },
+    {
+      "date": "2026-07-12",
+      "competition": "eliteserien_2026",
+      "round": 13,
+      "leg": 1,
+      "home": "kfum_oslo_m",
+      "away": "bodo_glimt_m",
+      "venue": "kfum_arena"
+    },
+    {
+      "date": "2026-07-12",
+      "competition": "eliteserien_2026",
+      "round": 13,
+      "leg": 1,
+      "home": "rosenborg_m",
+      "away": "kristiansund_m",
+      "venue": "lerkendal_stadion"
+    },
+    {
+      "date": "2026-07-12",
+      "competition": "eliteserien_2026",
+      "round": 13,
+      "leg": 1,
+      "home": "sandefjord_m",
+      "away": "hamkam_m",
+      "venue": "jotun_arena"
+    },
+    {
+      "date": "2026-07-12",
+      "competition": "eliteserien_2026",
+      "round": 13,
+      "leg": 1,
+      "home": "sarpsborg08_m",
+      "away": "viking_m",
+      "venue": "sarpsborg_stadion"
+    },
+    {
+      "date": "2026-07-16",
+      "competition": "eliteserien_2026",
+      "round": 14,
+      "leg": 1,
+      "home": "valerenga_m",
+      "away": "aalesund_m",
+      "venue": "intility_arena"
+    },
+    {
+      "date": "2026-07-17",
+      "competition": "eliteserien_2026",
+      "round": 14,
+      "leg": 1,
+      "home": "bodo_glimt_m",
+      "away": "fredrikstad_m",
+      "venue": "aspmyra_stadion"
+    },
+    {
+      "date": "2026-07-18",
+      "competition": "eliteserien_2026",
+      "round": 14,
+      "leg": 1,
+      "home": "hamkam_m",
+      "away": "tromso_m",
+      "venue": "briskeby_arena"
+    },
+    {
+      "date": "2026-07-18",
+      "competition": "eliteserien_2026",
+      "round": 14,
+      "leg": 1,
+      "home": "kristiansund_m",
+      "away": "sarpsborg08_m",
+      "venue": "kristiansund_stadion"
+    },
+    {
+      "date": "2026-07-18",
+      "competition": "eliteserien_2026",
+      "round": 14,
+      "leg": 1,
+      "home": "lillestrom_m",
+      "away": "kfum_oslo_m",
+      "venue": "araasen_stadion"
+    },
+    {
+      "date": "2026-07-18",
+      "competition": "eliteserien_2026",
+      "round": 14,
+      "leg": 1,
+      "home": "molde_m",
+      "away": "brann_m",
+      "venue": "aker_stadion"
+    },
+    {
+      "date": "2026-07-18",
+      "competition": "eliteserien_2026",
+      "round": 14,
+      "leg": 1,
+      "home": "start_m",
+      "away": "rosenborg_m",
+      "venue": "sor_arena"
+    },
+    {
+      "date": "2026-07-18",
+      "competition": "eliteserien_2026",
+      "round": 14,
+      "leg": 1,
+      "home": "viking_m",
+      "away": "sandefjord_m",
+      "venue": "sr_bank_arena"
+    },
+    {
+      "date": "2026-07-22",
+      "competition": "eliteserien_2026",
+      "round": 2,
+      "leg": 1,
+      "home": "bodo_glimt_m",
+      "away": "hamkam_m",
+      "venue": "aspmyra_stadion"
+    },
+    {
+      "date": "2026-07-22",
+      "competition": "eliteserien_2026",
+      "round": 11,
+      "leg": 1,
+      "home": "lillestrom_m",
+      "away": "viking_m",
+      "venue": "araasen_stadion"
+    },
+    {
+      "date": "2026-07-25",
+      "competition": "eliteserien_2026",
+      "round": 15,
+      "leg": 1,
+      "home": "kristiansund_m",
+      "away": "start_m",
+      "venue": "kristiansund_stadion"
+    },
+    {
+      "date": "2026-07-26",
+      "competition": "eliteserien_2026",
+      "round": 15,
+      "leg": 1,
+      "home": "aalesund_m",
+      "away": "viking_m",
+      "venue": "color_line_stadion"
+    },
+    {
+      "date": "2026-07-26",
+      "competition": "eliteserien_2026",
+      "round": 15,
+      "leg": 1,
+      "home": "brann_m",
+      "away": "valerenga_m",
+      "venue": "brann_stadion"
+    },
+    {
+      "date": "2026-07-26",
+      "competition": "eliteserien_2026",
+      "round": 15,
+      "leg": 1,
+      "home": "kfum_oslo_m",
+      "away": "molde_m",
+      "venue": "kfum_arena"
+    },
+    {
+      "date": "2026-07-26",
+      "competition": "eliteserien_2026",
+      "round": 15,
+      "leg": 1,
+      "home": "sandefjord_m",
+      "away": "bodo_glimt_m",
+      "venue": "jotun_arena"
+    },
+    {
+      "date": "2026-07-26",
+      "competition": "eliteserien_2026",
+      "round": 15,
+      "leg": 1,
+      "home": "sarpsborg08_m",
+      "away": "hamkam_m",
+      "venue": "sarpsborg_stadion"
+    },
+    {
+      "date": "2026-07-27",
+      "competition": "eliteserien_2026",
+      "round": 15,
+      "leg": 1,
+      "home": "rosenborg_m",
+      "away": "fredrikstad_m",
+      "venue": "lerkendal_stadion"
+    },
+    {
+      "date": "2026-07-31",
+      "competition": "eliteserien_2026",
+      "round": 16,
+      "leg": 2,
+      "home": "bodo_glimt_m",
+      "away": "lillestrom_m",
+      "venue": "aspmyra_stadion"
+    },
+    {
+      "date": "2026-07-31",
+      "competition": "eliteserien_2026",
+      "round": 16,
+      "leg": 2,
+      "home": "valerenga_m",
+      "away": "hamkam_m",
+      "venue": "intility_arena"
+    },
+    {
+      "date": "2026-08-01",
+      "competition": "eliteserien_2026",
+      "round": 16,
+      "leg": 2,
+      "home": "fredrikstad_m",
+      "away": "sandefjord_m",
+      "venue": "fredrikstad_stadion"
+    },
+    {
+      "date": "2026-08-01",
+      "competition": "eliteserien_2026",
+      "round": 16,
+      "leg": 2,
+      "home": "start_m",
+      "away": "viking_m",
+      "venue": "sor_arena"
+    },
+    {
+      "date": "2026-08-02",
+      "competition": "eliteserien_2026",
+      "round": 16,
+      "leg": 2,
+      "home": "aalesund_m",
+      "away": "tromso_m",
+      "venue": "color_line_stadion"
+    },
+    {
+      "date": "2026-08-02",
+      "competition": "eliteserien_2026",
+      "round": 16,
+      "leg": 2,
+      "home": "brann_m",
+      "away": "rosenborg_m",
+      "venue": "brann_stadion"
+    },
+    {
+      "date": "2026-08-02",
+      "competition": "eliteserien_2026",
+      "round": 16,
+      "leg": 1,
+      "home": "kfum_oslo_m",
+      "away": "kristiansund_m",
+      "venue": "kfum_arena"
+    },
+    {
+      "date": "2026-08-02",
+      "competition": "eliteserien_2026",
+      "round": 16,
+      "leg": 2,
+      "home": "molde_m",
+      "away": "sarpsborg08_m",
+      "venue": "aker_stadion"
+    },
+    {
+      "date": "2026-08-07",
+      "competition": "eliteserien_2026",
+      "round": 17,
+      "leg": 2,
+      "home": "sandefjord_m",
+      "away": "kfum_oslo_m",
+      "venue": "jotun_arena"
+    },
+    {
+      "date": "2026-08-08",
+      "competition": "eliteserien_2026",
+      "round": 17,
+      "leg": 2,
+      "home": "start_m",
+      "away": "fredrikstad_m",
+      "venue": "sor_arena"
+    },
+    {
+      "date": "2026-08-08",
+      "competition": "eliteserien_2026",
+      "round": 17,
+      "leg": 1,
+      "home": "valerenga_m",
+      "away": "bodo_glimt_m",
+      "venue": "intility_arena"
+    },
+    {
+      "date": "2026-08-08",
+      "competition": "eliteserien_2026",
+      "round": 17,
+      "leg": 2,
+      "home": "viking_m",
+      "away": "sarpsborg08_m",
+      "venue": "sr_bank_arena"
+    },
+    {
+      "date": "2026-08-08",
+      "competition": "toppserien_2026",
+      "round": 9,
+      "leg": 1,
+      "home": "bodo_glimt_w",
+      "away": "molde_w",
+      "venue": "aspmyra_stadion"
+    },
+    {
+      "date": "2026-08-09",
+      "competition": "eliteserien_2026",
+      "round": 17,
+      "leg": 2,
+      "home": "hamkam_m",
+      "away": "aalesund_m",
+      "venue": "briskeby_arena"
+    },
+    {
+      "date": "2026-08-09",
+      "competition": "eliteserien_2026",
+      "round": 17,
+      "leg": 2,
+      "home": "kristiansund_m",
+      "away": "molde_m",
+      "venue": "kristiansund_stadion"
+    },
+    {
+      "date": "2026-08-09",
+      "competition": "eliteserien_2026",
+      "round": 17,
+      "leg": 2,
+      "home": "lillestrom_m",
+      "away": "rosenborg_m",
+      "venue": "araasen_stadion"
+    },
+    {
+      "date": "2026-08-14",
+      "competition": "eliteserien_2026",
+      "round": 18,
+      "leg": 2,
+      "home": "rosenborg_m",
+      "away": "viking_m",
+      "venue": "lerkendal_stadion"
+    },
+    {
+      "date": "2026-08-14",
+      "competition": "toppserien_2026",
+      "round": 12,
+      "leg": 2,
+      "home": "bodo_glimt_w",
+      "away": "valerenga_w",
+      "venue": "aspmyra_stadion"
+    },
+    {
+      "date": "2026-08-15",
+      "competition": "eliteserien_2026",
+      "round": 18,
+      "leg": 2,
+      "home": "kfum_oslo_m",
+      "away": "lillestrom_m",
+      "venue": "kfum_arena"
+    },
+    {
+      "date": "2026-08-15",
+      "competition": "toppserien_2026",
+      "round": 12,
+      "leg": 2,
+      "home": "haugesund_w",
+      "away": "stabak_w",
+      "venue": "haugesund_stadion"
+    },
+    {
+      "date": "2026-08-15",
+      "competition": "toppserien_2026",
+      "round": 12,
+      "leg": 2,
+      "home": "honefoss_w",
+      "away": "brann_w",
+      "venue": "aka_arena"
+    },
+    {
+      "date": "2026-08-15",
+      "competition": "toppserien_2026",
+      "round": 12,
+      "leg": 2,
+      "home": "lsk_kvinner_w",
+      "away": "rosenborg_w",
+      "venue": "araasen_stadion"
+    },
+    {
+      "date": "2026-08-15",
+      "competition": "toppserien_2026",
+      "round": 12,
+      "leg": 2,
+      "home": "lyn_w",
+      "away": "aalesund_w",
+      "venue": "kringsjaa_kunstgress"
+    },
+    {
+      "date": "2026-08-15",
+      "competition": "toppserien_2026",
+      "round": 12,
+      "leg": 2,
+      "home": "roa_w",
+      "away": "molde_w",
+      "venue": "roa_kunstgress"
+    },
+    {
+      "date": "2026-08-16",
+      "competition": "eliteserien_2026",
+      "round": 18,
+      "leg": 2,
+      "home": "aalesund_m",
+      "away": "valerenga_m",
+      "venue": "color_line_stadion"
+    },
+    {
+      "date": "2026-08-16",
+      "competition": "eliteserien_2026",
+      "round": 18,
+      "leg": 2,
+      "home": "brann_m",
+      "away": "hamkam_m",
+      "venue": "brann_stadion"
+    },
+    {
+      "date": "2026-08-16",
+      "competition": "eliteserien_2026",
+      "round": 18,
+      "leg": 2,
+      "home": "fredrikstad_m",
+      "away": "kristiansund_m",
+      "venue": "fredrikstad_stadion"
+    },
+    {
+      "date": "2026-08-16",
+      "competition": "eliteserien_2026",
+      "round": 18,
+      "leg": 2,
+      "home": "molde_m",
+      "away": "tromso_m",
+      "venue": "aker_stadion"
+    },
+    {
+      "date": "2026-08-16",
+      "competition": "eliteserien_2026",
+      "round": 18,
+      "leg": 2,
+      "home": "sarpsborg08_m",
+      "away": "sandefjord_m",
+      "venue": "sarpsborg_stadion"
+    },
+    {
+      "date": "2026-08-19",
+      "competition": "toppserien_2026",
+      "round": 13,
+      "leg": 2,
+      "home": "valerenga_w",
+      "away": "honefoss_w",
+      "venue": "intility_arena"
+    },
+    {
+      "date": "2026-08-20",
+      "competition": "toppserien_2026",
+      "round": 13,
+      "leg": 2,
+      "home": "rosenborg_w",
+      "away": "lyn_w",
+      "venue": "lerkendal_stadion"
+    },
+    {
+      "date": "2026-08-21",
+      "competition": "toppserien_2026",
+      "round": 13,
+      "leg": 2,
+      "home": "brann_w",
+      "away": "roa_w",
+      "venue": "brann_stadion"
+    },
+    {
+      "date": "2026-08-22",
+      "competition": "toppserien_2026",
+      "round": 13,
+      "leg": 2,
+      "home": "aalesund_w",
+      "away": "haugesund_w",
+      "venue": "color_line_stadion"
+    },
+    {
+      "date": "2026-08-22",
+      "competition": "toppserien_2026",
+      "round": 13,
+      "leg": 2,
+      "home": "molde_w",
+      "away": "lsk_kvinner_w",
+      "venue": "aker_stadion"
+    },
+    {
+      "date": "2026-08-22",
+      "competition": "toppserien_2026",
+      "round": 13,
+      "leg": 2,
+      "home": "stabak_w",
+      "away": "bodo_glimt_w",
+      "venue": "nadderud_stadion"
+    },
+    {
+      "date": "2026-08-30",
+      "competition": "eliteserien_2026",
+      "round": 19,
+      "leg": 2,
+      "home": "bodo_glimt_m",
+      "away": "rosenborg_m",
+      "venue": "aspmyra_stadion"
+    },
+    {
+      "date": "2026-08-30",
+      "competition": "eliteserien_2026",
+      "round": 19,
+      "leg": 2,
+      "home": "hamkam_m",
+      "away": "kristiansund_m",
+      "venue": "briskeby_arena"
+    },
+    {
+      "date": "2026-08-30",
+      "competition": "eliteserien_2026",
+      "round": 19,
+      "leg": 2,
+      "home": "lillestrom_m",
+      "away": "fredrikstad_m",
+      "venue": "araasen_stadion"
+    },
+    {
+      "date": "2026-08-30",
+      "competition": "eliteserien_2026",
+      "round": 19,
+      "leg": 2,
+      "home": "sandefjord_m",
+      "away": "brann_m",
+      "venue": "jotun_arena"
+    },
+    {
+      "date": "2026-08-30",
+      "competition": "eliteserien_2026",
+      "round": 19,
+      "leg": 2,
+      "home": "start_m",
+      "away": "kfum_oslo_m",
+      "venue": "sor_arena"
+    },
+    {
+      "date": "2026-08-30",
+      "competition": "eliteserien_2026",
+      "round": 19,
+      "leg": 2,
+      "home": "tromso_m",
+      "away": "sarpsborg08_m",
+      "venue": "romssa_arena"
+    },
+    {
+      "date": "2026-08-30",
+      "competition": "eliteserien_2026",
+      "round": 19,
+      "leg": 2,
+      "home": "valerenga_m",
+      "away": "molde_m",
+      "venue": "intility_arena"
+    },
+    {
+      "date": "2026-08-30",
+      "competition": "eliteserien_2026",
+      "round": 19,
+      "leg": 2,
+      "home": "viking_m",
+      "away": "aalesund_m",
+      "venue": "sr_bank_arena"
+    },
+    {
+      "date": "2026-08-31",
+      "competition": "toppserien_2026",
+      "round": 14,
+      "leg": 2,
+      "home": "honefoss_w",
+      "away": "aalesund_w",
+      "venue": "aka_arena"
+    },
+    {
+      "date": "2026-08-31",
+      "competition": "toppserien_2026",
+      "round": 14,
+      "leg": 2,
+      "home": "roa_w",
+      "away": "lyn_w",
+      "venue": "roa_kunstgress"
+    },
+    {
+      "date": "2026-09-01",
+      "competition": "toppserien_2026",
+      "round": 14,
+      "leg": 2,
+      "home": "lsk_kvinner_w",
+      "away": "bodo_glimt_w",
+      "venue": "araasen_stadion"
+    },
+    {
+      "date": "2026-09-04",
+      "competition": "eliteserien_2026",
+      "round": 20,
+      "leg": 2,
+      "home": "aalesund_m",
+      "away": "start_m",
+      "venue": "color_line_stadion"
+    },
+    {
+      "date": "2026-09-04",
+      "competition": "eliteserien_2026",
+      "round": 20,
+      "leg": 2,
+      "home": "fredrikstad_m",
+      "away": "bodo_glimt_m",
+      "venue": "fredrikstad_stadion"
+    },
+    {
+      "date": "2026-09-04",
+      "competition": "eliteserien_2026",
+      "round": 20,
+      "leg": 2,
+      "home": "sandefjord_m",
+      "away": "viking_m",
+      "venue": "jotun_arena"
+    },
+    {
+      "date": "2026-09-05",
+      "competition": "eliteserien_2026",
+      "round": 20,
+      "leg": 1,
+      "home": "brann_m",
+      "away": "lillestrom_m",
+      "venue": "brann_stadion"
+    },
+    {
+      "date": "2026-09-05",
+      "competition": "eliteserien_2026",
+      "round": 20,
+      "leg": 1,
+      "home": "rosenborg_m",
+      "away": "hamkam_m",
+      "venue": "lerkendal_stadion"
+    },
+    {
+      "date": "2026-09-06",
+      "competition": "eliteserien_2026",
+      "round": 20,
+      "leg": 2,
+      "home": "kristiansund_m",
+      "away": "tromso_m",
+      "venue": "kristiansund_stadion"
+    },
+    {
+      "date": "2026-09-06",
+      "competition": "eliteserien_2026",
+      "round": 20,
+      "leg": 2,
+      "home": "molde_m",
+      "away": "kfum_oslo_m",
+      "venue": "aker_stadion"
+    },
+    {
+      "date": "2026-09-06",
+      "competition": "eliteserien_2026",
+      "round": 20,
+      "leg": 2,
+      "home": "sarpsborg08_m",
+      "away": "valerenga_m",
+      "venue": "sarpsborg_stadion"
+    },
+    {
+      "date": "2026-09-11",
+      "competition": "toppserien_2026",
+      "round": 15,
+      "leg": 2,
+      "home": "bodo_glimt_w",
+      "away": "aalesund_w",
+      "venue": "aspmyra_stadion"
+    },
+    {
+      "date": "2026-09-11",
+      "competition": "toppserien_2026",
+      "round": 15,
+      "leg": 2,
+      "home": "roa_w",
+      "away": "valerenga_w",
+      "venue": "roa_kunstgress"
+    },
+    {
+      "date": "2026-09-12",
+      "competition": "eliteserien_2026",
+      "round": 21,
+      "leg": 2,
+      "home": "lillestrom_m",
+      "away": "valerenga_m",
+      "venue": "araasen_stadion"
+    },
+    {
+      "date": "2026-09-12",
+      "competition": "eliteserien_2026",
+      "round": 21,
+      "leg": 2,
+      "home": "rosenborg_m",
+      "away": "tromso_m",
+      "venue": "lerkendal_stadion"
+    },
+    {
+      "date": "2026-09-13",
+      "competition": "eliteserien_2026",
+      "round": 21,
+      "leg": 2,
+      "home": "fredrikstad_m",
+      "away": "sarpsborg08_m",
+      "venue": "fredrikstad_stadion"
+    },
+    {
+      "date": "2026-09-13",
+      "competition": "eliteserien_2026",
+      "round": 21,
+      "leg": 2,
+      "home": "hamkam_m",
+      "away": "molde_m",
+      "venue": "briskeby_arena"
+    },
+    {
+      "date": "2026-09-13",
+      "competition": "eliteserien_2026",
+      "round": 21,
+      "leg": 2,
+      "home": "kfum_oslo_m",
+      "away": "aalesund_m",
+      "venue": "kfum_arena"
+    },
+    {
+      "date": "2026-09-13",
+      "competition": "eliteserien_2026",
+      "round": 21,
+      "leg": 2,
+      "home": "start_m",
+      "away": "brann_m",
+      "venue": "sor_arena"
+    },
+    {
+      "date": "2026-09-13",
+      "competition": "eliteserien_2026",
+      "round": 21,
+      "leg": 2,
+      "home": "viking_m",
+      "away": "kristiansund_m",
+      "venue": "sr_bank_arena"
+    },
+    {
+      "date": "2026-09-13",
+      "competition": "toppserien_2026",
+      "round": 15,
+      "leg": 2,
+      "home": "haugesund_w",
+      "away": "rosenborg_w",
+      "venue": "haugesund_stadion"
+    },
+    {
+      "date": "2026-09-13",
+      "competition": "toppserien_2026",
+      "round": 15,
+      "leg": 2,
+      "home": "lyn_w",
+      "away": "brann_w",
+      "venue": "kringsjaa_kunstgress"
+    },
+    {
+      "date": "2026-09-13",
+      "competition": "toppserien_2026",
+      "round": 15,
+      "leg": 2,
+      "home": "molde_w",
+      "away": "honefoss_w",
+      "venue": "aker_stadion"
+    },
+    {
+      "date": "2026-09-13",
+      "competition": "toppserien_2026",
+      "round": 15,
+      "leg": 2,
+      "home": "stabak_w",
+      "away": "lsk_kvinner_w",
+      "venue": "nadderud_stadion"
+    },
+    {
+      "date": "2026-09-14",
+      "competition": "eliteserien_2026",
+      "round": 21,
+      "leg": 2,
+      "home": "bodo_glimt_m",
+      "away": "sandefjord_m",
+      "venue": "aspmyra_stadion"
+    },
+    {
+      "date": "2026-09-17",
+      "competition": "toppserien_2026",
+      "round": 16,
+      "leg": 2,
+      "home": "rosenborg_w",
+      "away": "stabak_w",
+      "venue": "lerkendal_stadion"
+    },
+    {
+      "date": "2026-09-17",
+      "competition": "toppserien_2026",
+      "round": 16,
+      "leg": 2,
+      "home": "valerenga_w",
+      "away": "haugesund_w",
+      "venue": "intility_arena"
+    },
+    {
+      "date": "2026-09-18",
+      "competition": "eliteserien_2026",
+      "round": 22,
+      "leg": 2,
+      "home": "sarpsborg08_m",
+      "away": "kfum_oslo_m",
+      "venue": "sarpsborg_stadion"
+    },
+    {
+      "date": "2026-09-19",
+      "competition": "eliteserien_2026",
+      "round": 22,
+      "leg": 2,
+      "home": "kristiansund_m",
+      "away": "rosenborg_m",
+      "venue": "kristiansund_stadion"
+    },
+    {
+      "date": "2026-09-19",
+      "competition": "eliteserien_2026",
+      "round": 22,
+      "leg": 2,
+      "home": "molde_m",
+      "away": "aalesund_m",
+      "venue": "aker_stadion"
+    },
+    {
+      "date": "2026-09-19",
+      "competition": "toppserien_2026",
+      "round": 16,
+      "leg": 2,
+      "home": "brann_w",
+      "away": "bodo_glimt_w",
+      "venue": "brann_stadion"
+    },
+    {
+      "date": "2026-09-19",
+      "competition": "toppserien_2026",
+      "round": 16,
+      "leg": 2,
+      "home": "honefoss_w",
+      "away": "roa_w",
+      "venue": "aka_arena"
+    },
+    {
+      "date": "2026-09-19",
+      "competition": "toppserien_2026",
+      "round": 16,
+      "leg": 2,
+      "home": "lsk_kvinner_w",
+      "away": "lyn_w",
+      "venue": "araasen_stadion"
+    },
+    {
+      "date": "2026-09-20",
+      "competition": "eliteserien_2026",
+      "round": 22,
+      "leg": 2,
+      "home": "brann_m",
+      "away": "bodo_glimt_m",
+      "venue": "brann_stadion"
+    },
+    {
+      "date": "2026-09-20",
+      "competition": "eliteserien_2026",
+      "round": 22,
+      "leg": 1,
+      "home": "sandefjord_m",
+      "away": "start_m",
+      "venue": "jotun_arena"
+    },
+    {
+      "date": "2026-09-20",
+      "competition": "eliteserien_2026",
+      "round": 22,
+      "leg": 2,
+      "home": "tromso_m",
+      "away": "hamkam_m",
+      "venue": "romssa_arena"
+    },
+    {
+      "date": "2026-09-20",
+      "competition": "eliteserien_2026",
+      "round": 22,
+      "leg": 2,
+      "home": "valerenga_m",
+      "away": "fredrikstad_m",
+      "venue": "intility_arena"
+    },
+    {
+      "date": "2026-09-20",
+      "competition": "eliteserien_2026",
+      "round": 22,
+      "leg": 2,
+      "home": "viking_m",
+      "away": "lillestrom_m",
+      "venue": "sr_bank_arena"
+    },
+    {
+      "date": "2026-09-20",
+      "competition": "toppserien_2026",
+      "round": 16,
+      "leg": 2,
+      "home": "aalesund_w",
+      "away": "molde_w",
+      "venue": "color_line_stadion"
+    },
+    {
+      "date": "2026-09-25",
+      "competition": "toppserien_2026",
+      "round": 17,
+      "leg": 2,
+      "home": "bodo_glimt_w",
+      "away": "roa_w",
+      "venue": "aspmyra_stadion"
+    },
+    {
+      "date": "2026-09-26",
+      "competition": "toppserien_2026",
+      "round": 17,
+      "leg": 2,
+      "home": "haugesund_w",
+      "away": "lsk_kvinner_w",
+      "venue": "haugesund_stadion"
+    },
+    {
+      "date": "2026-09-26",
+      "competition": "toppserien_2026",
+      "round": 17,
+      "leg": 2,
+      "home": "lyn_w",
+      "away": "honefoss_w",
+      "venue": "kringsjaa_kunstgress"
+    },
+    {
+      "date": "2026-09-26",
+      "competition": "toppserien_2026",
+      "round": 17,
+      "leg": 2,
+      "home": "molde_w",
+      "away": "valerenga_w",
+      "venue": "aker_stadion"
+    },
+    {
+      "date": "2026-09-26",
+      "competition": "toppserien_2026",
+      "round": 17,
+      "leg": 2,
+      "home": "rosenborg_w",
+      "away": "aalesund_w",
+      "venue": "lerkendal_stadion"
+    },
+    {
+      "date": "2026-09-26",
+      "competition": "toppserien_2026",
+      "round": 17,
+      "leg": 2,
+      "home": "stabak_w",
+      "away": "brann_w",
+      "venue": "nadderud_stadion"
+    },
+    {
+      "date": "2026-10-04",
+      "competition": "toppserien_2026",
+      "round": 18,
+      "leg": 2,
+      "home": "brann_w",
+      "away": "aalesund_w",
+      "venue": "brann_stadion"
+    },
+    {
+      "date": "2026-10-04",
+      "competition": "toppserien_2026",
+      "round": 18,
+      "leg": 2,
+      "home": "honefoss_w",
+      "away": "bodo_glimt_w",
+      "venue": "aka_arena"
+    },
+    {
+      "date": "2026-10-04",
+      "competition": "toppserien_2026",
+      "round": 18,
+      "leg": 2,
+      "home": "lyn_w",
+      "away": "haugesund_w",
+      "venue": "kringsjaa_kunstgress"
+    },
+    {
+      "date": "2026-10-04",
+      "competition": "toppserien_2026",
+      "round": 18,
+      "leg": 2,
+      "home": "molde_w",
+      "away": "stabak_w",
+      "venue": "aker_stadion"
+    },
+    {
+      "date": "2026-10-04",
+      "competition": "toppserien_2026",
+      "round": 18,
+      "leg": 2,
+      "home": "roa_w",
+      "away": "lsk_kvinner_w",
+      "venue": "roa_kunstgress"
+    },
+    {
+      "date": "2026-10-04",
+      "competition": "toppserien_2026",
+      "round": 18,
+      "leg": 2,
+      "home": "valerenga_w",
+      "away": "rosenborg_w",
+      "venue": "intility_arena"
+    },
+    {
+      "date": "2026-10-09",
+      "competition": "eliteserien_2026",
+      "round": 23,
+      "leg": 2,
+      "home": "brann_m",
+      "away": "viking_m",
+      "venue": "brann_stadion"
+    },
+    {
+      "date": "2026-10-10",
+      "competition": "eliteserien_2026",
+      "round": 23,
+      "leg": 2,
+      "home": "bodo_glimt_m",
+      "away": "kristiansund_m",
+      "venue": "aspmyra_stadion"
+    },
+    {
+      "date": "2026-10-10",
+      "competition": "eliteserien_2026",
+      "round": 23,
+      "leg": 2,
+      "home": "rosenborg_m",
+      "away": "sandefjord_m",
+      "venue": "lerkendal_stadion"
+    },
+    {
+      "date": "2026-10-11",
+      "competition": "eliteserien_2026",
+      "round": 23,
+      "leg": 1,
+      "home": "aalesund_m",
+      "away": "sarpsborg08_m",
+      "venue": "color_line_stadion"
+    },
+    {
+      "date": "2026-10-11",
+      "competition": "eliteserien_2026",
+      "round": 23,
+      "leg": 2,
+      "home": "fredrikstad_m",
+      "away": "tromso_m",
+      "venue": "fredrikstad_stadion"
+    },
+    {
+      "date": "2026-10-11",
+      "competition": "eliteserien_2026",
+      "round": 23,
+      "leg": 2,
+      "home": "lillestrom_m",
+      "away": "molde_m",
+      "venue": "araasen_stadion"
+    },
+    {
+      "date": "2026-10-11",
+      "competition": "eliteserien_2026",
+      "round": 23,
+      "leg": 2,
+      "home": "start_m",
+      "away": "hamkam_m",
+      "venue": "sor_arena"
+    },
+    {
+      "date": "2026-10-12",
+      "competition": "eliteserien_2026",
+      "round": 23,
+      "leg": 2,
+      "home": "kfum_oslo_m",
+      "away": "valerenga_m",
+      "venue": "kfum_arena"
+    },
+    {
+      "date": "2026-10-16",
+      "competition": "toppserien_2026",
+      "round": 19,
+      "leg": 2,
+      "home": "aalesund_w",
+      "away": "roa_w",
+      "venue": "color_line_stadion"
+    },
+    {
+      "date": "2026-10-16",
+      "competition": "toppserien_2026",
+      "round": 19,
+      "leg": 2,
+      "home": "bodo_glimt_w",
+      "away": "lyn_w",
+      "venue": "aspmyra_stadion"
+    },
+    {
+      "date": "2026-10-17",
+      "competition": "eliteserien_2026",
+      "round": 24,
+      "leg": 2,
+      "home": "hamkam_m",
+      "away": "bodo_glimt_m",
+      "venue": "briskeby_arena"
+    },
+    {
+      "date": "2026-10-17",
+      "competition": "eliteserien_2026",
+      "round": 24,
+      "leg": 2,
+      "home": "kristiansund_m",
+      "away": "aalesund_m",
+      "venue": "kristiansund_stadion"
+    },
+    {
+      "date": "2026-10-17",
+      "competition": "eliteserien_2026",
+      "round": 24,
+      "leg": 2,
+      "home": "viking_m",
+      "away": "fredrikstad_m",
+      "venue": "sr_bank_arena"
+    },
+    {
+      "date": "2026-10-17",
+      "competition": "toppserien_2026",
+      "round": 19,
+      "leg": 2,
+      "home": "haugesund_w",
+      "away": "molde_w",
+      "venue": "haugesund_stadion"
+    },
+    {
+      "date": "2026-10-17",
+      "competition": "toppserien_2026",
+      "round": 19,
+      "leg": 2,
+      "home": "lsk_kvinner_w",
+      "away": "valerenga_w",
+      "venue": "araasen_stadion"
+    },
+    {
+      "date": "2026-10-17",
+      "competition": "toppserien_2026",
+      "round": 19,
+      "leg": 2,
+      "home": "rosenborg_w",
+      "away": "brann_w",
+      "venue": "lerkendal_stadion"
+    },
+    {
+      "date": "2026-10-17",
+      "competition": "toppserien_2026",
+      "round": 19,
+      "leg": 2,
+      "home": "stabak_w",
+      "away": "honefoss_w",
+      "venue": "nadderud_stadion"
+    },
+    {
+      "date": "2026-10-18",
+      "competition": "eliteserien_2026",
+      "round": 24,
+      "leg": 2,
+      "home": "molde_m",
+      "away": "start_m",
+      "venue": "aker_stadion"
+    },
+    {
+      "date": "2026-10-18",
+      "competition": "eliteserien_2026",
+      "round": 24,
+      "leg": 2,
+      "home": "sandefjord_m",
+      "away": "lillestrom_m",
+      "venue": "jotun_arena"
+    },
+    {
+      "date": "2026-10-18",
+      "competition": "eliteserien_2026",
+      "round": 24,
+      "leg": 2,
+      "home": "sarpsborg08_m",
+      "away": "rosenborg_m",
+      "venue": "sarpsborg_stadion"
+    },
+    {
+      "date": "2026-10-18",
+      "competition": "eliteserien_2026",
+      "round": 24,
+      "leg": 2,
+      "home": "tromso_m",
+      "away": "kfum_oslo_m",
+      "venue": "romssa_arena"
+    },
+    {
+      "date": "2026-10-18",
+      "competition": "eliteserien_2026",
+      "round": 24,
+      "leg": 2,
+      "home": "valerenga_m",
+      "away": "brann_m",
+      "venue": "intility_arena"
+    },
+    {
+      "date": "2026-10-23",
+      "competition": "toppserien_2026",
+      "round": 20,
+      "leg": 2,
+      "home": "bodo_glimt_w",
+      "away": "haugesund_w",
+      "venue": "aspmyra_stadion"
+    },
+    {
+      "date": "2026-10-24",
+      "competition": "eliteserien_2026",
+      "round": 12,
+      "leg": 2,
+      "home": "bodo_glimt_m",
+      "away": "valerenga_m",
+      "venue": "aspmyra_stadion"
+    },
+    {
+      "date": "2026-10-24",
+      "competition": "eliteserien_2026",
+      "round": 12,
+      "leg": 2,
+      "home": "hamkam_m",
+      "away": "rosenborg_m",
+      "venue": "briskeby_arena"
+    },
+    {
+      "date": "2026-10-24",
+      "competition": "toppserien_2026",
+      "round": 20,
+      "leg": 2,
+      "home": "aalesund_w",
+      "away": "lsk_kvinner_w",
+      "venue": "color_line_stadion"
+    },
+    {
+      "date": "2026-10-24",
+      "competition": "toppserien_2026",
+      "round": 20,
+      "leg": 2,
+      "home": "brann_w",
+      "away": "valerenga_w",
+      "venue": "brann_stadion"
+    },
+    {
+      "date": "2026-10-24",
+      "competition": "toppserien_2026",
+      "round": 20,
+      "leg": 2,
+      "home": "honefoss_w",
+      "away": "rosenborg_w",
+      "venue": "aka_arena"
+    },
+    {
+      "date": "2026-10-24",
+      "competition": "toppserien_2026",
+      "round": 20,
+      "leg": 2,
+      "home": "lyn_w",
+      "away": "molde_w",
+      "venue": "kringsjaa_kunstgress"
+    },
+    {
+      "date": "2026-10-24",
+      "competition": "toppserien_2026",
+      "round": 20,
+      "leg": 2,
+      "home": "roa_w",
+      "away": "stabak_w",
+      "venue": "roa_kunstgress"
+    },
+    {
+      "date": "2026-10-25",
+      "competition": "eliteserien_2026",
+      "round": 12,
+      "leg": 2,
+      "home": "kristiansund_m",
+      "away": "kfum_oslo_m",
+      "venue": "kristiansund_stadion"
+    },
+    {
+      "date": "2026-10-25",
+      "competition": "eliteserien_2026",
+      "round": 12,
+      "leg": 2,
+      "home": "lillestrom_m",
+      "away": "brann_m",
+      "venue": "araasen_stadion"
+    },
+    {
+      "date": "2026-10-25",
+      "competition": "eliteserien_2026",
+      "round": 12,
+      "leg": 1,
+      "home": "molde_m",
+      "away": "fredrikstad_m",
+      "venue": "aker_stadion"
+    },
+    {
+      "date": "2026-10-25",
+      "competition": "eliteserien_2026",
+      "round": 12,
+      "leg": 2,
+      "home": "sarpsborg08_m",
+      "away": "aalesund_m",
+      "venue": "sarpsborg_stadion"
+    },
+    {
+      "date": "2026-10-25",
+      "competition": "eliteserien_2026",
+      "round": 12,
+      "leg": 2,
+      "home": "start_m",
+      "away": "sandefjord_m",
+      "venue": "sor_arena"
+    },
+    {
+      "date": "2026-10-25",
+      "competition": "eliteserien_2026",
+      "round": 12,
+      "leg": 1,
+      "home": "viking_m",
+      "away": "tromso_m",
+      "venue": "sr_bank_arena"
+    },
+    {
+      "date": "2026-10-30",
+      "competition": "eliteserien_2026",
+      "round": 25,
+      "leg": 2,
+      "home": "bodo_glimt_m",
+      "away": "viking_m",
+      "venue": "aspmyra_stadion"
+    },
+    {
+      "date": "2026-10-31",
+      "competition": "eliteserien_2026",
+      "round": 25,
+      "leg": 2,
+      "home": "aalesund_m",
+      "away": "sandefjord_m",
+      "venue": "color_line_stadion"
+    },
+    {
+      "date": "2026-10-31",
+      "competition": "eliteserien_2026",
+      "round": 25,
+      "leg": 2,
+      "home": "fredrikstad_m",
+      "away": "rosenborg_m",
+      "venue": "fredrikstad_stadion"
+    },
+    {
+      "date": "2026-10-31",
+      "competition": "toppserien_2026",
+      "round": 21,
+      "leg": 2,
+      "home": "haugesund_w",
+      "away": "honefoss_w",
+      "venue": "haugesund_stadion"
+    },
+    {
+      "date": "2026-10-31",
+      "competition": "toppserien_2026",
+      "round": 21,
+      "leg": 2,
+      "home": "molde_w",
+      "away": "bodo_glimt_w",
+      "venue": "aker_stadion"
+    },
+    {
+      "date": "2026-10-31",
+      "competition": "toppserien_2026",
+      "round": 21,
+      "leg": 2,
+      "home": "stabak_w",
+      "away": "aalesund_w",
+      "venue": "nadderud_stadion"
+    },
+    {
+      "date": "2026-11-01",
+      "competition": "eliteserien_2026",
+      "round": 25,
+      "leg": 2,
+      "home": "brann_m",
+      "away": "molde_m",
+      "venue": "brann_stadion"
+    },
+    {
+      "date": "2026-11-01",
+      "competition": "eliteserien_2026",
+      "round": 25,
+      "leg": 2,
+      "home": "kfum_oslo_m",
+      "away": "hamkam_m",
+      "venue": "kfum_arena"
+    },
+    {
+      "date": "2026-11-01",
+      "competition": "eliteserien_2026",
+      "round": 25,
+      "leg": 2,
+      "home": "sarpsborg08_m",
+      "away": "kristiansund_m",
+      "venue": "sarpsborg_stadion"
+    },
+    {
+      "date": "2026-11-01",
+      "competition": "eliteserien_2026",
+      "round": 25,
+      "leg": 2,
+      "home": "start_m",
+      "away": "lillestrom_m",
+      "venue": "sor_arena"
+    },
+    {
+      "date": "2026-11-01",
+      "competition": "eliteserien_2026",
+      "round": 25,
+      "leg": 2,
+      "home": "valerenga_m",
+      "away": "tromso_m",
+      "venue": "intility_arena"
+    },
+    {
+      "date": "2026-11-01",
+      "competition": "toppserien_2026",
+      "round": 21,
+      "leg": 2,
+      "home": "lsk_kvinner_w",
+      "away": "brann_w",
+      "venue": "araasen_stadion"
+    },
+    {
+      "date": "2026-11-01",
+      "competition": "toppserien_2026",
+      "round": 21,
+      "leg": 2,
+      "home": "rosenborg_w",
+      "away": "roa_w",
+      "venue": "lerkendal_stadion"
+    },
+    {
+      "date": "2026-11-02",
+      "competition": "toppserien_2026",
+      "round": 21,
+      "leg": 2,
+      "home": "valerenga_w",
+      "away": "lyn_w",
+      "venue": "intility_arena"
+    },
+    {
+      "date": "2026-11-07",
+      "competition": "eliteserien_2026",
+      "round": 26,
+      "leg": 2,
+      "home": "rosenborg_m",
+      "away": "start_m",
+      "venue": "lerkendal_stadion"
+    },
+    {
+      "date": "2026-11-07",
+      "competition": "toppserien_2026",
+      "round": 22,
+      "leg": 2,
+      "home": "aalesund_w",
+      "away": "valerenga_w",
+      "venue": "color_line_stadion"
+    },
+    {
+      "date": "2026-11-07",
+      "competition": "toppserien_2026",
+      "round": 22,
+      "leg": 2,
+      "home": "bodo_glimt_w",
+      "away": "rosenborg_w",
+      "venue": "aspmyra_stadion"
+    },
+    {
+      "date": "2026-11-07",
+      "competition": "toppserien_2026",
+      "round": 22,
+      "leg": 2,
+      "home": "brann_w",
+      "away": "molde_w",
+      "venue": "brann_stadion"
+    },
+    {
+      "date": "2026-11-07",
+      "competition": "toppserien_2026",
+      "round": 22,
+      "leg": 2,
+      "home": "honefoss_w",
+      "away": "lsk_kvinner_w",
+      "venue": "aka_arena"
+    },
+    {
+      "date": "2026-11-07",
+      "competition": "toppserien_2026",
+      "round": 22,
+      "leg": 2,
+      "home": "lyn_w",
+      "away": "stabak_w",
+      "venue": "kringsjaa_kunstgress"
+    },
+    {
+      "date": "2026-11-07",
+      "competition": "toppserien_2026",
+      "round": 22,
+      "leg": 2,
+      "home": "roa_w",
+      "away": "haugesund_w",
+      "venue": "roa_kunstgress"
+    },
+    {
+      "date": "2026-11-08",
+      "competition": "eliteserien_2026",
+      "round": 26,
+      "leg": 2,
+      "home": "fredrikstad_m",
+      "away": "brann_m",
+      "venue": "fredrikstad_stadion"
+    },
+    {
+      "date": "2026-11-08",
+      "competition": "eliteserien_2026",
+      "round": 26,
+      "leg": 2,
+      "home": "hamkam_m",
+      "away": "sarpsborg08_m",
+      "venue": "briskeby_arena"
+    },
+    {
+      "date": "2026-11-08",
+      "competition": "eliteserien_2026",
+      "round": 26,
+      "leg": 2,
+      "home": "lillestrom_m",
+      "away": "aalesund_m",
+      "venue": "araasen_stadion"
+    },
+    {
+      "date": "2026-11-08",
+      "competition": "eliteserien_2026",
+      "round": 26,
+      "leg": 2,
+      "home": "sandefjord_m",
+      "away": "molde_m",
+      "venue": "jotun_arena"
+    },
+    {
+      "date": "2026-11-08",
+      "competition": "eliteserien_2026",
+      "round": 26,
+      "leg": 2,
+      "home": "tromso_m",
+      "away": "bodo_glimt_m",
+      "venue": "romssa_arena"
+    },
+    {
+      "date": "2026-11-08",
+      "competition": "eliteserien_2026",
+      "round": 26,
+      "leg": 2,
+      "home": "viking_m",
+      "away": "kfum_oslo_m",
+      "venue": "sr_bank_arena"
+    },
+    {
+      "date": "2026-11-09",
+      "competition": "eliteserien_2026",
+      "round": 26,
+      "leg": 2,
+      "home": "kristiansund_m",
+      "away": "valerenga_m",
+      "venue": "kristiansund_stadion"
+    },
+    {
+      "date": "2026-11-20",
+      "competition": "eliteserien_2026",
+      "round": 27,
+      "leg": 2,
+      "home": "molde_m",
+      "away": "bodo_glimt_m",
+      "venue": "aker_stadion"
+    },
+    {
+      "date": "2026-11-21",
+      "competition": "eliteserien_2026",
+      "round": 27,
+      "leg": 2,
+      "home": "hamkam_m",
+      "away": "fredrikstad_m",
+      "venue": "briskeby_arena"
+    },
+    {
+      "date": "2026-11-21",
+      "competition": "eliteserien_2026",
+      "round": 27,
+      "leg": 2,
+      "home": "tromso_m",
+      "away": "viking_m",
+      "venue": "romssa_arena"
+    },
+    {
+      "date": "2026-11-21",
+      "competition": "eliteserien_2026",
+      "round": 27,
+      "leg": 2,
+      "home": "valerenga_m",
+      "away": "start_m",
+      "venue": "intility_arena"
+    },
+    {
+      "date": "2026-11-22",
+      "competition": "eliteserien_2026",
+      "round": 27,
+      "leg": 2,
+      "home": "aalesund_m",
+      "away": "rosenborg_m",
+      "venue": "color_line_stadion"
+    },
+    {
+      "date": "2026-11-22",
+      "competition": "eliteserien_2026",
+      "round": 27,
+      "leg": 2,
+      "home": "kfum_oslo_m",
+      "away": "brann_m",
+      "venue": "kfum_arena"
+    },
+    {
+      "date": "2026-11-22",
+      "competition": "eliteserien_2026",
+      "round": 27,
+      "leg": 2,
+      "home": "kristiansund_m",
+      "away": "sandefjord_m",
+      "venue": "kristiansund_stadion"
+    },
+    {
+      "date": "2026-11-22",
+      "competition": "eliteserien_2026",
+      "round": 27,
+      "leg": 2,
+      "home": "sarpsborg08_m",
+      "away": "lillestrom_m",
+      "venue": "sarpsborg_stadion"
+    },
+    {
+      "date": "2026-11-28",
+      "competition": "eliteserien_2026",
+      "round": 28,
+      "leg": 2,
+      "home": "bodo_glimt_m",
+      "away": "kfum_oslo_m",
+      "venue": "aspmyra_stadion"
+    },
+    {
+      "date": "2026-11-28",
+      "competition": "eliteserien_2026",
+      "round": 28,
+      "leg": 2,
+      "home": "rosenborg_m",
+      "away": "molde_m",
+      "venue": "lerkendal_stadion"
+    },
+    {
+      "date": "2026-11-29",
+      "competition": "eliteserien_2026",
+      "round": 28,
+      "leg": 2,
+      "home": "brann_m",
+      "away": "kristiansund_m",
+      "venue": "brann_stadion"
+    },
+    {
+      "date": "2026-11-29",
+      "competition": "eliteserien_2026",
+      "round": 28,
+      "leg": 2,
+      "home": "fredrikstad_m",
+      "away": "aalesund_m",
+      "venue": "fredrikstad_stadion"
+    },
+    {
+      "date": "2026-11-29",
+      "competition": "eliteserien_2026",
+      "round": 28,
+      "leg": 2,
+      "home": "sandefjord_m",
+      "away": "tromso_m",
+      "venue": "jotun_arena"
+    },
+    {
+      "date": "2026-11-29",
+      "competition": "eliteserien_2026",
+      "round": 28,
+      "leg": 2,
+      "home": "start_m",
+      "away": "sarpsborg08_m",
+      "venue": "sor_arena"
+    },
+    {
+      "date": "2026-11-29",
+      "competition": "eliteserien_2026",
+      "round": 28,
+      "leg": 2,
+      "home": "viking_m",
+      "away": "valerenga_m",
+      "venue": "sr_bank_arena"
+    },
+    {
+      "date": "2026-11-30",
+      "competition": "eliteserien_2026",
+      "round": 28,
+      "leg": 2,
+      "home": "lillestrom_m",
+      "away": "hamkam_m",
+      "venue": "araasen_stadion"
+    },
+    {
+      "date": "2026-12-04",
+      "competition": "eliteserien_2026",
+      "round": 29,
+      "leg": 2,
+      "home": "molde_m",
+      "away": "viking_m",
+      "venue": "aker_stadion"
+    },
+    {
+      "date": "2026-12-05",
+      "competition": "eliteserien_2026",
+      "round": 29,
+      "leg": 2,
+      "home": "aalesund_m",
+      "away": "bodo_glimt_m",
+      "venue": "color_line_stadion"
+    },
+    {
+      "date": "2026-12-05",
+      "competition": "eliteserien_2026",
+      "round": 29,
+      "leg": 2,
+      "home": "valerenga_m",
+      "away": "rosenborg_m",
+      "venue": "intility_arena"
+    },
+    {
+      "date": "2026-12-06",
+      "competition": "eliteserien_2026",
+      "round": 29,
+      "leg": 2,
+      "home": "hamkam_m",
+      "away": "sandefjord_m",
+      "venue": "briskeby_arena"
+    },
+    {
+      "date": "2026-12-06",
+      "competition": "eliteserien_2026",
+      "round": 29,
+      "leg": 2,
+      "home": "kfum_oslo_m",
+      "away": "fredrikstad_m",
+      "venue": "kfum_arena"
+    },
+    {
+      "date": "2026-12-06",
+      "competition": "eliteserien_2026",
+      "round": 29,
+      "leg": 2,
+      "home": "kristiansund_m",
+      "away": "lillestrom_m",
+      "venue": "kristiansund_stadion"
+    },
+    {
+      "date": "2026-12-06",
+      "competition": "eliteserien_2026",
+      "round": 29,
+      "leg": 2,
+      "home": "sarpsborg08_m",
+      "away": "brann_m",
+      "venue": "sarpsborg_stadion"
+    },
+    {
+      "date": "2026-12-06",
+      "competition": "eliteserien_2026",
+      "round": 29,
+      "leg": 2,
+      "home": "tromso_m",
+      "away": "start_m",
+      "venue": "romssa_arena"
+    },
+    {
+      "date": "2026-12-13",
+      "competition": "eliteserien_2026",
+      "round": 30,
+      "leg": 2,
+      "home": "bodo_glimt_m",
+      "away": "sarpsborg08_m",
+      "venue": "aspmyra_stadion"
+    },
+    {
+      "date": "2026-12-13",
+      "competition": "eliteserien_2026",
+      "round": 30,
+      "leg": 2,
+      "home": "brann_m",
+      "away": "aalesund_m",
+      "venue": "brann_stadion"
+    },
+    {
+      "date": "2026-12-13",
+      "competition": "eliteserien_2026",
+      "round": 30,
+      "leg": 2,
+      "home": "fredrikstad_m",
+      "away": "molde_m",
+      "venue": "fredrikstad_stadion"
+    },
+    {
+      "date": "2026-12-13",
+      "competition": "eliteserien_2026",
+      "round": 30,
+      "leg": 2,
+      "home": "lillestrom_m",
+      "away": "tromso_m",
+      "venue": "araasen_stadion"
+    },
+    {
+      "date": "2026-12-13",
+      "competition": "eliteserien_2026",
+      "round": 30,
+      "leg": 2,
+      "home": "rosenborg_m",
+      "away": "kfum_oslo_m",
+      "venue": "lerkendal_stadion"
+    },
+    {
+      "date": "2026-12-13",
+      "competition": "eliteserien_2026",
+      "round": 30,
+      "leg": 2,
+      "home": "sandefjord_m",
+      "away": "valerenga_m",
+      "venue": "jotun_arena"
+    },
+    {
+      "date": "2026-12-13",
+      "competition": "eliteserien_2026",
+      "round": 30,
+      "leg": 2,
+      "home": "start_m",
+      "away": "kristiansund_m",
+      "venue": "sor_arena"
+    },
+    {
+      "date": "2026-12-13",
+      "competition": "eliteserien_2026",
+      "round": 30,
+      "leg": 2,
+      "home": "viking_m",
+      "away": "hamkam_m",
+      "venue": "sr_bank_arena"
     }
   ]
 }

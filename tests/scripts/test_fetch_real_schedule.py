@@ -432,3 +432,77 @@ def _d(iso: str):
     from datetime import date
 
     return date.fromisoformat(iso)
+
+
+# -- NFF calendar export, aliases, per-round fetch ------------------------
+
+NFF_SAMPLE = """\
+| Runde | Dato | Tid | Hjemmelag | Bortelag | Bane |
+| --- | --- | --- | --- | --- | --- |
+| 1 | 2026-03-14 | 16:00 | HamKam | Viking | Briskeby |
+| 1 | 2026-04-15 | 19:00 | Sarpsborg 08 | Bodø/Glimt | Sarpsborg st KG |
+| 2 | 2026-03-21 | 9:30 | KFUM | Aalesund | KFUM-Arena |
+| 2 | not-a-date | 18:00 | Molde | Start | Aker |
+"""
+
+
+def test_parse_nff_table_keeps_round_date_played_and_local_time(script):
+    fixtures = script._parse_nff({"text": NFF_SAMPLE})
+
+    assert [(f.round_number, f.event_date.isoformat(), f.kickoff_time) for f in fixtures] == [
+        (1, "2026-03-14", "16:00"),
+        (1, "2026-04-15", "19:00"),
+        (2, "2026-03-21", "09:30"),
+    ]
+
+
+@pytest.mark.parametrize(
+    ("competition", "name", "expected"),
+    [
+        ("eliteserien_2026", "HamKam", "hamkam_m"),
+        ("eliteserien_2026", "KFUM-Kameratene Oslo", "kfum_oslo_m"),
+        ("toppserien_2026", "Røa Fotball Elite", "roa_w"),
+        ("toppserien_2026", "AaFK Kvinner", "aalesund_w"),
+    ],
+)
+def test_reviewed_spellings_resolve_exactly(script, world, competition, name, expected):
+    team_ids = list(world.competition(competition).teams)
+
+    assert script.resolve_team(world, team_ids, name) == (expected, False)
+
+
+def test_alias_does_not_cross_leagues(script, world):
+    men = list(world.competition("eliteserien_2026").teams)
+
+    assert script.resolve_team(world, men, "Røa Fotball Elite") == (None, False)
+
+
+def test_multiple_files_are_merged_before_conversion(tmp_path, script):
+    first = tmp_path / "r1.json"
+    second = tmp_path / "r2.json"
+    first.write_text(json.dumps({"events": [{"dateEvent": "2026-03-14", "strHomeTeam": "Molde", "strAwayTeam": "Viking"}]}))
+    second.write_text(json.dumps({"events": [{"dateEvent": "2026-03-21", "strHomeTeam": "Viking", "strAwayTeam": "Molde"}]}))
+
+    merged = script._merge_payloads("thesportsdb", [first, second])
+
+    assert [e["dateEvent"] for e in merged["events"]] == ["2026-03-14", "2026-03-21"]
+
+
+def test_live_fetch_goes_round_by_round_with_the_current_key(monkeypatch, script, world):
+    urls = []
+
+    def fake_fetch(url):
+        urls.append(url)
+        return {"events": [{"dateEvent": "2026-03-14", "strHomeTeam": "Molde", "strAwayTeam": "Viking"}]}
+
+    monkeypatch.setattr(script, "fetch_json", fake_fetch)
+    monkeypatch.setattr(script.time, "sleep", lambda _s: None)
+    args = script.argparse.Namespace(
+        from_files=None, schema="thesportsdb", thesportsdb_league_id="5208", season="2026"
+    )
+
+    payload = script._load_payload(args, world.competition("toppserien_2026"))
+
+    assert len(urls) == len(payload["events"]) == 22
+    assert urls[0].endswith("/json/123/eventsround.php?id=5208&r=1&s=2026")
+    assert urls[-1].endswith("&r=22&s=2026")
