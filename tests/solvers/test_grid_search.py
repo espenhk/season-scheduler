@@ -502,3 +502,13 @@ def test_reusing_rows_from_another_revision_warns_with_the_count_but_does_not_re
     legacy.write_text("\n".join(line.rsplit(",", 1)[0] for line in path.read_text().splitlines()) + "\n")
     g.run_grid(tasks, legacy, jobs=1)
     assert "unknown: 2" in capsys.readouterr().err
+
+
+def test_a_boolean_settings_field_takes_true_and_false_only():
+    name, values = g.parse_param("deterministic=true,false")
+    assert [g.coerce_value(CpSatSettings, name, v) for v in values] == [True, False]
+    for bad in (1, 0, "yes", "true", None):
+        with pytest.raises(ValueError, match="CpSatSettings.deterministic"):
+            g.coerce_value(CpSatSettings, "deterministic", bad)
+    cells = g.expand_grid("cpsat", {"deterministic": [True, False]})
+    assert [c["deterministic"] for c in cells] == [False, True]

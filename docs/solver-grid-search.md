@@ -23,7 +23,7 @@ python scripts/grid_search.py --spec docs/grids/local-partial-moves.yml --jobs 2
   of `LocalSearchSettings` or `CpSatSettings`; a list value is written `[a,b,...]`. Every value is
   converted to its field's type (`1e-2`, `1` and `1.0` all work for a float field), and unknown names,
   non-integral counts, non-positive temperatures, shares above 1 and operator weights that do not sum
-  to 1 fail before anything runs. A settings field that holds text takes the value as text.
+  to 1 fail before anything runs. A settings field that holds text takes the value as text, and one that holds a flag takes `true` or `false` only (`1` is an error).
   The default settings are always run as the reference.
 - **Named cells and a baseline.** `cells:` maps a name to a set of overrides (`off: {random_draw_share: 0}`);
   those cells run in addition to the `params` product and are shown under their name. `baseline:` (a

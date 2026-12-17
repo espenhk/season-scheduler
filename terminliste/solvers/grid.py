@@ -129,6 +129,10 @@ def coerce_value(cls, name: str, value):
     if value is None and _NONE in args:
         return None
     kind = next(a for a in args if a is not _NONE) if _NONE in args else hint
+    if kind is bool:
+        if not isinstance(value, bool):
+            raise ValueError(f"{cls.__name__}.{name}: expected true or false, got {value!r}")
+        return value
     if kind is str:
         if not isinstance(value, str):
             raise ValueError(f"{cls.__name__}.{name}: expected text, got {value!r}")
