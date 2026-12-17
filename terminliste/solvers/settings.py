@@ -54,7 +54,7 @@ class CpSatSettings(_Overridable):
     # gives the same schedule; always on when the request sets `iterations`. A request's
     # `iterations` is worth this many deterministic seconds of solver effort each (the unit
     # `max_deterministic_time` counts in, roughly a second of one core), which replaces the
-    # request's time budget in this mode.
+    # request's time budget in this mode, but never under `min_pass_budget_s` (400 iterations).
     deterministic: bool = False
     deterministic_seconds_per_iteration: float = 0.005
     # Share of rounds a later pass may leave in an earlier pass's slot, and of a

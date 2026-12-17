@@ -24,7 +24,7 @@ the options are. The logic lives in `terminliste/solvers/bench.py`
 - **Divergence** is the mean pairwise share of fixtures placed on different
   dates among a run's options.
 - `--iterations N` fixes the work: local search's move count, and for CP-SAT its
-  deterministic mode (one worker, `N x 0.005` deterministic seconds), so scores
+  deterministic mode (one worker, `N x 0.005` deterministic seconds, at least 400 iterations), so scores
   are the same on any machine and only the wall-clock columns vary. A deterministic
   CP-SAT run is much weaker than the default all-worker run for the same effort;
   pass `--cpsat-seconds S` to keep CP-SAT on a wall-clock budget with all its workers

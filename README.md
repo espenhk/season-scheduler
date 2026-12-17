@@ -143,7 +143,7 @@ gitignored `data/.refdata_cache/`, never to `data/*.yml`. See
     one worker bounded by `max_deterministic_time` instead of the wall clock,
     with every solver instance seeded, and spends `N x 0.005` deterministic
     seconds (`CpSatSettings.deterministic_seconds_per_iteration`) in place of
-    `--time-budget`. It is reproducible but weaker than the default
+    `--time-budget`; fewer than 400 iterations (the 2-second one-pass floor) run as 400, with a warning note. It is reproducible but weaker than the default
     all-worker portfolio. Each backend notes any request option it does not
     support (`relax_min_rest` under local search); CP-SAT reports search
     branches as its iteration count and has no difficulty read-out, since its

@@ -52,7 +52,11 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     )
     p.add_argument("--seeds", default="1,2,3", help="comma-separated seeds (default 1,2,3)")
     budget = p.add_mutually_exclusive_group()
-    budget.add_argument("--iterations", help="comma-separated move counts for local search (default 4000)")
+    budget.add_argument("--iterations", help=(
+            "comma-separated iteration budgets (default 4000): local search moves, and CP-SAT's "
+            "deterministic single-worker budget (0.005 deterministic s each, at least 400) "
+            "unless --cpsat-seconds is given"
+        ),)
     budget.add_argument("--seconds", help="comma-separated wall-clock budgets for every solver")
     p.add_argument(
         "--cpsat-seconds", type=float, default=None,

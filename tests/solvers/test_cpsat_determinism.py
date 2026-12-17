@@ -129,3 +129,49 @@ def test_local_search_says_it_ignores_relax_min_rest():
     noted = [n for n in result.notes if "relax_min_rest" in n]
     assert len(noted) == 1 and severity_of(noted[0]) == "warning"
     assert not [n for n in quiet.notes if "relax_min_rest" in n]
+
+
+@needs_ortools
+@pytest.mark.parametrize("iterations", [1, 200])
+def test_iterations_under_the_minimum_still_search_and_say_so(iterations):
+    result = _get_scheduler("cpsat").solve(dataclasses.replace(_request(), top_n=1, iterations=iterations))
+
+    assert result.candidates
+    assert any("least CP-SAT can search" in n and severity_of(n) == "warning" for n in result.notes)
+
+
+@needs_ortools
+def test_the_minimum_is_one_pass_floor_and_larger_budgets_are_unchanged():
+    from terminliste.solvers.cpsat import _Meter
+    from terminliste.solvers.settings import CpSatSettings
+
+    settings = CpSatSettings()
+    at = _Meter(dataclasses.replace(_request(), iterations=400), settings)
+    above = _Meter(dataclasses.replace(_request(), iterations=401), settings)
+
+    assert at.minimum_iterations == 400
+    assert at.budget_s == settings.min_pass_budget_s and not at.clamped
+    assert above.budget_s > at.budget_s and not above.clamped
+    assert _Meter(dataclasses.replace(_request(), iterations=399), settings).clamped
+
+
+@needs_ortools
+def test_the_short_budget_note_counts_deterministic_seconds():
+    request = dataclasses.replace(_request(), top_n=3, iterations=400)
+    result = _get_scheduler("cpsat").solve(request)
+
+    short = [n for n in result.notes if "options attempted" in n]
+    assert short and "deterministic-second budget" in short[0] and "time budget" not in short[0]
+
+
+def _cli(*args):
+    return subprocess.run(
+        [sys.executable, str(REPO / "cli.py"), "generate", *args],
+        capture_output=True, text=True, cwd=REPO, timeout=120,
+    )
+
+
+def test_deterministic_with_local_search_and_no_iterations_is_refused():
+    for solver in ("local", "local,cpsat"):
+        done = _cli("--solver", solver, "--deterministic")
+        assert done.returncode == 1 and "--iterations" in done.stderr

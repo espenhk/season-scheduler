@@ -24,6 +24,7 @@ anything. `min_rest_days` is only ever relaxed when the request says so.
 from __future__ import annotations
 
 import copy
+import math
 import time
 from collections import defaultdict
 from dataclasses import dataclass, field, replace
@@ -142,14 +143,26 @@ class _Meter:
     def __init__(self, request: SolveRequest, settings: CpSatSettings) -> None:
         self.settings = settings
         self.deterministic = settings.deterministic or request.iterations is not None
-        self.budget_s = (
-            request.iterations * settings.deterministic_seconds_per_iteration
-            if self.deterministic and request.iterations is not None
-            else request.time_budget_s
-        )
+        self.requested_iterations = request.iterations if self.deterministic else None
+        self.budget_s = request.time_budget_s
+        self.clamped = False
+        if self.requested_iterations is not None:
+            wanted = self.requested_iterations * settings.deterministic_seconds_per_iteration
+            # Below one pass's floor no solve would start, so the budget never goes under it.
+            self.budget_s = max(wanted, settings.min_pass_budget_s)
+            self.clamped = wanted < settings.min_pass_budget_s
         self._virtual_s = 0.0
         self.branches = 0
         self.solves = 0
+
+    @property
+    def minimum_iterations(self) -> int:
+        return math.ceil(self.settings.min_pass_budget_s / self.settings.deterministic_seconds_per_iteration)
+
+    def budget_text(self) -> str:
+        if not self.deterministic:
+            return f"{self.budget_s:g}s time budget"
+        return f"{self.budget_s:g} deterministic-second budget"
 
     def now(self) -> float:
         return self._virtual_s if self.deterministic else time.perf_counter()
@@ -187,6 +200,15 @@ class _Meter:
                 "the same seed gives the same schedule on any machine"
             )
         ]
+        if self.clamped:
+            notes.append(
+                Note(
+                    f"--iterations {request.iterations} is below the least CP-SAT can search "
+                    f"({self.minimum_iterations} iterations = {self.settings.min_pass_budget_s:g} "
+                    "deterministic seconds); it ran with that minimum",
+                    "warning",
+                )
+            )
         if self.settings.workers > 1 and request.iterations is not None:
             notes.append(info("cpsat deterministic mode ignores the worker count"))
         return notes
@@ -556,7 +578,7 @@ class CpSatScheduler:
         if short_of_budget:
             notes.append(
                 f"{pass_index} of {request.top_n} options attempted: the "
-                f"{meter.budget_s:g}s time budget leaves under {problem.settings.min_pass_budget_s:g}s "
+                f"{meter.budget_text()} leaves under {problem.settings.min_pass_budget_s:g}s "
                 "for each further one"
             )
         chosen = select_diverse(candidates, request.top_n)

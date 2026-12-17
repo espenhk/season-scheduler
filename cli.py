@@ -79,6 +79,7 @@ from terminliste.slot_planner import (  # noqa: E402
 )
 from terminliste.solvers import (  # noqa: E402
     Candidate,
+    CpSatSettings,
     ProgressUpdate,
     SearchStats,
     SolveRequest,
@@ -294,6 +295,14 @@ def cmd_generate(args: argparse.Namespace) -> int:
         progress=_print_progress if live else None,
     )
 
+    if args.deterministic and args.iterations is None and "local" in solver_names:
+        print(
+            "FAIL: --deterministic only makes cpsat reproducible; the local solver needs "
+            "--iterations N for a reproducible run. Give --iterations, or drop local from --solver.",
+            file=sys.stderr,
+        )
+        return 1
+
     # `--restarts` tunes local search only; `--workers` both (parallel restarts, CP-SAT threads).
     overrides = {
         "local": {
@@ -313,7 +322,17 @@ def cmd_generate(args: argparse.Namespace) -> int:
 
     def announce(scheduler) -> None:
         nonlocal announced
-        print(f"\nSolving with {scheduler.name} (budget {args.time_budget:.0f}s, seed {args.seed})...")
+        if args.iterations is not None:
+            budget = (
+                f"{args.iterations:,} iterations = {args.iterations * CpSatSettings().deterministic_seconds_per_iteration:g} deterministic s"
+                if scheduler.name == "cpsat"
+                else f"{args.iterations:,} iterations"
+            )
+        elif scheduler.name == "cpsat" and args.deterministic:
+            budget = f"{args.time_budget:.0f} deterministic s"
+        else:
+            budget = f"{args.time_budget:.0f}s"
+        print(f"\nSolving with {scheduler.name} (budget {budget}, seed {args.seed})...")
         if not announced:
             announced = True
             for warning in frame_warnings:
@@ -810,7 +829,7 @@ def build_parser() -> argparse.ArgumentParser:
             "run a fixed amount of work instead of pacing to --time-budget, so the same --seed "
             "and N give the same schedule (a time-budgeted run adapts to machine speed and is "
             "not reproducible): N moves for local search; for cpsat, deterministic mode with "
-            "N x 0.005 deterministic seconds of single-worker search"
+            "N x 0.005 deterministic seconds of single-worker search (at least 400)"
         ),
     )
     p_generate.add_argument(
