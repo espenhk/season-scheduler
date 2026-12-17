@@ -24,6 +24,7 @@ anything. `min_rest_days` is only ever relaxed when the request says so.
 from __future__ import annotations
 
 import copy
+import math
 import time
 from collections import defaultdict
 from dataclasses import dataclass, field, replace
@@ -45,6 +46,7 @@ from ..slot_planner import CONTINGENT_FREE_TEAMS, SlotPlan, contingent_slot_cost
 from .base import (
     Candidate,
     Note,
+    ProgressUpdate,
     SearchStats,
     SolveRequest,
     SolverResult,
@@ -127,6 +129,91 @@ class _League:
 _CONFLICT_RULES = {"cup": "cup_round_conflict", "uefa": "european_commitment_conflict"}
 
 
+class _Meter:
+    """How a solve spends its budget, and the one place a `CpSolver` is configured.
+
+    Deterministic mode (`CpSatSettings.deterministic`, or any request with `iterations`)
+    runs one worker and bounds each solve by `max_deterministic_time` instead of the wall
+    clock; `now()` then advances only by the deterministic time the solves report, so every
+    budget decision, and with it the schedule, depends on the seed alone. Model building
+    costs no virtual time. The time budget is `iterations * deterministic_seconds_per_iteration`
+    in that mode, and the unit of every "second" below.
+    """
+
+    def __init__(self, request: SolveRequest, settings: CpSatSettings) -> None:
+        self.settings = settings
+        self.deterministic = settings.deterministic or request.iterations is not None
+        self.requested_iterations = request.iterations if self.deterministic else None
+        self.budget_s = request.time_budget_s
+        self.clamped = False
+        if self.requested_iterations is not None:
+            wanted = self.requested_iterations * settings.deterministic_seconds_per_iteration
+            # Below one pass's floor no solve would start, so the budget never goes under it.
+            self.budget_s = max(wanted, settings.min_pass_budget_s)
+            self.clamped = wanted < settings.min_pass_budget_s
+        self._virtual_s = 0.0
+        self.branches = 0
+        self.solves = 0
+
+    @property
+    def minimum_iterations(self) -> int:
+        return math.ceil(self.settings.min_pass_budget_s / self.settings.deterministic_seconds_per_iteration)
+
+    def budget_text(self) -> str:
+        if not self.deterministic:
+            return f"{self.budget_s:g}s time budget"
+        return f"{self.budget_s:g} deterministic-second budget"
+
+    def now(self) -> float:
+        return self._virtual_s if self.deterministic else time.perf_counter()
+
+    def deadline(self, started: float) -> float:
+        """When the budget ends for a solve that began at wall time `started`."""
+        return (self._virtual_s if self.deterministic else started) + self.budget_s
+
+    def solver(self, cp_model, seconds: float, seed: int):
+        solver = cp_model.CpSolver()
+        solver.parameters.random_seed = seed
+        if self.deterministic:
+            solver.parameters.num_search_workers = 1
+            solver.parameters.max_deterministic_time = seconds
+        else:
+            solver.parameters.num_search_workers = self.settings.workers
+            solver.parameters.max_time_in_seconds = seconds
+        return solver
+
+    def solve(self, solver, model) -> int:
+        status = solver.Solve(model)
+        self.solves += 1
+        self.branches += solver.num_branches
+        if self.deterministic:
+            self._virtual_s += solver.deterministic_time
+        return status
+
+    def mode_notes(self, request: SolveRequest) -> list[Note]:
+        if not self.deterministic:
+            return []
+        notes = [
+            info(
+                f"cpsat deterministic mode: one worker, {self.budget_s:g} deterministic seconds "
+                f"({'from --iterations' if request.iterations is not None else 'from the time budget'}); "
+                "the same seed gives the same schedule on any machine"
+            )
+        ]
+        if self.clamped:
+            notes.append(
+                Note(
+                    f"--iterations {request.iterations} is below the least CP-SAT can search "
+                    f"({self.minimum_iterations} iterations = {self.settings.min_pass_budget_s:g} "
+                    "deterministic seconds); it ran with that minimum",
+                    "warning",
+                )
+            )
+        if self.settings.workers > 1 and request.iterations is not None:
+            notes.append(info("cpsat deterministic mode ignores the worker count"))
+        return notes
+
+
 class _Problem:
     """Everything both levels read, resolved once per solve."""
 
@@ -134,9 +221,12 @@ class _Problem:
         self, request: SolveRequest, calendar: SeasonCalendar, slot_plans,
         unfiltered: frozenset[str] = frozenset(),
         settings: CpSatSettings | None = None,
+        meter: _Meter | None = None,
     ):
         self.request = request
         self.settings = settings or CpSatSettings()
+        # Shared across a restore rebuild so the deterministic clock keeps running.
+        self.meter = meter or _Meter(request, self.settings)
         self.prices = _Prices(request.constraints, request.competitions)
         # Leagues that keep every slot over the contingent-clash allowance.
         self.unfiltered = unfiltered
@@ -354,14 +444,18 @@ class CpSatScheduler:
         calendar = build_calendar(request.world, request.season)
         slot_plans = resolve_slot_plans(request, calendar)
         problem = _Problem(request, calendar, slot_plans, settings=self.settings)
+        meter = problem.meter
 
-        notes: list[str] = []
-        stats = SearchStats()
+        notes: list[str] = list(meter.mode_notes(request))
+        stats = SearchStats(samples_scenarios=False)
         candidates: list[Candidate] = []
         plans_by_candidate: dict[int, dict[str, SlotPlan]] = {}
 
         if request.replan is not None:
-            return _solve_replan(cp_model, problem, started, slot_plans)
+            revised = _solve_replan(cp_model, problem, started, slot_plans)
+            revised.notes[:0] = notes
+            revised.iterations = meter.branches
+            return revised
 
         shortage = _slot_shortage(problem)
         if shortage:
@@ -379,12 +473,12 @@ class CpSatScheduler:
 
         previous: list[_LevelOneSolution] = []
         previous_dates: list[dict[str, date]] = []
-        season_deadline = started + request.time_budget_s
+        season_deadline = meter.deadline(started)
 
         learned: list[tuple[_LevelOneSolution, list | None]] = []
         short_of_budget = False
         for pass_index in range(request.top_n):
-            now = time.perf_counter()
+            now = problem.meter.now()
             left = season_deadline - now
             affordable = int(left / problem.settings.min_pass_budget_s + problem.settings.pass_count_slack)
             if pass_index and affordable < 1:
@@ -397,7 +491,7 @@ class CpSatScheduler:
             retryable = bool(problem.filtered) and not restored and not candidates
             if retryable:
                 if _pass_divisor(request.top_n - pass_index, affordable) == 1:
-                    reserve = max(problem.settings.restore_reserve_share * request.time_budget_s, problem.settings.min_pass_budget_s)
+                    reserve = max(problem.settings.restore_reserve_share * meter.budget_s, problem.settings.min_pass_budget_s)
                     deadline = min(deadline, max(season_deadline - reserve, now + problem.settings.min_pass_budget_s))
                 stats_mark = copy.deepcopy(stats)
                 notes_mark = len(notes)
@@ -413,7 +507,7 @@ class CpSatScheduler:
                 names = [problem.world.competition(lg.id).name for lg in problem.filtered]
                 problem = _Problem(
                     request, calendar, slot_plans,
-                    frozenset(lg.id for lg in problem.filtered), self.settings,
+                    frozenset(lg.id for lg in problem.filtered), self.settings, meter,
                 )
                 learned.clear()
                 known_conflicts = 0
@@ -436,7 +530,7 @@ class CpSatScheduler:
                     for n in attempt_notes
                     if not n.startswith("cpsat level ")
                 )
-                now = time.perf_counter()
+                now = problem.meter.now()
                 left = season_deadline - now
                 affordable = int(left / problem.settings.min_pass_budget_s + problem.settings.pass_count_slack)
                 deadline = now + left / _pass_divisor(request.top_n - pass_index, affordable)
@@ -445,6 +539,7 @@ class CpSatScheduler:
                     notes, learned,
                 )
             if outcome is None or isinstance(outcome, _Failure):
+                _report_progress(problem, pass_index, stats)
                 # With nothing found yet, a later pass resumes from the conflicts this
                 # one learned instead of giving up on the rest of the budget.
                 if candidates or len(learned) == known_conflicts:
@@ -478,11 +573,12 @@ class CpSatScheduler:
             plans_by_candidate[id(candidate)] = plans
             previous.append(level_one)
             previous_dates.append({m.key: m.date for m in matches})
+            _report_progress(problem, pass_index, stats)
 
         if short_of_budget:
             notes.append(
                 f"{pass_index} of {request.top_n} options attempted: the "
-                f"{request.time_budget_s:g}s time budget leaves under {problem.settings.min_pass_budget_s:g}s "
+                f"{meter.budget_text()} leaves under {problem.settings.min_pass_budget_s:g}s "
                 "for each further one"
             )
         chosen = select_diverse(candidates, request.top_n)
@@ -511,6 +607,7 @@ class CpSatScheduler:
         return SolverResult(
             candidates=chosen,
             solver=self.name,
+            iterations=meter.branches,
             elapsed_s=time.perf_counter() - started,
             notes=notes,
             search_stats=stats,
@@ -528,7 +625,7 @@ def _solve_replan(cp_model, problem: _Problem, started: float, slot_plans) -> So
     request = problem.request
     spec = request.replan
     notes: list[str] = []
-    stats = SearchStats()
+    stats = SearchStats(samples_scenarios=False)
     placed, problem_note = _place_replan(problem, notes)
     if problem_note:
         stats.hard_violation_counts.update(["no_day_for_fixture"])
@@ -537,20 +634,14 @@ def _solve_replan(cp_model, problem: _Problem, started: float, slot_plans) -> So
             search_stats=stats, slot_plans=slot_plans,
         )
 
-    deadline = started + request.time_budget_s
+    deadline = problem.meter.deadline(started)
     built = _build_level_two(cp_model, problem, placed, [], relax=False)
-    solver = cp_model.CpSolver()
-    solver.parameters.max_time_in_seconds = max(1.0, deadline - time.perf_counter())
-    solver.parameters.num_search_workers = problem.settings.workers
-    solver.parameters.random_seed = request.seed
-    status = solver.Solve(built.model)
+    solver = problem.meter.solver(cp_model, max(1.0, deadline - problem.meter.now()), request.seed)
+    status = problem.meter.solve(solver, built.model)
     if status == cp_model.INFEASIBLE and request.relax_min_rest:
         built = _build_level_two(cp_model, problem, placed, [], relax=True)
-        solver = cp_model.CpSolver()
-        solver.parameters.max_time_in_seconds = max(1.0, deadline - time.perf_counter())
-        solver.parameters.num_search_workers = problem.settings.workers
-        solver.parameters.random_seed = request.seed
-        status = solver.Solve(built.model)
+        solver = problem.meter.solver(cp_model, max(1.0, deadline - problem.meter.now()), request.seed)
+        status = problem.meter.solve(solver, built.model)
         if status in (cp_model.OPTIMAL, cp_model.FEASIBLE):
             notes.append(
                 "min_rest_days RELAXED on request — some matches fall on short rest; "
@@ -661,6 +752,17 @@ def _as_filtered_attempt(note: str) -> str:
     return f"with the over-allowance slots left out, {note}"
 
 
+def _report_progress(problem: _Problem, pass_index: int, stats: SearchStats) -> None:
+    """One progress call per pass and per Level 1 attempt; CP-SAT has no fixed iteration
+    total, so `total_iterations` is 0 and `iterations` counts search branches so far."""
+    progress = problem.request.progress
+    if progress is not None:
+        progress(ProgressUpdate(
+            restart=pass_index, total_restarts=problem.request.top_n,
+            iterations=problem.meter.branches, total_iterations=0, stats=stats.copy(),
+        ))
+
+
 def _run_pass(
     cp_model, problem, previous, previous_dates, pass_index, deadline, stats, notes, learned
 ):
@@ -705,16 +807,14 @@ def _run_pass(
         )
 
     for attempt in range(problem.settings.max_level_two_retries):
-        remaining = deadline - time.perf_counter()
+        remaining = deadline - problem.meter.now()
         if remaining <= 1.0:
             out_of_time = True
             break
         level_one = _build_level_one(cp_model, problem, cuts, tried + coverage_cuts)
-        solver = cp_model.CpSolver()
-        solver.parameters.max_time_in_seconds = max(1.0, remaining * problem.settings.level_one_budget_share)
-        solver.parameters.num_search_workers = problem.settings.workers
-        solver.parameters.random_seed = request.seed + pass_index + attempt
-        status = solver.Solve(level_one.model)
+        solver = problem.meter.solver(cp_model, max(1.0, remaining * problem.settings.level_one_budget_share), request.seed + pass_index + attempt)
+        status = problem.meter.solve(solver, level_one.model)
+        _report_progress(problem, pass_index, stats)
 
         if attempt == 0 and pass_index == 0:
             notes.append(
@@ -747,7 +847,7 @@ def _run_pass(
             return _Failure.OTHER
 
         solution = _read_level_one(solver, level_one, problem)
-        remaining = deadline - time.perf_counter()
+        remaining = deadline - problem.meter.now()
         placed, domain_error = _place(problem, solution)
         if domain_error:
             tried.append((solution, None))
@@ -755,13 +855,10 @@ def _run_pass(
             continue
 
         built = _build_level_two(cp_model, problem, placed, previous_dates, relax=False)
-        two = cp_model.CpSolver()
         # Leave the repairs time: Level 2 otherwise optimises until the deadline.
         share = problem.settings.first_solve_share if repairable else 1.0
-        two.parameters.max_time_in_seconds = max(1.0, remaining * share)
-        two.parameters.num_search_workers = problem.settings.workers
-        two.parameters.random_seed = request.seed + pass_index + attempt
-        status2 = two.Solve(built.model)
+        two = problem.meter.solver(cp_model, max(1.0, remaining * share), request.seed + pass_index + attempt)
+        status2 = problem.meter.solve(two, built.model)
         if attempt == 0 and pass_index == 0:
             notes.append(
                 info(
@@ -773,11 +870,8 @@ def _run_pass(
         if status2 == cp_model.INFEASIBLE and request.relax_min_rest:
             relaxed_model = True
             relaxed = _build_level_two(cp_model, problem, placed, previous_dates, relax=True)
-            two = cp_model.CpSolver()
-            two.parameters.max_time_in_seconds = max(1.0, deadline - time.perf_counter())
-            two.parameters.num_search_workers = problem.settings.workers
-            two.parameters.random_seed = request.seed + pass_index + attempt
-            relaxed_status = two.Solve(relaxed.model)
+            two = problem.meter.solver(cp_model, max(1.0, deadline - problem.meter.now()), request.seed + pass_index + attempt)
+            relaxed_status = problem.meter.solve(two, relaxed.model)
             # Failure analysis below must describe the model that was last tried.
             status2, built = relaxed_status, relaxed
             if relaxed_status in (cp_model.OPTIMAL, cp_model.FEASIBLE):
@@ -823,13 +917,10 @@ def _run_pass(
             free = _build_level_two(
                 cp_model, problem, placed, [], relax=request.relax_min_rest
             )
-            two = cp_model.CpSolver()
-            two.parameters.max_time_in_seconds = max(
-                1.0, problem.settings.shrink_budget_share * (deadline - time.perf_counter())
-            )
-            two.parameters.num_search_workers = problem.settings.workers
-            two.parameters.random_seed = request.seed + pass_index + attempt
-            status2 = two.Solve(free.model)
+            two = problem.meter.solver(cp_model, max(
+                1.0, problem.settings.shrink_budget_share * (deadline - problem.meter.now())
+            ), request.seed + pass_index + attempt)
+            status2 = problem.meter.solve(two, free.model)
             # A timeout also stays pass-local rather than be learned as a possible non-conflict.
             if status2 != cp_model.INFEASIBLE:
                 failed_culprits.append([_DIVERSITY])
@@ -837,8 +928,8 @@ def _run_pass(
                 continue
             culprits = _culprits(two, status2, free.assumptions, cp_model)
         failed_culprits.append(culprits or [two.StatusName(status2)])
-        shrink_deadline = time.perf_counter() + problem.settings.shrink_budget_share * (
-            deadline - time.perf_counter()
+        shrink_deadline = problem.meter.now() + problem.settings.shrink_budget_share * (
+            deadline - problem.meter.now()
         )
         tried.append(
             (
@@ -889,7 +980,7 @@ def _repair_coverage(
     banned: set[tuple[str, date]] = set()
     current = matches
     for _ in range(problem.settings.max_coverage_repairs):
-        remaining = deadline - time.perf_counter()
+        remaining = deadline - problem.meter.now()
         if not uncovered or remaining <= 1.0:
             break
         by_key = {m.key: m for m in current}
@@ -898,11 +989,8 @@ def _repair_coverage(
             cp_model, problem, placed, previous_dates, relax=relax,
             banned=banned, hint={m.key: m.date for m in current},
         )
-        solver = cp_model.CpSolver()
-        solver.parameters.max_time_in_seconds = max(1.0, remaining * problem.settings.repair_budget_share)
-        solver.parameters.num_search_workers = problem.settings.workers
-        solver.parameters.random_seed = seed
-        if solver.Solve(built.model) not in (cp_model.OPTIMAL, cp_model.FEASIBLE):
+        solver = problem.meter.solver(cp_model, max(1.0, remaining * problem.settings.repair_budget_share), seed)
+        if problem.meter.solve(solver, built.model) not in (cp_model.OPTIMAL, cp_model.FEASIBLE):
             break
         current = _extract(solver, built.placed, built.days)
         uncovered = _uncovered(problem, current)
@@ -1327,17 +1415,15 @@ def _conflicting_rounds(cp_model, problem: _Problem, placed, deadline, relax: bo
     """
     keep = sorted({(p.fixture.competition_id, p.fixture.round_index) for p in placed})
     for key in list(keep):
-        if deadline - time.perf_counter() <= 0:
+        if deadline - problem.meter.now() <= 0:
             break
         trial = [k for k in keep if k != key]
         subset = [p for p in placed if (p.fixture.competition_id, p.fixture.round_index) in trial]
         if not subset:
             continue
         built = _build_level_two(cp_model, problem, subset, [], relax=relax)
-        solver = cp_model.CpSolver()
-        solver.parameters.max_time_in_seconds = min(0.5, max(0.05, deadline - time.perf_counter()))
-        solver.parameters.num_search_workers = problem.settings.workers
-        if solver.Solve(built.model) == cp_model.INFEASIBLE:
+        solver = problem.meter.solver(cp_model, min(0.5, max(0.05, deadline - problem.meter.now())), problem.request.seed)
+        if problem.meter.solve(solver, built.model) == cp_model.INFEASIBLE:
             keep = trial
     return keep
 

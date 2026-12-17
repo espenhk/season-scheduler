@@ -10,9 +10,11 @@ cell and a Markdown summary table.
     python scripts/bench_solvers.py --world 2026 --solver local --seeds 1,2,3 --iterations 20000
     python scripts/bench_solvers.py --world small --seconds 5 --out schedules/bench
 
-`--iterations` fixes local search's move count, so its scores are the same on
-any machine; `--seconds` paces every solver by wall-clock. CP-SAT ignores
-iterations and always runs on `--cpsat-seconds`. Solvers that are not
+`--iterations` gives every solver a fixed amount of work (local search moves;
+CP-SAT's deterministic single-worker mode, 0.005 deterministic seconds each), so
+scores are the same on any machine; `--seconds` paces every solver by
+wall-clock. `--cpsat-seconds` keeps CP-SAT on a wall-clock budget (all its
+workers) in `--iterations` mode. Solvers that are not
 installed show up as skipped rather than stopping the run.
 """
 
@@ -50,9 +52,16 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     )
     p.add_argument("--seeds", default="1,2,3", help="comma-separated seeds (default 1,2,3)")
     budget = p.add_mutually_exclusive_group()
-    budget.add_argument("--iterations", help="comma-separated move counts for local search (default 4000)")
+    budget.add_argument("--iterations", help=(
+            "comma-separated iteration budgets (default 4000): local search moves, and CP-SAT's "
+            "deterministic single-worker budget (0.005 deterministic s each, at least 400) "
+            "unless --cpsat-seconds is given"
+        ),)
     budget.add_argument("--seconds", help="comma-separated wall-clock budgets for every solver")
-    p.add_argument("--cpsat-seconds", type=float, default=10.0, help="CP-SAT budget when --iterations is used")
+    p.add_argument(
+        "--cpsat-seconds", type=float, default=None,
+        help="with --iterations, run CP-SAT on this wall-clock budget instead of the iteration count",
+    )
     p.add_argument("--top-n", type=int, default=3)
     p.add_argument("--out", help="write cells.csv and summary.md into this folder")
     return p.parse_args(argv)
@@ -68,13 +77,13 @@ def run(args: argparse.Namespace, scheduler_factory=None) -> list[CellRecord]:
         base = WORLDS[world]()
         base.top_n = args.top_n
         for solver in solvers:
-            # CP-SAT ignores iterations, so it runs once per seed, not once per budget.
             if by_time:
                 cell_budgets = [{"time_budget_s": b} for b in budgets]
-            elif solver == "local":
-                cell_budgets = [{"iterations": b} for b in budgets]
-            else:
+            elif solver != "local" and args.cpsat_seconds is not None:
+                # Once per seed: the wall-clock budget does not vary with the iteration list.
                 cell_budgets = [{"time_budget_s": args.cpsat_seconds}]
+            else:
+                cell_budgets = [{"iterations": b} for b in budgets]
             for kwargs in cell_budgets:
                 for seed in seeds:
                     record = run_cell(
