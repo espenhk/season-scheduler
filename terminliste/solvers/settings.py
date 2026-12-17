@@ -1,0 +1,70 @@
+"""Tuning values of each solver backend, in one frozen object per backend (#98).
+
+The values are the ones the solvers shipped with; the grid-search rig (#125)
+sweeps them by field name through `from_overrides`.
+"""
+
+from __future__ import annotations
+
+import os
+from dataclasses import dataclass, fields, replace
+from typing import Any, Self
+
+
+class _Overridable:
+    @classmethod
+    def from_overrides(cls, overrides: dict[str, Any] | None = None) -> Self:
+        """The defaults with `overrides` applied; an unknown field name is an error."""
+        overrides = overrides or {}
+        known = {f.name for f in fields(cls)}  # type: ignore[arg-type]
+        unknown = sorted(set(overrides) - known)
+        if unknown:
+            raise ValueError(
+                f"unknown {cls.__name__} field(s) {', '.join(unknown)} — expected {', '.join(sorted(known))}"
+            )
+        return replace(cls(), **overrides)  # type: ignore[type-var]
+
+
+@dataclass(frozen=True)
+class LocalSearchSettings(_Overridable):
+    restarts: int = 4
+    start_temperature: float = 0.5
+    end_temperature: float = 0.05
+    polish_fraction: float = 0.25
+    polish_end_temperature: float = 0.01
+    # Shift, round swap, orientation flip, team swap: the share of draws each gets
+    # before the adaptive reweighting starts.
+    operator_base_weights: tuple[float, float, float, float] = (0.55, 0.20, 0.15, 0.10)
+
+    def __post_init__(self) -> None:
+        weights = tuple(self.operator_base_weights)
+        if len(weights) != 4 or min(weights) < 0 or abs(sum(weights) - 1.0) > 1e-6:
+            raise ValueError(
+                f"operator_base_weights must be four non-negative numbers summing to 1, got {weights}"
+            )
+        object.__setattr__(self, "operator_base_weights", weights)
+
+
+@dataclass(frozen=True)
+class CpSatSettings(_Overridable):
+    workers: int = max(1, os.cpu_count() or 1)
+    # Share of rounds a later pass may leave in an earlier pass's slot, and of a
+    # round's matches it may leave on an earlier pass's day.
+    slot_reuse_share: float = 0.8
+    max_level_two_retries: int = 6
+    # Level 2 re-solves per Level 1 choice that ban the days of matches the contingency
+    # planner found no fallback for, and the share of the pass's remaining time each
+    # may spend (#53).
+    max_coverage_repairs: int = 8
+    repair_budget_share: float = 0.2
+    first_solve_share: float = 0.4
+    # Share of a pass's remaining time one conflict shrink may spend.
+    shrink_budget_share: float = 0.25
+    level_one_budget_share: float = 0.3
+    # Share of the budget the last pass on a filtered problem leaves for the retry without
+    # the filter (at least one pass floor); an earlier pass's share already covers it (#121).
+    restore_reserve_share: float = 0.1
+    # The least time a pass is worth starting with: each level's solve gets a second.
+    min_pass_budget_s: float = 2.0
+    # Setup time already spent must not cost an exact multiple of the floor a whole pass (#87).
+    pass_count_slack: float = 0.05

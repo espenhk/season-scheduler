@@ -41,7 +41,7 @@ import random
 import time
 from bisect import bisect_left
 from collections.abc import Sequence
-from dataclasses import dataclass, replace
+from dataclasses import asdict, dataclass, replace
 from datetime import date
 
 from ..contingency import plan_for
@@ -72,6 +72,7 @@ from .base import (
 from .domains import DayDomains
 from .greedy import build_initial_schedule
 from .pattern_start import assign_placeholders
+from .settings import LocalSearchSettings
 
 
 @dataclass(slots=True)
@@ -136,20 +137,22 @@ class LocalSearchScheduler:
     # spots rather than explore again.
     def __init__(
         self,
-        restarts: int = 4,
-        start_temperature: float = 0.5,
-        end_temperature: float = 0.05,
-        polish_fraction: float = 0.25,
-        polish_end_temperature: float = 0.01,
+        settings: LocalSearchSettings | None = None,
         pattern_start: bool = True,
+        **overrides: float,
     ) -> None:
         # Restart i starts from the i-th draw of `assign_placeholders` (#122).
         self.pattern_start = pattern_start
-        self.restarts = restarts
-        self.start_temperature = start_temperature
-        self.end_temperature = end_temperature
-        self.polish_fraction = polish_fraction
-        self.polish_end_temperature = polish_end_temperature
+        settings = settings or LocalSearchSettings()
+        if overrides:
+            settings = LocalSearchSettings.from_overrides({**asdict(settings), **overrides})
+        self.settings = settings
+        self.restarts = settings.restarts
+        self.start_temperature = settings.start_temperature
+        self.end_temperature = settings.end_temperature
+        self.polish_fraction = settings.polish_fraction
+        self.polish_end_temperature = settings.polish_end_temperature
+        self.operator_base_weights = settings.operator_base_weights
 
     def solve(self, request: SolveRequest) -> SolverResult:
         started = time.perf_counter()
@@ -247,6 +250,7 @@ class LocalSearchScheduler:
                 restart_index=restart,
                 total_restarts=self.restarts,
                 iterations=iterations_per_restart,
+                base_weights=self.operator_base_weights,
             )
             total_iterations += iterations
             overall_stats += restart_stats
@@ -287,6 +291,7 @@ class LocalSearchScheduler:
                 end_temperature=self.polish_end_temperature,
                 notes=notes,
                 iterations=polish_iterations_total,
+                base_weights=self.operator_base_weights,
             )
             total_iterations += polish_iterations
             overall_stats += polish_stats
@@ -373,6 +378,7 @@ def _polish_candidates(
     end_temperature: float,
     notes: list[str],
     iterations: int | None = None,
+    base_weights: Sequence[float] | None = None,
 ) -> tuple[int, SearchStats]:
     """Anneal each shortlisted candidate further from its own final state, at a
     low temperature so moves stay local (espenhk/espenhk-hobby-projects#98).
@@ -404,6 +410,7 @@ def _polish_candidates(
             restart_index=restarts + position,
             total_restarts=restarts + len(chosen),
             iterations=per_candidate_iterations,
+            base_weights=base_weights,
         )
         total_iterations += iterations
         stats += restart_stats
@@ -484,6 +491,7 @@ def _anneal(
     restart_index: int = 0,
     total_restarts: int = 1,
     iterations: int | None = None,
+    base_weights: Sequence[float] | None = None,
 ) -> tuple[list[WorkingMatch], int, SearchStats]:
     """Anneal `matches` in place and return the best state seen.
 
@@ -498,7 +506,7 @@ def _anneal(
         _assign_missing_slots(matches, plans)
 
     scorer = DeltaScorer(matches, request.constraints, request.ctx)
-    moves = _MoveSet(matches, pinned, request, calendars, live=scorer.live)
+    moves = _MoveSet(matches, pinned, request, calendars, live=scorer.live, base_weights=base_weights)
     rng = random.Random(seed)
 
     current_cost = scorer.cost
@@ -623,9 +631,6 @@ def _restore(matches: list[WorkingMatch], snapshot: list[_Snapshot]) -> None:
 
 
 _OPERATORS = 4
-# Shift, round swap, orientation flip, team swap: the share of draws each gets
-# before the adaptive reweighting starts.
-_BASE_WEIGHTS = (0.55, 0.20, 0.15, 0.10)
 _MIN_WEIGHT = 0.03
 # Pseudo-improvements spread over the base mix, so a window with few real ones
 # leaves the weights near it.
@@ -655,8 +660,10 @@ class _MoveSet:
         request: SolveRequest,
         calendars: dict[str, SeasonCalendar],
         live: LiveIndex | None = None,
+        base_weights: Sequence[float] | None = None,
     ) -> None:
         self._live = live
+        self._base_weights = base_weights or LocalSearchSettings().operator_base_weights
         replan = request.replan
         self._domains = DayDomains(
             calendars, request.commitments, replan.freeze_before if replan else None
@@ -665,7 +672,7 @@ class _MoveSet:
         # must not (#13).
         self._enabled = (True, replan is None, True, replan is None)
         self._last_enabled = max(i for i, on in enumerate(self._enabled) if on)
-        self._weights = list(_BASE_WEIGHTS) if all(self._enabled) else self._normalised(_BASE_WEIGHTS)
+        self._weights = list(self._base_weights) if all(self._enabled) else self._normalised(self._base_weights)
         self._cuts = self._cumulative(self._weights)
         self.last_operator = 0
         self._matches = matches
@@ -735,7 +742,7 @@ class _MoveSet:
         improvements, keeping every one above a floor so none starves."""
         total = sum(improved)
         shares = [
-            (improved[i] + _WEIGHT_PRIOR * _BASE_WEIGHTS[i]) / (total + _WEIGHT_PRIOR)
+            (improved[i] + _WEIGHT_PRIOR * self._base_weights[i]) / (total + _WEIGHT_PRIOR)
             for i in range(_OPERATORS)
         ]
         blended = [max(0.5 * w + 0.5 * share, _MIN_WEIGHT) for w, share in zip(self._weights, shares, strict=True)]

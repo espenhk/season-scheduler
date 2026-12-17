@@ -291,8 +291,8 @@ def test_generate_exits_non_zero_only_when_no_solver_produced_an_option(monkeypa
             ["generate", "--solver", "cpsat,local", "--iterations", "200", "--top-n", "2", "--out", str(tmp_path)]
         )
 
-    assert run(lambda name: _Missing() if name == "cpsat" else _Crashing(ValueError("boom"))) == 1
-    assert run(lambda name: _Missing() if name == "cpsat" else get_scheduler("local")) == 0
+    assert run(lambda name, _overrides=None: _Missing() if name == "cpsat" else _Crashing(ValueError("boom"))) == 1
+    assert run(lambda name, _overrides=None: _Missing() if name == "cpsat" else get_scheduler("local")) == 0
 
 
 def test_real_local_and_cpsat_side_by_side():

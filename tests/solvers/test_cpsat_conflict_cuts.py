@@ -7,9 +7,15 @@ from types import SimpleNamespace
 import pytest
 from test_solver_contract import HAS_ORTOOLS, _cpsat_request, _fail_level_two, _get_scheduler
 
+from terminliste.solvers.settings import CpSatSettings
+
 pytestmark = pytest.mark.skipif(not HAS_ORTOOLS, reason="needs ortools")
 
 CONFLICT = [("men", 2), ("men", 5)]
+
+
+# Only the settings are read once the model builder is faked out.
+_NO_PROBLEM = SimpleNamespace(settings=CpSatSettings())
 
 
 def _problem():
@@ -121,7 +127,7 @@ def test_conflicting_rounds_shrinks_to_the_pair_without_diversity_in_the_used_mo
     _fake_level_two(monkeypatch, CONFLICT, seen)
     rounds = [("men", r) for r in range(8)] + [("women", r) for r in range(3)]
     far = float("inf")
-    keep = _conflicting_rounds(cp_model, None, _placed(rounds), far, relax=True)
+    keep = _conflicting_rounds(cp_model, _NO_PROBLEM, _placed(rounds), far, relax=True)
 
     assert keep == CONFLICT
     assert seen and all(dates == [] and relax is True for dates, relax in seen)
@@ -134,7 +140,7 @@ def test_conflicting_rounds_keeps_everything_when_the_subsets_are_feasible(monke
 
     _fake_level_two(monkeypatch, [("men", 99)], [])
     rounds = [("men", r) for r in range(4)]
-    keep = _conflicting_rounds(cp_model, None, _placed(rounds), float("inf"))
+    keep = _conflicting_rounds(cp_model, _NO_PROBLEM, _placed(rounds), float("inf"))
 
     assert keep == rounds
 
@@ -148,7 +154,7 @@ def test_conflicting_rounds_returns_the_progress_made_when_time_runs_out(monkeyp
     monkeypatch.setattr(cpsat, "time", SimpleNamespace(perf_counter=lambda: clock[0]))
     _fake_level_two(monkeypatch, CONFLICT, [], clock)
     rounds = [("men", r) for r in range(8)]
-    keep = cpsat._conflicting_rounds(cp_model, None, _placed(rounds), 10.0)
+    keep = cpsat._conflicting_rounds(cp_model, _NO_PROBLEM, _placed(rounds), 10.0)
 
     # One round dropped before the clock passed the deadline; still a conflict, not minimal.
     assert keep == rounds[1:] and set(CONFLICT) <= set(keep)
@@ -207,7 +213,7 @@ def test_diversity_cut_moves_the_next_level_one_solve_off_the_previous_slots():
     """Same model, one worker, fixed seed: without the cut the solve repeats itself."""
     from ortools.sat.python import cp_model
 
-    from terminliste.solvers.cpsat import _SLOT_REUSE_SHARE, _build_level_one, _read_level_one
+    from terminliste.solvers.cpsat import _build_level_one, _read_level_one
 
     problem = _problem()
 
@@ -225,4 +231,4 @@ def test_diversity_cut_moves_the_next_level_one_solve_off_the_previous_slots():
     assert solve([]).slot_of == first.slot_of  # deterministic baseline
     second = solve([first])
     shared = sum(1 for key, slot in first.slot_of.items() if second.slot_of[key] == slot)
-    assert shared <= int(len(first.slot_of) * _SLOT_REUSE_SHARE), (shared, len(first.slot_of))
+    assert shared <= int(len(first.slot_of) * problem.settings.slot_reuse_share), (shared, len(first.slot_of))
