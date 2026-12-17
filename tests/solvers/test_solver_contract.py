@@ -576,6 +576,10 @@ def _fail_level_two(monkeypatch, statuses):
     """Make the first level 2 solves end as `statuses` (cp_model status, name) in turn."""
     from ortools.sat.python import cp_model
 
+    from terminliste.solvers import cpsat
+
+    # The starting draw makes its own CpSolver, which would shift the alternation below (#122).
+    monkeypatch.setattr(cpsat, "assign_placeholders", lambda *args, **kwargs: [])
     real = cp_model.CpSolver
     calls = {"n": 0}
     queue = list(statuses)

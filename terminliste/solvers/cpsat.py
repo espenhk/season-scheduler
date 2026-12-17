@@ -56,6 +56,7 @@ from .base import (
     select_diverse,
 )
 from .greedy import PlannedCompetition, plan_competitions
+from .pattern_start import assign_placeholders
 
 _ONE_DAY = timedelta(days=1)
 
@@ -163,6 +164,7 @@ class _Problem:
     def __init__(
         self, request: SolveRequest, calendar: SeasonCalendar, slot_plans,
         unfiltered: frozenset[str] = frozenset(),
+        team_order: dict[str, list[str]] | None = None,
     ):
         self.request = request
         # Leagues that keep every slot over the contingent-clash allowance.
@@ -179,6 +181,7 @@ class _Problem:
         planned = plan_competitions(
             request.world, request.season, request.competitions, calendar,
             slot_plans=slot_plans,
+            team_order=team_order,
             fixtures=(
                 {c.id: replan.fixtures(c.id) for c in request.competitions if c.format == "league"}
                 if replan else None
@@ -348,7 +351,9 @@ class CpSatScheduler:
         started = time.perf_counter()
         calendar = build_calendar(request.world, request.season)
         slot_plans = resolve_slot_plans(request, calendar)
-        problem = _Problem(request, calendar, slot_plans)
+        draws = assign_placeholders(request, slot_plans, 1)
+        team_order = draws[0] if draws else None
+        problem = _Problem(request, calendar, slot_plans, team_order=team_order)
 
         notes: list[str] = []
         stats = SearchStats()
@@ -409,6 +414,7 @@ class CpSatScheduler:
                 problem = _Problem(
                     request, calendar, slot_plans,
                     frozenset(lg.id for lg in problem.filtered),
+                    team_order=team_order,
                 )
                 learned.clear()
                 known_conflicts = 0

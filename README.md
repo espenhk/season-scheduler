@@ -124,6 +124,16 @@ gitignored `data/.refdata_cache/`, never to `data/*.yml`. See
     time-budgeted run adapts to machine speed and is not reproducible.
     `python scripts/bench_scoring.py` measures scores per second. No extra
     dependencies.
+  - `pattern_start.py`: not a backend. `assign_placeholders` picks which team
+    takes which draw position in both leagues together (CP-SAT, or a
+    pairwise-exchange hill climb without OR-Tools), maximising back-to-back
+    home weekends for dual clubs and the fixed-date, rivalry and grass-pitch
+    terms that depend only on team, round and home/away, with weights read
+    from the constraint objects (#122). `local` restart *i* takes draw *i*
+    (`LocalSearchScheduler(pattern_start=False)` restores the shuffle plus
+    `align_dual_clubs`); `cpsat` takes the first. `plan_competitions` takes
+    any explicit order through `team_order`. Measurements:
+    `docs/solver-research.md`.
   - `cpsat.py` (`--solver cpsat`): OR-Tools CP-SAT as a two-level model
     (#12). Level 1 puts each league's rounds in the planner's typed slots
     and orients every pairing home or away (breaks, home/away balance and

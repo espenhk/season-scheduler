@@ -71,6 +71,7 @@ from .base import (
 )
 from .domains import DayDomains
 from .greedy import build_initial_schedule
+from .pattern_start import assign_placeholders
 
 
 @dataclass(slots=True)
@@ -140,7 +141,10 @@ class LocalSearchScheduler:
         end_temperature: float = 0.05,
         polish_fraction: float = 0.25,
         polish_end_temperature: float = 0.01,
+        pattern_start: bool = True,
     ) -> None:
+        # Restart i starts from the i-th draw of `assign_placeholders` (#122).
+        self.pattern_start = pattern_start
         self.restarts = restarts
         self.start_temperature = start_temperature
         self.end_temperature = end_temperature
@@ -177,6 +181,12 @@ class LocalSearchScheduler:
         notes: list[str] = []
         overall_stats = SearchStats()
 
+        draws = (
+            assign_placeholders(request, slot_plans, self.restarts)
+            if self.pattern_start and request.replan is None
+            else []
+        )
+
         for restart in range(self.restarts):
             seed = request.seed + restart * 7919
             try:
@@ -192,6 +202,7 @@ class LocalSearchScheduler:
                         cup_schedules=request.cup_schedules,
                         commitments=request.commitments,
                         slot_plans=slot_plans,
+                        team_order=draws[restart] if restart < len(draws) else None,
                     )
             except ValueError as exc:
                 notes.append(f"restart {restart}: {exc}")
