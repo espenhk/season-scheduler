@@ -10,7 +10,7 @@ so the measurement is the one `bench_solvers.py` makes.
 ```
 python scripts/grid_search.py --spec docs/grids/local-schedule.yml --world small --seeds 1,2,3,4,5 --iterations 4000 --out schedules/grid
 python scripts/grid_search.py --world 2026 --iterations 20000 --param restarts=2,4,8 --param start_temperature=0.25,0.5,1
-python scripts/grid_search.py --param 'operator_base_weights=[0.55,0.2,0.15,0.1],[0.4,0.3,0.2,0.1]' --random 3
+python scripts/grid_search.py --param 'operator_base_weights=[0.55,0.2,0.15,0.1,0,0],[0.4,0.3,0.2,0.1,0,0]' --random 3
 python scripts/grid_search.py --spec docs/grids/local-schedule.yml --spec docs/grids/local-tail.yml --out schedules/grid --summary-out docs/grids/local-summary.md
 ```
 
@@ -73,6 +73,13 @@ small world at 4000 iterations and seeds 1–3 on the 2026 season at 20000 itera
 `--jobs 2` on a shared 4-core machine (wall seconds are noisy for that reason and the defaults row,
 which runs first, was slowest). Defaults at the time: `restarts=4`, `start_temperature=0.5`,
 `end_temperature=0.05`, `operator_base_weights=(0.55, 0.20, 0.15, 0.10)`.
+
+This measurement predates the six-operator defaults of #99: the default weights are now six
+entries (`0.44, 0.16, 0.12, 0.08, 0.12, 0.08`) and `random_draw_share` is 0.5, so the tables
+below, and `grids/local-summary.md`, rank cells against the old four-operator defaults and are
+not regenerated yet (#149). The weight cells in `grids/local-tail.yml` carry `0, 0` for the two
+partial moves, which keeps them identical to the four-operator mixes measured here. Weights are
+always six entries; the shift or the flip weight must be above 0.
 
 One command regenerates [the full tables](grids/local-summary.md) (with `PYTHONHASHSEED=0`; every
 column but wall time repeats exactly):

@@ -342,3 +342,11 @@ def test_a_workers_sweep_under_several_jobs_prints_a_core_competition_note(tmp_p
     assert "compete for cores" not in capsys.readouterr().err
     g.run_grid(_tasks([cells[0]], seeds=(1,), iterations=100), tmp_path / "c.csv", jobs=2)
     assert "compete for cores" not in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("path", sorted((ROOT / "docs" / "grids").glob("*.yml")), ids=lambda p: p.name)
+def test_every_committed_spec_loads_and_expands_against_the_current_settings(path):
+    spec = g.load_spec(path)
+    cells = g.expand_grid(spec["solver"], spec.get("params", {}))
+    assert cells[0] == g.resolve(spec["solver"], {})
+    assert len(cells) > 1
