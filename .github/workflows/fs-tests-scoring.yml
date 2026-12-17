@@ -12,6 +12,8 @@ on:
       - "terminliste/scoring/**"
       - "terminliste/contingency.py"
       - "terminliste/scenarios.py"
+      - "terminliste/rounds/commitments.py"
+      - "terminliste/rounds/outcome_tree.py"
       - "scripts/bench_scoring.py"
       - "terminliste/solvers/local_search.py"
       - "terminliste/solvers/domains.py"
