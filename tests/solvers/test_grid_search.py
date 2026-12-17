@@ -235,6 +235,19 @@ def test_a_cell_inside_the_seed_spread_is_not_a_win():
     assert g.judge(_row(90.0, 0.5, feasible=0.0), default)[2] == "less often feasible"
 
 
+def test_paired_differences_are_taken_seed_by_seed():
+    def runs(points):
+        return [CellRecord(world="small", solver="local", seed=i, budget_kind="iterations", budget=1, best_points=p)
+                for i, p in points.items()]
+
+    default = runs({1: 80.0, 2: 90.0, 3: 70.0})
+    mean, se, ahead, n = g.paired_difference(runs({1: 81.0, 2: 91.0, 3: 71.0, 4: 5.0}), default)
+    assert (mean, se, ahead, n) == (1.0, 0.0, 3, 3)  # seed 4 has no partner; a constant gain has no spread
+    mean, se, ahead, n = g.paired_difference(runs({1: 82.0, 2: 89.0}), default)
+    assert (mean, ahead, n) == (0.5, 1, 2) and se == pytest.approx(1.5)
+    assert g.paired_difference(runs({9: 1.0}), default) is None
+
+
 def test_the_table_ranks_by_mean_and_marks_the_default(tmp_path):
     cells = g.expand_grid("local", {"restarts": [1]})
     records = g.run_grid(_tasks(cells), tmp_path / "c.csv", jobs=1)
@@ -242,6 +255,7 @@ def test_the_table_ranks_by_mean_and_marks_the_default(tmp_path):
     assert "### small / local / 300 iter (2 seeds per cell)" in table
     assert "defaults **(default)**" in table and "restarts=1" in table
     assert "Beats the default:" in table
+    assert "Paired Δ" in table
 
 
 def test_the_script_runs_a_grid_resumes_and_reports(tmp_path):

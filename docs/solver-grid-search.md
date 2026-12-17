@@ -50,7 +50,9 @@ python scripts/grid_search.py --spec docs/grids/local-schedule.yml --spec docs/g
 
 Cells are ranked by mean best points across seeds. Per cell it shows how many runs were
 feasible, the standard deviation and min–max across seeds, the difference to the default
-with its standard error, and the mean wall time. The standard error of the difference is
+with its standard error, the paired difference (each seed against the default's run of the same
+seed: mean, standard error, seeds ahead), and the mean wall time. The paired columns are the
+more sensitive ones; the verdict still uses the unpaired rule below. The standard error of the difference is
 sqrt(se_cell² + se_default²), with se = sd/√seeds. A cell is called **better** (or **worse**)
 only when its mean differs from the default's by more than 2 standard errors of the
 difference, and never better if it is less often feasible than the default; otherwise

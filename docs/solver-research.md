@@ -221,7 +221,7 @@ this code base.
 | Fix-and-optimise / ALNS (#101) | free part of a finished schedule, re-solve it with CP-SAT | strong as a second stage, weak alone [1][5][6] | only what CP-SAT models (#90); scorer decides acceptance | inherits the options it improves | none beyond OR-Tools | L | **shortlist 2**, redesigned |
 | Pattern-first joint start | exact team-to-placeholder assignment for both leagues | by analogy [8][15][16] | round-level ones only | several assignments by exclusion cuts | none beyond OR-Tools | S to M | **shortlist 3** |
 | Parallel restarts (#100) | same search, more of it | consistent with [1] (MODAL relied on repeated runs) | all | more candidates for `select_diverse` | none | S | do it; not a new algorithm |
-| Tabu search, late acceptance | another acceptance rule in `_anneal` | older work only [8]; not assessed | all | same as now | none | S | trial behind #97, low priority |
+| Tabu search, late acceptance | another acceptance rule in `_anneal` | older work only [8]; not assessed | all | same as now | none | S | measured, not adopted: [solver-acceptance-rules.md](solver-acceptance-rules.md) (#126) |
 | Memetic / genetic (#102) | population of schedules, crossover, short anneal | none among the eight in [1]; one 1995 hybrid in [8] | all | good in principle | none | L | not now |
 | Monolithic MIP | all layers as 0/1 variables | poor even on commercial solvers [1][4][5] | must re-encode each (#90 again) | solution pool or cuts | none: OR-Tools bundles SCIP, HiGHS, CBC | L | no |
 | MaxSAT / pseudo-Boolean | same model as clauses | poor [1] | re-encode each | hard | `python-sat` | L | no |

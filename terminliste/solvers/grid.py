@@ -99,7 +99,7 @@ def _number(cls_name: str, name: str, value, kind: type):
 
 
 def _check_range(cls_name: str, name: str, value) -> None:
-    low = 1 if name in ("restarts", "workers") else 0
+    low = 1 if name in ("restarts", "workers", "history_length") else 0
     if value < low or (value == 0 and "temperature" in name):
         raise ValueError(f"{cls_name}.{name}: {value!r} is out of range")
     if ("share" in name or "fraction" in name) and value > 1:
@@ -119,6 +119,17 @@ def coerce_value(cls, name: str, value):
     if value is None and _NONE in args:
         return None
     kind = next(a for a in args if a is not _NONE) if _NONE in args else hint
+    if kind is str:
+        if not isinstance(value, str):
+            raise ValueError(f"{cls.__name__}.{name}: expected text, got {value!r}")
+        return value.strip()
+    if kind is bool:
+        flag = value.strip().lower() if isinstance(value, str) else value
+        if flag in (True, "true", "yes", "on"):
+            return True
+        if flag in (False, "false", "no", "off"):
+            return False
+        raise ValueError(f"{cls.__name__}.{name}: expected true or false, got {value!r}")
     if typing.get_origin(kind) is tuple:
         if not isinstance(value, (list, tuple)):
             raise ValueError(f"{cls.__name__}.{name}: expected a list of numbers, got {value!r}")
@@ -337,6 +348,8 @@ class GridRow:
     delta: float | None = None
     delta_se: float | None = None
     verdict: str = ""
+    # Per-seed differences to the default over the seeds both ran: mean, standard error, seeds ahead.
+    paired: tuple[float, float | None, int, int] | None = None
 
 
 def _se(row: SummaryRow) -> float | None:
@@ -363,6 +376,29 @@ def judge(row: SummaryRow, default: SummaryRow) -> tuple[float | None, float | N
     return delta, se, "within noise"
 
 
+def paired_difference(
+    cell: Iterable[CellRecord], default: Iterable[CellRecord]
+) -> tuple[float, float | None, int, int] | None:
+    """(mean, standard error, seeds ahead, seeds compared) of cell minus default, seed by seed.
+
+    Every cell runs the same seeds, so this takes out the spread between seeds that the
+    unpaired comparison carries; None when no seed ran in both.
+    """
+    base = {r.seed: r.best_points for r in default if r.status == "ok" and r.best_points is not None}
+    diffs = [
+        r.best_points - base[r.seed]
+        for r in cell
+        if r.status == "ok" and r.best_points is not None and r.seed in base
+    ]
+    if not diffs:
+        return None
+    mean = sum(diffs) / len(diffs)
+    se = None
+    if len(diffs) > 1:
+        se = math.sqrt(sum((d - mean) ** 2 for d in diffs) / (len(diffs) - 1) / len(diffs))
+    return mean, se, sum(d > 0 for d in diffs), len(diffs)
+
+
 def grid_rows(records: Iterable[CellRecord]) -> dict[tuple, list[GridRow]]:
     """Per (world, solver, budget): one row per settings, best mean first, with the default's verdicts.
 
@@ -382,6 +418,7 @@ def grid_rows(records: Iterable[CellRecord]) -> dict[tuple, list[GridRow]]:
         for row in rows:
             if default is not None and not row.is_default:
                 row.delta, row.delta_se, row.verdict = judge(row.summary, default.summary)
+                row.paired = paired_difference(by_settings[row.settings], by_settings[default.settings])
         rows.sort(key=lambda r: (r.summary.best_points_mean is None, -(r.summary.best_points_mean or 0)))
         out[group] = rows
     return out
@@ -409,8 +446,8 @@ def grid_to_markdown(records: Iterable[CellRecord], level: int = 3) -> str:
         lines = [
             f"{'#' * level} {world} / {solver} / {budget:g} {unit} ({seeds} seeds per cell)",
             "",
-            "| Rank | Settings | Cells ok | Feasible | Best pts mean | sd | min–max | Δ vs default (± SE) | Verdict | Wall s |",
-            "|---|---|---|---|---|---|---|---|---|---|",
+            "| Rank | Settings | Cells ok | Feasible | Best pts mean | sd | min–max | Δ vs default (± SE) | Paired Δ (± SE) | Seeds ahead | Verdict | Wall s |",
+            "|---|---|---|---|---|---|---|---|---|---|---|---|",
         ]
         for rank, row in enumerate(rows, 1):
             s = row.summary
@@ -419,17 +456,24 @@ def grid_to_markdown(records: Iterable[CellRecord], level: int = 3) -> str:
             delta = "–" if row.is_default or row.delta is None else (
                 f"{row.delta:+.2f}" + (f" ± {row.delta_se:.2f}" if row.delta_se is not None else "")
             )
+            if row.is_default or row.paired is None:
+                paired, ahead = "–", "–"
+            else:
+                mean, se, wins, n = row.paired
+                paired = f"{mean:+.2f}" + (f" ± {se:.2f}" if se is not None else "")
+                ahead = f"{wins}/{n}"
             lines.append(
                 f"| {rank} | {name} | {s.ok}/{s.cells} | {feasible} | {_f(s.best_points_mean, 2)} | "
                 f"{_f(s.best_points_sd, 2)} | {_f(s.best_points_min)}–{_f(s.best_points_max)} | "
-                f"{delta} | {'–' if row.is_default else row.verdict} | {_f(s.elapsed_mean_s)} |"
+                f"{delta} | {paired} | {ahead} | {'–' if row.is_default else row.verdict} | {_f(s.elapsed_mean_s)} |"
             )
         wins = [describe(solver, r.settings) for r in rows if r.verdict == "better"]
         lines += [
             "",
             f"Beats the default: {'; '.join(wins) if wins else 'nothing'} "
             f"(a cell counts as better only when its mean exceeds the default's by more than "
-            f"{WIN_MARGIN_SE:g} standard errors of the difference and it is not less often feasible).",
+            f"{WIN_MARGIN_SE:g} standard errors of the difference and it is not less often feasible). "
+            "The paired columns difference each seed against the default's run of the same seed.",
         ]
         failed = [f"- {describe(solver, r.settings)}: {r.summary.note}" for r in rows if r.summary.note]
         if failed:
