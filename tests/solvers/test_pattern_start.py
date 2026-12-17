@@ -337,3 +337,29 @@ def test_deterministic_flag_with_the_draw_gives_identical_schedules_across_hash_
         )
         prints.append(done.stdout.strip().splitlines()[-1])
     assert len(set(prints)) == 1, prints
+
+
+@pytest.mark.skipif(not HAS_ORTOOLS, reason="needs ortools")
+@pytest.mark.parametrize("iterations", [400, 1000])
+def test_the_draw_stays_inside_the_iteration_budget_plus_its_cap(monkeypatch, iterations):
+    from test_solver_contract import _cpsat_request
+
+    from terminliste.solvers.pattern_start import _MIN_TIME_S, _TIME_SHARE
+
+    meters = []
+    real = cpsat._Meter
+
+    class Spy(real):
+        def __init__(self, *args, **kwargs):
+            super().__init__(*args, **kwargs)
+            meters.append(self)
+
+    monkeypatch.setattr(cpsat, "_Meter", Spy)
+    request = replace(_cpsat_request(top_n=2), seed=7, iterations=iterations)
+    result = cpsat.CpSatScheduler().solve(request)
+
+    meter = meters[0]
+    cap = max(_MIN_TIME_S, _TIME_SHARE * meter.budget_s)
+    assert result.candidates and result.best.score.feasible
+    # CP-SAT may run a deterministic limit over by about half again.
+    assert meter.now() <= meter.budget_s + 1.5 * cap

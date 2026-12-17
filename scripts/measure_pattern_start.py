@@ -5,7 +5,7 @@
 search, for a shuffle, a shuffle plus `align_dual_clubs`, and the draw from
 `assign_placeholders`. `local` and `cpsat` run the benchmark harness's cells
 (`terminliste/solvers/bench.py`, #97) with and without the draw and report each
-arm's mean and sd of the best option's points and the se of the difference.
+arm's mean and sd of the best option's points and the paired per-seed difference.
 Small on purpose: a handful of seeds.
 
     python scripts/measure_pattern_start.py draws [--seeds 10]
@@ -102,22 +102,25 @@ def solves(solver: str, world: str, seeds: int, **budget) -> None:
     arms = {}
     for label, flag in (("without", False), ("with", True)):
         cls = LocalSearchScheduler if solver == "local" else CpSatScheduler
+        # One worker, so a run does not depend on the machine's core count.
+        extra = {"workers": 1} if solver == "local" else {}
         arms[label] = [
             run_cell(
-                request, solver, world=world, seed=seed, scheduler=cls(pattern_start=flag), **budget
+                request, solver, world=world, seed=seed, scheduler=cls(pattern_start=flag, **extra), **budget
             )
             for seed in range(1, seeds + 1)
         ]
         print(summary_to_markdown(summarize(arms[label])), flush=True)
     points = {k: [c.best_points for c in v if c.status == "ok"] for k, v in arms.items()}
     off, on = points["without"], points["with"]
-    se = math.sqrt(_sd(off) ** 2 / len(off) + _sd(on) ** 2 / len(on))
-    gain = statistics.mean(on) - statistics.mean(off)
+    diffs = [b - a for a, b in zip(off, on, strict=True)]
+    se = _sd(diffs) / math.sqrt(len(diffs))
+    gain = statistics.mean(diffs)
     print(
         f"{solver} on {world}: best points without {statistics.mean(off):.2f} (sd {_sd(off):.2f}), "
-        f"with {statistics.mean(on):.2f} (sd {_sd(on):.2f}); difference {gain:+.2f}, "
-        f"se {se:.2f} ({gain / se if se else float('nan'):.1f} se), "
-        f"ahead on {sum(a > b for a, b in zip(on, off, strict=True))} of {len(on)} seeds"
+        f"with {statistics.mean(on):.2f} (sd {_sd(on):.2f}); paired difference {gain:+.2f} "
+        f"(sd {_sd(diffs):.2f}, se {se:.2f}, {gain / se if se else float('nan'):.1f} se), "
+        f"ahead on {sum(d > 0 for d in diffs)} of {len(diffs)} seeds"
     )
 
 

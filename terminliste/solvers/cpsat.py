@@ -449,6 +449,8 @@ class CpSatScheduler:
         calendar = build_calendar(request.world, request.season)
         slot_plans = resolve_slot_plans(request, calendar)
         meter = _Meter(request, self.settings)
+        # Taken before the draw so its time comes out of the passes' budget (#122).
+        season_deadline = meter.deadline(started)
         draws = assign_placeholders(request, slot_plans, 1, meter) if self.pattern_start else []
         team_order = draws[0] if draws else None
         problem = _Problem(
@@ -482,7 +484,6 @@ class CpSatScheduler:
 
         previous: list[_LevelOneSolution] = []
         previous_dates: list[dict[str, date]] = []
-        season_deadline = meter.deadline(started)
 
         learned: list[tuple[_LevelOneSolution, list | None]] = []
         short_of_budget = False

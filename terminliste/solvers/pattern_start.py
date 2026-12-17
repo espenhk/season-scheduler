@@ -309,10 +309,11 @@ def _solve_exact(
             model.AddHint(x[(league, team, position)], 1)
 
     deterministic = meter.deterministic if meter is not None else request.iterations is not None
-    per_solve = max(_MIN_TIME_S, _TIME_SHARE * request.time_budget_s) / count
+    budget = meter.budget_s if meter is not None else request.time_budget_s
+    per_solve = max(_MIN_TIME_S, _TIME_SHARE * budget) / count
     found: list[dict[str, list[str]]] = []
     for index in range(count):
-        seconds = _DETERMINISTIC_LIMIT / count if deterministic else per_solve
+        seconds = per_solve if (meter is not None or not deterministic) else _DETERMINISTIC_LIMIT / count
         if meter is not None:
             solver = meter.solver(cp_model, seconds, request.seed + index)
             status = meter.solve(solver, model)
@@ -367,7 +368,10 @@ def assign_placeholders(
 
     `meter` is CP-SAT's budget meter: when given, the solve is built and run
     through it, so deterministic mode (one worker, deterministic limit) and its
-    virtual clock cover the draw too.
+    virtual clock cover the draw too. Under a meter the draw is capped at 3% of
+    the meter's budget (at least 0.5 s, wall or deterministic), and CP-SAT may
+    overshoot a deterministic limit slightly. If it finds nothing in that time the
+    hill-climb's answer, which is deterministic for the seed, stands.
     """
     if request.replan is not None or count < 1:
         return []
