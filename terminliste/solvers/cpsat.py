@@ -23,10 +23,12 @@ anything. `min_rest_days` is only ever relaxed when the request says so.
 
 from __future__ import annotations
 
+import copy
 import time
 from collections import defaultdict
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from datetime import date, timedelta
+from enum import Enum
 from typing import NamedTuple
 
 from ..contingency import plan_for
@@ -40,7 +42,7 @@ from ..rounds.commitments import CommitmentSet
 from ..rounds.kickoff import assign_kickoff_times
 from ..scoring.base import evaluate
 from ..scoring.soft import EXPECTED_DISRUPTION_WEIGHT
-from ..slot_planner import SlotPlan, contingent_slot_cost
+from ..slot_planner import CONTINGENT_FREE_TEAMS, SlotPlan, contingent_slot_cost
 from .base import (
     Candidate,
     Note,
@@ -80,6 +82,9 @@ _FIRST_SOLVE_SHARE = 0.4
 # Share of a pass's remaining time one conflict shrink may spend.
 _SHRINK_BUDGET_SHARE = 0.25
 _LEVEL_ONE_BUDGET_SHARE = 0.3
+# Share of the budget the last pass on a filtered problem leaves for the retry without
+# the filter (at least one pass floor); an earlier pass's share already covers it (#121).
+_RESTORE_RESERVE_SHARE = 0.1
 # Assumption literal of the cap that keeps a pass's match days apart from the
 # earlier options'; not a rule, so a failure it causes holds for that pass only.
 _DIVERSITY = "option_diversity"
@@ -88,6 +93,28 @@ _MIN_PASS_BUDGET_S = 2.0
 # Setup time already spent must not cost an exact multiple of the floor a whole pass (#87).
 _PASS_COUNT_SLACK = 0.05
 _MAX_LISTED = 12
+
+
+def _pass_divisor(passes_left: int, affordable: int) -> int:
+    """How many passes the time left is split over: all of them, or those it can pay for (#87)."""
+    return min(passes_left, max(1, affordable))
+
+
+class _Failure(Enum):
+    """Why a pass found no schedule; only a dead end can be the filter's doing."""
+
+    LEVEL_ONE_INFEASIBLE = "level 1 proved the other slots could not hold its rounds"
+    # Level 1 ran out of slot choices once the ones Level 2 rejected were cut.
+    LEVEL_TWO_INFEASIBLE = (
+        "level 1 proved no slot choice was left with the other slots after level 2 rejected "
+        "the earlier ones"
+    )
+    # A spent retry budget, not a proof: other slot choices may exist.
+    LEVEL_TWO_EXHAUSTED = (
+        f"level 2 rejected every one of the {_MAX_LEVEL_TWO_RETRIES} slot choices tried with "
+        "the other slots"
+    )
+    OTHER = "other"
 
 
 class _Sides(NamedTuple):
@@ -105,6 +132,10 @@ class _League:
     team_fixture: dict[tuple[str, int], Fixture]
     round_fixtures: dict[int, list[Fixture]]
     closed: dict[RoundSlot, list[str]]  # slots no round can use, with why
+    # Over-allowance slots left in play because dropping them would leave too few (#121).
+    over_allowance: int = 0
+    # Over-allowance slots the filter removed from `slots`.
+    dropped: list[RoundSlot] = field(default_factory=list)
 
     @property
     def id(self) -> str:
@@ -129,8 +160,13 @@ _CONFLICT_RULES = {"cup": "cup_round_conflict", "uefa": "european_commitment_con
 class _Problem:
     """Everything both levels read, resolved once per solve."""
 
-    def __init__(self, request: SolveRequest, calendar: SeasonCalendar, slot_plans):
+    def __init__(
+        self, request: SolveRequest, calendar: SeasonCalendar, slot_plans,
+        unfiltered: frozenset[str] = frozenset(),
+    ):
         self.request = request
+        # Leagues that keep every slot over the contingent-clash allowance.
+        self.unfiltered = unfiltered
         self.world: World = request.world
         self.season = request.season
         self.commitments = request.commitments
@@ -156,6 +192,10 @@ class _Problem:
             for plan in planned
         ]
         self.by_id = {lg.id: lg for lg in self.leagues}
+
+    @property
+    def filtered(self) -> list[_League]:
+        return [lg for lg in self.leagues if lg.dropped]
 
     # -- clearance ----------------------------------------------------------
 
@@ -204,6 +244,8 @@ class _Problem:
             else:
                 slots.append(slot)
 
+        slots, over_allowance, dropped = self._within_contingent_allowance(competition, slots)
+
         pairs: list[tuple[str, str]] = []
         seen: set[frozenset[str]] = set()
         team_fixture: dict[tuple[str, int], Fixture] = {}
@@ -216,7 +258,32 @@ class _Problem:
             if pair not in seen:
                 seen.add(pair)
                 pairs.append((fixture.home_team, fixture.away_team))
-        return _League(plan, slot_plan, calendar, slots, pairs, team_fixture, dict(round_fixtures), closed)
+        return _League(
+            plan, slot_plan, calendar, slots, pairs, team_fixture, dict(round_fixtures), closed,
+            over_allowance, dropped,
+        )
+
+    def _within_contingent_allowance(self, competition, slots: list[RoundSlot]):
+        """`slots` without those over the contingent-clash allowance, unless the rest cannot
+        hold every round; a slot a pinned or fixed round needs stays. Returns the slots and
+        how many over-allowance ones stayed because of the shortfall, and the ones dropped
+        (#121)."""
+        over = [s for s in slots if s.contingent_clashes > CONTINGENT_FREE_TEAMS]
+        if not over or self.request.replan is not None or competition.id in self.unfiltered:
+            return slots, 0, []
+        needed = {
+            q.date for q in self.season.full_round_requirements if q.hard and q.competition == competition.id
+        }
+        needed |= {q.date for q in self.season.fixed_requirements if q.hard and q.competition == competition.id}
+        needed |= {f.date for f in competition.fixed_round_dates}
+        # A kept slot stays open to every round; the one it is needed for is forced into it anyway.
+        kept = [
+            s for s in slots
+            if s.contingent_clashes <= CONTINGENT_FREE_TEAMS or any(d in s.days for d in needed)
+        ]
+        if max_compatible_slots(kept, competition.min_gap_days) >= competition.rounds:
+            return kept, 0, [s for s in slots if s not in kept]
+        return slots, len(over), []
 
     def _closure(self, team_ids, slot: RoundSlot) -> list[str]:
         """Teams with no clear day in `slot`, each with the entries blocking them."""
@@ -300,6 +367,11 @@ class CpSatScheduler:
                 notes=notes, search_stats=stats, slot_plans=slot_plans,
             )
 
+        notes.extend(_over_allowance_notes(problem))
+        dropped_notes = _dropped_slot_notes(problem)
+        notes.extend(dropped_notes)
+        restored = False
+
         previous: list[_LevelOneSolution] = []
         previous_dates: list[dict[str, date]] = []
         season_deadline = started + request.time_budget_s
@@ -315,13 +387,59 @@ class CpSatScheduler:
                 break
             # Time an earlier pass left over goes to the later ones, and a budget too
             # small for every pass is split over the passes it can pay for (#87).
-            deadline = now + left / min(request.top_n - pass_index, max(1, affordable))
+            deadline = now + left / _pass_divisor(request.top_n - pass_index, affordable)
             known_conflicts = len(learned)
+            retryable = bool(problem.filtered) and not restored and not candidates
+            if retryable:
+                if _pass_divisor(request.top_n - pass_index, affordable) == 1:
+                    reserve = max(_RESTORE_RESERVE_SHARE * request.time_budget_s, _MIN_PASS_BUDGET_S)
+                    deadline = min(deadline, max(season_deadline - reserve, now + _MIN_PASS_BUDGET_S))
+                stats_mark = copy.deepcopy(stats)
+                notes_mark = len(notes)
             outcome = _run_pass(
                 cp_model, problem, previous, previous_dates, pass_index, deadline, stats, notes,
                 learned,
             )
-            if outcome is None:
+            if isinstance(outcome, _Failure) and outcome is not _Failure.OTHER and retryable:
+                # The filtered slots led to a dead end: put them back for the leagues that
+                # lost some. Learned conflicts name slot indexes of the
+                # filtered problem, so they are dropped rather than carried over.
+                restored = True
+                names = [problem.world.competition(lg.id).name for lg in problem.filtered]
+                problem = _Problem(
+                    request, calendar, slot_plans,
+                    frozenset(lg.id for lg in problem.filtered),
+                )
+                learned.clear()
+                known_conflicts = 0
+                attempt_notes = notes[notes_mark:]
+                notes[:] = [
+                    n for n in notes[:notes_mark] if not any(n is d for d in dropped_notes)
+                ]
+                stats.__dict__.update(stats_mark.__dict__)
+                notes.extend(
+                    Note(
+                        f"{name}: slots over the contingent allowance were restored because "
+                        f"{outcome.value}",
+                        "warning",
+                    )
+                    for name in names
+                )
+                # The rebuilt pass reports its own model size.
+                notes.extend(
+                    info(_as_filtered_attempt(n))
+                    for n in attempt_notes
+                    if not n.startswith("cpsat level ")
+                )
+                now = time.perf_counter()
+                left = season_deadline - now
+                affordable = int(left / _MIN_PASS_BUDGET_S + _PASS_COUNT_SLACK)
+                deadline = now + left / _pass_divisor(request.top_n - pass_index, affordable)
+                outcome = _run_pass(
+                    cp_model, problem, previous, previous_dates, pass_index, deadline, stats,
+                    notes, learned,
+                )
+            if outcome is None or isinstance(outcome, _Failure):
                 # With nothing found yet, a later pass resumes from the conflicts this
                 # one learned instead of giving up on the rest of the budget.
                 if candidates or len(learned) == known_conflicts:
@@ -536,12 +654,19 @@ def _place_replan(problem: _Problem, notes: list[str] | None = None):
 # -- one pass ----------------------------------------------------------------
 
 
+def _as_filtered_attempt(note: str) -> str:
+    # Indented lines continue the note above them.
+    if note.startswith(" "):
+        return note
+    return f"with the over-allowance slots left out, {note}"
+
+
 def _run_pass(
     cp_model, problem, previous, previous_dates, pass_index, deadline, stats, notes, learned
 ):
     """Level 1, then Level 2, re-solving Level 1 when Level 2 is proven infeasible.
 
-    Returns `(level_one_solution, matches, slot_plans)`, or `None` when the
+    Returns `(level_one_solution, matches, slot_plans)`, or a `_Failure` when the
     pass found nothing (the reason is appended to `notes`). Retry diagnostics
     reach `stats` only when the pass ends without a schedule. Level 1 choices
     Level 2 rejected go into `learned`, unless only the diversity cap closed
@@ -559,6 +684,7 @@ def _run_pass(
     # The schedule with the fewest matches lacking a fallback, kept in case no
     # Level 1 choice gets them all covered.
     best: tuple[int, _LevelOneSolution, list[Match]] | None = None
+    out_of_time = False
 
     def give_up_on_level_two() -> None:
         culprits = sorted({c for group in failed_culprits for c in group} - {_DIVERSITY})
@@ -581,6 +707,7 @@ def _run_pass(
     for attempt in range(_MAX_LEVEL_TWO_RETRIES):
         remaining = deadline - time.perf_counter()
         if remaining <= 1.0:
+            out_of_time = True
             break
         level_one = _build_level_one(cp_model, problem, cuts, tried + coverage_cuts)
         solver = cp_model.CpSolver()
@@ -604,6 +731,7 @@ def _run_pass(
                 notes.extend(_level_one_report(problem, solver, status, [], cp_model, pass_index))
             elif failed_culprits:
                 give_up_on_level_two()
+                return _Failure.LEVEL_TWO_INFEASIBLE
             elif cuts:
                 # Level 1 was feasible before the diversity cuts, so only they close it.
                 notes.append(info(f"pass {pass_index}: no further distinct slot assignment exists"))
@@ -615,7 +743,8 @@ def _run_pass(
                 notes.extend(
                     _level_one_report(problem, solver, status, culprits, cp_model, pass_index)
                 )
-            return None
+                return _Failure.LEVEL_TWO_INFEASIBLE if tried else _Failure.LEVEL_ONE_INFEASIBLE
+            return _Failure.OTHER
 
         solution = _read_level_one(solver, level_one, problem)
         remaining = deadline - time.perf_counter()
@@ -686,7 +815,7 @@ def _run_pass(
                 f"pass {pass_index}: level 2 timed out ({two.StatusName(status2)}) — "
                 "the match-day assignment was neither found nor proven impossible"
             )
-            return None
+            return _Failure.OTHER
 
         culprits = _culprits(two, status2, built.assumptions, cp_model)
         if _DIVERSITY in culprits:
@@ -724,9 +853,9 @@ def _run_pass(
         return best[1], best[2], _slot_plans(problem, best[1])
     if failed_culprits:
         give_up_on_level_two()
-    else:
-        notes.append(f"pass {pass_index}: time budget ran out before a schedule was found")
-    return None
+        return _Failure.OTHER if out_of_time else _Failure.LEVEL_TWO_EXHAUSTED
+    notes.append(f"pass {pass_index}: time budget ran out before a schedule was found")
+    return _Failure.OTHER
 
 
 def _has_contingency(request: SolveRequest) -> bool:
@@ -1520,6 +1649,36 @@ def _slot_shortage(problem: _Problem) -> list[str]:
     return notes
 
 
+def _over_allowance_notes(problem: _Problem) -> list[Note]:
+    return [
+        info(
+            f"{problem.world.competition(lg.id).name}: {lg.over_allowance} slots hold more than "
+            f"{CONTINGENT_FREE_TEAMS} teams with a contingent commitment but the others cannot "
+            f"fit {lg.rounds} rounds, so they stay open at a cost"
+        )
+        for lg in problem.leagues
+        if lg.over_allowance
+    ]
+
+
+def _dropped_slot_notes(problem: _Problem) -> list[Note]:
+    return [
+        info(
+            f"{problem.world.competition(lg.id).name}: {len(lg.dropped)} slot(s) left out for "
+            f"holding more than {CONTINGENT_FREE_TEAMS} teams with a contingent commitment: "
+            + "; ".join(_dropped_slot_lines(lg))
+        )
+        for lg in problem.filtered
+    ]
+
+
+def _dropped_slot_lines(lg: _League) -> list[str]:
+    lines = [f"{_span(s)} ({s.contingent_clashes} clashes)" for s in lg.dropped[:_MAX_LISTED]]
+    if len(lg.dropped) > _MAX_LISTED:
+        lines.append(f"...and {len(lg.dropped) - _MAX_LISTED} more")
+    return lines
+
+
 def _closed_slot_lines(problem: _Problem, lg: _League) -> list[str]:
     lines = []
     for slot, reasons in list(lg.closed.items())[:_MAX_LISTED]:
@@ -1549,6 +1708,11 @@ def _level_one_report(problem, solver, status, culprits, cp_model, pass_index) -
         lines.append("  slots the frame closed to a league (no clear day for some team):")
         for lg in closed:
             lines.extend(_closed_slot_lines(problem, lg))
+    for lg in problem.filtered:
+        lines.append(
+            f"  slots left out of {lg.id} for holding too many contingent clashes: "
+            + "; ".join(_dropped_slot_lines(lg))
+        )
     return lines
 
 
