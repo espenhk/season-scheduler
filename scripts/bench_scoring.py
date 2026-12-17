@@ -40,7 +40,7 @@ from terminliste.solvers.greedy import build_initial_schedule  # noqa: E402
 _TEMPERATURE = 0.2
 
 
-def build_state(seed: int = 1, season_id: str = "2026"):
+def build_state(seed: int = 1, season_id: str = "2026", random_draw: bool = False):
     """The request, a greedy starting schedule as `WorkingMatch`es, its pinned
     keys and the per-competition calendars, as `local_search._anneal` sees them."""
     world = load_world(PROJECT_ROOT / "data")
@@ -70,6 +70,7 @@ def build_state(seed: int = 1, season_id: str = "2026"):
         cup_schedules=frame.cup_schedules,
         commitments=frame.commitments,
         slot_plans=slot_plans,
+        random_draw=random_draw,
     )
     working = [
         ls.WorkingMatch(

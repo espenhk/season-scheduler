@@ -92,3 +92,87 @@ python scripts/bench_solvers.py --world 2026 --seeds 1,2 --seconds 60
   infeasible schedule.
 - These figures are one machine, one afternoon. Use them as a starting point
   and re-run the commands to compare a change, not as thresholds.
+
+## Partial moves and the random draw (#99)
+
+`scripts/bench_partial_moves.py` runs four arms of `LocalSearchSettings` on the
+same seeds through `run_cell`, one scheduler per arm (4 restarts, one worker,
+the 2026 world with both leagues), and prints each arm's best-option points, its
+per-seed difference from `off`, and how often each operator was drawn, proposed
+a move and had it accepted:
+
+- `off`: `operator_base_weights=(0.55, 0.20, 0.15, 0.10, 0, 0)`, `random_draw_share=0`; what the solver did before #99.
+- `moves`: the default weights `(0.44, 0.16, 0.12, 0.08, 0.12, 0.08)`, `random_draw_share=0`.
+- `draw`: the old weights, `random_draw_share=0.5`.
+- `both`: the defaults.
+
+```
+PYTHONHASHSEED=0 python scripts/bench_partial_moves.py --world 2026 --seeds 1,2,3,4,5,6,7,8 --iterations 15000
+PYTHONHASHSEED=0 python scripts/bench_partial_moves.py --world 2026 --seeds 1,2,3,4,5,6,7,8 --iterations 60000
+PYTHONHASHSEED=0 python scripts/bench_partial_moves.py --world 2026 --seeds 1,2,3,4,5,6,7,8 --seconds 40
+```
+
+Points are `Score.points` of the best option. The difference columns pair each
+arm with `off` on the same seed; "ahead" counts seeds where the arm scored
+higher. Every run was feasible. Taken on a shared 4-core machine with other
+jobs running, so the 40 s rows (the arms get different move counts per second)
+are noisier than the iteration rows and will not reproduce digit for digit; arms
+alternate within each seed so they share the load, which was not measured. The
+15000 and 60000 iteration rows and the operator counts were regenerated on the
+branch head with the commands above (the 40 s rows and the 15000 rows predate
+the merge of #146, which did not change the 15000 figures).
+
+| Budget | Arm | Best pts mean | sd | Diff vs off, mean | Diff sd | Seeds ahead |
+|---|---|---|---|---|---|---|
+| 15000 iter | off | 86.86 | 0.41 | – | – | – |
+| 15000 iter | moves | 86.85 | 0.22 | -0.01 | 0.46 | 4/8 |
+| 15000 iter | draw | 86.60 | 0.58 | -0.26 | 0.51 | 1/8 |
+| 15000 iter | both | 86.77 | 0.41 | -0.09 | 0.44 | 2/8 |
+| 60000 iter | off | 87.45 | 0.24 | – | – | – |
+| 60000 iter | moves | 87.59 | 0.25 | +0.14 | 0.33 | 5/8 |
+| 60000 iter | draw | 87.40 | 0.25 | -0.05 | 0.26 | 2/8 |
+| 60000 iter | both | 87.96 | 0.52 | +0.51 | 0.68 | 7/8 |
+| 40 s | off | 87.45 | 0.21 | – | – | – |
+| 40 s | moves | 87.95 | 0.34 | +0.50 | 0.48 | 7/8 |
+| 40 s | draw | 87.50 | 0.22 | +0.04 | 0.30 | 2/8 |
+| 40 s | both | 88.15 | 0.61 | +0.70 | 0.64 | 7/8 |
+
+Operator counts (draws / proposals / accepted, summed over the eight seeds, the
+polish phase included), 60000 iterations:
+
+| Operator | off | both |
+|---|---|---|
+| shift_day | 330275 / 307714 / 10292 | 296887 / 275847 / 9389 |
+| swap_rounds | 99541 / 71531 / 490 | 81761 / 58528 / 345 |
+| flip_orientation | 109357 / 100755 / 1943 | 112806 / 103586 / 2192 |
+| swap_teams | 40518 / 0 / 0 | 34422 / 0 / 0 |
+| swap_round_loop | 0 / 0 / 0 | 76951 / 19997 / 604 |
+| swap_team_chain | 0 / 0 / 0 | 51046 / 22042 / 318 |
+
+The other budgets' counts print from the same command. `swap_teams` produced no
+move in any arm (#148), so its draws are idle and nothing here is attributable
+to it.
+
+**Per budget.** At 15000 iterations no arm differs from `off` (every mean
+difference is under one sd, `both` is 0.09 behind). At 60000 iterations `both`
+is ahead on 7 of 8 seeds, +0.51 on average; `moves` alone is +0.14 and `draw`
+alone -0.05, so the gain shows only when the moves have a varied draw to work
+on, which is what the research predicted. At a 40 s budget, the cost of the new
+moves' idle and chain work (fewer moves per second: about 411k shift draws in
+`both` against 520k in `off`) does not stop the gain: `both` is +0.70 on 7 of 8
+seeds and `moves` alone +0.50 on 7 of 8, `draw` alone nothing.
+
+**Defaults, and the row behind each.** The defaults stay on. The new moves'
+weights `0.12` and `0.08` rest on the 40 s and 60000-iteration rows, where
+`moves` and `both` are ahead; no other weight values were tried, so the numbers
+support "on" and say nothing on whether these particular values are best.
+`random_draw_share=0.5` rests on the `both` rows against `moves` (60000: +0.51
+against +0.14; 40 s: +0.70 against +0.50); `draw` alone is flat everywhere, and
+no other share was tried. At 15000 iterations, which is a smaller budget than
+a default `generate` run reaches (a 180 s run is many times that), the defaults
+cost about 0.1 points, within noise.
+
+What these runs do not show: any other weights or share, each league alone (a
+single league's request fails the rules that tie the two leagues together, so
+its points are not comparable), or letting the two operators past `prune=True`
+at a finite penalty, which is `_anneal`'s acceptance rule and #126's to rework.

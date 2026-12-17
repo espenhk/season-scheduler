@@ -102,6 +102,7 @@ def plan_competitions(
     rng: random.Random | None = None,
     slot_plans: dict[str, SlotPlan] | None = None,
     fixtures: dict[str, list[Fixture]] | None = None,
+    random_draw: bool = False,
 ) -> list[PlannedCompetition]:
     """Generate fixtures and take each round's slot and anchor from the plan.
 
@@ -113,7 +114,8 @@ def plan_competitions(
 
     `slot_plans` come from the season frame; without them the slots are
     planned against blackouts alone. `fixtures` (a re-plan's, #13) replace the
-    generated ones. Raises `SlotPlanningError` (a `ValueError`) when a league
+    generated ones. With `random_draw` (and an `rng`) the pairings are a random
+    round robin instead of the circle-method pattern (#99). Raises `SlotPlanningError` (a `ValueError`) when a league
     has fewer slots than rounds.
     """
     if slot_plans is None:
@@ -126,7 +128,12 @@ def plan_competitions(
             teams = list(competition.teams)
             if rng is not None:
                 rng.shuffle(teams)
-            league_fixtures = generate_fixtures(competition.id, teams, competition.rounds_per_pairing)
+            league_fixtures = generate_fixtures(
+                competition.id,
+                teams,
+                competition.rounds_per_pairing,
+                draw_rng=rng if random_draw else None,
+            )
         slot_plan = slot_plans[competition.id]
         planned.append(
             PlannedCompetition(
@@ -489,6 +496,7 @@ def build_initial_schedule(
     cup_schedules: list[CupSchedule] | None = None,
     commitments: CommitmentSet | None = None,
     slot_plans: dict[str, SlotPlan] | None = None,
+    random_draw: bool = False,
 ) -> tuple[list[Match], set[str], list[str]]:
     """Return a complete schedule, the keys of fixtures pinned to a date, and
     any warnings from resolving those pins.
@@ -505,7 +513,8 @@ def build_initial_schedule(
     respects `CommitmentConflict`.
 
     `slot_plans` fix which slot each round sits in; without them they are
-    planned from the same cups and commitments.
+    planned from the same cups and commitments. `random_draw` starts from a random
+    round-robin pairing rather than the circle-method one (#99).
     """
     rng = random.Random(seed)
     calendar = calendar or build_calendar(world, season)
@@ -515,7 +524,9 @@ def build_initial_schedule(
             world, cup_schedules or [], commitments or CommitmentSet(), competitions
         )
         slot_plans = plan_slots(world, season, competitions, calendar, frame)
-    planned = plan_competitions(world, season, competitions, calendar, rng, slot_plans)
+    planned = plan_competitions(
+        world, season, competitions, calendar, rng, slot_plans, random_draw=random_draw
+    )
     if align:
         align_dual_clubs(world, planned)
     commitments = commitments or CommitmentSet()

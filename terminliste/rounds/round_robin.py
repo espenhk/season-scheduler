@@ -14,6 +14,8 @@ twice" true by construction rather than by constraint.
 
 from __future__ import annotations
 
+import random
+
 from ..model.schema import Fixture
 
 
@@ -65,6 +67,82 @@ def circle_method_rounds(teams: list[str]) -> list[list[tuple[str, str]]]:
     return rounds
 
 
+def random_round_robin_rounds(
+    teams: list[str], rng: random.Random
+) -> list[list[tuple[str, str]]]:
+    """Single round-robin pairings drawn at random, not from the circle pattern.
+
+    Same guarantees as `circle_method_rounds`. The circle method on 2n teams
+    pairs any two rounds into one loop only when 2n-1 is prime, so a league of
+    12 never offers a partial move anything to move; a random draw does (#99).
+    """
+    if len(teams) < 2:
+        return []
+
+    roster = list(teams)
+    bye: str | None = None
+    if len(roster) % 2 == 1:
+        bye = "__bye__"
+        roster.append(bye)
+
+    # A random round can leave later rounds with no perfect matching among the
+    # pairs still unplayed; a fresh attempt is cheaper than backtracking across rounds.
+    for _ in range(_DRAW_ATTEMPTS):
+        rounds = _random_rounds_once(roster, rng)
+        if rounds is not None:
+            if bye is not None:
+                rounds = [[p for p in pairs if bye not in p] for pairs in rounds]
+            return rounds
+    raise ValueError(f"no random round robin found for {len(teams)} teams")  # pragma: no cover
+
+
+_DRAW_ATTEMPTS = 500
+
+
+def _random_rounds_once(
+    roster: list[str], rng: random.Random
+) -> list[list[tuple[str, str]]] | None:
+    unplayed = {t: {o for o in roster if o != t} for t in roster}
+    rounds: list[list[tuple[str, str]]] = []
+    for _ in range(len(roster) - 1):
+        pairs = _random_matching(roster, unplayed, rng)
+        if pairs is None:
+            return None
+        for a, b in pairs:
+            unplayed[a].discard(b)
+            unplayed[b].discard(a)
+        rounds.append(pairs)
+    return rounds
+
+
+def _random_matching(
+    roster: list[str], unplayed: dict[str, set[str]], rng: random.Random
+) -> list[tuple[str, str]] | None:
+    """A perfect matching of `roster` over still-unplayed pairs, by depth-first
+    search from the most constrained team."""
+    free = set(roster)
+    pairs: list[tuple[str, str]] = []
+
+    def extend() -> bool:
+        if not free:
+            return True
+        team = min(free, key=lambda t: (len(unplayed[t] & free), t))
+        options = sorted(unplayed[team] & free)
+        rng.shuffle(options)
+        free.discard(team)
+        for other in options:
+            free.discard(other)
+            pairs.append((team, other))
+            if extend():
+                return True
+            pairs.pop()
+            free.add(other)
+        free.add(team)
+        return False
+
+    return pairs if extend() else None
+
+
 def assign_home_away(rounds: list[list[tuple[str, str]]]) -> list[list[tuple[str, str]]]:
     """Rebalance home/away within each round to even out each team's tally.
 
@@ -96,7 +174,10 @@ def assign_home_away(rounds: list[list[tuple[str, str]]]) -> list[list[tuple[str
 
 
 def generate_fixtures(
-    competition_id: str, teams: list[str], rounds_per_pairing: int = 2
+    competition_id: str,
+    teams: list[str],
+    rounds_per_pairing: int = 2,
+    draw_rng: random.Random | None = None,
 ) -> list[Fixture]:
     """Full fixture list for a competition, ordered by round.
 
@@ -112,11 +193,16 @@ def generate_fixtures(
     total is `(rounds_per_pairing // 2) * (n - 1) + leg_1_home_count`, and
     since `leg_1_home_count` is within 1 of `(n - 1) / 2`, so is the
     season-total split.
+
+    With a `draw_rng` the pairings come from `random_round_robin_rounds`
+    instead of the circle method (#99).
     """
     if len(teams) < 2:
         return []
 
-    base = assign_home_away(circle_method_rounds(teams))
+    base = assign_home_away(
+        circle_method_rounds(teams) if draw_rng is None else random_round_robin_rounds(teams, draw_rng)
+    )
     rounds_per_leg = len(base)
 
     fixtures: list[Fixture] = []

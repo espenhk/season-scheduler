@@ -148,16 +148,16 @@ def test_progress_from_worker_processes_reaches_the_callback():
 def test_operator_base_weights_are_a_setting_that_reaches_the_move_picker():
     from test_search_speedups import _moves_and_scorer
 
-    assert LocalSearchSettings().operator_base_weights == (0.55, 0.20, 0.15, 0.10)
-    assert LocalSearchScheduler().operator_base_weights == (0.55, 0.20, 0.15, 0.10)
-    scheduler = get_scheduler("local", {"operator_base_weights": (0.25, 0.25, 0.25, 0.25)})
-    assert scheduler.operator_base_weights == (0.25, 0.25, 0.25, 0.25)
+    assert LocalSearchSettings().operator_base_weights == (0.44, 0.16, 0.12, 0.08, 0.12, 0.08)
+    assert LocalSearchScheduler().operator_base_weights == (0.44, 0.16, 0.12, 0.08, 0.12, 0.08)
+    scheduler = get_scheduler("local", {"operator_base_weights": (0.25, 0.25, 0.2, 0.1, 0.1, 0.1)})
+    assert scheduler.operator_base_weights == (0.25, 0.25, 0.2, 0.1, 0.1, 0.1)
 
     request = _request(iterations=400, time_budget_s=5.0)
     default = _signature(LocalSearchScheduler().solve(request))
     other = _signature(scheduler.solve(request))
     assert default != other
-    assert _moves_and_scorer()[1]._weights == [0.55, 0.20, 0.15, 0.10]
+    assert _moves_and_scorer()[1]._weights == [0.44, 0.16, 0.12, 0.08, 0.12, 0.08]
 
 
 @pytest.mark.parametrize(
@@ -194,13 +194,19 @@ def test_generate_sends_each_flag_to_the_solvers_it_tunes(monkeypatch, tmp_path,
     assert seen == expected
 
 
-@pytest.mark.parametrize("weights", [(1, 1, 1, 1), (0.55, 0.20, 0.15, 0.20), (0.5, 0.5, 0.0), (1.5, -0.5, 0.0, 0.0)])
-def test_operator_base_weights_that_are_not_a_distribution_over_four_operators_are_rejected(weights):
+@pytest.mark.parametrize(
+    "weights", [(1, 1, 1, 1, 1, 1), (0.44, 0.16, 0.12, 0.08, 0.12, 0.2), (0.5, 0.5, 0.0), (1.5, -0.5, 0, 0, 0, 0)]
+)
+def test_operator_base_weights_that_are_not_a_distribution_over_six_operators_are_rejected(weights):
     with pytest.raises(ValueError, match="operator_base_weights"):
         LocalSearchSettings.from_overrides({"operator_base_weights": weights})
 
 
 def test_operator_base_weights_given_as_a_list_become_a_hashable_tuple():
-    settings = LocalSearchSettings.from_overrides({"operator_base_weights": [0.25, 0.25, 0.25, 0.25]})
-    assert settings.operator_base_weights == (0.25, 0.25, 0.25, 0.25)
+    settings = LocalSearchSettings.from_overrides({"operator_base_weights": [0.2, 0.2, 0.2, 0.1, 0.1, 0.2]})
+    assert settings.operator_base_weights == (0.2, 0.2, 0.2, 0.1, 0.1, 0.2)
     hash(settings)
+def test_weights_that_leave_a_replan_no_operator_are_rejected():
+    with pytest.raises(ValueError, match="shift or the flip"):
+        LocalSearchSettings.from_overrides({"operator_base_weights": (0, 0.4, 0, 0.2, 0.2, 0.2)})
+    LocalSearchSettings.from_overrides({"operator_base_weights": (0, 0.4, 0.1, 0.2, 0.2, 0.1)})
