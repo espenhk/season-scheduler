@@ -5,8 +5,10 @@
 # Round 1 (22 Apr) is lower-division only and is not modelled.
 #
 # verified: false — dates come from a single club news page (stabak.no, "Slik
-# blir cupåret 2026") and have not been checked against the NFF terminliste.
+# blir cupåret 2026"). The final is confirmed; Round 2 is backed by one match
+# listing (#79); Round 3, Round 4 and the semi-finals have no second source.
 # sources:
+#   - "https://www.visitoslo.com/event/women-s-cup-final-brann-aalesund (final Sun 6 Sep 2026, Ullevaal, Brann – Aalesund)"
 #   - "stabak.no: Slik blir cupåret 2026 — R2 Tue 12 May, R3 Wed 20 May, R4 Wed 17 Jun, semi-finals Sat 27 Jun, final Sun 6 Sep (Ullevaal)"
 id: cup_women_2026
 name: NM Cupen 2026 (kvinner)
@@ -50,16 +52,16 @@ cup_rounds:
     name: Round 3
     advance_probability: 0.85
     forced_date: 2026-05-20
-    note: "Wednesday 20 May 2026."
+    note: "Wednesday 20 May 2026 (single source, unconfirmed)."
   - id: r4
     name: Round 4
     forced_date: 2026-06-17
-    note: "Wednesday 17 Jun 2026."
+    note: "Wednesday 17 Jun 2026 (single source, unconfirmed)."
   - id: sf
     name: Semi-final
     forced_date: 2026-06-27
-    note: "Saturday 27 Jun 2026."
+    note: "Saturday 27 Jun 2026 (single source, unconfirmed)."
   - id: final
     name: Final
     forced_date: 2026-09-06
-    note: "Sunday 6 Sep 2026 at Ullevaal."
+    note: "Sunday 6 Sep 2026 at Ullevaal, Brann – Aalesund."
