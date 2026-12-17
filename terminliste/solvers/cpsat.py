@@ -46,6 +46,7 @@ from .base import (
     SearchStats,
     SolveRequest,
     SolverResult,
+    SolverUnavailableError,
     error,
     info,
     resolve_slot_plans,
@@ -264,7 +265,7 @@ class CpSatScheduler:
         try:
             from ortools.sat.python import cp_model
         except ImportError as exc:  # pragma: no cover - exercised by absence
-            raise RuntimeError(
+            raise SolverUnavailableError(
                 "the cpsat solver needs OR-Tools — install it with "
                 "`poetry install --with football-scheduler-cpsat` or `pip install ortools`"
             ) from exc
