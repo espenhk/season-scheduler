@@ -466,7 +466,7 @@ option came out infeasible.
 
 *CP-SAT's meter (#91).* Under CP-SAT the draw runs on the scheduler's meter, so
 deterministic mode applies to it. Its time is capped at 3% of the budget (at
-least 0.5 s) and counted against the passes' budget; at `--iterations 400` a run
+least 0.2 s) and counted against the passes' budget; at `--iterations 400` a run
 ends within the budget plus that cap and a little overshoot.
 
 Measured with `scripts/measure_pattern_start.py` on a shared 4-core machine, one
