@@ -11,6 +11,7 @@ from test_solver_contract import HAS_ORTOOLS, _get_scheduler, _small_world
 
 from terminliste.contingency import ContingencyPlanner
 from terminliste.model.calendar import build_calendar, calendars_by_competition
+from terminliste.model.schema import FixedRequirement, FixedRoundDate
 from terminliste.model.travel import ApiTravelModel
 from terminliste.replan import ReplanSpec, check_frozen, diff_schedules
 from terminliste.rounds.commitments import CommitmentSet
@@ -23,8 +24,8 @@ SOLVERS = ["local"] + (["cpsat"] if HAS_ORTOOLS else [])
 FREEZE = date(2026, 5, 20)
 
 
-def _request(spec=None, commitments=None, seed=5, **overrides) -> SolveRequest:
-    world, season, competitions = _small_world()
+def _request(spec=None, commitments=None, seed=5, parts=None, **overrides) -> SolveRequest:
+    world, season, competitions = parts or _small_world()
     commitments = commitments or CommitmentSet()
     constraints = build_constraints(
         world,
@@ -366,3 +367,145 @@ def test_only_matches_of_movable_teams_move(solver_name, base):
     assert moved
     assert all(not movable.isdisjoint((m.home_team, m.away_team)) for m in moved)
     assert other.key in spec.pinned_keys and victim.key not in spec.pinned_keys
+
+
+# -- hard pinned dates on open fixtures (#89) ----------------------------------
+
+REQUIRED = date(2026, 7, 11)  # a Saturday; the men prefer Sundays
+TV_DAY = date(2026, 8, 2)  # a Sunday; the women prefer Saturdays
+TV_ROUND = 7
+
+
+def _pinned_world():
+    """The small world with a hard fixed requirement and a TV-fixed round, both
+    after the freeze date."""
+    world, season, (men, women) = _small_world()
+    women = women.model_copy(
+        update={"fixed_round_dates": [FixedRoundDate(round=TV_ROUND + 1, date=TV_DAY)]}
+    )
+    season = season.model_copy(update={"fixed_requirements": [
+        FixedRequirement(id="pin", date=REQUIRED, home_team="m0", competition="men")
+    ]})
+    world = f.world(list(world.clubs.values()), list(world.venues.values()), [men, women])
+    return world, season, [men, women]
+
+
+@pytest.fixture(scope="module")
+def pinned_base():
+    result = _get_scheduler("local").solve(_request(parts=_pinned_world()))
+    assert result.best.score.feasible, result.best.score.hard_results()
+    return list(result.best.matches)
+
+
+def _required_match(matches):
+    return next(m for m in matches if m.competition_id == "men" and m.home_team == "m0"
+                and REQUIRED - timedelta(days=1) <= m.date <= REQUIRED + timedelta(days=2))
+
+
+def _tv_round(matches):
+    return [m for m in matches if m.competition_id == "women" and m.round_index == TV_ROUND]
+
+
+@pytest.mark.parametrize("solver_name", SOLVERS)
+def test_a_tempting_frame_change_leaves_a_tv_fixed_round_on_its_date(solver_name, pinned_base):
+    """Every side of the TV round may now play two days after it, so its Sunday
+    is exposed while the Saturday is clear and preferred: more than a match
+    gains by staying where it was."""
+    spec = _spec(pinned_base)
+    tv = _tv_round(pinned_base)
+    assert {m.date for m in tv} == {TV_DAY} and _required_match(pinned_base).date == REQUIRED
+    commitments = CommitmentSet([
+        f.commitment(
+            team, TV_DAY + timedelta(days=2), hard=False, probability=0.9, min_rest_days=2,
+            node_id=f"{team}/uecl/a",
+        )
+        for m in tv for team in (m.home_team, m.away_team)
+    ])
+    result = _get_scheduler(solver_name).solve(_request(spec, commitments, parts=_pinned_world()))
+    by_key = {m.key: m for m in result.best.matches}
+
+    assert result.best.score.feasible, result.best.score.hard_results()
+    assert {by_key[m.key].date for m in tv} == {TV_DAY}
+    assert by_key[_required_match(pinned_base).key].date == REQUIRED
+
+
+@pytest.mark.parametrize("solver_name", SOLVERS)
+def test_a_revision_puts_open_matches_on_their_hard_required_dates(solver_name, pinned_base):
+    """The reference predates the pinned dates: staying put would break them."""
+    required, tv = _required_match(pinned_base), _tv_round(pinned_base)
+    shift = {required.key: 1, tv[0].key: -1, tv[1].key: -1}
+    reference = [
+        m.model_copy(update={"date": m.date + timedelta(days=shift.get(m.key, 0))})
+        for m in pinned_base
+    ]
+    spec = _spec(reference)
+    result = _get_scheduler(solver_name).solve(_request(spec, parts=_pinned_world()))
+    by_key = {m.key: m for m in result.best.matches}
+
+    assert result.best.score.feasible, result.best.score.hard_results()
+    assert by_key[required.key].date == REQUIRED
+    assert {by_key[m.key].date for m in tv} == {TV_DAY}
+    assert check_frozen(spec, result.best.matches) == []
+
+
+@pytest.mark.skipif(not HAS_ORTOOLS, reason="needs ortools")
+def test_cpsat_gives_an_open_pinned_fixture_only_its_required_day(pinned_base):
+    from terminliste.solvers.cpsat import _place_replan, _Problem
+
+    request = _request(_spec(pinned_base), parts=_pinned_world())
+    calendar = build_calendar(request.world, request.season)
+    placed, note = _place_replan(_Problem(request, calendar, resolve_slot_plans(request, calendar)))
+    assert note is None
+    days = {p.key: p.days for p in placed}
+
+    required, tv = _required_match(pinned_base), _tv_round(pinned_base)
+    assert days[required.key] == [REQUIRED]
+    assert all(days[m.key] == [TV_DAY] for m in tv)
+    unpinned = next(
+        m for m in pinned_base
+        if m.competition_id == "men" and m.round_index == required.round_index and m is not required
+    )
+    assert len(days[unpinned.key]) > 1
+
+
+@pytest.mark.skipif(not HAS_ORTOOLS, reason="needs ortools")
+def test_cpsat_does_not_force_a_required_date_the_freeze_has_passed(pinned_base):
+    """Frozen up to the Sunday, with the required Saturday match still open on
+    the Monday: the Saturday cannot be played any more, the later days can."""
+    from terminliste.solvers.cpsat import _place_replan, _Problem
+
+    required = _required_match(pinned_base)
+    late = [
+        m.model_copy(update={"date": REQUIRED + timedelta(days=2)}) if m.key == required.key else m
+        for m in pinned_base
+    ]
+    freeze = REQUIRED + timedelta(days=1)
+    request = _request(_spec(late, freeze=freeze), parts=_pinned_world())
+    calendar = build_calendar(request.world, request.season)
+    placed, note = _place_replan(_Problem(request, calendar, resolve_slot_plans(request, calendar)))
+
+    assert note is None
+    days = next(p.days for p in placed if p.key == required.key)
+    assert days and all(d >= freeze for d in days)
+
+
+@pytest.mark.parametrize("solver_name", SOLVERS)
+def test_a_blocked_required_date_still_returns_a_revision_that_shows_the_broken_rule(
+    solver_name, pinned_base
+):
+    tv = _tv_round(pinned_base)
+    commitments = CommitmentSet([f.commitment(tv[0].home_team, TV_DAY, min_rest_days=1, source="uefa")])
+    result = _get_scheduler(solver_name).solve(
+        _request(_spec(pinned_base), commitments, parts=_pinned_world())
+    )
+
+    assert result.candidates
+    hard_broken = {r.constraint_id for r in result.best.score.hard_results() if r.count}
+    assert not result.best.score.feasible
+    assert hard_broken & {"fixed_round_dates", "european_commitment_conflict"}
+    if solver_name == "cpsat":
+        assert any(
+            f"{tv[0].home_team} v {tv[0].away_team}" in n and str(TV_DAY) in n
+            and getattr(n, "severity", "warning") == "warning"
+            for n in result.notes
+        )

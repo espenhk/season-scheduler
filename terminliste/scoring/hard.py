@@ -332,7 +332,11 @@ class LegOrdering:
 @dataclass
 class FixedDateRequirement:
     """A named team must be at home on a named date — May 16 in the shipped
-    data, the eve of the national day."""
+    data, the eve of the national day.
+
+    Built with `kind="soft"` it scores the season's `hard: false` requirements
+    instead, each miss costing that requirement's own weight.
+    """
 
     requirements: list[FixedRequirement]
     id: str = "fixed_requirement"
@@ -352,13 +356,14 @@ class FixedDateRequirement:
             )
             if satisfied:
                 continue
+            weight = requirement.weight if self.kind == "soft" else self.weight
             count += 1
-            penalty -= self.weight
+            penalty -= weight
             if ctx.detail:
                 kickoff = f" at {requirement.kickoff_time}" if requirement.kickoff_time else ""
                 events.append(
                     Event(
-                        delta=-self.weight,
+                        delta=-weight,
                         detail=(
                             f"{ctx.world.team_label(requirement.home_team)} is not at home on "
                             f"{requirement.date}{kickoff} — {requirement.reason or requirement.id}"
@@ -367,7 +372,7 @@ class FixedDateRequirement:
                     )
                 )
 
-        return ConstraintResult(self.id, "hard", penalty, count, events)
+        return ConstraintResult(self.id, self.kind, penalty, count, events)
 
 
 @dataclass

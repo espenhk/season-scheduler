@@ -127,11 +127,11 @@ def build_constraints(
     # rather than enforced.
     soft_requirements = [r for r in season.fixed_requirements if not r.hard]
     if soft_requirements:
-        soft = FixedDateRequirement(requirements=soft_requirements)
-        soft.id = "fixed_requirement_preferred"
-        soft.kind = "soft"
-        soft.weight = max(r.weight for r in soft_requirements)
-        constraints.append(soft)
+        constraints.append(
+            FixedDateRequirement(
+                requirements=soft_requirements, id="fixed_requirement_preferred", kind="soft"
+            )
+        )
 
     if season.rivalry_fixtures:
         constraints.append(
