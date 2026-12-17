@@ -60,7 +60,8 @@ def test_uncovered_nearby_pair_falls_back_to_air_estimate(world, tmp_path):
 
 
 def test_uncovered_distant_pair_gets_a_sensible_flight_estimate(world, tmp_path):
-    """Trondheim-Stavanger has no curated override; without a road time on file, the model should still report a finite, reachable flight time
+    """Trondheim-Stavanger has no curated override; without a road time on
+    file, the model should still report a finite, reachable flight time
     rather than treating the pair as unreachable. Explicit empty path for the
     same reason as the nearby-pair test above."""
     travel = ApiTravelModel(world, ground_times_path=tmp_path / "travel_times.yml")

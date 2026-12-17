@@ -566,11 +566,15 @@ def cmd_refresh_reference_data(args: argparse.Namespace) -> int:
 
         print(f"  API returned {report.api_team_count} team(s); the league has {report.local_team_count}")
         if report.possibly_truncated:
+            cap_note = (
+                f" — TheSportsDB's free key caps a league listing at {FREE_TIER_TEAM_CAP} teams"
+                " (a paid key is needed for the full list)"
+                if report.api_team_count == FREE_TIER_TEAM_CAP
+                else ""
+            )
             print(
-                f"  ⚠ INCOMPLETE: TheSportsDB's free key caps a league listing at "
-                f"{FREE_TIER_TEAM_CAP} teams, so the other "
-                f"{report.local_team_count - report.api_team_count} are not compared "
-                "(a paid key is needed for the full list)."
+                f"  ⚠ INCOMPLETE: the API listed {report.api_team_count} of "
+                f"{report.local_team_count} teams{cap_note}; the rest are not compared."
             )
         if not report.diffs and not report.unmatched_api_teams and not report.unmatched_local_teams:
             print("  no differences found")
@@ -582,7 +586,7 @@ def cmd_refresh_reference_data(args: argparse.Namespace) -> int:
             print(f"  API teams not matched to a local team: {', '.join(report.unmatched_api_teams)}")
         if report.unmatched_local_teams:
             any_diffs = True
-            label = "not in the capped listing" if report.possibly_truncated else "not matched to an API team"
+            label = "not in the API listing" if report.possibly_truncated else "not matched to an API team"
             print(f"  local teams {label}: {', '.join(report.unmatched_local_teams)}")
 
     print(

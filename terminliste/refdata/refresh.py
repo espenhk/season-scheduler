@@ -19,7 +19,7 @@ from pathlib import Path
 
 from ..model.loader import World
 from . import cache
-from .client import FREE_TIER_TEAM_CAP, FetchError, TeamRecord, fetch_teams, fetch_venue
+from .client import FetchError, TeamRecord, fetch_teams, fetch_venue
 
 DEFAULT_CACHE_DIR = Path(__file__).resolve().parent.parent.parent / "data" / ".refdata_cache"
 
@@ -80,12 +80,9 @@ class RefreshReport:
 
     @property
     def possibly_truncated(self) -> bool:
-        """The API returned exactly the free-tier cap while the league has
-        more teams, so teams are probably missing from the comparison."""
-        return (
-            self.api_team_count == FREE_TIER_TEAM_CAP
-            and self.local_team_count > self.api_team_count
-        )
+        """The API listed fewer teams than the league has locally, so some
+        teams are missing from the comparison."""
+        return self.api_team_count < self.local_team_count
 
 
 def refresh_competition(
@@ -215,7 +212,11 @@ def _record_to_dict(record: TeamRecord) -> dict:
 def _diff(
     world: World, team_ids: list[str], records: list[TeamRecord]
 ) -> tuple[list[FieldDiff], list[str], list[str]]:
-    by_normalized_name: dict[str, TeamRecord] = {_normalize(r.name): r for r in records}
+    # Records already assigned by id never match by name, so a men's record
+    # can't be attached to the same club's women's team.
+    by_normalized_name: dict[str, TeamRecord] = {
+        _normalize(r.name): r for r in records if r.api_team_id not in API_TEAM_IDS
+    }
     by_local_id: dict[str, TeamRecord] = {
         API_TEAM_IDS[r.api_team_id]: r for r in records if r.api_team_id in API_TEAM_IDS
     }

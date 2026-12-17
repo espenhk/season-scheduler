@@ -442,13 +442,18 @@ def test_http_error_carries_the_servers_explanation(monkeypatch):
 def test_requests_are_spaced_out(monkeypatch):
     _serve(monkeypatch, {"lookupvenue": _fixture("thesportsdb_venue_brann.json")})
     monkeypatch.setattr(client, "MIN_REQUEST_INTERVAL_S", 5.0)
+    monkeypatch.setattr(client, "_pacer", client._Pacer())
+    now = [100.0]
     sleeps: list[float] = []
+    monkeypatch.setattr(client.time, "monotonic", lambda: now[0])
     monkeypatch.setattr(client.time, "sleep", sleeps.append)
 
     fetch_venue("1")
-    fetch_venue("2")
+    assert sleeps == []  # nothing earlier to wait for
 
-    assert len(sleeps) >= 1 and 0 < sleeps[-1] <= 5.0
+    now[0] += 2.0
+    fetch_venue("2")
+    assert sleeps == [3.0]  # the remaining part of the 5 s interval
 
 
 @pytest.fixture
@@ -472,10 +477,6 @@ def real_shape_world():
 def test_refresh_matches_by_api_team_id_and_flags_a_possible_truncation(
     monkeypatch, tmp_path, real_shape_world
 ):
-    monkeypatch.setattr(
-        "terminliste.refdata.refresh.FREE_TIER_TEAM_CAP", 3
-    )
-    monkeypatch.setattr("terminliste.refdata.client.FREE_TIER_TEAM_CAP", 3)
     teams = json.loads(_fixture("thesportsdb_eliteserien_teams.json"))
     # Only Brann and KFUM have a venue fixture; Bodø's lookup is a failure.
     _serve(
@@ -511,4 +512,28 @@ def test_refresh_matches_by_api_team_id_and_flags_a_possible_truncation(
 def test_a_full_league_listing_is_not_flagged_as_truncated():
     report = RefreshReport("c", "l", "api", api_team_count=10, local_team_count=10)
     assert not report.possibly_truncated
-    assert not RefreshReport("c", "l", "api", api_team_count=9, local_team_count=16).possibly_truncated
+
+
+def test_any_listing_shorter_than_the_local_roster_is_flagged_as_incomplete():
+    report = RefreshReport("c", "l", "api", api_team_count=9, local_team_count=16)
+    assert report.possibly_truncated
+
+
+def test_a_record_assigned_by_id_is_never_matched_to_another_team_by_name(
+    monkeypatch, tmp_path
+):
+    club = f.club("brann", [f.team("brann_w", "brann", "brann_stadion", gender="women")])
+    club.name = "SK Brann"
+    comp = f.competition("toppserien_2026", ["brann_w"])
+    world = f.world([club], [f.venue("brann_stadion")], [comp])
+    # Brann's men's record (id-mapped to brann_m) has the club's name; the
+    # women's record is absent from the listing.
+    payload = _fake_teams_payload(
+        [{"idTeam": "134571", "strTeam": "SK Brann", "strStadium": "Brann Stadion"}]
+    )
+    _serve(monkeypatch, {"search_all_teams": payload})
+
+    report = refresh_competition(world, "toppserien_2026", "Norwegian Toppserien", cache_dir=tmp_path)
+
+    assert report.unmatched_local_teams == ["brann_w"]
+    assert report.diffs == []

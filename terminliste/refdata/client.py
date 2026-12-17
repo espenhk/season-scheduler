@@ -1,7 +1,7 @@
 """HTTP client for a free, no-signup sports-data API.
 
 Uses TheSportsDB's public test key (`123`) — the key their docs publish, not a
-secret (the old `3` key is permanently disabled and answers 403). The free key
+secret. The free key
 is capped at 10 teams per league and its team records carry no capacity, so
 capacity and coordinates come from a per-venue lookup. Only
 `refresh-reference-data` and `scripts/fetch_real_schedule.py` call it;
@@ -32,7 +32,21 @@ MIN_REQUEST_INTERVAL_S = 2.0
 # may be truncated.
 FREE_TIER_TEAM_CAP = 10
 
-_last_request_at = 0.0
+
+class _Pacer:
+    """Sleeps just long enough to keep requests `MIN_REQUEST_INTERVAL_S` apart."""
+
+    def __init__(self) -> None:
+        self.last_request_at = 0.0
+
+    def wait(self) -> None:
+        remaining = MIN_REQUEST_INTERVAL_S - (time.monotonic() - self.last_request_at)
+        if remaining > 0:
+            time.sleep(remaining)
+        self.last_request_at = time.monotonic()
+
+
+_pacer = _Pacer()
 
 
 class FetchError(Exception):
@@ -50,11 +64,7 @@ def fetch_json(url: str) -> dict:
     or an unparseable body, so every caller handles "the API didn't work"
     exactly one way.
     """
-    global _last_request_at
-    wait = MIN_REQUEST_INTERVAL_S - (time.monotonic() - _last_request_at)
-    if wait > 0:
-        time.sleep(wait)
-    _last_request_at = time.monotonic()
+    _pacer.wait()
 
     request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
     try:
