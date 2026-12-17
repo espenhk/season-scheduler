@@ -148,15 +148,15 @@ class LocalSearchScheduler:
     def __init__(
         self,
         settings: LocalSearchSettings | None = None,
-        pattern_start: bool = False,
+        pattern_start: bool | None = None,
         **overrides: float,
     ) -> None:
-        # Restart i starts from the i-th draw of `assign_placeholders` (#122).
-        self.pattern_start = pattern_start
         settings = settings or LocalSearchSettings()
         if overrides:
             settings = LocalSearchSettings.from_overrides({**asdict(settings), **overrides})
         self.settings = settings
+        # Restart i starts from the i-th draw of `assign_placeholders` (#122); the keyword wins over the setting.
+        self.pattern_start = settings.pattern_start if pattern_start is None else pattern_start
         self.restarts = settings.restarts
         self.start_temperature = settings.start_temperature
         self.end_temperature = settings.end_temperature

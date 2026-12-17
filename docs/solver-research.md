@@ -443,13 +443,14 @@ def assign_placeholders(
   simply the current path.
 
 **Status (#122).** Built as sketched, with `plan_competitions(team_order=...)`
-as the hook, and **off by default** for both backends: each constructor takes
-`pattern_start=True` to turn it on (`LocalSearchScheduler(pattern_start=True)`,
-`CpSatScheduler(pattern_start=True)`); the CLI and the settings dataclasses do
-not expose it. A default `local` run is therefore the run it was before, and
+as the hook, and **off by default** for both backends. `pattern_start` (default
+false) in `LocalSearchSettings` and `CpSatSettings` turns on the joint starting
+draw (#122); `get_scheduler(name, {"pattern_start": True})` sets it, a
+constructor keyword of the same name overrides the setting, and the grid-search
+rig can sweep it once its boolean parsing (#150) is on main. A default `local` run is therefore the run it was before, and
 `test_partial_moves` still pins its digest. The reason is the measurements below:
 the starting draw is clearly better than the heuristic, but a finished schedule
-is not measurably better, and `cpsat` got worse. `assign_placeholders` also solves
+is not measurably better, and the `cpsat` result is inconclusive. `assign_placeholders` also solves
 the objective with a pairwise-exchange hill climb and hands CP-SAT its answer as
 a hint and a floor, because a short solve alone ended below the hill climb's
 value. Hard terms are scaled by the scoring's own `HARD_PENALTY`, and forced
@@ -505,11 +506,16 @@ Read it as follows. Before any search the draw clearly beats the heuristic, whic
 is what the feature does. After a search it does not clear noise for `local` at
 either budget (0.3 and 1.1 se; 1.8 se when every restart can take it, which is
 the closest, and still short of the 2 se the defaults here are set by), and for
-`cpsat` it is worse on feasibility. So it is off by default for both, and kept
-for whoever turns it on. Earlier runs, made before the random draw and the other
-changes of #139-#151, showed more (`local` +0.72 at 3.0 se with 4000 iterations
-and 8 seeds; `cpsat` +23.6 at 1.3 se with feasibility 2 of 5 to 4 of 5); they do
-not describe this head and the larger gains did not survive its changes.
+`cpsat` the result is inconclusive: this run is -13.68 at -0.7 se with 3 of 8
+seeds feasible against 5 of 8, a rerun at lower load (4 seeds, 40 s) gave +20.57
+at 1.5 se with 3 of 4 against 2 of 4, and the earlier run on an older head had 4
+of 5 against 2 of 5, so the sign flips between runs and feasibility at 40 s
+depends on wall time under load. Nothing clears 2 se and feasibility is not
+clearly better, so by the rule that sets the other defaults it is off for both,
+and kept for whoever turns it on. Earlier runs, made before the random draw and
+the other changes of #139-#151 and kept here, dated, for comparison, showed more
+(`local` +0.72 at 3.0 se with 4000 iterations and 8 seeds; `cpsat` +23.6 at
+1.3 se with feasibility 2 of 5 to 4 of 5); they do not describe this head.
 
 **Contract.** `seed`: tie-breaking and the CP-SAT seed. `iterations`:
 deterministic limit, single worker. `time_budget_s`: capped at a few percent.

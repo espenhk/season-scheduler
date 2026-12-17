@@ -501,3 +501,73 @@ def test_the_draw_is_off_by_default_so_a_default_local_run_is_the_old_run():
     assert options(local_search.LocalSearchScheduler(restarts=2, workers=1)) == options(
         local_search.LocalSearchScheduler(restarts=2, workers=1, pattern_start=False)
     )
+
+
+@pytest.mark.parametrize("solver", ["local", "cpsat"])
+def test_the_setting_reaches_the_draw_through_get_scheduler(monkeypatch, make_request, solver):
+    if solver == "cpsat" and not HAS_ORTOOLS:
+        pytest.skip("needs ortools")
+    from terminliste.solvers import get_scheduler
+
+    module = local_search if solver == "local" else cpsat
+    calls = []
+
+    def spy(*args, **kwargs):
+        calls.append(args[2])
+        raise RuntimeError("stop")
+
+    monkeypatch.setattr(module, "assign_placeholders", spy)
+    request = make_request(iterations=400)
+    with pytest.raises(RuntimeError, match="stop"):
+        get_scheduler(solver, {"pattern_start": True}).solve(request)
+    assert calls
+    calls.clear()
+    try:
+        get_scheduler(solver).solve(replace(request, iterations=400, top_n=1))
+    except RuntimeError:  # pragma: no cover - would mean the default reached the draw
+        pass
+    assert calls == []
+
+
+def test_pattern_start_must_be_a_real_bool():
+    from terminliste.solvers.settings import CpSatSettings, LocalSearchSettings
+
+    for settings in (LocalSearchSettings, CpSatSettings):
+        assert settings.from_overrides({"pattern_start": True}).pattern_start is True
+        assert settings().pattern_start is False
+        with pytest.raises(ValueError, match="true or false"):
+            settings.from_overrides({"pattern_start": "yes"})
+
+
+@pytest.mark.skipif(not HAS_ORTOOLS, reason="needs ortools")
+def test_the_draw_retry_after_a_slot_restore_keeps_the_restore_warning(monkeypatch):
+    """Both the filtered attempt and the restored one fail; only the restored attempt's notes go."""
+    from types import SimpleNamespace
+
+    from test_solver_contract import _cpsat_request
+
+    real_run = cpsat._run_pass
+    calls = []
+
+    def run_pass(*args):
+        calls.append(1)
+        if len(calls) == 1:
+            args[7].append("probe note from the filtered attempt")
+            return cpsat._Failure.LEVEL_ONE_INFEASIBLE
+        if len(calls) == 2:
+            return cpsat._Failure.OTHER
+        return real_run(*args)
+
+    monkeypatch.setattr(cpsat, "_run_pass", run_pass)
+    monkeypatch.setattr(
+        cpsat._Problem, "filtered",
+        property(lambda self: [] if self.unfiltered else [SimpleNamespace(id="men", dropped=[])]),
+    )
+    request = replace(_cpsat_request(top_n=1), seed=7, iterations=1000)
+    result = cpsat.CpSatScheduler(pattern_start=True).solve(request)
+
+    texts = [str(n) for n in result.notes]
+    assert any("were restored because" in t for t in texts), texts
+    assert any("rebuilt on the data order" in t for t in texts), texts
+    assert any("with the over-allowance slots left out, probe note" in t for t in texts), texts
+    assert result.best is not None

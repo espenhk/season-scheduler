@@ -157,8 +157,8 @@ gitignored `data/.refdata_cache/`, never to `data/*.yml`. See
     home weekends for dual clubs and the fixed-date, rivalry, grass-pitch and
     forced-clash terms that depend only on team, round and home/away, with
     weights read from the constraint objects (#122). Off by default for both
-    backends (`LocalSearchScheduler(pattern_start=True)`,
-    `CpSatScheduler(pattern_start=True)`): it gives clearly more back-to-back
+    backends (`pattern_start` in `LocalSearchSettings` and `CpSatSettings`, or
+    `get_scheduler(name, {"pattern_start": True})`): it gives clearly more back-to-back
     home weekends before any search, but a finished schedule is not measurably
     better. `plan_competitions` takes any explicit order through `team_order`.
     Measurements: `docs/solver-research.md`.
@@ -356,7 +356,8 @@ leg). Half the restarts start from a random round-robin draw instead of the
 circle-method one, because on the circle draw a 12-team league has no partial
 move to make. `operator_base_weights` (a zero switches a move off; the team swap is at 0 by default, as
 it did not pay on the 2026 season, #148) and
-`random_draw_share` are in `LocalSearchSettings`. Proposals that would put a
+`random_draw_share` are in `LocalSearchSettings`, as is `pattern_start` (default false:
+turns on the joint starting draw, #122; `CpSatSettings` has it too). Proposals that would put a
 team on a blackout, cup or UEFA date, or break rest, are dropped before the
 scorer runs. CP-SAT's candidate dates per fixture are the slot's allowed days.
 Solvers place matches only on their slot's days; `match_window_days` does not

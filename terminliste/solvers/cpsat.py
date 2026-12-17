@@ -431,10 +431,10 @@ class _Placed:
 class CpSatScheduler:
     name = "cpsat"
 
-    def __init__(self, settings: CpSatSettings | None = None, pattern_start: bool = False) -> None:
+    def __init__(self, settings: CpSatSettings | None = None, pattern_start: bool | None = None) -> None:
         self.settings = settings or CpSatSettings()
         # Level 1 starts from the first draw of `assign_placeholders` (#122).
-        self.pattern_start = pattern_start
+        self.pattern_start = self.settings.pattern_start if pattern_start is None else pattern_start
 
     def solve(self, request: SolveRequest) -> SolverResult:
         try:
@@ -548,6 +548,9 @@ class CpSatScheduler:
                 left = season_deadline - now
                 affordable = int(left / problem.settings.min_pass_budget_s + problem.settings.pass_count_slack)
                 deadline = now + left / _pass_divisor(request.top_n - pass_index, affordable)
+                if draw_mark is not None:
+                    # The retry below undoes only the restored attempt's notes and counts.
+                    draw_mark = (copy.deepcopy(stats), len(notes))
                 outcome = _run_pass(
                     cp_model, problem, previous, previous_dates, pass_index, deadline, stats,
                     notes, learned,
