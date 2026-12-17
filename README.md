@@ -353,7 +353,8 @@ of two rounds' matches, or of one chain of two teams' shared opponents
 (matches keep their teams and orientation, so every pair still meets once per
 leg). Half the restarts start from a random round-robin draw instead of the
 circle-method one, because on the circle draw a 12-team league has no partial
-move to make. `operator_base_weights` (a zero switches a move off) and
+move to make. `operator_base_weights` (a zero switches a move off; the team swap is at 0 by default, as
+it did not pay on the 2026 season, #148) and
 `random_draw_share` are in `LocalSearchSettings`. Proposals that would put a
 team on a blackout, cup or UEFA date, or break rest, are dropped before the
 scorer runs. CP-SAT's candidate dates per fixture are the slot's allowed days.

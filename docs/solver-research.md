@@ -44,7 +44,7 @@ schedule is built in layers, and each backend searches only some of them.
 
 | Layer | Decided by | `local` searches it with | `cpsat` searches it with |
 |---|---|---|---|
-| Pairings: who meets whom in which round | `rounds/round_robin.py`, circle method on a team order from `assign_placeholders` (#122); without one, a shuffle plus `align_dual_clubs` (`local`) or the data order (`cpsat`) | `swap_teams` (relabel two teams) | not searched |
+| Pairings: who meets whom in which round | `rounds/round_robin.py`, circle method on a team order from `assign_placeholders` (#122); without one, a shuffle plus `align_dual_clubs` (`local`) or the data order (`cpsat`) | `swap_teams` (relabel two teams), off by default (#148), so the start decides this layer | not searched |
 | Round to calendar slot | `slot_planner.py` | `swap_rounds`, within one leg | Level 1, rounds keep their order |
 | Home or away | break-minimising default | `flip_orientation` on a mirrored pair | Level 1 |
 | Day inside the slot | `greedy.py` | `shift_day` | Level 2 |
@@ -186,7 +186,8 @@ last one "determines the exact date for each team since each slot covers more
 than one day", which is this repo's day-within-slot layer [8].
 
 This repo is schedule-first: the circle method fixes steps 1 to 3 in one go,
-step 4 is a random shuffle patched by `align_dual_clubs` and `swap_teams`, and
+step 4 is a random shuffle patched by `align_dual_clubs` (the `swap_teams` move exists but is off by
+default, #148), and
 home/away is revisited afterwards. That is the `local` backend; `cpsat` builds
 its pairings through `plan_competitions` without a shuffle and never calls
 `align_dual_clubs`, so shortlist 3 would also be its first dual-club-aware
@@ -405,8 +406,8 @@ days are freed, as `_solve_replan` does. `progress` once per sub-solve.
 
 **Why.** Which club gets which line of the draw decides, before any date is
 chosen, on which rounds a dual club's two teams are both at home. Today that is
-a seeded shuffle followed by a heuristic (`align_dual_clubs`) and the
-`swap_teams` move. The literature treats it as an assignment problem solved
+a seeded shuffle followed by a heuristic (`align_dual_clubs`); the
+`swap_teams` move exists but is off by default (#148), so the start decides it. The literature treats it as an assignment problem solved
 exactly [8], and the multi-league work makes it the place where leagues are
 coupled [15][16]. The evidence is by analogy: none of those problems is this
 one, and the current heuristics may already capture most of the gain.
