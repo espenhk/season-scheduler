@@ -135,8 +135,10 @@ gitignored `data/.refdata_cache/`, never to `data/*.yml`. See
     --iterations N` runs exactly N moves instead of pacing to the time
     budget, so the same `--seed` and N give the same schedule; a
     time-budgeted run adapts to machine speed and is not reproducible.
-    `python scripts/bench_scoring.py` measures scores per second. No extra
-    dependencies.
+    `python scripts/bench_scoring.py` measures scores per second;
+    `python scripts/bench_solvers.py` measures what each solver delivers
+    (best and mean option score, feasibility, time to first feasible,
+    divergence) across seeds and budgets (#97). No extra dependencies.
   - `cpsat.py` (`--solver cpsat`): OR-Tools CP-SAT as a two-level model
     (#12). Level 1 puts each league's rounds in the planner's typed slots
     and orients every pairing home or away (breaks, home/away balance and
@@ -831,6 +833,11 @@ python -m pytest tests/ -v
   skipped if OR-Tools isn't installed): diverse top-N candidates, every
   fixture placed once, feasibility achievable, determinism, and a graceful
   report on an unsolvable calendar.
+- `test_bench.py` (solvers) — the solver benchmark harness: one cell's record
+  (scores, feasibility, divergence, time to first feasible), reproducible scores
+  under `--iterations`, a pre-built scheduler or factory plugging in, a missing or
+  crashing backend recorded rather than raised, summary grouping, CSV and
+  Markdown output, and `scripts/bench_solvers.py` end to end on the small world.
 - `test_incremental.py` — delta scoring against full evaluation after every
   move of long random sequences (the annealer's operators plus unfiltered
   edits), on the 2026 data and on a small crowded world; per-rule totals, the

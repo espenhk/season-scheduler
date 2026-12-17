@@ -38,6 +38,14 @@ class LocalSearchSettings(_Overridable):
     # before the adaptive reweighting starts.
     operator_base_weights: tuple[float, float, float, float] = (0.55, 0.20, 0.15, 0.10)
 
+    def __post_init__(self) -> None:
+        weights = tuple(self.operator_base_weights)
+        if len(weights) != 4 or min(weights) < 0 or abs(sum(weights) - 1.0) > 1e-6:
+            raise ValueError(
+                f"operator_base_weights must be four non-negative numbers summing to 1, got {weights}"
+            )
+        object.__setattr__(self, "operator_base_weights", weights)
+
 
 @dataclass(frozen=True)
 class CpSatSettings(_Overridable):
