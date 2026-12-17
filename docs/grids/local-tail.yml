@@ -1,14 +1,18 @@
-# End temperature x operator base weights (9 cells, the defaults among them). The mixes are the
-# defaults (six operators), the four-operator mix from before the partial moves existed, and a
-# mix that gives the two partial moves nearly twice their default share.
+# End temperature x operator base weights (12 cells). The weight mixes are the pre-#148 mix (the team
+# swap at 0.08, which proposed nothing then), the four-operator mix of before #99 with the team swap
+# at 0 and its share spread over the other three, and a mix that gives the two partial moves nearly
+# twice their default share. The default weights, with each end temperature, are the named cells.
 title: End temperature x operator base weights
 solver: local
+cells:
+  end temperature 0.02: {end_temperature: 0.02}
+  end temperature 0.1: {end_temperature: 0.1}
 params:
   end_temperature: [0.02, 0.05, 0.1]
   operator_base_weights:
     - [0.44, 0.16, 0.12, 0.08, 0.12, 0.08]
-    - [0.55, 0.20, 0.15, 0.10, 0, 0]
-    - [0.34, 0.12, 0.10, 0.06, 0.22, 0.16]
+    - [0.61, 0.22, 0.17, 0, 0, 0]
+    - [0.38, 0.13, 0.10, 0, 0.22, 0.17]
 runs:
   - {worlds: [small], seeds: [1, 2, 3, 4, 5], iterations: 4000}
   - {worlds: ["2026"], seeds: [1, 2, 3], iterations: 20000}

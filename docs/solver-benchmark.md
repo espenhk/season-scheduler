@@ -100,6 +100,11 @@ with four arms of `LocalSearchSettings`, run on the same seeds through `run_cell
 restarts, one worker, the 2026 world with both leagues). The rig's table gives each arm's
 best-option points and its per-seed difference from `off`:
 
+Since #148 the numbers below no longer reproduce from these commands. They were taken while `swap_teams`
+proposed nothing, so every arm's 0.10 or 0.08 swap share was idle. The `off` and `draw` arms still use
+`(0.55, 0.20, 0.15, 0.10, 0, 0)`, whose swap now works, and `moves` and `both` use the default, whose
+swap is 0, so an arm's difference from `off` now also contains a team-swap on/off difference.
+
 - `off`: `operator_base_weights=(0.55, 0.20, 0.15, 0.10, 0, 0)`, `random_draw_share=0`; what the solver did before #99.
 - `moves`: the default weights `(0.44, 0.16, 0.12, 0.08, 0.12, 0.08)`, `random_draw_share=0`.
 - `draw`: the old weights, `random_draw_share=0.5`.
@@ -179,3 +184,64 @@ What these runs do not show: any other weights or share, each league alone (a
 single league's request fails the rules that tie the two leagues together, so
 its points are not comparable), or letting the two operators past `prune=True`
 at a finite penalty, which is `_anneal`'s acceptance rule and #126's to rework.
+
+## The team swap (#148)
+
+`swap_teams` proposed nothing on the 2026 season, or on the small world: of every draw, 84% were
+refused because one of the two teams had a *pinned* match, and the rest because the swapped match
+landed on a blocked day. Every team plays in a pinned round (each league's final round is pinned to
+one date, `FinalRoundSameSlot`), so the pinned test refused every pair. The guard dates from the
+operator's first commit; the history before the repo split is squashed, so there is no commit at
+which it fired alongside the pins.
+
+Draws of the operator, counted by why each returned no proposal, from
+`PYTHONHASHSEED=0 python scripts/diagnose_swap_teams.py --world 2026 --seeds 1,2 --iterations 3000 --restarts 3`
+(the team-swap-on mix `0.44, 0.16, 0.12, 0.08, 0.12, 0.08`, adaptive reweighting on, one worker; each
+seed runs once with `random_draw_share=0` (every restart on the circle draw) and once with 0.5 (restart 1 of 3 on the random draw, so 5 of 6 restarts start from the circle draw); only the operator's own draws
+are counted). Before #148 the first row's rule refused all of them:
+
+| 2026 season, 1449 draws | Count | Share |
+|---|---|---|
+| pair touches a pinned match (the old rule: refused) | 1449 | 100% |
+| of which proposed now | 597 | 41.2% |
+| of which refused now: a hard fixed requirement names a team in the pair | 587 | 40.5% |
+| of which refused now: the relabelled match lands on a blackout, cup or European date | 265 | 18.3% |
+
+The counts depend on the mix and the restart split (a reviewer's probe with another split gave the same shares); the 2026 rows were taken on this branch; the old rule's refusals are by construction (its test is the
+first thing the operator checks, and every team plays in a pinned round). The small world
+(`--world small`): all 1305 draws touch a pinned match and all 1305 are proposed now.
+
+A round pin fixes a date for the whole round, whoever plays in it, and a team swap leaves every date
+where it is, so it may relabel those matches. A hard `FixedRequirement` names its home team on its
+date, so a pair that includes that team is still refused. A team swap renames the key of a pinned
+match, and the polish phase re-reads each restart's pinned keys, so `_run_restart` now hands it the
+keys as they are after the restart.
+
+**Does it earn a weight?** In the run above the swap was drawn 1449 times, proposed 597 and had 126
+accepted (21%). That does not make it pay. The
+`docs/grids/local-swap-teams.yml` grid compares the old default (`0.44, 0.16, 0.12, 0.08, 0.12, 0.08`)
+with the swap at 0 and its share spread over the others (`0.48, 0.17, 0.13, 0, 0.13, 0.09`), 8 seeds on
+the 2026 season (full table in [`grids/local-swap-teams-summary.md`](grids/local-swap-teams-summary.md)).
+Paired per seed from the rig's `cells.csv` (the rig's own table is unpaired), swap on minus swap off,
+best-option points:
+
+| Budget | Mean diff | sd | se | Seeds ahead |
+|---|---|---|---|---|
+| 6000 iterations | +0.23 | 0.52 | 0.18 | 5/8 |
+| 20000 iterations | -0.27 | 0.35 | 0.12 | 2/8 |
+| 20 s | -0.56 | 0.38 | 0.14 | 1/8 |
+
+At equal moves the two are level (6000) or the swap slightly behind (20000); under a clock the swap is
+behind because each proposal rewrites a team pair's whole season, so the run makes fewer moves (about
+19300 against 25500 moves in 20 s; the 20 s row depends on the machine's load: an earlier run of the
+same grid on a busier machine had 13200 against 20200 moves and swap off ahead on 6 of 8 seeds, +0.45).
+The reviewer of #151 also tried a swap weight of 0.04: swap on minus off was +0.43 (7/8 seeds) at 6000
+iterations, -0.04 at 20000 and -0.17 at 20 s, so a small share helps only at the shortest budget.
+The default is now the swap at 0. The
+operator stays in `_MoveSet` and runs when a weight is set above 0, and the layer it searches (which
+club sits on which draw line) is then searched by the starting draw alone: the circle or random
+draw, the joint draw and `align_dual_clubs`.
+
+Measured here: one world and one set of other weights, seeds 1-8. Not measured: other swap weights
+(only 0.08 against 0), the swap on a league without a pinned final round, or a cheaper swap that
+checks fewer matches before it proposes.

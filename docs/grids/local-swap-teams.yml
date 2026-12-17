@@ -1,0 +1,11 @@
+# Does `swap_teams` earn a share (#148)? The one cell is the mix the defaults had before #148, the team swap
+# at 0.08; the reference is today's default, the team swap at 0 with its share spread over the other five
+# in proportion. 2026 season, 8 seeds, two iteration budgets and one wall-clock budget.
+title: swap_teams weight, 0.08 against zero
+solver: local
+cells:
+  pre-#148 mix (swap 0.08): {operator_base_weights: [0.44, 0.16, 0.12, 0.08, 0.12, 0.08]}
+runs:
+  - {worlds: ["2026"], seeds: [1, 2, 3, 4, 5, 6, 7, 8], iterations: 6000}
+  - {worlds: ["2026"], seeds: [1, 2, 3, 4, 5, 6, 7, 8], iterations: 20000}
+  - {worlds: ["2026"], seeds: [1, 2, 3, 4, 5, 6, 7, 8], time_budget: 20}
