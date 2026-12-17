@@ -75,8 +75,8 @@ def test_overrides_reach_the_schedulers():
 
 
 def test_get_scheduler_rejects_a_field_of_the_other_backend():
-    with pytest.raises(ValueError, match="workers"):
-        get_scheduler("local", {"workers": 2})
+    with pytest.raises(ValueError, match="slot_reuse_share"):
+        get_scheduler("local", {"slot_reuse_share": 0.5})
 
 
 def test_cpsat_has_no_hard_coded_worker_count_or_reuse_literal():
@@ -103,3 +103,43 @@ def test_cli_flags_take_positive_integers_only(capsys):
     assert parser.parse_args(["generate"]).restarts is None
     with pytest.raises(SystemExit):
         parser.parse_args(["generate", "--workers", "0"])
+
+
+def _sequential_signature(request, **settings):
+    return _signature(LocalSearchScheduler(**settings).solve(request))
+
+
+def test_iteration_runs_give_the_same_schedule_whatever_the_worker_count():
+    request = _request(iterations=800, time_budget_s=5.0)
+    one = LocalSearchScheduler(workers=1).solve(request)
+    two = LocalSearchScheduler(workers=2).solve(request)
+    four = LocalSearchScheduler(workers=4).solve(request)
+
+    assert _signature(one) == _signature(two) == _signature(four)
+    assert [c.score.sort_key for c in one.candidates] == [c.score.sort_key for c in four.candidates]
+    assert [c.seed for c in one.candidates] == [c.seed for c in four.candidates]
+    assert one.iterations == two.iterations == four.iterations
+    assert one.search_stats.investigated == four.search_stats.investigated
+    assert one.notes == four.notes
+
+
+def test_default_workers_match_the_single_process_result():
+    request = _request(iterations=400, time_budget_s=5.0)
+    assert _signature(LocalSearchScheduler().solve(request)) == _sequential_signature(
+        request, workers=1
+    )
+
+
+def test_default_worker_count_is_one_per_restart_capped_at_the_cpu_count(monkeypatch):
+    monkeypatch.setattr(os, "cpu_count", lambda: 3)
+    assert LocalSearchScheduler(restarts=8)._worker_count() == 3
+    assert LocalSearchScheduler(restarts=2)._worker_count() == 2
+    assert LocalSearchScheduler(restarts=4, workers=16)._worker_count() == 4
+    assert LocalSearchScheduler(restarts=4, workers=1)._worker_count() == 1
+
+
+def test_progress_from_worker_processes_reaches_the_callback():
+    seen = []
+    request = _request(iterations=2_000, time_budget_s=5.0, progress=seen.append)
+    LocalSearchScheduler(workers=2, restarts=2).solve(request)
+    assert {u.restart for u in seen} >= {0, 1}

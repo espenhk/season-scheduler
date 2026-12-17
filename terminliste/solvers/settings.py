@@ -32,6 +32,8 @@ class LocalSearchSettings(_Overridable):
     end_temperature: float = 0.05
     polish_fraction: float = 0.25
     polish_end_temperature: float = 0.01
+    # Restarts run this many at a time; `None` is one per restart, up to the CPU count.
+    workers: int | None = None
 
 
 @dataclass(frozen=True)
