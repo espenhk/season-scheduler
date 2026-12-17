@@ -100,15 +100,17 @@ with four arms of `LocalSearchSettings`, run on the same seeds through `run_cell
 restarts, one worker, the 2026 world with both leagues). The rig's table gives each arm's
 best-option points and its per-seed difference from `off`:
 
-Since #148 the numbers below no longer reproduce from these commands. They were taken while `swap_teams`
-proposed nothing, so every arm's 0.10 or 0.08 swap share was idle. The `off` and `draw` arms still use
-`(0.55, 0.20, 0.15, 0.10, 0, 0)`, whose swap now works, and `moves` and `both` use the default, whose
-swap is 0, so an arm's difference from `off` now also contains a team-swap on/off difference.
-
-- `off`: `operator_base_weights=(0.55, 0.20, 0.15, 0.10, 0, 0)`, `random_draw_share=0`; what the solver did before #99.
-- `moves`: the default weights `(0.44, 0.16, 0.12, 0.08, 0.12, 0.08)`, `random_draw_share=0`.
-- `draw`: the old weights, `random_draw_share=0.5`.
+- `off`: `operator_base_weights=(0.61, 0.22, 0.17, 0, 0, 0)`, `random_draw_share=0`: shift, round swap and flip only, the search as it was before #99.
+- `moves`: the default weights (swap_teams at 0, the partial moves on), `random_draw_share=0`.
+- `draw`: the `off` weights, `random_draw_share=0.5`.
 - `both`: the defaults.
+
+These tables were regenerated after #148 (the team swap now proposes moves) on the head of #149. Before
+#148 `off` was `(0.55, 0.20, 0.15, 0.10, 0, 0)` with a swap that never proposed, which is the same search
+as a swap weight of 0 with the share spread over the other three, apart from the idle draws; the idle
+draws used random numbers, so the `off` rows moved a little (86.86 to 86.96 at 15000 iterations, 87.45
+to 87.60 at 60000, 87.45 to 87.69 at 40 s) and every other row moved with the default weights, so
+nothing here is comparable with the tables this section held before.
 
 ```
 python scripts/grid_search.py --spec docs/grids/local-partial-moves.yml --jobs 2 --out schedules/grid-arms
@@ -121,64 +123,44 @@ replaces the spec's iteration blocks; `--jobs 1`, because wall-clock runs compet
 Points are `Score.points` of the best option. The difference columns pair each
 arm with `off` on the same seed; "ahead" counts seeds where the arm scored
 higher. Every run was feasible. Taken on a shared 4-core machine with other
-jobs running, so the 40 s rows (the arms get different move counts per second)
-are noisier than the iteration rows and will not reproduce digit for digit; arms
-alternated within each seed so they shared the load, which was not measured (the rig runs cell by cell, so a rerun of the 40 s row does not alternate them). The
-15000 and 60000 iteration rows were regenerated with the first command above on
-the code of `da960b2` and every figure matched (#149). The 40 s rows and the
-operator counts were measured with `scripts/bench_partial_moves.py`, which the
-rig replaced (it is in the history before #149); the rig prints no operator
-counts, and the 40 s rows were not rerun (a 21-minute single-core run).
+jobs running, so the 40 s rows (the arms get different move counts per second,
+and the rig runs the arms one after the other, not alternating) are noisier
+than the iteration rows and will not reproduce digit for digit; the iteration rows
+repeat exactly. The verdict column is the rig's unpaired rule
+(2 standard errors of the difference); the paired columns are for information.
 
-| Budget | Arm | Best pts mean | sd | Diff vs off, mean | Diff sd | Seeds ahead |
-|---|---|---|---|---|---|---|
-| 15000 iter | off | 86.86 | 0.41 | – | – | – |
-| 15000 iter | moves | 86.85 | 0.22 | -0.01 | 0.46 | 4/8 |
-| 15000 iter | draw | 86.60 | 0.58 | -0.26 | 0.51 | 1/8 |
-| 15000 iter | both | 86.77 | 0.41 | -0.09 | 0.44 | 2/8 |
-| 60000 iter | off | 87.45 | 0.24 | – | – | – |
-| 60000 iter | moves | 87.59 | 0.25 | +0.14 | 0.33 | 5/8 |
-| 60000 iter | draw | 87.40 | 0.25 | -0.05 | 0.26 | 2/8 |
-| 60000 iter | both | 87.96 | 0.52 | +0.51 | 0.68 | 7/8 |
-| 40 s | off | 87.45 | 0.21 | – | – | – |
-| 40 s | moves | 87.95 | 0.34 | +0.50 | 0.48 | 7/8 |
-| 40 s | draw | 87.50 | 0.22 | +0.04 | 0.30 | 2/8 |
-| 40 s | both | 88.15 | 0.61 | +0.70 | 0.64 | 7/8 |
+| Budget | Arm | Best pts mean | sd | Diff vs off, mean | Diff sd | Seeds ahead | Rig verdict |
+|---|---|---|---|---|---|---|---|
+| 15000 iter | off | 86.96 | 0.39 | – | – | – | – |
+| 15000 iter | moves | 87.18 | 0.48 | +0.21 | 0.55 | 5/8 | within noise |
+| 15000 iter | draw | 86.91 | 0.47 | -0.05 | 0.14 | 1/8 | within noise |
+| 15000 iter | both | 86.92 | 0.40 | -0.04 | 0.50 | 4/8 | within noise |
+| 60000 iter | off | 87.60 | 0.29 | – | – | – | – |
+| 60000 iter | moves | 87.91 | 0.32 | +0.31 | 0.28 | 7/8 | better |
+| 60000 iter | draw | 87.54 | 0.39 | -0.06 | 0.14 | 0/8 | within noise |
+| 60000 iter | both | 88.05 | 0.15 | +0.45 | 0.26 | 8/8 | better |
+| 40 s | off | 87.69 | 0.33 | – | – | – | – |
+| 40 s | moves | 87.91 | 0.33 | +0.22 | 0.46 | 4/8 | within noise |
+| 40 s | draw | 87.70 | 0.38 | +0.01 | 0.17 | 2/8 | within noise |
+| 40 s | both | 88.03 | 0.32 | +0.33 | 0.60 | 4/8 | better |
 
-Operator counts (draws / proposals / accepted, summed over the eight seeds, the
-polish phase included), 60000 iterations:
+**Per budget.** At 15000 iterations no arm differs from `off`. At 60000 iterations `moves` and `both`
+are both better than `off` by the rig's rule (+0.31 on 7 of 8 seeds, +0.45 on 8 of 8); `draw` alone
+is flat. At 40 s only `both` beats `off` by the rule (+0.33, 4 of 8 seeds ahead, so the verdict
+rests on a few large seeds); `moves` alone is +0.22 within noise. The earlier tables had `moves`
+at +0.14 at 60000 iterations and `both` at +0.51 and +0.70 at 60000 and 40 s; with the team
+swap now out of the mix, `moves` alone gets more of the gain. `both` against `moves` (the random
+draw's share of it) is +0.14 at 60000 iterations and +0.12 at 40 s and -0.26 at 15000 iterations, which
+these 8 seeds cannot separate from zero: the rig does not test that pair.
 
-| Operator | off | both |
-|---|---|---|
-| shift_day | 330275 / 307714 / 10292 | 296887 / 275847 / 9389 |
-| swap_rounds | 99541 / 71531 / 490 | 81761 / 58528 / 345 |
-| flip_orientation | 109357 / 100755 / 1943 | 112806 / 103586 / 2192 |
-| swap_teams | 40518 / 0 / 0 | 34422 / 0 / 0 |
-| swap_round_loop | 0 / 0 / 0 | 76951 / 19997 / 604 |
-| swap_team_chain | 0 / 0 / 0 | 51046 / 22042 / 318 |
+**Defaults.** No default is changed here. What the rows support: the partial moves on, at 60000 iterations and
+at 40 s, and no cost at 15000 iterations (a default `generate` run is far above that budget). They say
+less about `random_draw_share=0.5` than the earlier tables did: `draw` alone is flat everywhere, and
+`both` against `moves` is not resolved.
 
-The operator counts are from the removed script. `swap_teams` produced no
-move in any arm (#148), so its draws are idle and nothing here is attributable
-to it.
-
-**Per budget.** At 15000 iterations no arm differs from `off` (every mean
-difference is under one sd, `both` is 0.09 behind). At 60000 iterations `both`
-is ahead on 7 of 8 seeds, +0.51 on average; `moves` alone is +0.14 and `draw`
-alone -0.05, so the gain shows only when the moves have a varied draw to work
-on, which is what the research predicted. At a 40 s budget, the cost of the new
-moves' idle and chain work (fewer moves per second: about 411k shift draws in
-`both` against 520k in `off`) does not stop the gain: `both` is +0.70 on 7 of 8
-seeds and `moves` alone +0.50 on 7 of 8, `draw` alone nothing.
-
-**Defaults, and the row behind each.** The defaults stay on. The new moves'
-weights `0.12` and `0.08` rest on the 40 s and 60000-iteration rows, where
-`moves` and `both` are ahead; no other weight values were tried, so the numbers
-support "on" and say nothing on whether these particular values are best.
-`random_draw_share=0.5` rests on the `both` rows against `moves` (60000: +0.51
-against +0.14; 40 s: +0.70 against +0.50); `draw` alone is flat everywhere, and
-no other share was tried. At 15000 iterations, which is a smaller budget than
-a default `generate` run reaches (a 180 s run is many times that), the defaults
-cost about 0.1 points, within noise.
+The operator-count table that this section held (draws, proposals and accepts per operator) was
+measured with the removed script, on code where the team swap proposed nothing, and the rig prints no
+counts, so it is gone.
 
 What these runs do not show: any other weights or share, each league alone (a
 single league's request fails the rules that tie the two leagues together, so
@@ -222,18 +204,18 @@ accepted (21%). That does not make it pay. The
 `docs/grids/local-swap-teams.yml` grid compares the old default (`0.44, 0.16, 0.12, 0.08, 0.12, 0.08`)
 with the swap at 0 and its share spread over the others (`0.48, 0.17, 0.13, 0, 0.13, 0.09`), 8 seeds on
 the 2026 season (full table in [`grids/local-swap-teams-summary.md`](grids/local-swap-teams-summary.md)).
-Paired per seed from the rig's `cells.csv` (the rig's own table is unpaired), swap on minus swap off,
-best-option points:
+Paired per seed (the table's paired column), swap on minus swap off,
+best-option points; the 20 s row was rerun on the head of #149 (the iteration rows repeated exactly):
 
 | Budget | Mean diff | sd | se | Seeds ahead |
 |---|---|---|---|---|
 | 6000 iterations | +0.23 | 0.52 | 0.18 | 5/8 |
 | 20000 iterations | -0.27 | 0.35 | 0.12 | 2/8 |
-| 20 s | -0.56 | 0.38 | 0.14 | 1/8 |
+| 20 s | -0.35 | 0.47 | 0.17 | 1/8 |
 
 At equal moves the two are level (6000) or the swap slightly behind (20000); under a clock the swap is
-behind because each proposal rewrites a team pair's whole season, so the run makes fewer moves (about
-19300 against 25500 moves in 20 s; the 20 s row depends on the machine's load: an earlier run of the
+behind because each proposal rewrites a team pair's whole season, so the run makes fewer moves (in the first
+run of the 20 s row, about 19300 against 25500 moves in 20 s, with a mean of -0.56; the 20 s row depends on the machine's load: an earlier run of the
 same grid on a busier machine had 13200 against 20200 moves and swap off ahead on 6 of 8 seeds, +0.45).
 The reviewer of #151 also tried a swap weight of 0.04: swap on minus off was +0.43 (7/8 seeds) at 6000
 iterations, -0.04 at 20000 and -0.17 at 20 s, so a small share helps only at the shortest budget.

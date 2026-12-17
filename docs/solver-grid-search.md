@@ -89,21 +89,25 @@ Checked by running (2026, seeds 3 and 4, 40000 iterations, defaults and `random_
 four records, to the last digit of every score column, under `PYTHONHASHSEED` 0, 1 and unset (twice), at
 `--jobs 1` and 2, with `fork`; and under `spawn` (`--jobs` 1 and 2) and `forkserver` (`--jobs 2`).
 
-## Measurement: local search, 2026-12-17
+## Measurement: local search, after #148
 
-Three grids (`docs/grids/local-schedule.yml`, `local-tail.yml`, `local-draw.yml`; nine, nine and eight cells,
+Three grids (`docs/grids/local-schedule.yml`, `local-tail.yml`, `local-draw.yml`; nine, twelve and eight cells,
 the defaults among them), `local`, `--iterations` mode, seeds 1–5 on the small world at 4000 iterations and
-seeds 1–3 on the 2026 season at 20000 iterations: 184 runs, `--jobs 2` on a shared 4-core machine (wall seconds
-are noisy for that reason; the defaults row, which runs first, was slowest). The defaults are the current ones:
-`restarts=4`, `start_temperature=0.5`, `end_temperature=0.05`, six `operator_base_weights`
-(`0.44, 0.16, 0.12, 0.08, 0.12, 0.08`) and `random_draw_share=0.5`.
+seeds 1–3 on the 2026 season at 20000 iterations: 208 runs, `--jobs 2` on a shared 4-core machine (wall seconds
+are noisy for that reason; cells that ran alongside other jobs were slower). The defaults are
+whatever `LocalSearchSettings()` gives at the commit the summary was made at (see the `revision` column in
+`cells.csv`): `restarts=4`, `start_temperature=0.5`, `end_temperature=0.05`, `random_draw_share=0.5` and
+six `operator_base_weights` with the team swap at 0 since #148 (`0.48, 0.17, 0.13, 0, 0.13, 0.09`). The specs do not
+spell the default weights out.
 
-**These numbers are not comparable with the ones this document held before.** Fixed-seed results moved once
-when local search stopped depending on string hash order, and again with the partial moves and random draw
-that are now the defaults, so the earlier tables (which ranked against four-operator defaults) were replaced,
-not updated. The weight cells now vary the six-operator defaults, the old four-operator mix
-(`0.55, 0.20, 0.15, 0.10, 0, 0`) and a mix that gives the two partial moves nearly twice their default share
-(`0.34, 0.12, 0.10, 0.06, 0.22, 0.16`); `local-draw.yml` varies `random_draw_share` over that pair.
+**These numbers are not comparable with the ones this document held before.** Fixed-seed results moved when local
+search stopped depending on string hash order, again with the partial moves and random draw, and again with the team
+swap fix (#148), after which the default weights changed; the earlier tables ranked against older defaults and were
+replaced, not updated. The weight cells are: the pre-#148 mix (`0.44, 0.16, 0.12, 0.08, 0.12, 0.08`, the team swap at 0.08, which now
+proposes moves), the four-operator mix of before #99 with the swap at 0 (`0.61, 0.22, 0.17, 0, 0, 0`), and a mix that
+gives the two partial moves nearly twice their default share with the swap at 0 (`0.38, 0.13, 0.10, 0, 0.22, 0.17`, "partial+").
+`local-tail.yml` crosses these with the end temperature, and its two named cells give the default weights at each end
+temperature; `local-draw.yml` crosses `random_draw_share` with partial+, and its named cells cross it with the default weights.
 
 One command regenerates [the full tables](grids/local-summary.md); every column but wall time repeats exactly:
 
@@ -111,32 +115,31 @@ One command regenerates [the full tables](grids/local-summary.md); every column 
 python scripts/grid_search.py --spec docs/grids/local-schedule.yml --spec docs/grids/local-tail.yml --spec docs/grids/local-draw.yml --jobs 2 --out schedules/grid-local --summary-out docs/grids/local-summary.md
 ```
 
-Mean best points, defaults against the best and worst cell of each table (all runs feasible; "partial+" is the
-`0.34, 0.12, 0.10, 0.06, 0.22, 0.16` mix, "4-op" the four-operator one):
+Mean best points, defaults against the best and worst cell of each table (all runs feasible; "pre-#148" is
+`0.44, 0.16, 0.12, 0.08, 0.12, 0.08`, "partial+" the mix above):
 
 | Grid | World | Defaults | Best cell | Worst cell |
 |---|---|---|---|---|
-| Restarts x start temperature | small | 86.24 | 86.38 (`restarts=2 start_temperature=1.0`, within noise) | 85.93 (`restarts=8 start_temperature=0.25`, within noise) |
-| Restarts x start temperature | 2026 | 86.97 | 87.40 (`restarts=2`, within noise) | 86.61 (`restarts=8`, within noise) |
-| End temperature x operator weights | small | 86.24 | 86.45 (partial+, within noise) | 85.94 (`end_temperature=0.02`, partial+, within noise) |
-| End temperature x operator weights | 2026 | 86.97 | 87.12 (`end_temperature=0.1`, 4-op, within noise) | 86.81 (`end_temperature=0.1`, within noise) |
-| Random draw share x partial-move weights | small | 86.24 | 87.04 (partial+, `random_draw_share=0.25`, +0.80 ± 0.41, within noise) | 86.00 (partial+, `random_draw_share=1.0`, within noise) |
-| Random draw share x partial-move weights | 2026 | 86.97 | 87.74 (partial+, `random_draw_share=1.0`, +0.77 ± 0.47, within noise) | 86.87 (partial+, `random_draw_share=0.0`, within noise) |
+| Restarts x start temperature | small | 86.26 | 86.37 (`start_temperature=0.25`, within noise) | 85.95 (`restarts=2`, within noise) |
+| Restarts x start temperature | 2026 | 87.16 | 87.32 (`restarts=2 start_temperature=0.25`, within noise) | 86.91 (`restarts=2 start_temperature=1.0`, within noise) |
+| End temperature x operator weights | small | 86.26 | 87.34 (pre-#148, `end_temperature=0.02`, +1.07 ± 0.65, within noise) | 85.70 (partial+, within noise) |
+| End temperature x operator weights | 2026 | 87.16 | 87.40 (partial+, `end_temperature=0.1`, within noise) | 86.61 (pre-#148, `end_temperature=0.1`, -0.55 ± 0.54, within noise) |
+| Random draw share x partial-move weights | small | 86.26 | 86.79 (default weights, `random_draw_share=0.25`, within noise) | 85.70 (partial+, within noise) |
+| Random draw share x partial-move weights | 2026 | 87.16 | 87.80 (default weights, `random_draw_share=0`, +0.64 ± 0.43, within noise) | 87.07 (default weights, `random_draw_share=1`, within noise) |
 
 ### What it shows
 
-No cell beat the defaults, and none was worse, on either world: every verdict is "within noise" and every run
-was feasible. The grids are small (eight or nine cells, three to five seeds), and a difference has to reach about two
+No cell beat the defaults, and none was worse, on either world: every verdict is "within noise", and every run
+was feasible. The grids are small (nine to twelve cells, three to five seeds), and a difference has to reach about two
 standard errors, which is roughly a point on the season, to count, so this says the defaults are not
-obviously wrong, not that they are optimal.
+obviously wrong, not that they are optimal. The paired column is for information and does not feed the verdict.
 
-Two leads are worth following up with more seeds, neither a result. On the season, partial+ weights with
-`random_draw_share=1.0` scored +0.77 above the defaults and ahead on 3 of 3 seeds (paired sd 0.30), but
-the same cell is the lowest of its table on the small world (-0.24), so it is not a consistent direction.
-The four-operator mix with the defaults' draw share scored +0.14 on the season at 20000 iterations, which
-fits `solver-benchmark.md`: the partial moves cost a little at small budgets and pay at large ones (+0.51 at 60000
-iterations in `grids/local-partial-moves.yml`'s table). Restart count and temperatures moved nothing the seeds
-could resolve: the `restarts=8` cells were lowest on both worlds, the same direction both times, also within noise.
+Leads, not results: the cells with the live team swap at 0.08 (pre-#148) were ahead of the defaults on 4 of 5 seeds on the small
+world (+1.00, 3 of 3 `end_temperature` values) and ahead on 0 of 3 seeds on the season (-0.47 at the default end temperature, paired sd 0.16), the
+direction the #151 grid found at its budgets (`grids/local-swap-teams-summary.md`: the swap helps at the shortest
+budget and costs at longer ones). `random_draw_share=0` with the default weights was +0.64 on the season at 20000 iterations and
++0.02 on the small world; `solver-benchmark.md`'s partial-moves arms see `both` and `moves` about level, so that is not a case
+against the draw. Restart count and temperatures moved nothing the seeds could resolve.
 
 Untested: `polish_fraction`, `polish_end_temperature`, other budgets (the table above is 4000 and 20000
 iterations; the benchmark doc's partial-move rows go to 60000), and the time-budget mode. No defaults are
