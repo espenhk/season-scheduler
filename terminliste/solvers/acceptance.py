@@ -26,15 +26,23 @@ KINDS = ("annealing", "late_acceptance", "step_counting")
 
 
 class AcceptanceRule(Protocol):
-    def temperature(self, progress: float, total: int) -> float: ...
+    def temperature(self, progress: float, total: int) -> float:
+        """The temperature for the move at `progress` (0..1) of `total` planned moves."""
+        raise NotImplementedError
 
     def accept(
         self, delta: float, new_cost: float, current_cost: float, temperature: float, rng: random.Random
-    ) -> bool: ...
+    ) -> bool:
+        """Whether to keep the proposed move; `new_cost` is `inf` for a pruned move."""
+        raise NotImplementedError
 
-    def settle(self, current_cost: float, new_best: bool) -> None: ...
+    def settle(self, current_cost: float, new_best: bool) -> None:
+        """Told the cost after each move's decision, and whether it set a new best."""
+        raise NotImplementedError
 
-    def rebase(self, correction: float) -> None: ...
+    def rebase(self, correction: float) -> None:
+        """Shifts any remembered cost after the scorer's resync moved the costs by `correction`."""
+        raise NotImplementedError
 
 
 @dataclass(frozen=True)
