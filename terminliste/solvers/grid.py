@@ -229,7 +229,7 @@ def judge(row: SummaryRow, default: SummaryRow) -> tuple[float | None, float | N
     ses = [_se(row), _se(default)]
     if None in ses:
         return delta, None, "too few seeds"
-    se = math.sqrt(ses[0] ** 2 + ses[1] ** 2)
+    se = math.hypot(ses[0], ses[1])
     if (row.feasible_rate or 0) < (default.feasible_rate or 0):
         return delta, se, "less often feasible"
     if se == 0:
