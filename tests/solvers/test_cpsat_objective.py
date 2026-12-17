@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 from datetime import date
+from functools import cache
 from pathlib import Path
 
 import factories as f
@@ -12,7 +13,7 @@ from test_solver_contract import HAS_ORTOOLS, _get_scheduler, _small_world
 
 from terminliste.model.schema import FixedRequirement, RivalryFixture
 from terminliste.model.travel import ApiTravelModel
-from terminliste.scoring.base import EvalContext
+from terminliste.scoring.base import EvalContext, evaluate
 from terminliste.scoring.registry import build_constraints
 from terminliste.scoring.soft import PreferredWeekday, ScheduleStability
 from terminliste.solvers import cpsat
@@ -33,10 +34,6 @@ def _request(world, season, competitions, seed=1, budget=None) -> SolveRequest:
         ctx=EvalContext(world=world, season=season, travel=ApiTravelModel(world)),
         seed=seed, top_n=1, time_budget_s=budget or _BUDGET_S,
     )
-
-
-def _rule(result, rule_id):
-    return next(r for r in result.best.score.results if r.constraint_id == rule_id)
 
 
 def test_no_soft_weight_literal_is_left_in_the_cp_sat_model():
@@ -73,12 +70,27 @@ def test_a_rule_missing_from_the_request_costs_nothing():
     assert prices.rule("grass_season_edge") is None
 
 
-@pytest.fixture(scope="module")
-def modelled_rules():
-    """One CP-SAT solve of a world that gives each newly modelled rule something to do."""
+# Every soft weight the CP-SAT objective reads, bar the one rule under test.
+_SOFT_WEIGHTS = (
+    "preferred_weekday", "consecutive_home_days", "home_away_breaks", "home_away_balance",
+    "rest_comfort", "soft_venue_preference", "grass_away_round_one", "grass_season_edge",
+)
+
+
+@cache
+def _isolated(rule_id: str, priced: bool):
+    """The rule's score in a CP-SAT solve where it is the only soft rule with a
+    weight, with the rule in the request's constraints or left out of them.
+
+    Alone the model is small enough to solve to optimality in about a second, so
+    a result that differs between `priced` and not is the term's doing, not
+    search noise. Both are scored with every rule."""
     world, season, competitions = _small_world()
-    # Priced high enough that the solve settles it inside the test's budget.
-    competitions = [c.model_copy(update={"weights": {"grass_season_edge": 30.0}}) for c in competitions]
+    kept = {rule_id} if rule_id in _SOFT_WEIGHTS else set()
+    competitions = [
+        c.model_copy(update={"weights": {k: 0.0 for k in _SOFT_WEIGHTS if k not in kept}})
+        for c in competitions
+    ]
     venues = [
         v.model_copy(update={"surface": "artificial"}) if v.id in {"v0", "v1", "v2"} else v
         for v in world.venues.values()
@@ -88,53 +100,52 @@ def modelled_rules():
         competitions=["men", "women"], start=date(2026, 3, 1), end=date(2026, 9, 30),
         fixed_requirements=[
             FixedRequirement(
-                id="m1_june", date=date(2026, 6, 14), home_team="m1", competition="men",
-                hard=False, weight=500.0,
+                id="m1_june", date=date(2026, 6, 14), home_team="m1", competition="men", hard=False
             )
         ],
         rivalry_fixtures=[
             RivalryFixture(
                 id="m2_m3", date=date(2026, 6, 21), competition="men",
-                team_even_year_home="m2", team_odd_year_home="m3", weight=500.0,
+                team_even_year_home="m2", team_odd_year_home="m3",
             )
         ],
     )
-    return world, _get_scheduler("cpsat").solve(_request(world, season, competitions))
+    request = _request(world, season, competitions, budget=10.0)
+    everything = request.constraints
+    if not priced:
+        request.constraints = [c for c in everything if c.id != rule_id]
+    result = _get_scheduler("cpsat").solve(request)
+    assert result.best.score.hard_violations == 0
+    scored = evaluate(result.best.matches, everything, request.ctx)
+    return next(r for r in scored.results if r.constraint_id == rule_id)
 
 
 @needs_ortools
-def test_grass_clubs_start_the_season_away_where_a_pairing_allows(modelled_rules):
-    world, result = modelled_rules
-    round_one = [m for m in result.best.matches if m.round_index == 0]
-    grass_hosts_artificial = [
-        m for m in round_one
-        if world.home_venue_of(m.home_team).surface == "grass"
-        and world.home_venue_of(m.away_team).surface != "grass"
-    ]
+def test_pricing_grass_away_round_one_puts_more_grass_clubs_away():
+    priced, unpriced = _isolated("grass_away_round_one", True), _isolated("grass_away_round_one", False)
 
-    assert round_one and not grass_hosts_artificial
+    assert priced.total > unpriced.total
 
 
 @needs_ortools
-def test_grass_home_matches_mostly_stay_inside_their_playable_window(modelled_rules):
-    _, result = modelled_rules
+def test_pricing_grass_season_edge_cuts_the_penalty():
+    priced, unpriced = _isolated("grass_season_edge", True), _isolated("grass_season_edge", False)
 
-    # Unpriced, a 20s solve of this world leaves about twenty outside it.
-    assert _rule(result, "grass_season_edge").count <= 5
-
-
-@needs_ortools
-def test_a_preferred_requirement_gets_its_date(modelled_rules):
-    _, result = modelled_rules
-
-    assert _rule(result, "fixed_requirement_preferred").count == 0
+    assert priced.total > unpriced.total
 
 
 @needs_ortools
-def test_a_rivalry_fixture_lands_on_its_date(modelled_rules):
-    _, result = modelled_rules
+def test_pricing_a_preferred_requirement_gets_its_date():
+    priced, unpriced = _isolated("fixed_requirement_preferred", True), _isolated("fixed_requirement_preferred", False)
 
-    assert _rule(result, "rivalry_fixture_on_date").count == 1
+    assert (priced.count, unpriced.count) == (0, 1)
+
+
+@needs_ortools
+def test_pricing_a_rivalry_fixture_lands_it_on_its_date():
+    priced, unpriced = _isolated("rivalry_fixture_on_date", True), _isolated("rivalry_fixture_on_date", False)
+
+    assert (priced.count, unpriced.count) == (1, 0)
 
 
 @needs_ortools
