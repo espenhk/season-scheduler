@@ -1066,7 +1066,7 @@ def _build_level_one(cp_model, problem: _Problem, cuts, tried) -> _LevelOne:
     hard_full_rounds = [q for q in season.full_round_requirements if q.hard]
     for lg in problem.leagues:
         pin_ids = {q.date: q.id for q in hard_full_rounds if q.competition == lg.id}
-        pinned = set(pin_ids)
+        pinned = list(pin_ids)
         fixed = _fixed_round_dates(lg)
         venue_of = {t: problem.world.team(t).home_venue for t in lg.teams}
         sharing = [
@@ -1624,7 +1624,7 @@ def _build_level_two(
         club_days: set[date] = set()
         for team_id in team_ids:
             club_days |= {d for (t, d) in home_on_date if t == team_id}
-        for d in club_days:
+        for d in sorted(club_days):
             vars_ = [v for t in team_ids for v in home_on_date.get((t, d), [])]
             if len({owner[id(v)] for v in vars_}) > 1:
                 model.Add(sum(vars_) <= 1).OnlyEnforceIf(club_lit)

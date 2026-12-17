@@ -47,10 +47,7 @@ machines with another core count), and for local search the number of restarts
 run at once in separate processes (default: one per restart, up to the CPU
 count; `1` runs them in this process). Each restart seeds from `--seed` and its
 index alone, so an `--iterations` run gives the same schedule at any worker
-count, provided the `fork` start method exists (Windows has none: there the
-restarts run in one process and the result says so). The search depends on
-string-hash order, which only forked workers inherit from the parent (#143).
-A time-budgeted run gives each restart `budget / ceil(restarts /
+count, whatever the start method or `PYTHONHASHSEED` (#143). A time-budgeted run gives each restart `budget / ceil(restarts /
 workers)` seconds, so more workers means more moves per restart in the same
 wall-clock time.
 
@@ -137,8 +134,10 @@ gitignored `data/.refdata_cache/`, never to `data/*.yml`. See
     skips the soft rules, and the share of each operator among the moves
     adapts to which ones have been improving the schedule. `cli.py generate
     --iterations N` runs exactly N moves instead of pacing to the time
-    budget, so the same `--seed` and N give the same schedule; a
-    time-budgeted run adapts to machine speed and is not reproducible.
+    budget, so the same `--seed` and N give the same schedule in any
+    process, whatever `PYTHONHASHSEED` it starts with (summed costs follow
+    insertion or sorted order, never set order); a time-budgeted run adapts
+    to machine speed and is not reproducible.
     CP-SAT has the same switch: `--iterations N` (or `--deterministic`) runs
     one worker bounded by `max_deterministic_time` instead of the wall clock,
     with every solver instance seeded, and spends `N x 0.005` deterministic
