@@ -5,7 +5,7 @@ from __future__ import annotations
 import time
 
 import pytest
-from test_solver_contract import HAS_ORTOOLS, _cpsat_request, _get_scheduler
+from test_solver_contract import HAS_ORTOOLS, _cpsat_request
 
 from terminliste.frame import build_season_frame
 from terminliste.model.calendar import build_calendar
@@ -13,8 +13,12 @@ from terminliste.model.travel import ApiTravelModel
 from terminliste.scoring.base import EvalContext
 from terminliste.scoring.registry import build_constraints
 from terminliste.solvers.base import SolveRequest, resolve_slot_plans
+from terminliste.solvers.settings import CpSatSettings
 
 pytestmark = pytest.mark.skipif(not HAS_ORTOOLS, reason="needs ortools")
+
+# Short solves, so a second attempt fits the budget.
+_SHORT_SOLVES = CpSatSettings(level_one_budget_share=0.1, first_solve_share=0.1)
 
 
 @pytest.fixture(scope="module")
@@ -129,11 +133,8 @@ def test_a_slot_choice_with_uncovered_matches_is_cut_and_level_one_re_solved(mon
         return matches, ([matches[0].key] if len(calls) == 1 else [])
 
     monkeypatch.setattr(cpsat, "_repair_coverage", repair)
-    # Short solves, so the second attempt fits the budget.
-    monkeypatch.setattr(cpsat, "_LEVEL_ONE_BUDGET_SHARE", 0.1)
-    monkeypatch.setattr(cpsat, "_FIRST_SOLVE_SHARE", 0.1)
     monkeypatch.setattr(cpsat, "_has_contingency", lambda request: True)
-    result = _get_scheduler("cpsat").solve(_cpsat_request())
+    result = cpsat.CpSatScheduler(_SHORT_SOLVES).solve(_cpsat_request())
 
     assert len(calls) == 2
     assert result.best is not None and result.best.score.feasible
@@ -159,10 +160,8 @@ def test_a_coverage_cut_stays_in_its_pass(monkeypatch):
 
     monkeypatch.setattr(cpsat, "_run_pass", spy)
     monkeypatch.setattr(cpsat, "_repair_coverage", repair)
-    monkeypatch.setattr(cpsat, "_LEVEL_ONE_BUDGET_SHARE", 0.1)
-    monkeypatch.setattr(cpsat, "_FIRST_SOLVE_SHARE", 0.1)
     monkeypatch.setattr(cpsat, "_has_contingency", lambda request: True)
-    _get_scheduler("cpsat").solve(_cpsat_request(top_n=2))
+    cpsat.CpSatScheduler(_SHORT_SOLVES).solve(_cpsat_request(top_n=2))
 
     assert cut_rounds
     # `learned` is shared by every pass, so it must hold proven conflicts only.

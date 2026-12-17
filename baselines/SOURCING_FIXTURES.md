@@ -1,25 +1,23 @@
 # Sourcing a full-season baseline
 
-`baselines/sources/eliteserien_toppserien_2026.csv` currently holds only
-round 1 of each league. This is the guide for extending it to the full
-season, written by an agent that could not run any of it end-to-end: every
-fixture-carrying host — fotball.no, eliteserien.no, fotmob, worldfootball,
-transfermarkt, sofascore, Wikipedia — is refused by this environment's
-egress proxy with a 403 policy denial. Web search was the only channel that
-worked, and it corroborates opening-round pairings but not a full season.
-What follows is therefore a best-effort recipe: reasoned from public,
-generally-stable API documentation and tested offline wherever that was
-possible, not verified against a live response. Treat the specifics —
-league ids, the season-string format, exact JSON field names — as the part
-most likely to need a small correction once you actually run it.
+`baselines/sources/eliteserien_toppserien_2026.csv` holds the complete played
+2026 season of both leagues. What actually worked is written up in the
+"What worked for sourcing it" section of `baselines/README.md`: NFF's own
+calendar export as the primary source (`--schema nff`), TheSportsDB fetched
+a round at a time as the cross-check. The rest of this page is the general
+recipe, and the fallbacks.
+
+Reaching the data: fotball.no and similar hosts may be refused by a
+sandbox's egress proxy. TheSportsDB was reachable directly; NFF's export was
+read through a page-scraping tool and saved as a markdown table, which
+`--schema nff` parses.
 
 ## Recommended: TheSportsDB
 
 `terminliste/refdata/client.py` already talks to
 [TheSportsDB](https://www.thesportsdb.com) for team/venue reference data,
-using their published test key `3` — free, no signup, and per that file's
-own docstring, already known to cover the Norwegian Eliteserien and
-Toppserien. Reusing it here means one less service to trust and no new
+using a free test key. The key in that file (`3`) is retired; the script
+uses `123`. Reusing it here means one less service to trust and no new
 account to create. `scripts/fetch_real_schedule.py` (added alongside this
 guide) fetches fixtures the same way and converts them into a baseline CSV.
 
@@ -32,45 +30,36 @@ curl "https://www.thesportsdb.com/api/v1/json/123/search_all_leagues.php?c=Norwa
 ```
 
 Find the entries for "Eliteserien" and "Toppserien" in the response and note
-their `idLeague` values. (If that endpoint has moved or been paywalled since
+their `idLeague` values (4358 and 5208 for 2026). (If that endpoint has moved or been paywalled since
 this was written, the id is also visible in the URL of the league's page on
 thesportsdb.com — open it in a browser and check "Lookup League" or the page
 URL itself.)
 
 ### 2. Fetch each league's full-season fixture list
 
-```bash
-curl "https://www.thesportsdb.com/api/v1/json/123/eventsseason.php?id=<idLeague>&s=2026" \
-    -o eliteserien_2026_raw.json
-```
-
-Repeat for Toppserien with its own id. **The `s=` season string is the one
-thing here with a real chance of being wrong**: Eliteserien and Toppserien
-both run within a single calendar year, so `2026` is the natural guess, but
-some of TheSportsDB's other leagues use a split-year string
-(`2025-2026`) even for calendar-year competitions. If `2026` comes back with
-an empty `events` list, try `2025-2026` before concluding the league isn't
-covered.
-
-It's also possible full fixture lists for these two leagues sit behind
-TheSportsDB's paid tier (their free test key covers team/venue lookups
-reliably but gates some event endpoints for non-marquee leagues) — if both
-season-string forms come back empty, that's the likely reason, and the
-fallback options below apply.
+`eventsseason.php` is capped at 15 events on the free key, so fetch one
+round at a time with `eventsround.php?id=<idLeague>&r=<round>&s=2026` (the
+script does this itself, two seconds apart, when given `--thesportsdb-league-id`
+and `--season 2026` and no input file). `2026` is the right season string for
+both leagues.
 
 ### 3. Convert to a baseline CSV
 
 ```bash
 python scripts/fetch_real_schedule.py \
     --competition eliteserien_2026 \
-    --from-json eliteserien_2026_raw.json \
+    --thesportsdb-league-id 4358 --season 2026 \
     --out baselines/sources/eliteserien_toppserien_2026.csv
 
 python scripts/fetch_real_schedule.py \
     --competition toppserien_2026 \
-    --from-json toppserien_2026_raw.json \
+    --thesportsdb-league-id 5208 --season 2026 \
     --out baselines/sources/eliteserien_toppserien_2026.csv \
     --append
+
+# or, from NFF's calendar export saved as a markdown table:
+python scripts/fetch_real_schedule.py --competition eliteserien_2026 \
+    --schema nff --from-file baselines/raw/nff_eliteserien_2026.md --out ...
 ```
 
 Both leagues land in the *same* file on purpose — see the module docstring

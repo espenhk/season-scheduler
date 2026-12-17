@@ -53,24 +53,50 @@ would rot into something nobody re-reads.
 
 ## What's committed today
 
-`eliteserien_toppserien_2026` — round 1 of both leagues (8 Eliteserien
-matches on 14–15 March, 6 Toppserien matches on 20–21 March), marked
-`coverage: partial` and `verified: false`.
+`eliteserien_toppserien_2026` — the complete played 2026 season of both
+leagues: 240 Eliteserien matches (30 rounds) and 132 Toppserien matches
+(22 rounds), `coverage: complete`, `verified: true`. Dates are the dates
+actually played; each match keeps its original NFF round number, so
+postponed and rearranged matches sit outside their round's date window
+(Eliteserien's round 12, for one, was played on 24–25 October, after round 24).
 
-It is round 1 and not the full season for a boring reason: the sandbox this
-was assembled in cannot reach a single fixture source. fotball.no,
-eliteserien.no, fotmob, worldfootball, transfermarkt, sofascore and Wikipedia
-are all refused by the egress proxy with a 403 policy denial, so `WebFetch`
-and `curl` are both dead ends and web *search* is the only channel left.
-Search returns clean, corroborated pairings for each league's opening round,
-but past that the round numbering drifts between queries — one set of eight
-fixtures came back labelled "runde 2" in one query and "runde 3" in another —
-and the dates stop being quoted at all. A schedule with wrong dates scores
-exactly as confidently as one with right dates, so guessing the rest would
-have produced a reference baseline worse than no baseline at all.
+It still breaks hard rules (`expected_hard_violations` in the sidecar says
+which and why): a few `data/` entries the real calendar contradicts, and
+rules the played calendar breaks. The 75 `leg_ordering` violations come from
+postponed and moved rounds (Eliteserien round 12 played on 24–25 October, two
+more Eliteserien matches, and Toppserien round 14 played in April), since
+legs for an external schedule follow the order each pair meets. Those are
+findings, not noise; the follow-ups are #130–#135 and #117.
 
-Extending it is the obvious next job, and needs nothing but a machine that
-can reach the data.
+### What worked for sourcing it
+
+- **Primary source: NFF's own calendar export**, the "Last ned til Excel"
+  link on each league's fotball.no page:
+  `https://www.fotball.no/footballapi/Calendar/DownloadTournamentExcelCalendar?tournamentId=<id>`
+  with tournament ids 206092 (Eliteserien 2026) and 206119 (Toppserien 2026).
+  It lists every match with round, ISO date, local kickoff, teams and venue.
+  fotball.no's HTML "alle kamper" tables load client-side and only show a
+  handful of rows, so scrape the export instead. The copies used here are in
+  `raw/` (parsed with `--schema nff`). Find next season's ids from the
+  `fiksId` in the league's `fotball.no/fotballdata/turnering/hjem/?fiksId=`
+  URL.
+- **Cross-check: TheSportsDB** with the free test key `123` (key `3` is
+  retired and answers 403). Season string `2026`; Eliteserien is league
+  `4358` (not 4328) and Toppserien `5208`. `eventsseason.php` is capped at
+  15 events on the free key, but `eventsround.php?id=<league>&r=<n>&s=2026`
+  returns a whole round, so fetch round by round (the script does this).
+  Its round, date and UTC kickoff (converted to Oslo time) agreed with NFF
+  for all 240 Eliteserien matches. For Toppserien it agrees on 116 of 118
+  finished matches (LSK v Rosenborg 15 Aug and Molde v LSK 22 Aug are 15:00
+  there, 14:00 at NFF). Of the 14 it lists as not started, 5 agree and 9
+  differ on time, 4 also on date. NFF's values are kept.
+- Team names: every source spelling is resolved to a team id by
+  `scripts/fetch_real_schedule.py`, which prints the full list on each run;
+  spellings it can only match fuzzily are skipped unless `--allow-fuzzy`, and
+  the unmatchable ones (`HamKam`, `Røa Fotball Elite`, `KFUM-Kameratene Oslo`)
+  and the two reviewed NFF spellings (`KFUM` -> `kfum_oslo_m`, `Aalesund` ->
+  `aalesund_m`) are explicit entries in its `_CLUB_ALIASES`, so a refresh from
+  NFF needs no `--allow-fuzzy`.
 
 ## Refreshing, or adding a season
 

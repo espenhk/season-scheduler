@@ -27,7 +27,8 @@ python -m pytest tests/
 ```
 
 `generate` defaults to the local-search solver (no extra dependencies).
-`--solver cpsat` uses OR-Tools for a near-optimal search — install it with
+`--solver cpsat` uses OR-Tools to optimise a subset of the scorer's rules (listed
+under "Constraints implemented") — install it with
 `poetry install --with football-scheduler-cpsat` (or `pip install ortools`).
 
 `--time-budget` defaults to 180s, the measured ceiling for the 2026 data
@@ -36,6 +37,19 @@ rather than margin on top of it. A season with no European commitments needs
 option arrived within 60s on four, 120s on a fifth and 180s on the sixth. The
 scheduler runs once a season, so an occasional slower seed is an acceptable
 trade for not making every run wait longer than it usually needs.
+
+Solver tuning values live in `terminliste/solvers/settings.py`, one frozen
+dataclass per backend (`LocalSearchSettings`, `CpSatSettings`); `from_overrides`
+builds one from a dict of field names. `--restarts N` sets local search's
+restarts. `--workers N` is CP-SAT's search workers, which default to this
+machine's CPU count (the count was a literal 8 before, so CP-SAT runs differ on
+machines with another core count), and for local search the number of restarts
+run at once in separate processes (default: one per restart, up to the CPU
+count; `1` runs them in this process). Each restart seeds from `--seed` and its
+index alone, so an `--iterations` run gives the same schedule at any worker
+count, whatever the start method or `PYTHONHASHSEED` (#143). A time-budgeted run gives each restart `budget / ceil(restarts /
+workers)` seconds, so more workers means more moves per restart in the same
+wall-clock time.
 
 Repeat `--solver` (or comma-separate it) to compare backends on the same input:
 `--solver local --solver cpsat` yields `--top-n` (default 3) options per solver,
@@ -103,7 +117,7 @@ time" below.
 - **`terminliste/solvers/`** — two interchangeable backends behind one
   `Scheduler` protocol:
   - `local_search.py` (default): greedy construction + simulated annealing
-    over four move operators, in two phases (issue espenhk/espenhk-hobby-projects#98). Phase one explores:
+    over six move operators, in two phases (issue espenhk/espenhk-hobby-projects#98). Phase one explores:
     several restarts, each a fresh greedy build under its own seed, annealed
     independently — good for covering ground broadly. Phase two polishes:
     each shortlisted candidate is annealed further from its own final state,
@@ -121,10 +135,23 @@ time" below.
     skips the soft rules, and the share of each operator among the moves
     adapts to which ones have been improving the schedule. `cli.py generate
     --iterations N` runs exactly N moves instead of pacing to the time
-    budget, so the same `--seed` and N give the same schedule; a
-    time-budgeted run adapts to machine speed and is not reproducible.
-    `python scripts/bench_scoring.py` measures scores per second. No extra
-    dependencies.
+    budget, so the same `--seed` and N give the same schedule in any
+    process, whatever `PYTHONHASHSEED` it starts with (summed costs follow
+    insertion or sorted order, never set order); a time-budgeted run adapts
+    to machine speed and is not reproducible.
+    CP-SAT has the same switch: `--iterations N` (or `--deterministic`) runs
+    one worker bounded by `max_deterministic_time` instead of the wall clock,
+    with every solver instance seeded, and spends `N x 0.005` deterministic
+    seconds (`CpSatSettings.deterministic_seconds_per_iteration`) in place of
+    `--time-budget`; fewer than 400 iterations (the 2-second one-pass floor) run as 400, with a warning note. It is reproducible but weaker than the default
+    all-worker portfolio. Each backend notes any request option it does not
+    support (`relax_min_rest` under local search); CP-SAT reports search
+    branches as its iteration count and has no difficulty read-out, since its
+    scenarios are solved passes rather than a sample.
+    `python scripts/bench_scoring.py` measures scores per second;
+    `python scripts/bench_solvers.py` measures what each solver delivers
+    (best and mean option score, feasibility, time to first feasible,
+    divergence) across seeds and budgets (#97). No extra dependencies.
   - `cpsat.py` (`--solver cpsat`): OR-Tools CP-SAT as a two-level model
     (#12). Level 1 puts each league's rounds in the planner's typed slots
     and orients every pairing home or away (breaks, home/away balance and
@@ -134,6 +161,10 @@ time" below.
     slots. `min_rest_days` is never relaxed unless `--relax-min-rest` is
     passed, and the result notes say so. Needs the optional
     `football-scheduler-cpsat` dependency group.
+    Its objective reads every soft weight from the request's constraint
+    objects (`_Prices`), so it prices what the scorer scores; the steering
+    prices that are not scorer rules (slot drift, extra slot, no-escape,
+    relaxed rest) are `CpSatSettings` fields.
 - **`terminliste/report/`** — Jinja2 → one self-contained HTML file. Tabs
   between candidate schedules, a score header, ranked "biggest upsides /
   biggest problems", a full per-rule breakdown table, and a calendar grid
@@ -305,9 +336,17 @@ attached to the round for the whole search. Greedy placement picks each
 match's day inside its slot: the default day unless a UEFA leg, cup date,
 shared venue or dual-club home clash makes another day cheaper, so a Thursday
 leg pushes a team to Sunday/Monday and a Tuesday/Wednesday leg to
-Saturday/Sunday through the rest rule. Local search has four moves: shift a
+Saturday/Sunday through the rest rule. Local search has six moves: shift a
 match to another day of its slot, swap two rounds' slots within a leg, flip a
-mirrored home/away pair, and swap two teams' labels. Proposals that would put a
+mirrored home/away pair, swap two teams' labels, and two partial moves that
+change who meets whom in which round: exchange the rounds of one closed loop
+of two rounds' matches, or of one chain of two teams' shared opponents
+(matches keep their teams and orientation, so every pair still meets once per
+leg). Half the restarts start from a random round-robin draw instead of the
+circle-method one, because on the circle draw a 12-team league has no partial
+move to make. `operator_base_weights` (a zero switches a move off; the team swap is at 0 by default, as
+it did not pay on the 2026 season, #148) and
+`random_draw_share` are in `LocalSearchSettings`. Proposals that would put a
 team on a blackout, cup or UEFA date, or break rest, are dropped before the
 scorer runs. CP-SAT's candidate dates per fixture are the slot's allowed days.
 Solvers place matches only on their slot's days; `match_window_days` does not
@@ -522,7 +561,7 @@ reused as they are.
   `DATE`.
 - The local solver starts from the schedule being revised and moves only open
   matches within their slot (`shift_day`, and `flip_orientation` for a pair
-  with both legs open; `swap_rounds` and `swap_teams` are off); CP-SAT keeps
+  with both legs open; `swap_rounds`, `swap_teams` and the two partial moves are off); CP-SAT keeps
   the rounds and orientation too and solves the match days with frozen ones
   fixed, so it returns one option. The soft `schedule_stability` rule
   (`-10` per fixture off its old date, only present in a re-plan) keeps what the
@@ -674,6 +713,20 @@ currently searches over kickoff choice to *improve* `late_kickoff_long_travel`'s
 or `tv_time_spread`'s score — same kind of known gap as CP-SAT's
 `home_away_breaks` handling below, not something to be surprised by in a
 generated schedule.
+
+**What CP-SAT optimises** (`--solver cpsat`). Soft rules in its objective:
+`preferred_weekday`, `consecutive_home_days`, `home_away_breaks`,
+`home_away_balance`, `rest_comfort`, `soft_venue_preference`,
+`grass_away_round_one`, `grass_season_edge`, `fixed_requirement_preferred`,
+`rivalry_fixture_on_date`, `expected_disruption` (steering away from days near a
+commitment a team only maybe reaches; the fallbacks are planned after solving)
+and, in a re-plan, `schedule_stability`. At Level 1 `grass_season_edge` is priced
+on each slot's kindest day; Level 2 prices the actual day. Not modelled:
+`consecutive_away_days` (its value depends on the travel time between the two
+away venues, a product of both matches' opponents and days),
+`late_kickoff_long_travel` and `tv_time_spread` (kickoff times are assigned after
+dates are fixed). The solver is not guaranteed optimal: it stops on a time limit,
+and the Level 1 gap is often wide on a full season.
 
 Run `python cli.py score <file> --season 2026` on any schedule to see every
 rule's contribution, with named examples for anything that fired.
@@ -833,8 +886,15 @@ python -m pytest tests/ -v
   JSON schemas, entirely offline via `--from-json`.
 - `test_solver_contract.py` — parametrized over both backends (`cpsat`
   skipped if OR-Tools isn't installed): diverse top-N candidates, every
-  fixture placed once, feasibility achievable, determinism, and a graceful
-  report on an unsolvable calendar.
+  fixture placed once, feasibility achievable, and a graceful report on an
+  unsolvable calendar. Determinism is tested per backend: local search in
+  `test_solver_contract.py`, CP-SAT's deterministic mode (including under
+  different `PYTHONHASHSEED` values) in `test_cpsat_determinism.py`.
+- `test_bench.py` (solvers) — the solver benchmark harness: one cell's record
+  (scores, feasibility, divergence, time to first feasible), reproducible scores
+  under `--iterations`, a pre-built scheduler or factory plugging in, a missing or
+  crashing backend recorded rather than raised, summary grouping, CSV and
+  Markdown output, and `scripts/bench_solvers.py` end to end on the small world.
 - `test_incremental.py` — delta scoring against full evaluation after every
   move of long random sequences (the annealer's operators plus unfiltered
   edits), on the 2026 data and on a small crowded world; per-rule totals, the

@@ -80,6 +80,7 @@ from terminliste.slot_planner import (  # noqa: E402
 )
 from terminliste.solvers import (  # noqa: E402
     Candidate,
+    CpSatSettings,
     ProgressUpdate,
     SearchStats,
     SolveRequest,
@@ -295,18 +296,51 @@ def cmd_generate(args: argparse.Namespace) -> int:
         progress=_print_progress if live else None,
     )
 
+    if args.deterministic and args.iterations is None and "local" in solver_names:
+        print(
+            "FAIL: --deterministic only makes cpsat reproducible; the local solver needs "
+            "--iterations N for a reproducible run. Give --iterations, or drop local from --solver.",
+            file=sys.stderr,
+        )
+        return 1
+
+    # `--restarts` tunes local search only; `--workers` both (parallel restarts, CP-SAT threads).
+    overrides = {
+        "local": {
+            **({"restarts": args.restarts} if args.restarts is not None else {}),
+            **({"workers": args.workers} if args.workers is not None else {}),
+        },
+        "cpsat": {
+            **({"workers": args.workers} if args.workers is not None else {}),
+            **({"deterministic": True} if args.deterministic else {}),
+        },
+    }
+
+    def make_scheduler(name: str):
+        return get_scheduler(name, overrides[name])
+
     announced = False
 
     def announce(scheduler) -> None:
         nonlocal announced
-        print(f"\nSolving with {scheduler.name} (budget {args.time_budget:.0f}s, seed {args.seed})...")
+        if args.iterations is not None:
+            budget = (
+                f"{args.iterations:,} iterations = {args.iterations * CpSatSettings().deterministic_seconds_per_iteration:g} deterministic s"
+                if scheduler.name == "cpsat"
+                else f"{args.iterations:,} iterations"
+            )
+        elif scheduler.name == "cpsat" and args.deterministic:
+            budget = f"{args.time_budget:.0f} deterministic s"
+        else:
+            budget = f"{args.time_budget:.0f}s"
+        print(f"\nSolving with {scheduler.name} (budget {budget}, seed {args.seed})...")
         if not announced:
             announced = True
             for warning in frame_warnings:
                 print(f"  ⚠ {warning}")
 
     try:
-        result = solve_many(solver_names, request, get_scheduler, announce)
+        result = solve_many(solver_names, request, make_scheduler, announce)
     except RuntimeError as exc:
         if live:
             print()
@@ -620,8 +654,15 @@ def cmd_refresh_travel_times(args: argparse.Namespace) -> int:
 
 def _print_progress(update: ProgressUpdate) -> None:
     """Live "how's it going" line (espenhk/espenhk-hobby-projects#34), overwritten in place."""
-    pct = 100 * update.iterations / max(1, update.total_iterations)
     stats = update.stats
+    if not stats.samples_scenarios:
+        sys.stdout.write(
+            f"\r  pass {update.restart + 1}/{update.total_restarts}: "
+            f"{update.iterations:,} branches explored, {stats.feasible} feasible so far   "
+        )
+        sys.stdout.flush()
+        return
+    pct = 100 * update.iterations / max(1, update.total_iterations)
     feasible_pct = 100 * stats.feasible_rate if stats.investigated else 0.0
     sys.stdout.write(
         f"\r  restart {update.restart + 1}/{update.total_restarts}: "
@@ -634,11 +675,23 @@ def _print_progress(update: ProgressUpdate) -> None:
 def _print_search_stats(stats: SearchStats) -> None:
     if not stats.investigated:
         return
+    if not stats.samples_scenarios:
+        # Solved passes are not a sample of the search space, so no viable share or difficulty.
+        print(
+            f"  search: {stats.investigated:,} pass(es) solved, {stats.feasible:,} feasible, "
+            f"{stats.hard_violation_scenarios:,} hit a hard-rule violation"
+        )
+        _print_dead_ends(stats)
+        return
     print(
         f"  search: {stats.investigated:,} scenarios investigated, "
         f"{stats.feasible:,} viable ({100 * stats.feasible_rate:.0f}%), "
         f"{stats.hard_violation_scenarios:,} hit a hard-rule violation — difficulty: {stats.difficulty}"
     )
+    _print_dead_ends(stats)
+
+
+def _print_dead_ends(stats: SearchStats) -> None:
     if stats.hard_violation_counts:
         top = stats.hard_violation_counts.most_common(3)
         breakdown = ", ".join(f"{name} ({count:,})" for name, count in top)
@@ -747,6 +800,13 @@ def _european_report_data(world, season, frame):
     return display_competitions, resolved_legs
 
 
+def _positive_int(text: str) -> int:
+    value = int(text)
+    if value < 1:
+        raise argparse.ArgumentTypeError("must be at least 1")
+    return value
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(dest="command", required=True)
@@ -784,9 +844,37 @@ def build_parser() -> argparse.ArgumentParser:
         default=None,
         metavar="N",
         help=(
-            "local solver only: run exactly N moves instead of pacing to --time-budget; "
-            "the same --seed and N then give the same schedule (a time-budgeted run adapts "
-            "to machine speed and is not reproducible)"
+            "run a fixed amount of work instead of pacing to --time-budget, so the same --seed "
+            "and N give the same schedule (a time-budgeted run adapts to machine speed and is "
+            "not reproducible): N moves for local search; for cpsat, deterministic mode with "
+            "N x 0.005 deterministic seconds of single-worker search (at least 400)"
+        ),
+    )
+    p_generate.add_argument(
+        "--restarts",
+        type=_positive_int,
+        default=None,
+        metavar="N",
+        help="local solver only: independent annealing restarts (default 4)",
+    )
+    p_generate.add_argument(
+        "--workers",
+        type=_positive_int,
+        default=None,
+        metavar="N",
+        help=(
+            "parallelism: cpsat search threads (ignored in deterministic mode), or "
+            "local-search restarts run at once (default: CPU count for cpsat; one per "
+            "restart, up to the CPU count, for local)"
+        ),
+    )
+    p_generate.add_argument(
+        "--deterministic",
+        action="store_true",
+        help=(
+            "cpsat only: one worker and a deterministic-time bound instead of the wall clock, "
+            "so the same --seed gives the same schedule (implied by --iterations); "
+            "--time-budget then counts deterministic seconds"
         ),
     )
     p_generate.add_argument(

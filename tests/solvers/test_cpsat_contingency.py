@@ -236,7 +236,7 @@ def test_only_the_last_pass_holds_back_time_for_the_retry(
     monkeypatch.setattr(cpsat, "_run_pass", run_pass)
     cpsat.CpSatScheduler().solve(_filtered_request(top_n=top_n, budget=budget))
 
-    expected = budget * (1 - cpsat._RESTORE_RESERVE_SHARE) if reserved else budget / top_n
+    expected = budget * (1 - cpsat.CpSatSettings().restore_reserve_share) if reserved else budget / top_n
     assert left[0] == pytest.approx(expected, abs=2.0)
 
 

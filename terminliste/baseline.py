@@ -298,8 +298,9 @@ def _markdown(evaluation: BaselineEvaluation, world: World) -> str:
 
     if source.expected_hard_violations:
         lines.append(
-            "Some of those hard violations are expected, and are artefacts of this "
-            "baseline's coverage rather than defects in the published schedule:"
+            "Those hard violations are known and explained in the sidecar "
+            "(an artefact of the baseline's coverage, a rule the real schedule does not "
+            "follow, or a `data/` entry the real schedule contradicts):"
         )
         lines.append("")
         for entry in source.expected_hard_violations:

@@ -127,7 +127,7 @@ class ConsecutiveHomeDays:
                 # Both orders count — either team may take the Saturday — and
                 # each adjacency is still visited once, since `day` ranges only
                 # over the first team's home dates.
-                for day in first_days:
+                for day in sorted(first_days):
                     for earlier, later, other_day in (
                         (first, second, day + _ONE_DAY),
                         (second, first, day - _ONE_DAY),
@@ -201,7 +201,7 @@ class ConsecutiveAwayDays:
                     self._weight_by_team.get(first, self.weight),
                     self._weight_by_team.get(second, self.weight),
                 )
-                for day in first_days:
+                for day in sorted(first_days):
                     for earlier, later, other_day in (
                         (first, second, day + _ONE_DAY),
                         (second, first, day - _ONE_DAY),
@@ -690,15 +690,19 @@ class RivalryFixtureOnDate:
     id: str = "rivalry_fixture_on_date"
     kind: str = "soft"
 
+    def sides(self, fixture: RivalryFixture) -> tuple[str, str]:
+        """(home, away) of `fixture` this season."""
+        if self.season_year % 2 == 0:
+            return fixture.team_even_year_home, fixture.team_odd_year_home
+        return fixture.team_odd_year_home, fixture.team_even_year_home
+
     def evaluate(self, index: ScheduleIndex, ctx: EvalContext) -> ConstraintResult:
         total = 0.0
         count = 0
         events: list[Event] = []
 
         for fixture in self.fixtures:
-            even_year = self.season_year % 2 == 0
-            home_team = fixture.team_even_year_home if even_year else fixture.team_odd_year_home
-            away_team = fixture.team_odd_year_home if even_year else fixture.team_even_year_home
+            home_team, away_team = self.sides(fixture)
             satisfied = next(
                 (
                     m
