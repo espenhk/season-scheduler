@@ -326,7 +326,7 @@ def test_a_round_spread_over_two_days_is_one_round(tmp_path, world, season, roun
     assert schedule.has_rounds == rounds
     assert any("inferred from the dates" in w for w in schedule.warnings) != rounds
     grass = score.result("grass_away_round_one")
-    assert (grass.total, grass.count) == (20.0, 5)
+    assert (grass.total, grass.count) == (16.0, 4)
 
 
 def test_consecutive_full_rounds_are_told_apart_without_a_round_column(tmp_path, world):

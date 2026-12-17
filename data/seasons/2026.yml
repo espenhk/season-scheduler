@@ -195,7 +195,7 @@ extra_round_slots:
   - {date: 2026-05-06, kind: midweek, competitions: [eliteserien_2026], reason: "Midweek round", verified: false}
   - {date: 2026-07-08, kind: midweek, competitions: [eliteserien_2026], reason: "Midweek round", verified: false}
   - {date: 2026-07-15, kind: midweek, competitions: [eliteserien_2026], reason: "Midweek round", verified: false}
-  - {date: 2026-10-28, kind: midweek, competitions: [eliteserien_2026], reason: "Midweek round", verified: false}
+  - {date: 2026-10-07, kind: midweek, competitions: [eliteserien_2026], reason: "Midweek round", verified: false}
   - {date: 2026-11-18, kind: midweek, competitions: [eliteserien_2026], reason: "Midweek round", verified: false}
 
 # Catch-up midweeks kept free of league fixtures: the fallback for a match

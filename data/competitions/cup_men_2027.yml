@@ -113,7 +113,7 @@ cup_rounds:
       bodo_glimt_m: 2027-02-28
       kfum_oslo_m: 2027-02-28
       viking_m: 2027-02-28
-    note: "Main date Wed 28 Oct 2026. Start played Tue 6 Oct; Viking – KFUM and Sandnes Ulf – Bodø/Glimt are set for Sun 28 Feb 2027."
+    note: "Main date Wed 28 Oct 2026. IK Start played Tue 6 Oct; Viking – KFUM and Sandnes Ulf – Bodø/Glimt are set for Sun 28 Feb 2027."
   - id: r4
     name: Round 4
     forced_date: 2027-03-07
