@@ -50,11 +50,12 @@ class LocalSearchSettings(_Overridable):
     random_draw_share: float = 0.5
 
     def __post_init__(self) -> None:
-        weights = self.operator_base_weights
-        if len(weights) != 6 or any(w < 0 for w in weights) or abs(sum(weights) - 1.0) > 1e-9:
+        weights = tuple(self.operator_base_weights)
+        if len(weights) != 6 or min(weights) < 0 or abs(sum(weights) - 1.0) > 1e-6:
             raise ValueError(
                 f"operator_base_weights must be six non-negative numbers summing to 1, got {weights}"
             )
+        object.__setattr__(self, "operator_base_weights", weights)
         if not 0.0 <= self.random_draw_share <= 1.0:
             raise ValueError(f"random_draw_share must be within 0..1, got {self.random_draw_share}")
 

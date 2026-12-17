@@ -188,6 +188,14 @@ class LocalSearchScheduler:
         reported_empty_domains = False
 
         workers = self._worker_count()
+        if workers > 1 and not _CAN_FORK:
+            notes.append(
+                info(
+                    f"parallel restarts need the fork start method, which this platform lacks; "
+                    f"ran the {self.restarts} restarts in one process instead of {workers} workers"
+                )
+            )
+            workers = 1
         # Restarts run `workers` at a time, so each may use that much more of the budget.
         waves = -(-self.restarts // workers)
         budget_per_restart = explore_budget_s / waves
@@ -394,6 +402,10 @@ def _run_restart(
     )
 
 
+# Forked workers inherit the parent's string-hash seed, which the search's results depend on;
+# spawned ones would break same-seed reproducibility across worker counts (#143).
+_CAN_FORK = "fork" in multiprocessing.get_all_start_methods()
+
 # Set in each pool worker so its restart can report progress to the parent.
 _progress_queue: multiprocessing.Queue | None = None
 
@@ -441,7 +453,10 @@ def _run_restarts(
                 progress(update)
 
     with ProcessPoolExecutor(
-        max_workers=workers, initializer=_init_worker, initargs=(updates,)
+        max_workers=workers,
+        mp_context=multiprocessing.get_context("fork"),
+        initializer=_init_worker,
+        initargs=(updates,),
     ) as pool:
         pending = {
             pool.submit(_run_restart_in_worker, shipped, calendar, by_competition, job): index

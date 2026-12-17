@@ -192,3 +192,32 @@ def test_generate_sends_each_flag_to_the_solvers_it_tunes(monkeypatch, tmp_path,
     cli.main(["generate", "--solver", "local,cpsat", "--iterations", "10", "--out", str(tmp_path), *argv])
 
     assert seen == expected
+
+
+@pytest.mark.parametrize(
+    "weights", [(1, 1, 1, 1, 1, 1), (0.44, 0.16, 0.12, 0.08, 0.12, 0.2), (0.5, 0.5, 0.0), (1.5, -0.5, 0, 0, 0, 0)]
+)
+def test_operator_base_weights_that_are_not_a_distribution_over_six_operators_are_rejected(weights):
+    with pytest.raises(ValueError, match="operator_base_weights"):
+        LocalSearchSettings.from_overrides({"operator_base_weights": weights})
+
+
+def test_operator_base_weights_given_as_a_list_become_a_hashable_tuple():
+    settings = LocalSearchSettings.from_overrides({"operator_base_weights": [0.2, 0.2, 0.2, 0.1, 0.1, 0.2]})
+    assert settings.operator_base_weights == (0.2, 0.2, 0.2, 0.1, 0.1, 0.2)
+    hash(settings)
+
+
+def test_without_the_fork_start_method_restarts_run_in_one_process_and_say_so(monkeypatch):
+    from terminliste.solvers import local_search as ls
+
+    request = _request(iterations=400, time_budget_s=5.0)
+    expected = _signature(LocalSearchScheduler(workers=1).solve(request))
+    monkeypatch.setattr(ls, "_CAN_FORK", False)
+    monkeypatch.setattr(
+        ls, "ProcessPoolExecutor", lambda *a, **k: pytest.fail("no pool without fork")
+    )
+    result = LocalSearchScheduler(workers=4).solve(request)
+
+    assert _signature(result) == expected
+    assert any("fork" in note for note in result.notes)
