@@ -1,10 +1,10 @@
-"""Travel time model: ground-cache lookup, air fallback, override precedence."""
+"""Travel time model: committed road times, air fallback, override precedence."""
 
 from __future__ import annotations
 
-import json
 import math
-import time
+
+import pytest
 
 from terminliste.model.travel import (
     AIR_OVERHEAD_HOURS,
@@ -34,8 +34,8 @@ def test_oslo_bergen_great_circle_is_roughly_right(world):
     assert 280 <= km <= 330
 
 
-def test_override_takes_precedence_over_ground_cache_and_air(world, tmp_path):
-    travel = ApiTravelModel(world, ground_cache_path=tmp_path / "travel.json")
+def test_override_takes_precedence_over_road_times_and_air(world, tmp_path):
+    travel = ApiTravelModel(world, ground_times_path=tmp_path / "travel_times.yml")
     # travel_overrides.yml sets Bergen-Oslo to 7.5h by train; the air-travel
     # estimate for this distance is much smaller and would win the min()
     # if the override didn't take precedence.
@@ -44,50 +44,75 @@ def test_override_takes_precedence_over_ground_cache_and_air(world, tmp_path):
 
 
 def test_null_override_means_unreachable(world, tmp_path):
-    travel = ApiTravelModel(world, ground_cache_path=tmp_path / "travel.json")
+    travel = ApiTravelModel(world, ground_times_path=tmp_path / "travel_times.yml")
     hours = travel.hours("romssa_arena", "intility_arena")
     assert math.isinf(hours)
 
 
 def test_uncovered_nearby_pair_falls_back_to_air_estimate(world, tmp_path):
-    """No override and no cached ground time — the only data available is
+    """No override and no road time on file — the only data available is
     the flight estimate, dominated by its fixed overhead even for a short
-    hop. Uses an explicit, guaranteed-empty cache path rather than the
-    default one: a developer with a locally populated
-    data/.refdata_cache/travel.json (gitignored, not shipped) would
-    otherwise get a real ground time here instead of the air fallback."""
-    travel = ApiTravelModel(world, ground_cache_path=tmp_path / "travel.json")
+    hop. Uses an explicit, guaranteed-empty path rather than the committed
+    data/travel_times.yml, which would give a real road time here."""
+    travel = ApiTravelModel(world, ground_times_path=tmp_path / "travel_times.yml")
     hours = travel.hours("kfum_arena", "intility_arena")
     assert AIR_OVERHEAD_HOURS <= hours < AIR_OVERHEAD_HOURS + 1.0
 
 
 def test_uncovered_distant_pair_gets_a_sensible_flight_estimate(world, tmp_path):
-    """Trondheim-Stavanger has no curated override; without a cached ground
-    route, the model should still report a finite, reachable flight time
-    rather than treating the pair as unreachable. Explicit empty cache path
-    for the same hermeticity reason as the nearby-pair test above."""
-    travel = ApiTravelModel(world, ground_cache_path=tmp_path / "travel.json")
+    """Trondheim-Stavanger has no curated override; without a road time on file, the model should still report a finite, reachable flight time
+    rather than treating the pair as unreachable. Explicit empty path for the
+    same reason as the nearby-pair test above."""
+    travel = ApiTravelModel(world, ground_times_path=tmp_path / "travel_times.yml")
     hours = travel.hours("lerkendal_stadion", "sr_bank_arena")
     assert math.isfinite(hours)
     assert hours < UNTRAVELABLE_THRESHOLD_HOURS
 
 
-def test_ground_cache_hit_wins_when_faster_than_flying(world, tmp_path):
-    cache_path = tmp_path / "travel.json"
-    cache_path.write_text(
-        json.dumps(
-            {
-                "fetched_at": time.time(),
-                "payload": {"intility_arena|kfum_arena": {"duration_hours": 0.3, "distance_km": 12.0}},
-            }
-        )
+def test_road_time_from_file_wins_when_faster_than_flying(world, tmp_path):
+    path = tmp_path / "travel_times.yml"
+    path.write_text(
+        "pairs:\n  - {a: kfum_arena, b: intility_arena, hours: 0.3, km: 12.0}\n"
     )
-    travel = ApiTravelModel(world, ground_cache_path=cache_path)
+    travel = ApiTravelModel(world, ground_times_path=path)
     assert travel.hours("kfum_arena", "intility_arena") == 0.3
+    assert travel.hours("intility_arena", "kfum_arena") == 0.3
+
+
+@pytest.mark.parametrize("content", ["", "pairs: nonsense", "{{{", "pairs:\n  - {a: x}\n"])
+def test_malformed_road_time_file_degrades_to_air_estimate(world, tmp_path, content):
+    path = tmp_path / "travel_times.yml"
+    path.write_text(content)
+    travel = ApiTravelModel(world, ground_times_path=path)
+    assert travel.estimate("kfum_arena", "intility_arena").ground_hours is None
+
+
+def test_committed_road_times_cover_every_venue_pair(world):
+    """Adding a venue without re-running `refresh-travel-times` would silently
+    score that venue's pairs on the flight estimate."""
+    travel = ApiTravelModel(world)
+    venues = sorted(world.venues)
+    missing = [
+        (a, b)
+        for i, a in enumerate(venues)
+        for b in venues[i + 1 :]
+        if (a, b) not in travel._ground
+    ]
+    assert not missing, f"no road time in data/travel_times.yml for: {missing}"
+
+
+def test_committed_road_times_are_sane(world):
+    """Oslo-Bergen is a long drive and Oslo-Lillestrøm a short one; both must
+    sit well inside these bounds if the file was fetched for the right pairs."""
+    travel = ApiTravelModel(world)
+    long_haul = travel.estimate("brann_stadion", "kfum_arena").ground_hours
+    short_hop = travel.estimate("kfum_arena", "araasen_stadion").ground_hours
+    assert long_haul is not None and 6.0 < long_haul < 10.0
+    assert short_hop is not None and short_hop < 1.0
 
 
 def test_estimate_exposes_both_ground_and_air_hours(world, tmp_path):
-    travel = ApiTravelModel(world, ground_cache_path=tmp_path / "travel.json")
+    travel = ApiTravelModel(world, ground_times_path=tmp_path / "travel_times.yml")
     estimate = travel.estimate("kfum_arena", "intility_arena")
     assert estimate.ground_hours is None
     assert estimate.air_hours == travel.hours("kfum_arena", "intility_arena")
@@ -96,7 +121,7 @@ def test_estimate_exposes_both_ground_and_air_hours(world, tmp_path):
 
 def test_unreachable_when_both_ground_and_air_exceed_threshold(world, tmp_path):
     travel = ApiTravelModel(
-        world, ground_cache_path=tmp_path / "travel.json", threshold_hours=0.01
+        world, ground_times_path=tmp_path / "travel_times.yml", threshold_hours=0.01
     )
     estimate = travel.estimate("kfum_arena", "intility_arena")
     assert estimate.unreachable

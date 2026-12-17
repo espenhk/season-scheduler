@@ -11,7 +11,7 @@ If this machine can't reach the API directly — this sandbox can't; see
 `baselines/SOURCING_FIXTURES.md` — but curl or a browser on some other
 machine can, fetch the JSON there and hand it to this script instead:
 
-    curl "https://www.thesportsdb.com/api/v1/json/3/eventsseason.php?id=4328&s=2026" -o el.json
+    curl "https://www.thesportsdb.com/api/v1/json/123/eventsseason.php?id=4328&s=2026" -o el.json
     python scripts/fetch_real_schedule.py --competition eliteserien_2026 \\
         --from-json el.json --out baselines/sources/eliteserien_toppserien_2026_full.csv
 

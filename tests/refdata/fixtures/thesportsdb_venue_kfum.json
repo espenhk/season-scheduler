@@ -1,0 +1,13 @@
+{
+ "venues": [
+  {
+   "idVenue": "17274",
+   "strVenue": "KFUM Arena",
+   "strSport": "Soccer",
+   "intCapacity": "3300",
+   "strCountry": "Norway",
+   "strLocation": "Ekeberg, Oslo",
+   "strMap": ""
+  }
+ ]
+}

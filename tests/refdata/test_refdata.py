@@ -9,12 +9,15 @@ from __future__ import annotations
 import io
 import json
 import time
+import urllib.error
+from pathlib import Path
 
+import factories as f
 import pytest
 
-from terminliste.refdata import cache
-from terminliste.refdata.client import FetchError, TeamRecord, fetch_teams
-from terminliste.refdata.refresh import FieldDiff, refresh_competition
+from terminliste.refdata import cache, client
+from terminliste.refdata.client import FetchError, TeamRecord, VenueRecord, fetch_teams, fetch_venue
+from terminliste.refdata.refresh import FieldDiff, RefreshReport, refresh_competition
 
 
 class _FakeResponse:
@@ -369,3 +372,143 @@ def test_refresh_force_ignores_a_fresh_cache(monkeypatch, tmp_path, small_world)
     )
     assert report.source == "api"
     assert calls  # the network path was actually used, not the cache
+
+
+# -- real response shape (recorded from TheSportsDB's free test key) ----------
+
+FIXTURES = Path(__file__).parent / "fixtures"
+
+
+def _serve(monkeypatch, routes: dict[str, bytes]):
+    """Answer each request with the fixture whose key is in the URL; record URLs."""
+    seen: list = []
+
+    def _urlopen(request, timeout=None):
+        seen.append(request)
+        for needle, body in routes.items():
+            if needle in request.full_url:
+                return _FakeResponse(body)
+        raise AssertionError(f"unexpected request {request.full_url}")
+
+    monkeypatch.setattr("urllib.request.urlopen", _urlopen)
+    return seen
+
+
+def _fixture(name: str) -> bytes:
+    return (FIXTURES / name).read_bytes()
+
+
+def test_free_key_team_records_have_a_venue_id_but_no_capacity(monkeypatch):
+    seen = _serve(monkeypatch, {"search_all_teams": _fixture("thesportsdb_eliteserien_teams.json")})
+
+    records = fetch_teams("Norwegian Eliteserien")
+
+    brann = next(r for r in records if r.name == "Brann")
+    assert (brann.stadium_name, brann.stadium_capacity, brann.venue_id) == (
+        "Brann Stadion",
+        None,
+        "17301",
+    )
+    assert "/json/123/" in seen[0].full_url
+    assert "season-scheduler" in seen[0].get_header("User-agent")
+
+
+def test_fetch_venue_parses_capacity_and_coordinates(monkeypatch):
+    _serve(monkeypatch, {"lookupvenue": _fixture("thesportsdb_venue_brann.json")})
+    assert fetch_venue("17301") == VenueRecord(capacity=17500, lat=60.36694, lon=5.3575)
+
+
+def test_fetch_venue_treats_an_empty_map_as_no_coordinates(monkeypatch):
+    _serve(monkeypatch, {"lookupvenue": _fixture("thesportsdb_venue_kfum.json")})
+    assert fetch_venue("17274") == VenueRecord(capacity=3300, lat=None, lon=None)
+
+
+def test_fetch_venue_returns_none_for_an_unknown_id(monkeypatch):
+    _serve(monkeypatch, {"lookupvenue": b'{"venues": null}'})
+    assert fetch_venue("1") is None
+
+
+def test_http_error_carries_the_servers_explanation(monkeypatch):
+    def _urlopen(request, timeout=None):
+        raise urllib.error.HTTPError(
+            request.full_url, 403, "Forbidden", {}, io.BytesIO(b"The old '3' key is disabled")
+        )
+
+    monkeypatch.setattr("urllib.request.urlopen", _urlopen)
+    with pytest.raises(FetchError, match="403.*old '3' key"):
+        fetch_teams("Norwegian Eliteserien")
+
+
+def test_requests_are_spaced_out(monkeypatch):
+    _serve(monkeypatch, {"lookupvenue": _fixture("thesportsdb_venue_brann.json")})
+    monkeypatch.setattr(client, "MIN_REQUEST_INTERVAL_S", 5.0)
+    sleeps: list[float] = []
+    monkeypatch.setattr(client.time, "sleep", sleeps.append)
+
+    fetch_venue("1")
+    fetch_venue("2")
+
+    assert len(sleeps) >= 1 and 0 < sleeps[-1] <= 5.0
+
+
+@pytest.fixture
+def real_shape_world():
+    venues = [
+        f.venue("brann_stadion", lat=60.3572, lon=5.3487, capacity=17317),
+        f.venue("kfum_arena", lat=59.9, lon=10.77, capacity=3300),
+        f.venue("bodo_stadion", lat=67.27, lon=14.39, capacity=8270),
+    ]
+    teams = [
+        f.team("brann_m", "brann", "brann_stadion"),
+        f.team("kfum_oslo_m", "kfum_oslo", "kfum_arena"),
+        f.team("bodo_glimt_m", "bodo_glimt", "bodo_stadion"),
+        f.team("viking_m", "viking", "brann_stadion"),
+    ]
+    clubs = [f.club(t.club_id, [t]) for t in teams]
+    comp = f.competition("eliteserien_2026", [t.id for t in teams])
+    return f.world(clubs, venues, [comp])
+
+
+def test_refresh_matches_by_api_team_id_and_flags_a_possible_truncation(
+    monkeypatch, tmp_path, real_shape_world
+):
+    monkeypatch.setattr(
+        "terminliste.refdata.refresh.FREE_TIER_TEAM_CAP", 3
+    )
+    monkeypatch.setattr("terminliste.refdata.client.FREE_TIER_TEAM_CAP", 3)
+    teams = json.loads(_fixture("thesportsdb_eliteserien_teams.json"))
+    # Only Brann and KFUM have a venue fixture; Bodø's lookup is a failure.
+    _serve(
+        monkeypatch,
+        {
+            "search_all_teams": json.dumps(teams).encode(),
+            "id=17301": _fixture("thesportsdb_venue_brann.json"),
+            "id=17274": _fixture("thesportsdb_venue_kfum.json"),
+            "id=17297": b"not json",
+        },
+    )
+
+    report = refresh_competition(
+        real_shape_world, "eliteserien_2026", "Norwegian Eliteserien", cache_dir=tmp_path
+    )
+
+    assert report.source == "api"
+    assert report.error == "1 venue lookup(s) failed"
+    assert (report.api_team_count, report.local_team_count) == (3, 4)
+    assert report.possibly_truncated
+    assert report.unmatched_local_teams == ["viking_m"]
+    assert report.unmatched_api_teams == []
+    # Brann's capacity is 183 off (> tolerance) and its coordinates ~1 km off;
+    # KFUM matches by id even though its club name ("Kfum Oslo") differs from
+    # the API's "KFUM-Kameratene Oslo".
+    assert {(d.team_id, d.field) for d in report.diffs} == {
+        ("brann_m", "venue.capacity"),
+        ("brann_m", "venue.coordinates"),
+        ("bodo_glimt_m", "venue.name"),
+    }
+
+
+def test_a_full_league_listing_is_not_flagged_as_truncated():
+    report = RefreshReport("c", "l", "api", api_team_count=10, local_team_count=10)
+    assert not report.possibly_truncated
+    assert not RefreshReport("c", "l", "api", api_team_count=9, local_team_count=16).possibly_truncated

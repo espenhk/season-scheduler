@@ -28,7 +28,7 @@ guide) fetches fixtures the same way and converts them into a baseline CSV.
 TheSportsDB indexes leagues by an internal id, not by name. Look it up:
 
 ```bash
-curl "https://www.thesportsdb.com/api/v1/json/3/search_all_leagues.php?c=Norway&s=Soccer"
+curl "https://www.thesportsdb.com/api/v1/json/123/search_all_leagues.php?c=Norway&s=Soccer"
 ```
 
 Find the entries for "Eliteserien" and "Toppserien" in the response and note
@@ -40,7 +40,7 @@ URL itself.)
 ### 2. Fetch each league's full-season fixture list
 
 ```bash
-curl "https://www.thesportsdb.com/api/v1/json/3/eventsseason.php?id=<idLeague>&s=2026" \
+curl "https://www.thesportsdb.com/api/v1/json/123/eventsseason.php?id=<idLeague>&s=2026" \
     -o eliteserien_2026_raw.json
 ```
 
