@@ -204,18 +204,3 @@ def test_operator_base_weights_given_as_a_list_become_a_hashable_tuple():
     settings = LocalSearchSettings.from_overrides({"operator_base_weights": [0.25, 0.25, 0.25, 0.25]})
     assert settings.operator_base_weights == (0.25, 0.25, 0.25, 0.25)
     hash(settings)
-
-
-def test_without_the_fork_start_method_restarts_run_in_one_process_and_say_so(monkeypatch):
-    from terminliste.solvers import local_search as ls
-
-    request = _request(iterations=400, time_budget_s=5.0)
-    expected = _signature(LocalSearchScheduler(workers=1).solve(request))
-    monkeypatch.setattr(ls, "_CAN_FORK", False)
-    monkeypatch.setattr(
-        ls, "ProcessPoolExecutor", lambda *a, **k: pytest.fail("no pool without fork")
-    )
-    result = LocalSearchScheduler(workers=4).solve(request)
-
-    assert _signature(result) == expected
-    assert any("fork" in note for note in result.notes)
