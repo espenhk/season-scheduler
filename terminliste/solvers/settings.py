@@ -32,6 +32,9 @@ class LocalSearchSettings(_Overridable):
     end_temperature: float = 0.05
     polish_fraction: float = 0.25
     polish_end_temperature: float = 0.01
+    # Shift, round swap, orientation flip, team swap: the share of draws each gets
+    # before the adaptive reweighting starts.
+    operator_base_weights: tuple[float, float, float, float] = (0.55, 0.20, 0.15, 0.10)
 
 
 @dataclass(frozen=True)
@@ -41,14 +44,21 @@ class CpSatSettings(_Overridable):
     # round's matches it may leave on an earlier pass's day.
     slot_reuse_share: float = 0.8
     max_level_two_retries: int = 6
+    # Level 2 re-solves per Level 1 choice that ban the days of matches the contingency
+    # planner found no fallback for, and the share of the pass's remaining time each
+    # may spend (#53).
     max_coverage_repairs: int = 8
     repair_budget_share: float = 0.2
     first_solve_share: float = 0.4
+    # Share of a pass's remaining time one conflict shrink may spend.
     shrink_budget_share: float = 0.25
     level_one_budget_share: float = 0.3
+    # Share of the budget the last pass on a filtered problem leaves for the retry without
+    # the filter (at least one pass floor); an earlier pass's share already covers it (#121).
     restore_reserve_share: float = 0.1
     # The least time a pass is worth starting with: each level's solve gets a second.
     min_pass_budget_s: float = 2.0
+    # Setup time already spent must not cost an exact multiple of the floor a whole pass (#87).
     pass_count_slack: float = 0.05
     # What the model charges for steering that is not a scorer rule, in points
     # (soft weights come from the request's constraints instead) (#90).

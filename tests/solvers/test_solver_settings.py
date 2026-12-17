@@ -103,3 +103,52 @@ def test_cli_flags_take_positive_integers_only(capsys):
     assert parser.parse_args(["generate"]).restarts is None
     with pytest.raises(SystemExit):
         parser.parse_args(["generate", "--workers", "0"])
+
+
+def test_operator_base_weights_are_a_setting_that_reaches_the_move_picker():
+    from test_search_speedups import _moves_and_scorer
+
+    assert LocalSearchSettings().operator_base_weights == (0.55, 0.20, 0.15, 0.10)
+    assert LocalSearchScheduler().operator_base_weights == (0.55, 0.20, 0.15, 0.10)
+    scheduler = get_scheduler("local", {"operator_base_weights": (0.25, 0.25, 0.25, 0.25)})
+    assert scheduler.operator_base_weights == (0.25, 0.25, 0.25, 0.25)
+
+    request = _request(iterations=400, time_budget_s=5.0)
+    default = _signature(LocalSearchScheduler().solve(request))
+    other = _signature(scheduler.solve(request))
+    assert default != other
+    assert _moves_and_scorer()[1]._weights == [0.55, 0.20, 0.15, 0.10]
+
+
+@pytest.mark.parametrize(
+    ("argv", "expected"),
+    [
+        (["--restarts", "2", "--workers", "3"], {"local": {"restarts": 2}, "cpsat": {"workers": 3}}),
+        ([], {"local": {}, "cpsat": {}}),
+    ],
+)
+def test_generate_sends_each_flag_to_its_own_solver(monkeypatch, tmp_path, argv, expected):
+    import sys
+    from pathlib import Path
+
+    sys.path.insert(0, str(Path(__file__).parents[2]))
+    import cli
+
+    seen: dict[str, dict] = {}
+
+    class _NoOptions:
+        name = "stub"
+
+        def solve(self, request):
+            from terminliste.solvers.base import SolverResult
+
+            return SolverResult(solver="stub")
+
+    def recorder(name, overrides=None):
+        seen[name] = overrides
+        return _NoOptions()
+
+    monkeypatch.setattr(cli, "get_scheduler", recorder)
+    cli.main(["generate", "--solver", "local,cpsat", "--iterations", "10", "--out", str(tmp_path), *argv])
+
+    assert seen == expected
