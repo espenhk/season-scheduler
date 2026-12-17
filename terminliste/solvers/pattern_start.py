@@ -30,7 +30,7 @@ _COEFFICIENT_SCALE = 100
 
 # Time share of the request's budget, with a floor so a tiny budget still solves.
 _TIME_SHARE = 0.03
-_MIN_TIME_S = 0.5
+_MIN_TIME_S = 0.2
 # Deterministic-time limit (a machine-independent unit) when `iterations` is set.
 _DETERMINISTIC_LIMIT = 1.0
 
@@ -406,7 +406,7 @@ def assign_placeholders(
     `meter` is CP-SAT's budget meter: when given, the solve is built and run
     through it, so deterministic mode (one worker, deterministic limit) and its
     virtual clock cover the draw too. Under a meter the draw is capped at 3% of
-    the meter's budget (at least 0.5 s, wall or deterministic), and CP-SAT may
+    the meter's budget (at least 0.2 s, wall or deterministic), and CP-SAT may
     overshoot a deterministic limit slightly. If it finds nothing in that time the
     hill-climb's answer, which is deterministic for the seed, stands.
     """

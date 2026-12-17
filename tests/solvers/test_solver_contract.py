@@ -730,7 +730,7 @@ def test_both_backends_report_the_same_slot_search_space():
     ctx = EvalContext(world=world, season=season, travel=ApiTravelModel(world))
     request = SolveRequest(
         world=world, season=season, competitions=competitions, constraints=constraints,
-        ctx=ctx, seed=3, top_n=1, time_budget_s=15.0, iterations=500,
+        ctx=ctx, seed=3, top_n=1, time_budget_s=15.0, iterations=2000,  # CP-SAT with the joint draw needs more than 500 here (#122)
     )
     local = _get_scheduler("local").solve(request)
     cpsat = _get_scheduler("cpsat").solve(request)

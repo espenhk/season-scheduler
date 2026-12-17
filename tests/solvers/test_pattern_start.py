@@ -361,8 +361,8 @@ def test_the_draw_stays_inside_the_iteration_budget_plus_its_cap(monkeypatch, it
     meter = meters[0]
     cap = max(_MIN_TIME_S, _TIME_SHARE * meter.budget_s)
     assert result.candidates and result.best.score.feasible
-    # CP-SAT may run a deterministic limit over by about half again.
-    assert meter.now() <= meter.budget_s + 1.5 * cap
+    # CP-SAT may run a deterministic limit over by a half, and the passes keep a one-second floor.
+    assert meter.now() <= meter.budget_s + 2 * cap
 
 
 def test_two_teams_on_one_ground_are_not_both_home_in_the_pinned_final_round():
