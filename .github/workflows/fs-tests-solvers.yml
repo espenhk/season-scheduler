@@ -12,6 +12,8 @@ on:
       - "terminliste/solvers/**"
       - "scripts/bench_solvers.py"
       - "scripts/bench_partial_moves.py"
+      - "scripts/grid_search.py"
+      - "docs/grids/**"
       - "terminliste/slot_planner.py"
       - "terminliste/frame.py"
       - "terminliste/replan.py"
