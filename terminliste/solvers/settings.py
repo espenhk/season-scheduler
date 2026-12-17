@@ -38,14 +38,15 @@ class LocalSearchSettings(_Overridable):
     workers: int | None = None
     # Shift, round swap, orientation flip, team swap, partial round swap, partial team
     # swap: the share of draws each gets before the adaptive reweighting starts. A
-    # zero switches an operator off (#99).
+    # zero switches an operator off (#99). The team swap is off by default: it does not pay
+    # for its slow proposals on the 2026 season (#148, docs/solver-benchmark.md).
     operator_base_weights: tuple[float, float, float, float, float, float] = (
-        0.44,
-        0.16,
-        0.12,
-        0.08,
-        0.12,
-        0.08,
+        0.48,
+        0.17,
+        0.13,
+        0.0,
+        0.13,
+        0.09,
     )
     # Share of restarts that start from a random round-robin draw instead of the
     # circle-method one, spread evenly across the restarts (#99).

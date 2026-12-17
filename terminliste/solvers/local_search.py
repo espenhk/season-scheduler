@@ -13,9 +13,10 @@ scales:
   lands any team on a blackout, cup or European date — medium.
 * `flip_orientation` swaps home and away across a mirrored fixture pair,
   changing who travels without touching the calendar.
-* `swap_teams` exchanges two teams' entire seasons — the coarsest move, and
-  the most effective, since a team stuck with a bad calendar can be relocated
-  wholesale. It is a relabelling, so the tournament stays valid.
+* `swap_teams` exchanges two teams' entire seasons — the coarsest move: a
+  team stuck with a bad calendar can be relocated wholesale. It is a relabelling,
+  so the tournament stays valid. Off by default (#148): each proposal rewrites a
+  team pair's whole season and the move did not pay for that.
 * `swap_round_loop` and `swap_team_chain` (#99) are the partial forms of the two
   coarse moves: they exchange the rounds of only the matches in one closed loop
   of two rounds, or of one chain of a team pair's opponents, so the pairing
@@ -363,6 +364,7 @@ def _run_restart(
         else None
     )
 
+    pinned_at = [i for i, m in enumerate(working) if m.key in pinned]
     best, iterations, stats = _anneal(
         working,
         pinned,
@@ -397,7 +399,8 @@ def _run_restart(
         stuck_note=stuck_note,
         candidate=candidate,
         working=best,
-        pinned=pinned,
+        # A team swap renames a pinned match's key; the polish phase re-reads the keys.
+        pinned={best[i].key for i in pinned_at},
         iterations=iterations,
         stats=stats,
     )
@@ -860,6 +863,13 @@ class _MoveSet:
         # contains the home team, and the orientation moves rewrite that.
         self._pinned_indexes = {i for i, m in enumerate(matches) if m.key in pinned}
         self._movable = [i for i in range(len(matches)) if i not in self._pinned_indexes]
+        # A pinned round's date is team-agnostic, so a team swap may relabel its
+        # matches; a hard requirement names its home team and must not (#148).
+        hard = {(r.competition, r.home_team, r.date) for r in request.season.fixed_requirements if r.hard}
+        self._requirement_indexes = {
+            i for i in self._pinned_indexes
+            if (matches[i].competition_id, matches[i].home_team, matches[i].date) in hard
+        }
 
         self._indexes_by_round: dict[tuple[str, int], list[int]] = {}
         # Each match's round as `_indexes_by_round` has it, and the matches a partial
@@ -1228,7 +1238,7 @@ class _MoveSet:
                 match.away_team,
             ):
                 continue
-            if index in self._pinned_indexes:
+            if index in self._requirement_indexes:
                 return self._abort(snapshot)
             snapshot.append(_snap(index, match))
             match.home_team = _swap(match.home_team, team_a, team_b)
