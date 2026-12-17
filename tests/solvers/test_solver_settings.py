@@ -148,16 +148,16 @@ def test_progress_from_worker_processes_reaches_the_callback():
 def test_operator_base_weights_are_a_setting_that_reaches_the_move_picker():
     from test_search_speedups import _moves_and_scorer
 
-    assert LocalSearchSettings().operator_base_weights == (0.55, 0.20, 0.15, 0.10)
-    assert LocalSearchScheduler().operator_base_weights == (0.55, 0.20, 0.15, 0.10)
-    scheduler = get_scheduler("local", {"operator_base_weights": (0.25, 0.25, 0.25, 0.25)})
-    assert scheduler.operator_base_weights == (0.25, 0.25, 0.25, 0.25)
+    assert LocalSearchSettings().operator_base_weights == (0.44, 0.16, 0.12, 0.08, 0.12, 0.08)
+    assert LocalSearchScheduler().operator_base_weights == (0.44, 0.16, 0.12, 0.08, 0.12, 0.08)
+    scheduler = get_scheduler("local", {"operator_base_weights": (0.25, 0.25, 0.2, 0.1, 0.1, 0.1)})
+    assert scheduler.operator_base_weights == (0.25, 0.25, 0.2, 0.1, 0.1, 0.1)
 
     request = _request(iterations=400, time_budget_s=5.0)
     default = _signature(LocalSearchScheduler().solve(request))
     other = _signature(scheduler.solve(request))
     assert default != other
-    assert _moves_and_scorer()[1]._weights == [0.55, 0.20, 0.15, 0.10]
+    assert _moves_and_scorer()[1]._weights == [0.44, 0.16, 0.12, 0.08, 0.12, 0.08]
 
 
 @pytest.mark.parametrize(

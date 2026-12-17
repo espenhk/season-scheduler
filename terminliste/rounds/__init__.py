@@ -14,6 +14,7 @@ from .round_robin import (
     circle_method_rounds,
     fixtures_by_round,
     generate_fixtures,
+    random_round_robin_rounds,
     swap_teams,
 )
 
@@ -31,6 +32,7 @@ __all__ = [
     "cup_commitments",
     "fixtures_by_round",
     "generate_fixtures",
+    "random_round_robin_rounds",
     "schedule_cup",
     "schedule_cups",
     "swap_teams",

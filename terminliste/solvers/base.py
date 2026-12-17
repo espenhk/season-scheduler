@@ -137,8 +137,10 @@ class Candidate:
     replan: ReplanDiff | None = None
 
     def assignment(self) -> dict[str, object]:
-        """Fixture key -> date, the fingerprint used for diversity checks."""
-        return {m.key: m.date for m in self.matches}
+        """Fixture -> date, the fingerprint used for diversity checks. A fixture is
+        its league, leg and pairing, not its round: a partial move renumbers
+        rounds without changing who meets whom (#99)."""
+        return {f"{m.competition_id}:{m.leg}:{m.home_team}-{m.away_team}": m.date for m in self.matches}
 
 
 class Note(str):

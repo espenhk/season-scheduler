@@ -1,0 +1,177 @@
+"""Partial round swap and partial team swap, and the random starting draw (#99)."""
+
+from __future__ import annotations
+
+import hashlib
+import importlib.util
+import random
+import sys
+from collections import Counter
+from pathlib import Path
+
+import pytest
+from test_search_speedups import _request
+
+from terminliste.solvers import LocalSearchScheduler, get_scheduler
+from terminliste.solvers import local_search as ls
+from terminliste.solvers.base import Candidate, divergence
+from terminliste.solvers.settings import LocalSearchSettings
+
+_BENCH = Path(__file__).resolve().parents[2] / "scripts" / "bench_scoring.py"
+_OFF = {"operator_base_weights": (0.55, 0.20, 0.15, 0.10, 0.0, 0.0), "random_draw_share": 0.0}
+
+
+def _load_bench():
+    spec = importlib.util.spec_from_file_location("bench_scoring", _BENCH)
+    module = importlib.util.module_from_spec(spec)
+    sys.modules.setdefault("bench_scoring", module)
+    spec.loader.exec_module(module)
+    return module
+
+
+@pytest.fixture(scope="module", params=[False, True], ids=["circle-draw", "random-draw"])
+def state(request):
+    return _load_bench().build_state(seed=5, random_draw=request.param)
+
+
+def _assert_valid_double_round_robin(working) -> None:
+    """Every team plays once per round, every pair once per leg with the legs
+    mirrored, and each round's matches sit in one slot."""
+    by_competition: dict[str, list] = {}
+    for match in working:
+        by_competition.setdefault(match.competition_id, []).append(match)
+    for competition_id, matches in by_competition.items():
+        teams = {t for m in matches for t in (m.home_team, m.away_team)}
+        rounds: dict[int, list] = {}
+        for match in matches:
+            rounds.setdefault(match.round_index, []).append(match)
+        for round_index, members in rounds.items():
+            playing = [t for m in members for t in (m.home_team, m.away_team)]
+            assert sorted(playing) == sorted(teams), (competition_id, round_index)
+            assert len({m.slot for m in members}) == 1
+            assert len({m.leg for m in members}) == 1
+        legs = {m.leg for m in matches}
+        per_leg = {
+            leg: Counter(frozenset((m.home_team, m.away_team)) for m in matches if m.leg == leg)
+            for leg in legs
+        }
+        for counts in per_leg.values():
+            assert set(counts.values()) == {1}
+            assert len(counts) == len(teams) * (len(teams) - 1) // 2
+        first = {(m.home_team, m.away_team) for m in matches if m.leg == 1}
+        second = {(m.away_team, m.home_team) for m in matches if m.leg == 2}
+        assert first == second
+
+
+def _only_partial_moves(state):
+    request, working, pinned, calendars = state
+    working = [ls.WorkingMatch(**{f: getattr(m, f) for f in m.__slots__}) for m in working]
+    moves = ls._MoveSet(
+        working, pinned, request, calendars, base_weights=(0.1, 0.0, 0.0, 0.0, 0.45, 0.45)
+    )
+    return working, pinned, moves
+
+
+def test_any_sequence_of_partial_moves_leaves_a_valid_double_round_robin(state):
+    working, pinned, moves = _only_partial_moves(state)
+    pinned_before = {i: ls._snap(i, m) for i, m in enumerate(working) if m.key in pinned}
+    rng = random.Random(8)
+    renumbered = Counter()
+    leagues = Counter()
+    for step in range(1_500):
+        before = [m.round_index for m in working]
+        undo = moves.apply(rng)
+        if undo is None:
+            assert [m.round_index for m in working] == before
+            continue
+        if moves.last_operator >= 4:
+            renumbered[moves.last_operator] += 1
+            leagues[working[undo[0][0]].competition_id] += 1
+        # Keep every other move and undo the rest, as the annealer's rejections do.
+        if rng.random() < 0.5:
+            ls._restore(working, undo)
+        if step % 100 == 0:
+            _assert_valid_double_round_robin(working)
+    _assert_valid_double_round_robin(working)
+
+    assert renumbered[4] > 20 and renumbered[5] > 20
+    assert len(leagues) == 2
+    assert {i: ls._snap(i, working[i]) for i in pinned_before} == pinned_before
+
+
+def test_the_partial_moves_reach_new_pairing_structures_only_through_a_varied_draw():
+    """On the circle draw the 12-team league's every round pair is one loop, so
+    its partial round swap never fires; the 16-team league's does."""
+    request, working, pinned, calendars = _load_bench().build_state(seed=5)
+    working = [ls.WorkingMatch(**{f: getattr(m, f) for f in m.__slots__}) for m in working]
+    moves = ls._MoveSet(
+        working, pinned, request, calendars, base_weights=(0.0, 0.0, 0.0, 0.0, 1.0, 0.0)
+    )
+    rng = random.Random(2)
+    moved = Counter()
+    for _ in range(600):
+        undo = moves.apply(rng)
+        if undo:
+            moved[working[undo[0][0]].competition_id] += 1
+    sizes = Counter(m.competition_id for m in working if m.leg == 1 and m.round_index == 0)
+    small, large = sorted(sizes, key=sizes.get)
+    assert moved[large] > 0
+    assert moved[small] == 0
+
+
+def test_a_run_with_the_new_moves_and_the_random_draw_off_reproduces_the_old_schedule():
+    scheduler = LocalSearchScheduler(restarts=2, workers=1, **_OFF)
+    result = scheduler.solve(_request(seed=7, iterations=2_000, time_budget_s=1.0))
+    fingerprint = [sorted((m.key, str(m.date)) for m in c.matches) for c in result.candidates]
+    # Taken from the schedule the solver gave before the partial moves existed.
+    assert hashlib.sha256(repr(fingerprint).encode()).hexdigest() == (
+        "fd67ed3ff3bd5e81871886a3cf429f9c96203fe357f95d3e555aec14074592e9"
+    )
+
+
+def test_the_default_run_differs_from_the_old_one_and_is_stable_for_a_seed():
+    request = _request(seed=7, iterations=2_000, time_budget_s=1.0)
+
+    def run(**overrides):
+        result = LocalSearchScheduler(restarts=2, workers=1, **overrides).solve(request)
+        return [c.assignment() for c in result.candidates]
+
+    assert run() == run()
+    assert run() != run(**_OFF)
+
+
+def test_the_new_moves_do_not_break_the_worker_count_guarantee():
+    request = _request(seed=3, iterations=1_200, time_budget_s=5.0)
+
+    def run(workers):
+        result = LocalSearchScheduler(restarts=4, workers=workers).solve(request)
+        return [sorted((m.key, str(m.date)) for m in c.matches) for c in result.candidates]
+
+    assert run(1) == run(2)
+
+
+@pytest.mark.parametrize(
+    ("restarts", "share", "expected"),
+    [(4, 0.5, [False, True, False, True]), (4, 0.0, [False] * 4), (4, 1.0, [True] * 4), (1, 0.5, [False])],
+)
+def test_the_random_draw_goes_to_a_share_of_the_restarts_spread_evenly(restarts, share, expected):
+    assert [ls._random_draw_restart(r, share) for r in range(restarts)] == expected
+
+
+def test_divergence_ignores_which_round_a_fixture_moved_to():
+    request = _request(seed=7, iterations=300, time_budget_s=1.0)
+    match = LocalSearchScheduler(restarts=1, workers=1).solve(request).best.matches
+    renumbered = [m.model_copy(update={"round_index": m.round_index + 1}) for m in match]
+    a = Candidate(matches=match, score=None)  # type: ignore[arg-type]
+    b = Candidate(matches=renumbered, score=None)  # type: ignore[arg-type]
+    assert divergence(a, b) == 0.0
+
+
+def test_settings_validate_the_six_weights_and_the_draw_share():
+    assert LocalSearchSettings().random_draw_share == 0.5
+    for bad in [(0.5, 0.5), (0.5, 0.2, 0.1, 0.1, 0.1, 0.1), (1.2, -0.2, 0, 0, 0, 0)]:
+        with pytest.raises(ValueError, match="operator_base_weights"):
+            LocalSearchSettings.from_overrides({"operator_base_weights": bad})
+    for bad in (-0.1, 1.5):
+        with pytest.raises(ValueError, match="random_draw_share"):
+            get_scheduler("local", {"random_draw_share": bad})

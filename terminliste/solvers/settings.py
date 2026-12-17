@@ -34,9 +34,29 @@ class LocalSearchSettings(_Overridable):
     polish_end_temperature: float = 0.01
     # Restarts run this many at a time; `None` is one per restart, up to the CPU count.
     workers: int | None = None
-    # Shift, round swap, orientation flip, team swap: the share of draws each gets
-    # before the adaptive reweighting starts.
-    operator_base_weights: tuple[float, float, float, float] = (0.55, 0.20, 0.15, 0.10)
+    # Shift, round swap, orientation flip, team swap, partial round swap, partial team
+    # swap: the share of draws each gets before the adaptive reweighting starts. A
+    # zero switches an operator off (#99).
+    operator_base_weights: tuple[float, float, float, float, float, float] = (
+        0.44,
+        0.16,
+        0.12,
+        0.08,
+        0.12,
+        0.08,
+    )
+    # Share of restarts that start from a random round-robin draw instead of the
+    # circle-method one, spread evenly across the restarts (#99).
+    random_draw_share: float = 0.5
+
+    def __post_init__(self) -> None:
+        weights = self.operator_base_weights
+        if len(weights) != 6 or any(w < 0 for w in weights) or abs(sum(weights) - 1.0) > 1e-9:
+            raise ValueError(
+                f"operator_base_weights must be six non-negative numbers summing to 1, got {weights}"
+            )
+        if not 0.0 <= self.random_draw_share <= 1.0:
+            raise ValueError(f"random_draw_share must be within 0..1, got {self.random_draw_share}")
 
 
 @dataclass(frozen=True)

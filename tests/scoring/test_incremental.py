@@ -94,6 +94,10 @@ def _assert_agrees(scorer: DeltaScorer, working, request) -> None:
     assert _keys(live.by_venue_date) == _keys(index.by_venue_date)
     assert _keys(live.by_date) == _keys(index.by_date)
     assert _keys(live.by_competition) == _keys(index.by_competition)
+    by_round: dict = {}
+    for match in working:
+        by_round.setdefault((match.competition_id, match.round_index), []).append(match)
+    assert _keys(live.by_round) == _keys(by_round)
     assert {t: d for t, d in live.home_dates_by_team.items() if d} == {
         t: d for t, d in index.home_dates_by_team.items() if d
     }
@@ -204,6 +208,49 @@ def test_delta_matches_full_evaluation_on_random_move_sequences(state, seed):
     assert violations > 20
     assert {"fixed_round_dates", "round_day_quota", "contingency_coverage"} & hard_seen
     assert replans, "the fallback plan was never recomputed"
+
+
+@pytest.fixture(scope="module")
+def drawn_state():
+    return _load_bench().build_state(seed=4, random_draw=True)
+
+
+@pytest.mark.parametrize("seed", [31, 32])
+def test_delta_matches_full_evaluation_after_partial_round_and_team_moves(drawn_state, seed):
+    request, working, pinned, calendars = _with_format_rules(drawn_state)
+    working = _copy(working)
+    scorer = DeltaScorer(working, request.constraints, request.ctx)
+    moves = ls._MoveSet(
+        working, pinned, request, calendars, live=scorer.live,
+        base_weights=(0.1, 0.0, 0.0, 0.0, 0.45, 0.45),
+    )
+    rng = random.Random(seed)
+
+    _assert_agrees(scorer, working, request)
+    operators: dict[int, int] = {}
+    renumbered = 0
+    while sum(operators.values()) < 120:
+        undo = moves.apply(rng)
+        if not undo:
+            continue
+        operators[moves.last_operator] = operators.get(moves.last_operator, 0) + 1
+        renumbered += any(entry[6] != working[entry[0]].round_index for entry in undo)
+        scorer.propose([entry[0] for entry in undo])
+        if rng.random() < 0.5:
+            scorer.accept()
+        else:
+            ls._restore(working, undo)
+            scorer.reject()
+        _assert_agrees(scorer, working, request)
+        # The move set's own round index must follow accepts and undos alike.
+        moves._reindex_rounds()
+        for key, members in moves._indexes_by_round.items():
+            assert sorted(members) == [
+                i for i, m in enumerate(working) if (m.competition_id, m.round_index) == key
+            ]
+
+    assert operators.get(4) and operators.get(5)
+    assert renumbered > 20
 
 
 @pytest.mark.parametrize("seed", [21, 22])

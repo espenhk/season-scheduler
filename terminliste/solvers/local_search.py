@@ -5,7 +5,7 @@ rescoring, and keeping the change if it helped (or, early on, sometimes even if
 it did not — that is what lets it climb out of a local optimum).
 
 Rounds sit in fixed slots chosen up front (`slot_planner.py`), so no move can
-take a match out of its round's slot (#7). Four move operators span different
+take a match out of its round's slot (#7). Six move operators span different
 scales:
 
 * `shift_day` moves one match to another day of its round's slot — fine.
@@ -16,11 +16,16 @@ scales:
 * `swap_teams` exchanges two teams' entire seasons — the coarsest move, and
   the most effective, since a team stuck with a bad calendar can be relocated
   wholesale. It is a relabelling, so the tournament stays valid.
+* `swap_round_loop` and `swap_team_chain` (#99) are the partial forms of the two
+  coarse moves: they exchange the rounds of only the matches in one closed loop
+  of two rounds, or of one chain of a team pair's opponents, so the pairing
+  structure itself changes. Matches keep their teams and orientation and only
+  trade rounds, which is what keeps every pair meeting once per leg.
 
 A re-plan (#13) starts from the schedule being revised instead of a greedy
 one. Its frozen matches are pinned, no move reaches a day before the freeze
-date, and the two coarse moves are off: they reshuffle rounds and teams, which
-a revision must not.
+date, and the four coarse and partial moves are off: they reshuffle rounds and
+teams, which a revision must not.
 
 Hard violations are folded into the cost as a large finite penalty rather than
 rejected outright, so the search can cross infeasible ground to reach
@@ -118,7 +123,7 @@ class WorkingMatch:
 
 
 # A snapshot of one match's mutable state, for undo.
-_Snapshot = tuple[int, str, str, date, str, RoundSlot | None]
+_Snapshot = tuple[int, str, str, date, str, RoundSlot | None, int]
 
 
 class LocalSearchScheduler:
@@ -149,6 +154,7 @@ class LocalSearchScheduler:
         self.polish_fraction = settings.polish_fraction
         self.polish_end_temperature = settings.polish_end_temperature
         self.operator_base_weights = settings.operator_base_weights
+        self.random_draw_share = settings.random_draw_share
 
     def _worker_count(self) -> int:
         workers = self.settings.workers
@@ -195,6 +201,7 @@ class LocalSearchScheduler:
                 start_temperature=self.start_temperature,
                 end_temperature=self.end_temperature,
                 base_weights=self.operator_base_weights,
+                random_draw=_random_draw_restart(restart, self.random_draw_share),
             )
             for restart in range(self.restarts)
         ]
@@ -270,7 +277,14 @@ class _RestartJob:
     iterations: int | None
     start_temperature: float
     end_temperature: float
-    base_weights: tuple[float, float, float, float]
+    base_weights: tuple[float, ...]
+    random_draw: bool = False
+
+
+def _random_draw_restart(restart: int, share: float) -> bool:
+    """Whether restart `restart` starts from a random draw: `share` of the
+    restarts, spread evenly."""
+    return int((restart + 1) * share + 1e-9) > int(restart * share + 1e-9)
 
 
 @dataclass
@@ -308,6 +322,7 @@ def _run_restart(
                 cup_schedules=request.cup_schedules,
                 commitments=request.commitments,
                 slot_plans=slot_plans,
+                random_draw=job.random_draw,
             )
     except ValueError as exc:
         return _RestartOutcome(error=f"restart {job.restart}: {exc}")
@@ -736,20 +751,29 @@ def _capture_all(matches: list[WorkingMatch]) -> list[_Snapshot]:
 
 
 def _snap(index: int, match: WorkingMatch) -> _Snapshot:
-    return (index, match.home_team, match.away_team, match.date, match.venue, match.slot)
+    return (
+        index,
+        match.home_team,
+        match.away_team,
+        match.date,
+        match.venue,
+        match.slot,
+        match.round_index,
+    )
 
 
 def _restore(matches: list[WorkingMatch], snapshot: list[_Snapshot]) -> None:
-    for index, home, away, day, venue, slot in snapshot:
+    for index, home, away, day, venue, slot, round_index in snapshot:
         match = matches[index]
         match.home_team = home
         match.away_team = away
         match.date = day
         match.venue = venue
         match.slot = slot
+        match.round_index = round_index
 
 
-_OPERATORS = 4
+_OPERATORS = 6
 _MIN_WEIGHT = 0.03
 # Pseudo-improvements spread over the base mix, so a window with few real ones
 # leaves the weights near it.
@@ -761,7 +785,7 @@ def _date_of(match: WorkingMatch) -> date:
 
 
 class _MoveSet:
-    """The four move operators, plus the indexes they need to run cheaply.
+    """The six move operators, plus the indexes they need to run cheaply.
 
     Every operator proposes only dates inside the match's round slot and
     drops a proposal that would put a team on a blackout, cup or European
@@ -787,11 +811,21 @@ class _MoveSet:
         self._domains = DayDomains(
             calendars, request.commitments, replan.freeze_before if replan else None
         )
-        # The coarse moves reshuffle rounds and whole teams, which a revision
-        # must not (#13).
-        self._enabled = (True, replan is None, True, replan is None)
+        # The coarse and partial moves reshuffle rounds and teams, which a
+        # revision must not (#13); a zero base weight switches one off (#99).
+        coarse = replan is None
+        self._enabled = tuple(
+            on and weight > 0
+            for on, weight in zip(
+                (True, coarse, True, coarse, coarse, coarse), self._base_weights, strict=True
+            )
+        )
         self._last_enabled = max(i for i, on in enumerate(self._enabled) if on)
-        self._weights = list(self._base_weights) if all(self._enabled) else self._normalised(self._base_weights)
+        # A revision's switched-off operators leave the others' mix, and its
+        # reweighting, as if they were not there.
+        dropped = sum(w for w, on in zip(self._base_weights, self._enabled, strict=True) if not on)
+        self._prior = list(self._base_weights) if dropped == 0 else self._normalised(self._base_weights)
+        self._weights = list(self._prior)
         self._cuts = self._cumulative(self._weights)
         self.last_operator = 0
         self._matches = matches
@@ -808,6 +842,11 @@ class _MoveSet:
         self._movable = [i for i in range(len(matches)) if i not in self._pinned_indexes]
 
         self._indexes_by_round: dict[tuple[str, int], list[int]] = {}
+        # Each match's round as `_indexes_by_round` has it, and the matches a partial
+        # move last renumbered, whose round the index re-reads before the next move
+        # because the undo is a module function that cannot update it.
+        self._round_of = [m.round_index for m in matches]
+        self._renumbered: list[int] = []
         for i, match in enumerate(matches):
             self._indexes_by_round.setdefault(
                 (match.competition_id, match.round_index), []
@@ -845,6 +884,7 @@ class _MoveSet:
         return cuts
 
     def apply(self, rng: random.Random) -> list[_Snapshot] | None:
+        self._reindex_rounds()
         roll = rng.random()
         operator = next((i for i, cut in enumerate(self._cuts) if roll < cut), self._last_enabled)
         self.last_operator = operator
@@ -854,14 +894,18 @@ class _MoveSet:
             return self._swap_rounds(rng)
         if operator == 2:
             return self._flip_orientation(rng)
-        return self._swap_teams(rng)
+        if operator == 3:
+            return self._swap_teams(rng)
+        if operator == 4:
+            return self._swap_round_loop(rng)
+        return self._swap_team_chain(rng)
 
     def reweight(self, improved: list[int]) -> None:
         """Move the operator mix towards the operators that produced the recent
         improvements, keeping every one above a floor so none starves."""
         total = sum(improved)
         shares = [
-            (improved[i] + _WEIGHT_PRIOR * self._base_weights[i]) / (total + _WEIGHT_PRIOR)
+            (improved[i] + _WEIGHT_PRIOR * self._prior[i]) / (total + _WEIGHT_PRIOR)
             for i in range(_OPERATORS)
         ]
         blended = [max(0.5 * w + 0.5 * share, _MIN_WEIGHT) for w, share in zip(self._weights, shares, strict=True)]
@@ -1029,7 +1073,139 @@ class _MoveSet:
 
     def _abort(self, snapshot: list[_Snapshot]) -> None:
         _restore(self._matches, snapshot)
+        self._reindex_rounds()
         return None
+
+    # -- partial: renumber the matches of a loop or chain -------------------
+
+    def _reindex_rounds(self) -> None:
+        for index in self._renumbered:
+            now = self._matches[index].round_index
+            was = self._round_of[index]
+            if now != was:
+                competition_id = self._matches[index].competition_id
+                self._indexes_by_round[(competition_id, was)].remove(index)
+                self._indexes_by_round[(competition_id, now)].append(index)
+                self._round_of[index] = now
+        self._renumbered = []
+
+    def _renumber(self, snapshot: list[_Snapshot], moves: list[tuple[int, int]]) -> bool:
+        """Give each (match index, round) its new round, with that round's slot and
+        the day in it at the same offset. False when a pinned match is in the way
+        or a blackout or weekday quota refuses; the caller then aborts."""
+        matches = self._matches
+        slot_of = {
+            round_index: matches[
+                self._indexes_by_round[(matches[index].competition_id, round_index)][0]
+            ].slot
+            for index, round_index in moves
+        }
+        touched = {(matches[i].competition_id, self._round_of[i]) for i, _ in moves}
+        touched.update((matches[i].competition_id, r) for i, r in moves)
+        self._renumbered = [i for i, _ in moves]
+        for index, round_index in moves:
+            match = matches[index]
+            source, target = match.slot, slot_of[round_index]
+            if index in self._pinned_indexes or source is None or target is None:
+                return False
+            snapshot.append(_snap(index, match))
+            match.round_index = round_index
+            match.slot = target
+            match.date = _carry_over(match.date, source, target)
+        renumbered = self._renumbered
+        self._reindex_rounds()
+        self._renumbered = renumbered
+        if not all(self._round_within_quota(c, r) for c, r in touched):
+            return False
+        return all(
+            self._date_ok(m.home_team, m.away_team, m.venue, m.competition_id, m.date)
+            for m in (matches[i] for i, _ in moves)
+        )
+
+    def _swap_round_loop(self, rng: random.Random) -> list[_Snapshot] | None:
+        """Two rounds of a leg are two perfect matchings, which together form
+        closed loops of teams; the matches of one loop trade rounds."""
+        keys = [k for k, rounds in self._rounds_by_leg.items() if len(rounds) >= 2]
+        if not keys:
+            return None
+        competition_id, leg = rng.choice(keys)
+        round_a, round_b = rng.sample(self._rounds_by_leg[(competition_id, leg)], 2)
+        in_a = self._indexes_by_round[(competition_id, round_a)]
+        in_b = self._indexes_by_round[(competition_id, round_b)]
+
+        by_team: dict[str, list[int]] = {}
+        for index in (*in_a, *in_b):
+            match = self._matches[index]
+            by_team.setdefault(match.home_team, []).append(index)
+            by_team.setdefault(match.away_team, []).append(index)
+        loop = self._loop_through(rng.choice((*in_a, *in_b)), by_team)
+        if len(loop) == len(in_a) + len(in_b):
+            return None  # the whole of both rounds is `swap_rounds`
+        moves = [(i, round_b if self._round_of[i] == round_a else round_a) for i in loop]
+        snapshot: list[_Snapshot] = []
+        if not self._renumber(snapshot, moves):
+            return self._abort(snapshot)
+        return snapshot
+
+    def _loop_through(self, start: int, by_team: dict[str, list[int]]) -> list[int]:
+        """The matches reachable from `start` by sharing a team."""
+        seen = {start}
+        queue = [start]
+        while queue:
+            match = self._matches[queue.pop()]
+            for team in (match.home_team, match.away_team):
+                for other in by_team[team]:
+                    if other not in seen:
+                        seen.add(other)
+                        queue.append(other)
+        return sorted(seen)
+
+    def _swap_team_chain(self, rng: random.Random) -> list[_Snapshot] | None:
+        """For teams A and B in one leg: A's match against an opponent and B's
+        match against the same opponent trade rounds, for every opponent in one
+        chain, so that over those rounds A and B exchange opponents."""
+        keys = [k for k, rounds in self._rounds_by_leg.items() if len(rounds) >= 3]
+        if not keys:
+            return None
+        competition_id, leg = rng.choice(keys)
+        competition = self._competitions.get(competition_id)
+        if competition is None or len(competition.teams) < 3:
+            return None
+        team_a, team_b = rng.sample(list(competition.teams), 2)
+
+        own: dict[str, dict[str, int]] = {team_a: {}, team_b: {}}
+        meeting = None
+        for round_index in self._rounds_by_leg[(competition_id, leg)]:
+            for index in self._indexes_by_round[(competition_id, round_index)]:
+                match = self._matches[index]
+                sides = {match.home_team, match.away_team}
+                if sides == {team_a, team_b}:
+                    meeting = round_index
+                for team in (team_a, team_b):
+                    if team in sides:
+                        (other,) = sides - {team}
+                        if other not in (team_a, team_b):
+                            own[team][other] = index
+        # Rounds where A and B face the same opponent come in pairs; follow one
+        # opponent's pair into the next until the chain closes.
+        start = rng.choice(sorted(own[team_a]))
+        chain: list[tuple[int, int]] = []
+        opponent = start
+        while True:
+            index_a, index_b = own[team_a][opponent], own[team_b][opponent]
+            round_a, round_b = self._round_of[index_a], self._round_of[index_b]
+            chain.append((index_a, round_b))
+            chain.append((index_b, round_a))
+            # B's opponent in A's round is the next link.
+            nxt = self._opponent(round_b, team_a)
+            if nxt == start or nxt is None or len(chain) > 2 * len(own[team_a]):
+                break
+            opponent = nxt
+        del meeting
+        snapshot: list[_Snapshot] = []
+        if not self._renumber(snapshot, chain):
+            return self._abort(snapshot)
+        return snapshot
 
     # -- who travels: flip a mirrored pair, both legs together --------------
 
@@ -1091,6 +1267,54 @@ class _MoveSet:
                 return self._abort(snapshot)
 
         return snapshot or None
+
+
+    def _swap_team_chain(self, rng: random.Random) -> list[_Snapshot] | None:
+        """Teams A and B in one leg: A's match against an opponent and B's match
+        against the same opponent trade rounds. Following that from one opponent
+        to the next closes a chain of rounds, over which A and B have swapped
+        opponents."""
+        keys = [k for k, rounds in self._rounds_by_leg.items() if len(rounds) >= 3]
+        if not keys:
+            return None
+        competition_id, leg = rng.choice(keys)
+        competition = self._competitions.get(competition_id)
+        if competition is None:
+            return None
+        team_a, team_b = rng.sample(list(competition.teams), 2)
+
+        match_of: dict[str, dict[int, int]] = {team_a: {}, team_b: {}}  # round -> match
+        for round_index in self._rounds_by_leg[(competition_id, leg)]:
+            for index in self._indexes_by_round[(competition_id, round_index)]:
+                match = self._matches[index]
+                for team in (team_a, team_b):
+                    if team in (match.home_team, match.away_team):
+                        match_of[team][round_index] = index
+        if match_of[team_a].keys() != match_of[team_b].keys():
+            return None  # a bye round: no chain closes
+
+        def opponent(team: str, round_index: int) -> str:
+            match = self._matches[match_of[team][round_index]]
+            return match.away_team if match.home_team == team else match.home_team
+
+        round_of_b = {opponent(team_b, r): r for r in match_of[team_b]}
+        if team_a not in round_of_b:
+            return None
+        meeting = round_of_b[team_a]
+        start = rng.choice([r for r in match_of[team_a] if r != meeting])
+        moves: list[tuple[int, int]] = []
+        current = start
+        while True:
+            target = round_of_b[opponent(team_a, current)]
+            moves.append((match_of[team_a][current], target))
+            moves.append((match_of[team_b][target], current))
+            current = target
+            if current == start:
+                break
+        snapshot: list[_Snapshot] = []
+        if not self._renumber(snapshot, moves):
+            return self._abort(snapshot)
+        return snapshot
 
 
 def _carry_over(day: date, source: RoundSlot, target: RoundSlot) -> date:

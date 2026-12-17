@@ -84,3 +84,42 @@ python scripts/bench_solvers.py --world 2026 --seeds 1,2 --seconds 60
   infeasible schedule.
 - These figures are one machine, one afternoon. Use them as a starting point
   and re-run the commands to compare a change, not as thresholds.
+
+## Partial moves and the random draw (#99)
+
+Four arms of `LocalSearchScheduler` (4 restarts, one worker), each built with
+`LocalSearchSettings` overrides and run through `run_cell` with a scheduler
+per arm, on the 2026 world (Eliteserien 16 teams and Toppserien 12 together),
+`--iterations` budgets, best option's points per seed:
+
+- `off`: `operator_base_weights=(0.55, 0.20, 0.15, 0.10, 0, 0)`, `random_draw_share=0`. What the solver did before #99 (a test pins its schedule).
+- `moves`: the new default weights, `random_draw_share=0`.
+- `draw`: the old weights, `random_draw_share=0.5`.
+- `both`: the defaults.
+
+| Budget | Seeds | Arm | Best pts mean | sd | min–max | Feasible |
+|---|---|---|---|---|---|---|
+| 15000 iter | 1–6 | off | 86.93 | 0.46 | 86.0–87.2 | 6/6 |
+| 15000 iter | 1–6 | moves | 86.83 | 0.26 | 86.6–87.2 | 6/6 |
+| 15000 iter | 1–6 | draw | 86.70 | 0.63 | 85.8–87.2 | 6/6 |
+| 15000 iter | 1–6 | both | 86.69 | 0.42 | 86.0–87.2 | 6/6 |
+| 60000 iter | 1–4 | off | 87.50 | 0.28 | 87.3–87.9 | 4/4 |
+| 60000 iter | 1–4 | both | 87.61 | 0.62 | 86.7–88.1 | 4/4 |
+
+(Shared 4-core machine; iteration budgets make the points machine-independent.)
+
+What the numbers support: at these sample sizes no arm differs from `off` by
+more than about one standard deviation, in either direction (15000 iterations:
+`both` is 0.2 points lower, 60000: 0.1 higher), so there is no measured gain or
+loss in score on the 2026 data. They do not show the moves are worth their
+cost, and they do not show they are not: the runs are small, and the score
+sits on a plateau near 87 where the difference between arms is smaller than
+the difference between seeds. What the moves do change is what the search can
+reach: the structural tests show a random 12-team draw offers partial round
+swaps a circle-method one never does. The arms were not run on each league
+alone: a single league's request fails the hard rules that tie the two leagues
+together, so its points are not comparable.
+
+Not measured: letting the two operators past `prune=True` at a finite penalty
+(the open question in the issue). That changes `_anneal`'s acceptance rule,
+which #126 is rewriting.
