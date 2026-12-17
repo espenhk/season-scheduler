@@ -345,7 +345,7 @@ pairing instead. `replan`: both moves off, like the two coarse moves.
 **Open question for #97.** A partial move shifts several matches at once and
 will often add a rest or clash violation that a later move would clear. With
 `prune=True` those are all rejected. Whether to let these two operators through
-at a finite penalty, as [4] and [7] do, is worth measuring.
+at a finite penalty, as [4] and [7] do, is worth measuring. *Measured in #127 (`docs/solver-infeasible-walk.md`): no gain at any budget.*
 
 **Effort.** M.
 
