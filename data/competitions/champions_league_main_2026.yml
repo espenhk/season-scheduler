@@ -21,12 +21,10 @@
 # long-standing weekday split, also how the qualifying rounds here are
 # dated; a window resolves to its first Tuesday, then Wednesday.
 #
-# verified: false — league phase and knockout dates assembled via web
-# search (UEFA.com's 2026-27 Champions League "teams, dates, draws, format,
-# final" page, Wikipedia's 2026-27 UEFA Champions League and 2027 UEFA
-# Champions League final pages, groundhopperguides.com's schedule writeup,
-# ESPN's and beIN Sports' final-venue coverage), the same channel and the
-# same caveats as champions_league_2026.yml. Each league-phase matchday's
+# verified: true — every league-phase and knockout date, and the final's
+# venue, match the schedule table of
+# https://en.wikipedia.org/wiki/2026%E2%80%9327_UEFA_Champions_League (read 2026-12-10).
+# The advance probabilities are placeholders. Each league-phase matchday's
 # published date is actually a narrow 2-3 day spread (fixtures aren't all
 # on one date) — modelled as a window here, the same way this project
 # already handles a qualifying round's multi-day leg windows.
