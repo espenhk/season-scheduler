@@ -9,7 +9,8 @@ arm's mean and sd of the best option's points and the paired per-seed difference
 Small on purpose: a handful of seeds.
 
     python scripts/measure_pattern_start.py draws [--seeds 10]
-    python scripts/measure_pattern_start.py local [--seeds 8] [--iterations 4000] [--world 2026]
+    python scripts/measure_pattern_start.py local [--seeds 8] [--iterations 4000 | --seconds 40]
+                                            [--random-draw-share 0] [--world 2026]
     python scripts/measure_pattern_start.py cpsat [--seeds 5] [--budget 40]
 """
 
@@ -17,6 +18,7 @@ from __future__ import annotations
 
 import argparse
 import math
+import os
 import statistics
 import sys
 import time
@@ -95,23 +97,47 @@ def _sd(values: list[float]) -> float:
     return statistics.stdev(values) if len(values) > 1 else 0.0
 
 
-def solves(solver: str, world: str, seeds: int, **budget) -> None:
+class _Noting:
+    """Wraps a scheduler and remembers whether its run had to retry on the data order."""
+
+    def __init__(self, inner, log: list) -> None:
+        self.inner, self.log, self.name = inner, log, inner.name
+
+    def solve(self, request):
+        result = self.inner.solve(request)
+        self.log.append(any("retried" in str(n) for n in result.notes))
+        return result
+
+
+def solves(solver: str, world: str, seeds: int, overrides: dict | None = None, **budget) -> None:
     """The harness's cells for `solver` without and with the draw, per seed."""
     request = WORLDS[world]()
     request.top_n = 1
     arms = {}
+    retried: dict[str, list[bool]] = {}
     for label, flag in (("without", False), ("with", True)):
         cls = LocalSearchScheduler if solver == "local" else CpSatScheduler
         # One worker, so a run does not depend on the machine's core count.
-        extra = {"workers": 1} if solver == "local" else {}
+        extra = {"workers": 1, **(overrides or {})} if solver == "local" else {}
+        retried[label] = []
         arms[label] = [
             run_cell(
-                request, solver, world=world, seed=seed, scheduler=cls(pattern_start=flag, **extra), **budget
+                request, solver, world=world, seed=seed,
+                scheduler=_Noting(cls(pattern_start=flag, **extra), retried[label]), **budget,
             )
             for seed in range(1, seeds + 1)
         ]
         print(summary_to_markdown(summarize(arms[label])), flush=True)
-    points = {k: [c.best_points for c in v if c.status == "ok"] for k, v in arms.items()}
+    print(f"load average at the end: {os.getloadavg()[0]:.1f} on {os.cpu_count()} cores")
+    for seed, a, b in zip(range(1, seeds + 1), arms["without"], arms["with"], strict=True):
+        def show(c):
+            if c.best_points is None:
+                return "no schedule"
+            return f"{c.best_points:.2f} ({'feasible' if c.feasible else 'INFEASIBLE'})"
+
+        print(f"seed {seed}: without {show(a)}, with {show(b)}{' [retried on the data order]' if retried['with'][seed - 1] else ''}")
+    print(f"runs with the draw that retried on the data order: {sum(retried['with'])} of {seeds}")
+    points = {k: [c.best_points or 0.0 for c in v] for k, v in arms.items()}
     off, on = points["without"], points["with"]
     diffs = [b - a for a, b in zip(off, on, strict=True)]
     se = _sd(diffs) / math.sqrt(len(diffs))
@@ -131,15 +157,23 @@ if __name__ == "__main__":
     p = sub.add_parser("local")
     p.add_argument("--seeds", type=int, default=8)
     p.add_argument("--iterations", type=int, default=4000)
+    p.add_argument("--seconds", type=float, help="wall-clock budget per run instead of --iterations")
+    p.add_argument("--random-draw-share", type=float, help="override LocalSearchSettings.random_draw_share")
     p = sub.add_parser("cpsat")
     p.add_argument("--seeds", type=int, default=5)
     p.add_argument("--budget", type=float, default=40.0)
+    p.add_argument("--iterations", type=int, help="deterministic budget (iterations) instead of --budget")
     for p in sub.choices.values():
         p.add_argument("--world", choices=sorted(WORLDS), default="2026")
     args = parser.parse_args()
     if args.mode == "draws":
         draws(args.seeds)
     elif args.mode == "local":
-        solves("local", args.world, args.seeds, iterations=args.iterations)
+        overrides = (
+            {} if args.random_draw_share is None else {"random_draw_share": args.random_draw_share}
+        )
+        budget = {"time_budget_s": args.seconds} if args.seconds else {"iterations": args.iterations}
+        solves("local", args.world, args.seeds, overrides, **budget)
     else:
-        solves("cpsat", args.world, args.seeds, time_budget_s=args.budget)
+        budget = {"iterations": args.iterations} if args.iterations else {"time_budget_s": args.budget}
+        solves("cpsat", args.world, args.seeds, **budget)

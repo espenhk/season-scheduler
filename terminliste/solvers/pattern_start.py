@@ -180,9 +180,27 @@ def _build_objective(
     final_pinned = "final_round_same_slot" in by_id
     rounds_of = {league.id: league.rounds for league in leagues}
 
+    league_by_id = {league.id: league for league in leagues}
+    pinned_dates: dict[tuple[str, int], object] = {}
+    if "fixed_round_dates" in by_id:
+        for league in leagues:
+            for fixed in league.fixed_round_dates:
+                pinned_dates[(league.id, fixed.round - 1)] = fixed.date
+    if "full_round_on_date" in by_id:
+        for requirement in season.full_round_requirements:
+            if requirement.hard and requirement.competition in league_by_id:
+                plan = slot_plans[requirement.competition]
+                for round_index in range(len(plan.chosen)):
+                    if plan.slot_of(round_index).contains(requirement.date):
+                        pinned_dates.setdefault((requirement.competition, round_index), requirement.date)
+
     def one_day(league_id: str, round_index: int):
-        """What a round's matches are all pinned to: its only day, or (for a pinned final
-        round) a marker that holds within the league; None when the day can still vary."""
+        """What a round's matches are all pinned to: its fixed or full-round date, its slot's
+        only day, or (for a pinned final round of unknown date) a marker that holds within the
+        league; None when the day can still vary."""
+        pinned = pinned_dates.get((league_id, round_index))
+        if pinned is not None:
+            return pinned
         days = slot_plans[league_id].slot_of(round_index).days
         if len(days) == 1:
             return days[0]

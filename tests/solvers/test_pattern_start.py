@@ -381,3 +381,100 @@ def test_two_teams_on_one_ground_are_not_both_home_in_the_pinned_final_round():
         p for p, rounds in enumerate(pattern.home) if final in rounds
     }]
     assert len(at_home) < 2
+
+
+def _small_request_with(**competition_changes):
+    from datetime import date
+
+    from test_solver_contract import _small_world
+
+    world, season, competitions = _small_world()
+    men = competitions[0].model_copy(update=competition_changes.get("men", {}))
+    competitions = [men, competitions[1]]
+    world.competitions[men.id] = men
+    constraints = build_constraints(world, season, competitions)
+    from terminliste.model.travel import ApiTravelModel
+
+    ctx = EvalContext(world=world, season=season, travel=ApiTravelModel(world))
+    return SolveRequest(
+        world=world, season=season, competitions=competitions, constraints=constraints,
+        ctx=ctx, seed=3, iterations=400,
+    ), date
+
+
+def _both_home_in(request, plans, round_index) -> list[str]:
+    men = request.competitions[0]
+    objective = _build_objective(request, plans, list(request.competitions))
+    orders = _solve_heuristic(objective, 1, seed=1)[0]
+    pattern = _pattern(men)
+    homes = {p for p, rounds in enumerate(pattern.home) if round_index in rounds}
+    return [t for t in ("m0", "m7") if orders[men.id].index(t) in homes]
+
+
+def test_two_teams_on_one_ground_are_not_both_home_in_a_round_with_a_fixed_date():
+    from terminliste.model.schema import FixedRoundDate
+    from terminliste.solvers.base import resolve_slot_plans
+
+    request, date = _small_request_with(
+        men={"fixed_round_dates": [FixedRoundDate(round=2, date=date_of_round_two())]}
+    )
+    plans = resolve_slot_plans(request, build_calendar(request.world, request.season))
+    assert len(_both_home_in(request, plans, 1)) < 2
+
+
+def date_of_round_two():
+    from datetime import date
+
+    return date(2026, 3, 15)
+
+
+def test_two_teams_on_one_ground_are_not_both_home_in_a_full_round_date():
+    from datetime import date
+
+    from terminliste.model.schema import FullRoundRequirement
+    from terminliste.solvers.base import resolve_slot_plans
+
+    request, _ = _small_request_with()
+    request.season.full_round_requirements.append(
+        FullRoundRequirement(id="fr", date=date(2026, 3, 15), competition=request.competitions[0].id)
+    )
+    request.constraints[:] = build_constraints(request.world, request.season, request.competitions)
+    plans = resolve_slot_plans(request, build_calendar(request.world, request.season))
+    pinned = [r for r in range(len(plans["men"].chosen)) if plans["men"].slot_of(r).contains(date(2026, 3, 15))]
+    assert pinned and len(_both_home_in(request, plans, pinned[0])) < 2
+
+
+def test_when_cpsat_finds_nothing_the_hill_climbs_answer_stands(monkeypatch):
+    from terminliste.solvers import pattern_start
+
+    request = make_request_for_fallback()
+    plans = request[1]
+    request = request[0]
+    monkeypatch.setattr(pattern_start, "_solve_exact", lambda *args, **kwargs: [])
+    objective = _build_objective(request, plans, [c for c in request.competitions if c.format == "league"])
+    expected = _solve_heuristic(objective, 2, request.seed)
+    first = assign_placeholders(request, plans, 2)
+    assert first == expected == assign_placeholders(request, plans, 2)
+
+
+def make_request_for_fallback():
+    from test_search_speedups import _request
+
+    from terminliste.solvers.base import resolve_slot_plans
+
+    request = _request(seed=3, iterations=400)
+    return request, resolve_slot_plans(request, build_calendar(request.world, request.season))
+
+
+@pytest.mark.skipif(not HAS_ORTOOLS, reason="needs ortools")
+def test_cpsat_retries_on_the_data_order_when_the_draws_order_leaves_no_schedule():
+    """Bench `small` world, 400 iterations, seed 1: the draw's order closed level 2 (#122)."""
+    from terminliste.solvers.bench import small_request
+
+    request = replace(small_request(seed=1), iterations=400)
+    for scheduler in (cpsat.CpSatScheduler(), cpsat.CpSatScheduler(pattern_start=False)):
+        result = scheduler.solve(request)
+        assert result.best is not None, result.notes
+    drawn = cpsat.CpSatScheduler().solve(request)
+    again = cpsat.CpSatScheduler().solve(request)
+    assert [c.assignment() for c in drawn.candidates] == [c.assignment() for c in again.candidates]
