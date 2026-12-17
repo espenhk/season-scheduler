@@ -152,3 +152,15 @@ def test_generate_sends_each_flag_to_its_own_solver(monkeypatch, tmp_path, argv,
     cli.main(["generate", "--solver", "local,cpsat", "--iterations", "10", "--out", str(tmp_path), *argv])
 
     assert seen == expected
+
+
+@pytest.mark.parametrize("weights", [(1, 1, 1, 1), (0.55, 0.20, 0.15, 0.20), (0.5, 0.5, 0.0), (1.5, -0.5, 0.0, 0.0)])
+def test_operator_base_weights_that_are_not_a_distribution_over_four_operators_are_rejected(weights):
+    with pytest.raises(ValueError, match="operator_base_weights"):
+        LocalSearchSettings.from_overrides({"operator_base_weights": weights})
+
+
+def test_operator_base_weights_given_as_a_list_become_a_hashable_tuple():
+    settings = LocalSearchSettings.from_overrides({"operator_base_weights": [0.25, 0.25, 0.25, 0.25]})
+    assert settings.operator_base_weights == (0.25, 0.25, 0.25, 0.25)
+    hash(settings)
