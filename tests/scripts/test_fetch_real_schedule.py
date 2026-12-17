@@ -95,10 +95,10 @@ def test_short_code_does_not_win_a_fuzzy_match(script, world, unrelated_name):
 
 
 def test_near_miss_is_flagged_fuzzy_not_silently_accepted(script, world):
-    """"Aalesund" vs our "Aalesunds FK" is a real near-miss, and why fuzzy
+    """"A long-form club name is a near-miss for "Aalesunds FK", and why fuzzy
     matches default to skipped-and-reported rather than auto-accepted."""
     team_ids = world.competition("toppserien_2026").teams
-    team_id, fuzzy = script.resolve_team(world, team_ids, "Aalesund")
+    team_id, fuzzy = script.resolve_team(world, team_ids, "Aalesunds Fotballklubb")
     assert (team_id, fuzzy) == ("aalesund_w", True)
 
 
@@ -124,7 +124,7 @@ def test_convert_writes_only_confident_rows_by_default(script, world):
 
 
 def test_convert_fuzzy_gate(script, world):
-    fixtures = [script.RawFixture(_d("2026-03-21"), "Valerenga Kvinner", "Aalesund")]
+    fixtures = [script.RawFixture(_d("2026-03-21"), "Valerenga Kvinner", "Aalesunds Fotballklubb")]
 
     skipped, problems = script.convert(world, "toppserien_2026", fixtures, allow_fuzzy=False)
     assert skipped == []
@@ -463,6 +463,8 @@ def test_parse_nff_table_keeps_round_date_played_and_local_time(script):
         ("eliteserien_2026", "KFUM-Kameratene Oslo", "kfum_oslo_m"),
         ("toppserien_2026", "Røa Fotball Elite", "roa_w"),
         ("toppserien_2026", "AaFK Kvinner", "aalesund_w"),
+        ("eliteserien_2026", "KFUM", "kfum_oslo_m"),
+        ("eliteserien_2026", "Aalesund", "aalesund_m"),
     ],
 )
 def test_reviewed_spellings_resolve_exactly(script, world, competition, name, expected):
@@ -506,3 +508,20 @@ def test_live_fetch_goes_round_by_round_with_the_current_key(monkeypatch, script
     assert len(urls) == len(payload["events"]) == 22
     assert urls[0].endswith("/json/123/eventsround.php?id=5208&r=1&s=2026")
     assert urls[-1].endswith("&r=22&s=2026")
+
+
+@pytest.mark.parametrize(
+    ("competition", "raw_name"),
+    [
+        ("eliteserien_2026", "nff_eliteserien_2026.md"),
+        ("toppserien_2026", "nff_toppserien_2026.md"),
+    ],
+)
+def test_committed_raw_tables_resolve_without_fuzzy_matching(script, world, competition, raw_name):
+    payload = script._merge_payloads("nff", [PROJECT_ROOT / "baselines" / "raw" / raw_name])
+    fixtures = script._parse_nff(payload)
+
+    rows, problems = script.convert(world, competition, fixtures, allow_fuzzy=False)
+
+    assert problems == []
+    assert len(rows) == len(fixtures)

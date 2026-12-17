@@ -62,7 +62,11 @@ postponed and rearranged matches sit outside their round's date window
 
 It still breaks hard rules (`expected_hard_violations` in the sidecar says
 which and why): a few `data/` entries the real calendar contradicts, and
-rules that assume round order is date order. Those are findings, not noise.
+rules the played calendar breaks. The 75 `leg_ordering` violations come from
+postponed and moved rounds (Eliteserien round 12 played on 24–25 October, two
+more Eliteserien matches, and Toppserien round 14 played in April), since
+legs for an external schedule follow the order each pair meets. Those are
+findings, not noise; the follow-ups are #130–#135 and #117.
 
 ### What worked for sourcing it
 
@@ -81,16 +85,18 @@ rules that assume round order is date order. Those are findings, not noise.
   `4358` (not 4328) and Toppserien `5208`. `eventsseason.php` is capped at
   15 events on the free key, but `eventsround.php?id=<league>&r=<n>&s=2026`
   returns a whole round, so fetch round by round (the script does this).
-  Its round, date and UTC kickoff agreed with NFF for all 240 Eliteserien
-  matches; for Toppserien it still lists 14 LSK Kvinner matches as not
-  started, with placeholder times.
+  Its round, date and UTC kickoff (converted to Oslo time) agreed with NFF
+  for all 240 Eliteserien matches. For Toppserien it agrees on 116 of 118
+  finished matches (LSK v Rosenborg 15 Aug and Molde v LSK 22 Aug are 15:00
+  there, 14:00 at NFF). Of the 14 it lists as not started, 5 agree and 9
+  differ on time, 4 also on date. NFF's values are kept.
 - Team names: every source spelling is resolved to a team id by
   `scripts/fetch_real_schedule.py`, which prints the full list on each run;
   spellings it can only match fuzzily are skipped unless `--allow-fuzzy`, and
   the unmatchable ones (`HamKam`, `Røa Fotball Elite`, `KFUM-Kameratene Oslo`)
-  are explicit entries in its `_CLUB_ALIASES`. For NFF's names the baseline
-  needed `--allow-fuzzy` for exactly two, both reviewed: `KFUM` -> `kfum_oslo_m`
-  and `Aalesund` -> `aalesund_m`.
+  and the two reviewed NFF spellings (`KFUM` -> `kfum_oslo_m`, `Aalesund` ->
+  `aalesund_m`) are explicit entries in its `_CLUB_ALIASES`, so a refresh from
+  NFF needs no `--allow-fuzzy`.
 
 ## Refreshing, or adding a season
 

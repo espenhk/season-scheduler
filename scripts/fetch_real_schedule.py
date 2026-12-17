@@ -84,7 +84,9 @@ _CLUB_TOKENS = {"fk", "sk", "il", "bk", "ik", "kvinner", "damer", "fotball"}
 # entry is a reviewed fact rather than a fuzzy guess; the gender comes from
 # the competition's own roster as for every other match.
 _CLUB_ALIASES = {
+    "aalesund": "aalesund",
     "hamkam": "hamkam",
+    "kfum": "kfum_oslo",
     "kfum kameratene oslo": "kfum_oslo",
     "roa fotball elite": "roa",
 }
