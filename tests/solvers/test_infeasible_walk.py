@@ -155,10 +155,18 @@ def test_the_operator_set_and_share_decide_where_the_walk_applies():
     assert not PenaltyWalk(WalkSpec(True, "coarse", 0.5)).applies(0.1, 2)
 
 
-def test_the_polish_phase_and_an_off_spec_build_no_walk():
+def test_an_off_spec_builds_no_walk():
     assert WalkSpec().build() is None
-    assert WalkSpec(True).build(polishing=True) is None
     assert WalkSpec(True).build() is not None
+
+
+def test_the_polish_phase_stays_pruned(monkeypatch):
+    seen = []
+    keep = ls._anneal
+    monkeypatch.setattr(ls, "_anneal", lambda *a, **k: (seen.append(k.get("walk")), keep(*a, **k))[1])
+    _solve(**WALK)
+    assert seen[-1] is None or not seen[-1].enabled
+    assert any(w is not None and w.enabled for w in seen)
 
 
 @pytest.mark.parametrize(

@@ -3,7 +3,7 @@
 `_anneal` asks its rule two things per move that found something to move, and
 tells it one:
 
-    temperature = rule.temperature(progress, total)    # where the run is: 0..1, planned moves
+    temperature = rule.temperature(progress)    # where the run is: 0..1
     take = rule.accept(delta, new_cost, current_cost, temperature, rng)
     rule.settle(current_cost, new_best)                # the cost after the decision
 
@@ -35,43 +35,36 @@ KINDS = ("annealing", "late_acceptance", "step_counting")
 
 
 class AcceptanceRule(Protocol):
-    def temperature(self, progress: float, total: int) -> float: ...
+    def temperature(self, progress: float) -> float:
+        """The temperature for the move at `progress` (0..1) of the run."""
+        raise NotImplementedError
 
     def accept(
         self, delta: float, new_cost: float, current_cost: float, temperature: float, rng: random.Random
-    ) -> bool: ...
+    ) -> bool:
+        """Whether to keep the proposed move; `new_cost` is `inf` for a pruned move."""
+        raise NotImplementedError
 
-    def settle(self, current_cost: float, new_best: bool) -> None: ...
+    def settle(self, current_cost: float, new_best: bool) -> None:
+        """Told the cost after each move's decision, and whether it set a new best."""
+        raise NotImplementedError
 
-    def rebase(self, correction: float) -> None: ...
+    def rebase(self, correction: float) -> None:
+        """Shifts any remembered cost after the scorer's resync moved the costs by `correction`."""
+        raise NotImplementedError
 
 
 @dataclass(frozen=True)
 class AcceptanceSpec:
     kind: str = "annealing"
     history_length: int = 200
-    reheat: bool = False
-    # Moves without a new best, as a share of the planned moves, before reheating.
-    reheat_idle_share: float = 0.2
-    # Temperature a reheat restarts from, as a share of the start temperature.
-    reheat_temperature_share: float = 0.5
 
-    def build(
-        self, start_temperature: float, end_temperature: float, initial_cost: float, *, reheat_allowed: bool = True
-    ) -> AcceptanceRule:
-        """A fresh rule for one `_anneal` run. `reheat_allowed` is off for the polish
-        phase, which cools from the end temperature on purpose."""
+    def build(self, start_temperature: float, end_temperature: float, initial_cost: float) -> AcceptanceRule:
+        """A fresh rule for one `_anneal` run."""
         if self.kind == "late_acceptance":
             return _LateAcceptance(start_temperature, end_temperature, initial_cost, self.history_length)
         if self.kind == "step_counting":
             return _StepCounting(start_temperature, end_temperature, initial_cost, self.history_length)
-        if self.reheat and reheat_allowed:
-            return _Reheating(
-                start_temperature,
-                end_temperature,
-                self.reheat_idle_share,
-                self.reheat_temperature_share,
-            )
         return _Annealing(start_temperature, end_temperature)
 
 
@@ -85,7 +78,7 @@ class _Annealing:
         self._start = start
         self._decay = math.log(end / start)
 
-    def temperature(self, progress: float, total: int) -> float:
+    def temperature(self, progress: float) -> float:
         return self._start * math.exp(self._decay * progress)
 
     def accept(
@@ -100,35 +93,6 @@ class _Annealing:
         pass
 
 
-class _Reheating(_Annealing):
-    """The annealer, jumping back up to a share of the start temperature after a long
-    stretch without a new best, then cooling to the end temperature by the run's end."""
-
-    def __init__(self, start: float, end: float, idle_share: float, level_share: float) -> None:
-        super().__init__(start, end)
-        self._end = end
-        self._idle_share = idle_share
-        self._level = start * level_share
-        self._idle = 0
-        # Progress and temperature of the latest reheat, `None` until the first.
-        self._origin: tuple[float, float] | None = None
-
-    def temperature(self, progress: float, total: int) -> float:
-        base = super().temperature(progress, total)
-        if self._idle > self._idle_share * total:
-            self._idle = 0
-            if self._level > base:
-                self._origin = (progress, self._level)
-        if self._origin is None:
-            return base
-        origin, level = self._origin
-        span = max(1e-9, 1.0 - origin)
-        return max(base, level * math.exp(math.log(self._end / level) * min(1.0, (progress - origin) / span)))
-
-    def settle(self, current_cost: float, new_best: bool) -> None:
-        self._idle = 0 if new_best else self._idle + 1
-
-
 class _Threshold:
     """What the two history rules share: no temperature, a decision against a remembered cost."""
 
@@ -136,8 +100,8 @@ class _Threshold:
         # Kept so the loop's per-move call has one shape; the decision ignores it.
         self._schedule = _Annealing(start, end)
 
-    def temperature(self, progress: float, total: int) -> float:
-        return self._schedule.temperature(progress, total)
+    def temperature(self, progress: float) -> float:
+        return self._schedule.temperature(progress)
 
 
 class _LateAcceptance(_Threshold):
@@ -212,12 +176,9 @@ class WalkSpec:
     low: float = 1.0
     high: float = 1000.0
 
-    def build(self, *, polishing: bool = False) -> PenaltyWalk | None:
-        """A fresh walk for one `_anneal` run; None when off, and in the polish phase,
-        which stays pruned."""
-        if not self.enabled or polishing:
-            return None
-        return PenaltyWalk(self)
+    def build(self) -> PenaltyWalk | None:
+        """A fresh walk for one `_anneal` run; None when off."""
+        return PenaltyWalk(self) if self.enabled else None
 
 
 class PenaltyWalk:
