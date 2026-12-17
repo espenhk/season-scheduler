@@ -37,6 +37,13 @@ option arrived within 60s on four, 120s on a fifth and 180s on the sixth. The
 scheduler runs once a season, so an occasional slower seed is an acceptable
 trade for not making every run wait longer than it usually needs.
 
+Solver tuning values live in `terminliste/solvers/settings.py`, one frozen
+dataclass per backend (`LocalSearchSettings`, `CpSatSettings`); `from_overrides`
+builds one from a dict of field names. `--restarts N` sets local search's
+restarts and `--workers N` CP-SAT's search workers, which default to this
+machine's CPU count (the count was a literal 8 before, so CP-SAT runs differ on
+machines with another core count).
+
 Repeat `--solver` (or comma-separate it) to compare backends on the same input:
 `--solver local --solver cpsat` yields `--top-n` (default 3) options per solver,
 all scored by the same rules, ranked best first, grouped by solver in the
