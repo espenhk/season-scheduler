@@ -15,15 +15,16 @@ from terminliste.solvers.grid import coerce_value, resolve
 from terminliste.solvers.settings import LocalSearchSettings
 
 # Digest of the schedules, move counts and scores two seeds give with the annealing rule, taken
-# on main at da960b2, before the seam existed. The settings the seam does not touch are pinned
-# below. It changes only when the annealing rule or the search it drives changes on purpose (the
+# on main at f387c99 without the seam (the same digest comes out of that tree and of this one). The settings the seam does not touch are pinned
+# below, including the team swap off, since an operator's own behaviour is part of what the digest
+# covers (#151 changed it). It changes only when the annealing rule or the search it drives changes on purpose (the
 # Metropolis test, the cooling, an RNG draw in `_anneal`) or when something the pinned settings
 # cannot pin does (the restarts' starting schedule, #140). To print a new one:
 #   python -c "import sys; sys.path[:0]=['tests','tests/solvers','.']; import test_acceptance_rules as t; print(t.default_digest())"
-_DEFAULT_DIGEST = "9ec096e3182459805644c529cccc08b2339519d591d334d0b5485a45bc22cf32"
+_DEFAULT_DIGEST = "de1f53bb535e8fe509c5dcc0105edc580fb98608c0a2e2c9aa678a0151888b7e"
 
 
-_PINNED = {"operator_base_weights": (0.44, 0.16, 0.12, 0.08, 0.12, 0.08), "random_draw_share": 0.5}
+_PINNED = {"operator_base_weights": (0.48, 0.17, 0.13, 0.0, 0.13, 0.09), "random_draw_share": 0.5}
 
 
 def _solve(seed: int = 7, iterations: int = 1_500, **settings):
@@ -44,6 +45,11 @@ def default_digest() -> str:
 
 def test_the_default_rule_gives_the_schedule_it_gave_before_the_seam():
     assert default_digest() == _DEFAULT_DIGEST
+
+
+@pytest.mark.parametrize("workers", [2, 4])
+def test_the_default_schedule_does_not_depend_on_the_worker_count(workers):
+    assert _solve(workers=workers) == _solve(workers=1)
 
 
 @pytest.mark.parametrize(

@@ -14,7 +14,7 @@ The history rules have no temperature, so under them `start_temperature`, `end_t
 Metropolis.
 
 The default run is unchanged: a test pins the schedules, move counts and scores two seeds give
-against a digest taken on main at da960b2, before the seam, with the operator weights and random-draw
+against a digest taken on main at f387c99, without the seam, with the operator weights and random-draw
 share pinned. A rule's state lives in the rule object that each restart (and each polish run) builds
 for itself, so `--iterations` runs stay identical at any worker count and hash seed.
 
