@@ -147,5 +147,7 @@ def test_script_smoke_run_on_the_small_world(tmp_path):
     )
     assert done.returncode == 0, done.stderr
     assert "| small | local | 400 iter | 2/2 |" in done.stdout
-    assert len(list(csv.DictReader((out / "cells.csv").open()))) == 2
-    assert (out / "summary.md").read_text().startswith("| World")
+    cells = list(csv.DictReader(io.StringIO((out / "cells.csv").read_text())))
+    summary = (out / "summary.md").read_text()
+    assert len(cells) == 2
+    assert summary.startswith("| World")
