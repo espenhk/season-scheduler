@@ -151,3 +151,31 @@ def test_script_smoke_run_on_the_small_world(tmp_path):
     summary = (out / "summary.md").read_text()
     assert len(cells) == 2
     assert summary.startswith("| World")
+
+
+def test_a_non_local_solver_runs_once_per_seed_across_iteration_budgets(monkeypatch):
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location("bench_solvers", ROOT / "scripts" / "bench_solvers.py")
+    script = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(script)
+
+    class Stub:
+        name = "stub"
+
+        def solve(self, request):
+            return get_scheduler("local").solve(request)
+
+    def factory(name):
+        return Stub() if name == "stub" else get_scheduler(name)
+
+    monkeypatch.setattr(script, "parse_solver_names", lambda values: ["local", "stub"])
+    args = script.parse_args(["--seeds", "1,2", "--iterations", "100,200", "--cpsat-seconds", "1"])
+    records = script.run(args, scheduler_factory=factory)
+
+    assert sorted((r.seed, r.budget) for r in records if r.solver == "local") == [
+        (1, 100.0), (1, 200.0), (2, 100.0), (2, 200.0),
+    ]
+    assert [(r.seed, r.budget_kind, r.budget) for r in records if r.solver == "stub"] == [
+        (1, "seconds", 1.0), (2, "seconds", 1.0),
+    ]

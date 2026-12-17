@@ -58,7 +58,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     return p.parse_args(argv)
 
 
-def run(args: argparse.Namespace) -> list[CellRecord]:
+def run(args: argparse.Namespace, scheduler_factory=None) -> list[CellRecord]:
     solvers = parse_solver_names(args.solver or [",".join(SOLVER_NAMES)])
     seeds = _numbers(args.seeds, int)
     by_time = args.seconds is not None
@@ -68,15 +68,18 @@ def run(args: argparse.Namespace) -> list[CellRecord]:
         base = WORLDS[world]()
         base.top_n = args.top_n
         for solver in solvers:
-            for budget in budgets:
+            # CP-SAT ignores iterations, so it runs once per seed, not once per budget.
+            if by_time:
+                cell_budgets = [{"time_budget_s": b} for b in budgets]
+            elif solver == "local":
+                cell_budgets = [{"iterations": b} for b in budgets]
+            else:
+                cell_budgets = [{"time_budget_s": args.cpsat_seconds}]
+            for kwargs in cell_budgets:
                 for seed in seeds:
-                    if by_time:
-                        kwargs = {"time_budget_s": budget}
-                    elif solver == "local":
-                        kwargs = {"iterations": budget}
-                    else:
-                        kwargs = {"time_budget_s": args.cpsat_seconds}
-                    record = run_cell(base, solver, world=world, seed=seed, **kwargs)
+                    record = run_cell(
+                        base, solver, world=world, seed=seed, scheduler_factory=scheduler_factory, **kwargs
+                    )
                     records.append(record)
                     print(
                         f"{world} {solver} seed {seed} {record.budget_kind} {record.budget:g}: "
