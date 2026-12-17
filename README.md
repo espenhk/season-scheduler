@@ -47,7 +47,10 @@ machines with another core count), and for local search the number of restarts
 run at once in separate processes (default: one per restart, up to the CPU
 count; `1` runs them in this process). Each restart seeds from `--seed` and its
 index alone, so an `--iterations` run gives the same schedule at any worker
-count. A time-budgeted run gives each restart `budget / ceil(restarts /
+count, provided the `fork` start method exists (Windows has none: there the
+restarts run in one process and the result says so). The search depends on
+string-hash order, which only forked workers inherit from the parent (#143).
+A time-budgeted run gives each restart `budget / ceil(restarts /
 workers)` seconds, so more workers means more moves per restart in the same
 wall-clock time.
 

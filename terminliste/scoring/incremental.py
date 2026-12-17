@@ -680,11 +680,12 @@ class DeltaScorer:
         if "competition" in used:
             units["competition"] = {matches[i].competition_id for i in changed}
         if "round" in used:
-            units["round"] = {
+            # A dict, not a set: its order reaches the cached float sums.
+            units["round"] = dict.fromkeys(
                 (matches[i].competition_id, round_index)
                 for i, before in zip(changed, old_fields, strict=True)
                 for round_index in (matches[i].round_index, before[4])
-            }
+            )
         if self._has_order_only:
             units["team_order"] = self._teams_reordered(changed, old_fields)
 

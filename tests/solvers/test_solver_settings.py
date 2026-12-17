@@ -221,3 +221,9 @@ def test_without_the_fork_start_method_restarts_run_in_one_process_and_say_so(mo
 
     assert _signature(result) == expected
     assert any("fork" in note for note in result.notes)
+
+
+def test_weights_that_leave_a_replan_no_operator_are_rejected():
+    with pytest.raises(ValueError, match="shift or the flip"):
+        LocalSearchSettings.from_overrides({"operator_base_weights": (0, 0.4, 0, 0.2, 0.2, 0.2)})
+    LocalSearchSettings.from_overrides({"operator_base_weights": (0, 0.4, 0.1, 0.2, 0.2, 0.1)})

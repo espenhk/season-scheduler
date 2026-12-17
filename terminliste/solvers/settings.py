@@ -55,6 +55,12 @@ class LocalSearchSettings(_Overridable):
             raise ValueError(
                 f"operator_base_weights must be six non-negative numbers summing to 1, got {weights}"
             )
+        # A re-plan runs only shift and flip, so one of them must have a share.
+        if weights[0] + weights[2] <= 0:
+            raise ValueError(
+                "operator_base_weights must give the shift or the flip operator a weight: "
+                f"a re-plan runs only those two, got {weights}"
+            )
         object.__setattr__(self, "operator_base_weights", weights)
         if not 0.0 <= self.random_draw_share <= 1.0:
             raise ValueError(f"random_draw_share must be within 0..1, got {self.random_draw_share}")

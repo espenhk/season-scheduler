@@ -119,13 +119,15 @@ def test_the_partial_moves_reach_new_pairing_structures_only_through_a_varied_dr
     assert moved[small] == 0
 
 
-def test_a_run_with_the_new_moves_and_the_random_draw_off_reproduces_the_old_schedule():
+def test_a_run_with_the_new_moves_and_the_random_draw_off_returns_the_old_options():
+    """The same set of options as before #99; their order is by score after
+    polishing, which can differ from the old pick order."""
     scheduler = LocalSearchScheduler(restarts=2, workers=1, **_OFF)
     result = scheduler.solve(_request(seed=7, iterations=2_000, time_budget_s=1.0))
-    fingerprint = [sorted((m.key, str(m.date)) for m in c.matches) for c in result.candidates]
-    # Taken from the schedule the solver gave before the partial moves existed.
+    fingerprint = sorted(sorted((m.key, str(m.date)) for m in c.matches) for c in result.candidates)
+    # Taken from the options the solver gave before the partial moves existed.
     assert hashlib.sha256(repr(fingerprint).encode()).hexdigest() == (
-        "fd67ed3ff3bd5e81871886a3cf429f9c96203fe357f95d3e555aec14074592e9"
+        "856ce5d294556a61a0a2702f1f8bb9b1018f78bfe08ae62acc23fd342107fc71"
     )
 
 
