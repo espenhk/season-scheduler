@@ -25,7 +25,7 @@ from __future__ import annotations
 
 import time
 from collections import defaultdict
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, timedelta
 from typing import NamedTuple
 
@@ -82,6 +82,10 @@ _LEVEL_ONE_BUDGET_SHARE = 0.3
 # Assumption literal of the cap that keeps a pass's match days apart from the
 # earlier options'; not a rule, so a failure it causes holds for that pass only.
 _DIVERSITY = "option_diversity"
+# The least time a pass is worth starting with: each level's solve gets a second.
+_MIN_PASS_BUDGET_S = 2.0
+# Setup time already spent must not cost an exact multiple of the floor a whole pass (#87).
+_PASS_COUNT_SLACK = 0.05
 _MAX_LISTED = 12
 
 
@@ -300,10 +304,17 @@ class CpSatScheduler:
         season_deadline = started + request.time_budget_s
 
         learned: list[tuple[_LevelOneSolution, list | None]] = []
+        short_of_budget = False
         for pass_index in range(request.top_n):
-            # Time an earlier pass left over goes to the later ones.
             now = time.perf_counter()
-            deadline = now + (season_deadline - now) / (request.top_n - pass_index)
+            left = season_deadline - now
+            affordable = int(left / _MIN_PASS_BUDGET_S + _PASS_COUNT_SLACK)
+            if pass_index and affordable < 1:
+                short_of_budget = True
+                break
+            # Time an earlier pass left over goes to the later ones, and a budget too
+            # small for every pass is split over the passes it can pay for (#87).
+            deadline = now + left / min(request.top_n - pass_index, max(1, affordable))
             known_conflicts = len(learned)
             outcome = _run_pass(
                 cp_model, problem, previous, previous_dates, pass_index, deadline, stats, notes,
@@ -344,6 +355,12 @@ class CpSatScheduler:
             previous.append(level_one)
             previous_dates.append({m.key: m.date for m in matches})
 
+        if short_of_budget:
+            notes.append(
+                f"{pass_index} of {request.top_n} options attempted: the "
+                f"{request.time_budget_s:g}s time budget leaves under {_MIN_PASS_BUDGET_S:g}s "
+                "for each further one"
+            )
         chosen = select_diverse(candidates, request.top_n)
         for position, candidate in enumerate(chosen, start=1):
             candidate.label = f"Option {position}"
@@ -1142,7 +1159,8 @@ def _slot_plans(problem: _Problem, solution: _LevelOneSolution) -> dict[str, Slo
     plans: dict[str, SlotPlan] = {}
     for lg in problem.leagues:
         chosen = [lg.slots[solution.slot_of[(lg.id, r)]] for r in range(lg.rounds)]
-        plan = SlotPlan(lg.id, lg.rounds, lg.slot_plan.candidates, chosen)
+        # The planner's warnings are about its own slots; the ones chosen here get theirs below.
+        plan = replace(lg.slot_plan, chosen=chosen, warnings=[])
         for round_index, slot in plan.clashing_rounds.items():
             teams = ", ".join(problem.world.team_label(t) for t in slot)
             plan.warnings.append(
