@@ -244,6 +244,8 @@ class LocalSearchScheduler:
             total_iterations += polish_iterations
             overall_stats += polish_stats
 
+        # Polishing can lift a later pick above an earlier one.
+        chosen.sort(key=lambda c: c.score.sort_key)
         for position, candidate in enumerate(chosen, start=1):
             candidate.label = f"Option {position}"
             # After polishing, which replaces a candidate's matches.
