@@ -16,7 +16,8 @@ python scripts/grid_search.py --spec docs/grids/local-schedule.yml --spec docs/g
 
 - **Grid.** A spec file (`docs/grids/*.yml`: `title`, `solver`, `worlds`, `seeds`, `iterations` or
   `time_budget`, `params`, `random`, and `runs`, a list of blocks that each override `worlds`, `seeds`
-  and the budget, so one spec can cover several worlds) and/or repeated `--param name=v1,v2` flags;
+  and the budget, so one spec can cover several worlds; `--world`, `--seeds`, `--iterations` or
+  `--time-budget` on the command line replace those blocks) and/or repeated `--param name=v1,v2` flags;
   flags win. `--spec` may repeat; the summary then has a heading per spec. Parameters are field names
   of `LocalSearchSettings` or `CpSatSettings`; a list value is written `[a,b,...]`. Every value is
   converted to its field's type (`1e-2`, `1` and `1.0` all work for a float field), and unknown names,
@@ -35,7 +36,9 @@ python scripts/grid_search.py --spec docs/grids/local-schedule.yml --spec docs/g
   `1` and `1.0` are one cell. The table shows the differences from the current defaults. A rerun
   skips keys that already have an `ok` row; failed or unavailable cells run again, and the summary
   uses each key's latest row. A file whose rows carry another `PYTHONHASHSEED` than the current one
-  is refused with a message, and an interrupted last row is cut off the file (and counted on stderr)
+  is refused with a message. With the variable unset, every invocation gets a different random hash
+  order, so resuming then prints a warning that the table mixes hash orders and cannot be reproduced
+  until #143 is fixed (it does not refuse). An interrupted last row is cut off the file (and counted on stderr)
   before the run continues.
 - **`--random N`** runs N cells sampled from the grid (`--sample-seed`, default 0) plus the defaults.
 - **Failures.** A backend that cannot be built (OR-Tools missing for `cpsat`) is recorded as

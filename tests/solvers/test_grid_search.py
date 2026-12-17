@@ -297,3 +297,38 @@ def test_several_specs_with_per_world_runs_write_one_combined_summary(tmp_path):
     assert summary.count("small / local / 150 iter (2 seeds per cell)") == 2
     # The defaults are measured once for both grids.
     assert len(list(csv.DictReader(io.StringIO((out / "cells.csv").read_text())))) == 3 * 2 + 3
+
+
+def test_resuming_with_the_hash_seed_unset_warns_that_hash_orders_are_mixed(tmp_path, monkeypatch, capsys):
+    monkeypatch.delenv("PYTHONHASHSEED", raising=False)
+    path = tmp_path / "cells.csv"
+    g.run_grid(_tasks([g.resolve("local", {})], seeds=(1,)), path, jobs=1)
+    assert "PYTHONHASHSEED is unset" not in capsys.readouterr().err
+    g.run_grid(_tasks([g.resolve("local", {})], seeds=(1, 2)), path, jobs=1)
+    assert "PYTHONHASHSEED is unset" in capsys.readouterr().err
+    assert len(g.load_done(path)) == 2
+
+
+def test_cells_that_sweep_workers_run_under_a_job_pool(tmp_path):
+    cells = g.expand_grid("local", {"workers": [1, 2]})
+    records = g.run_grid(_tasks(cells, seeds=(1,), iterations=200), tmp_path / "c.csv", jobs=2)
+    assert [r.status for r in records] == ["ok"] * 2, [r.message for r in records]
+
+
+def test_a_workers_none_cell_is_not_shown_as_the_defaults():
+    cells = g.expand_grid("local", {"workers": [None, 2]})
+    assert [g.describe("local", settings_key(c)) for c in cells] == ["defaults", "workers=null", "workers=2"]
+
+
+def test_flags_replace_a_specs_runs_blocks(tmp_path):
+    spec = tmp_path / "s.yml"
+    spec.write_text("solver: local\nparams:\n  restarts: [1]\nruns:\n  - {worlds: [small], seeds: [1], iterations: 100}\n"
+                    "  - {worlds: [small], seeds: [2], iterations: 100}\n")
+    done = subprocess.run(
+        [sys.executable, str(ROOT / "scripts" / "grid_search.py"), "--spec", str(spec), "--world", "small",
+         "--seeds", "1", "--iterations", "100", "--jobs", "1", "--out", str(tmp_path / "o")],
+        capture_output=True, text=True, cwd=ROOT, timeout=300,
+    )
+    assert done.returncode == 0, done.stderr
+    assert "1 grid(s)" in done.stderr
+    assert done.stdout.count("small / local / 100 iter") == 1

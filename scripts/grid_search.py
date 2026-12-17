@@ -65,10 +65,12 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 def _grids(args: argparse.Namespace) -> list[tuple[str | None, list]]:
     """(title, tasks) per grid: one per --spec, or the one the flags describe."""
     specs = [(path.stem, load_spec(path)) for path in args.spec] or [(None, {})]
+    # Flags that set worlds, seeds or the budget replace every `runs` block, which would all be one grid.
+    flagged = any(v is not None for v in (args.world, args.seeds, args.iterations, args.time_budget))
     grids = []
     for stem, spec in specs:
         # `runs` gives a spec its own worlds, seeds and budget per block.
-        for block in spec.get("runs") or [{}]:
+        for block in [{}] if flagged else spec.get("runs") or [{}]:
             grids.append((spec.get("title", stem), _tasks(args, {**spec, **block})))
     return grids
 

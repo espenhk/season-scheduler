@@ -7,6 +7,7 @@ differences. `scripts/grid_search.py` is the command line.
 
 from __future__ import annotations
 
+import concurrent.futures
 import csv
 import io
 import itertools
@@ -225,8 +226,13 @@ def _imap(tasks: list[Task], jobs: int) -> Iterator[CellRecord]:
     if jobs <= 1 or len(tasks) <= 1:
         yield from map(_run_task, tasks)
         return
-    with multiprocessing.get_context("fork").Pool(min(jobs, len(tasks))) as pool:
-        yield from pool.imap_unordered(_run_task, tasks)
+    # Not multiprocessing.Pool: its daemonic workers could not start the restart pool of a
+    # cell that sweeps `workers`.
+    context = multiprocessing.get_context("fork")
+    with concurrent.futures.ProcessPoolExecutor(min(jobs, len(tasks)), mp_context=context) as pool:
+        futures = [pool.submit(_run_task, t) for t in tasks]
+        for future in concurrent.futures.as_completed(futures):
+            yield future.result()
 
 
 CSV_HEADER_FIELDS = [f.name for f in fields(CellRecord)]
@@ -289,6 +295,13 @@ def run_grid(
     _check_hash_seed(done, csv_path)
     finished = {record_key(r) for r in done if r.status == "ok"}
     todo = [t for t in tasks if t.key not in finished]
+    if done and todo and "PYTHONHASHSEED" not in os.environ:
+        print(
+            f"grid: PYTHONHASHSEED is unset, so the {len(done)} rows already in {csv_path} used another "
+            "string hash order than the new ones; the table cannot be reproduced until #143 is fixed "
+            "(set PYTHONHASHSEED to a fixed value)",
+            file=sys.stderr,
+        )
     for world in {t.world for t in todo}:
         if world not in _REQUESTS:
             _REQUESTS[world] = WORLDS[world]()
@@ -371,7 +384,7 @@ def describe(solver: str, settings: str) -> str:
     """The settings that differ from the current defaults, or "defaults"."""
     default = resolve(solver, {})
     full = json.loads(settings)
-    changed = {k: v for k, v in full.items() if default.get(k) != v}
+    changed = {k: v for k, v in full.items() if k not in default or default[k] != v}
     text = " ".join(f"{k}={json.dumps(v, separators=(',', ':'))}" for k, v in sorted(changed.items()))
     return text or "defaults"
 
