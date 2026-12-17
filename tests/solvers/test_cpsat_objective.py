@@ -47,7 +47,7 @@ def test_no_soft_weight_literal_is_left_in_the_cp_sat_model():
 
 
 def test_prices_come_from_the_request_constraints():
-    world, season, competitions = _small_world()
+    _, _, competitions = _small_world()
     men, women = competitions
     women = women.model_copy(update={"weights": {"preferred_weekday": 9.0}})
     prices = cpsat._Prices(
@@ -64,7 +64,7 @@ def test_prices_come_from_the_request_constraints():
 
 
 def test_a_rule_missing_from_the_request_costs_nothing():
-    world, season, (men, women) = _small_world()
+    _, _, (men, women) = _small_world()
     prices = cpsat._Prices([], [men, women])
 
     assert prices.competition("home_away_breaks", men) == 0.0
