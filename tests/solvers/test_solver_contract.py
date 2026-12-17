@@ -970,7 +970,7 @@ def test_cpsat_level_two_prefers_a_day_clear_of_a_contingent_commitment():
     from terminliste.model.calendar import build_calendar
     from terminliste.model.schema import WEEKDAYS
     from terminliste.solvers.base import resolve_slot_plans
-    from terminliste.solvers.cpsat import _build_level_two, _Placed, _Problem
+    from terminliste.solvers.cpsat import _build_level_two, _Placed, _Prices, _Problem
 
     world, season, competitions = _small_world()
     base = _cpsat_request()
@@ -987,9 +987,12 @@ def test_cpsat_level_two_prefers_a_day_clear_of_a_contingent_commitment():
     assert clear, "the competition's preferred weekday must be in the slot"
     target = clear[0]
     # The preferred weekday is the cheapest day, so only the contingent penalty
-    # (3.0 x 2 x 1.0 > the 4.0 weekday bonus) can move the match off it.
+    # (3.0 x 2 x 1.0 > the 1.0 weekday bonus) can move the match off it.
     problem.commitments = f.commitment_set(
         f.commitment(team, target, hard=False, probability=1.0, min_rest_days=1, source="cup")
+    )
+    problem.prices = _Prices(
+        build_constraints(world, season, competitions, problem.commitments), competitions
     )
     fixture = men.team_fixture[(team, 3)]
 
