@@ -7,6 +7,7 @@ differences. `scripts/grid_search.py` is the command line.
 
 from __future__ import annotations
 
+import collections
 import concurrent.futures
 import csv
 import io
@@ -24,7 +25,7 @@ from pathlib import Path
 
 import yaml
 
-from . import get_scheduler
+from . import bench, get_scheduler
 from .bench import (
     WORLDS,
     CellRecord,
@@ -270,9 +271,10 @@ def _imap(tasks: list[Task], jobs: int) -> Iterator[CellRecord]:
 
 
 CSV_HEADER_FIELDS = [f.name for f in fields(CellRecord)]
-# Files from before the hash seed stopped mattering carry this extra column; it is ignored
-# and the file is rewritten without it.
+# Files written by earlier versions lack `revision` and may carry a `hashseed` column; the
+# latter is ignored, and such a file is rewritten with the current columns.
 LEGACY_COLUMNS = ["hashseed"]
+OPTIONAL_COLUMNS = ["revision"]
 
 
 def load_done(path: Path) -> list[CellRecord]:
@@ -284,8 +286,12 @@ def load_done(path: Path) -> list[CellRecord]:
         return []
     text = path.read_text(encoding="utf-8")
     reader = csv.DictReader(io.StringIO(text), restkey="_extra")
-    legacy = reader.fieldnames == CSV_HEADER_FIELDS + LEGACY_COLUMNS
-    if reader.fieldnames != CSV_HEADER_FIELDS and not legacy:
+    names = reader.fieldnames or []
+    required = [c for c in CSV_HEADER_FIELDS if c not in OPTIONAL_COLUMNS]
+    legacy = names != CSV_HEADER_FIELDS and names in (
+        required, required + LEGACY_COLUMNS, CSV_HEADER_FIELDS + LEGACY_COLUMNS
+    )
+    if names != CSV_HEADER_FIELDS and not legacy:
         raise ValueError(f"{path} has other columns than this version writes; use a new --out folder")
     rows = list(reader)
     # A last line without its newline was cut short, whatever it happens to parse as.
@@ -307,6 +313,22 @@ def load_done(path: Path) -> list[CellRecord]:
     return good
 
 
+def _warn_other_revisions(done: list[CellRecord], wanted: set[tuple], path: Path) -> None:
+    """Say so when rows about to be reused were made by other solver code: the settings key cannot tell."""
+    current = bench.code_revision()
+    reused = collections.Counter(
+        r.revision for r in done if r.status == "ok" and record_key(r) in wanted and r.revision != current
+    )
+    if reused:
+        shown = ", ".join(f"{rev or 'unknown'}: {n}" for rev, n in sorted(reused.items()))
+        print(
+            f"grid: reusing {sum(reused.values())} row(s) in {path} made at another code revision "
+            f"({shown}; this run is at {current or 'unknown'}); if the solver changed since, "
+            "use a new --out folder to measure it again",
+            file=sys.stderr,
+        )
+
+
 def run_grid(
     tasks: list[Task],
     csv_path: Path,
@@ -321,6 +343,7 @@ def run_grid(
     done = load_done(csv_path)
     finished = {record_key(r) for r in done if r.status == "ok"}
     todo = [t for t in tasks if t.key not in finished]
+    _warn_other_revisions(done, {t.key for t in tasks}, csv_path)
     if jobs > 1 and any(json.loads(t.settings).get("workers", 1) != 1 for t in todo):
         print(
             "grid: some cells use more than one worker (None is one per restart, up to the CPU count) "
@@ -484,7 +507,9 @@ def grid_to_markdown(
             "",
             f"Beats the {ref}: {'; '.join(wins) if wins else 'nothing'} "
             f"(a cell counts as better only when its mean exceeds the {ref}'s by more than "
-            f"{WIN_MARGIN_SE:g} standard errors of the difference and it is not less often feasible).",
+            f"{WIN_MARGIN_SE:g} standard errors of the difference and it is not less often feasible). "
+            "The paired column (the mean, over the seeds both cells finished, of the cell's points minus the "
+            f"{ref}'s) is shown for information; the verdict uses the unpaired difference.",
         ]
         failed = [f"- {describe(solver, r.settings, labels)}: {r.summary.note}" for r in rows if r.summary.note]
         if failed:

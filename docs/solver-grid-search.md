@@ -46,10 +46,16 @@ python scripts/grid_search.py --spec docs/grids/local-partial-moves.yml --jobs 2
   `1` and `1.0` are one cell. The table shows the differences from the current defaults. A rerun
   skips keys that already have an `ok` row; failed or unavailable cells run again, and the summary
   uses each key's latest row. An interrupted last row is cut off the file (and counted on stderr)
-  before the run continues. A file from before the `hashseed` column was dropped still loads (the
-  column is ignored and the file is rewritten without it), but rows written while local
-  search still depended on string hash order do not match what the solver gives now, so rerun those
-  grids in a fresh `--out` folder.
+  before the run continues. A file with the old `hashseed` column, or without the `revision` column,
+  still loads: `hashseed` is ignored and the file is rewritten with the current columns. A row is
+  reused only when its fully resolved settings match a current cell, so rows made before a settings
+  field existed never match and stay in the file unused.
+- **Code revision.** Each row records the git commit of the working tree it was made at
+  (`revision`; `+dirty` when `terminliste/` or `data/` had uncommitted changes, so the same label can then
+  hide different code; empty outside a git checkout). The settings key cannot see a change to the
+  solver that leaves the settings alone, so when a resume would reuse rows from another revision
+  (rows from older files count as "unknown") the rig prints a warning naming the revisions and the number
+  of rows, and reuses them anyway. After a solver change, measure into a new `--out` folder.
 - **`--random N`** runs N cells sampled from the grid (`--sample-seed`, default 0) plus the defaults.
 - **Failures.** A backend that cannot be built (OR-Tools missing for `cpsat`) is recorded as
   `unavailable`, as in `bench_solvers.py`, and the table lists the message under the cell.
@@ -120,7 +126,7 @@ Mean best points, defaults against the best and worst cell of each table (all ru
 ### What it shows
 
 No cell beat the defaults, and none was worse, on either world: every verdict is "within noise" and every run
-was feasible. The grids are small (nine cells, three to five seeds), and a difference has to reach about two
+was feasible. The grids are small (eight or nine cells, three to five seeds), and a difference has to reach about two
 standard errors, which is roughly a point on the season, to count, so this says the defaults are not
 obviously wrong, not that they are optimal.
 

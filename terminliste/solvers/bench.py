@@ -10,9 +10,11 @@ factory, so a tuned backend is benchmarked without touching this module.
 from __future__ import annotations
 
 import csv
+import functools
 import io
 import json
 import statistics
+import subprocess
 import sys
 import time
 from collections.abc import Callable, Iterable
@@ -68,6 +70,25 @@ class CellRecord:
     divergence_min: float | None = None
     # The solver-settings overrides this run used, as sorted compact JSON ("{}" = defaults).
     settings: str = "{}"
+    # Git commit of the working tree the run was made with, "+dirty" when `terminliste/` or
+    # `data/` had uncommitted changes; empty outside a git checkout.
+    revision: str = ""
+
+
+@functools.cache
+def code_revision() -> str:
+    """The commit the solver code is at, so rows made by other code can be told apart."""
+    def git(*args: str) -> str:
+        return subprocess.run(
+            ["git", *args], cwd=PROJECT_ROOT, capture_output=True, text=True, timeout=20, check=True
+        ).stdout.strip()
+
+    try:
+        head = git("rev-parse", "--short=12", "HEAD")
+        dirty = git("status", "--porcelain", "--untracked-files=no", "--", "terminliste", "data")
+    except (OSError, subprocess.SubprocessError):
+        return ""
+    return head + ("+dirty" if dirty else "")
 
 
 def _plain(value):
@@ -111,6 +132,7 @@ def run_cell(
         budget_kind=budget_kind,
         budget=float(iterations if iterations is not None else time_budget_s),
         settings=settings_key(settings),
+        revision=code_revision(),
     )
 
     started = time.perf_counter()

@@ -14,7 +14,7 @@
 | 8 | restarts=8 | 5/5 | 5/5 | 85.94 | 0.96 | 84.3–86.8 | -0.30 ± 0.53 | -0.30 (sd 0.32; 1/5 ahead) | within noise | 1.3 |
 | 9 | restarts=8 start_temperature=0.25 | 5/5 | 5/5 | 85.93 | 0.96 | 84.3–86.7 | -0.31 ± 0.52 | -0.31 (sd 0.32; 0/5 ahead) | within noise | 1.5 |
 
-Beats the default: nothing (a cell counts as better only when its mean exceeds the default's by more than 2 standard errors of the difference and it is not less often feasible).
+Beats the default: nothing (a cell counts as better only when its mean exceeds the default's by more than 2 standard errors of the difference and it is not less often feasible). The paired column (the mean, over the seeds both cells finished, of the cell's points minus the default's) is shown for information; the verdict uses the unpaired difference.
 
 #### 2026 / local / 20000 iter (3 seeds per cell)
 
@@ -30,7 +30,7 @@ Beats the default: nothing (a cell counts as better only when its mean exceeds t
 | 8 | restarts=8 start_temperature=0.25 | 3/3 | 3/3 | 86.66 | 0.31 | 86.3–86.9 | -0.31 ± 0.43 | -0.31 (sd 0.85; 1/3 ahead) | within noise | 9.4 |
 | 9 | restarts=8 | 3/3 | 3/3 | 86.61 | 0.34 | 86.3–87.0 | -0.36 ± 0.44 | -0.36 (sd 0.62; 1/3 ahead) | within noise | 9.4 |
 
-Beats the default: nothing (a cell counts as better only when its mean exceeds the default's by more than 2 standard errors of the difference and it is not less often feasible).
+Beats the default: nothing (a cell counts as better only when its mean exceeds the default's by more than 2 standard errors of the difference and it is not less often feasible). The paired column (the mean, over the seeds both cells finished, of the cell's points minus the default's) is shown for information; the verdict uses the unpaired difference.
 
 ### End temperature x operator base weights
 
@@ -48,7 +48,7 @@ Beats the default: nothing (a cell counts as better only when its mean exceeds t
 | 8 | end_temperature=0.02 | 5/5 | 5/5 | 86.07 | 0.85 | 84.7–86.8 | -0.17 ± 0.48 | -0.17 (sd 0.24; 1/5 ahead) | within noise | 0.7 |
 | 9 | end_temperature=0.02 operator_base_weights=[0.34,0.12,0.1,0.06,0.22,0.16] | 5/5 | 5/5 | 85.94 | 1.15 | 83.9–86.7 | -0.30 ± 0.60 | -0.30 (sd 0.61; 2/5 ahead) | within noise | 0.7 |
 
-Beats the default: nothing (a cell counts as better only when its mean exceeds the default's by more than 2 standard errors of the difference and it is not less often feasible).
+Beats the default: nothing (a cell counts as better only when its mean exceeds the default's by more than 2 standard errors of the difference and it is not less often feasible). The paired column (the mean, over the seeds both cells finished, of the cell's points minus the default's) is shown for information; the verdict uses the unpaired difference.
 
 #### 2026 / local / 20000 iter (3 seeds per cell)
 
@@ -64,7 +64,7 @@ Beats the default: nothing (a cell counts as better only when its mean exceeds t
 | 8 | end_temperature=0.02 operator_base_weights=[0.34,0.12,0.1,0.06,0.22,0.16] | 3/3 | 3/3 | 86.92 | 0.60 | 86.2–87.3 | -0.05 ± 0.52 | -0.05 (sd 0.16; 2/3 ahead) | within noise | 9.5 |
 | 9 | end_temperature=0.1 | 3/3 | 3/3 | 86.81 | 0.52 | 86.2–87.2 | -0.16 ± 0.50 | -0.16 (sd 0.28; 0/3 ahead) | within noise | 9.4 |
 
-Beats the default: nothing (a cell counts as better only when its mean exceeds the default's by more than 2 standard errors of the difference and it is not less often feasible).
+Beats the default: nothing (a cell counts as better only when its mean exceeds the default's by more than 2 standard errors of the difference and it is not less often feasible). The paired column (the mean, over the seeds both cells finished, of the cell's points minus the default's) is shown for information; the verdict uses the unpaired difference.
 
 ### Random draw share x partial-move weights
 
@@ -81,7 +81,7 @@ Beats the default: nothing (a cell counts as better only when its mean exceeds t
 | 7 | random_draw_share=0.25 | 5/5 | 5/5 | 86.05 | 0.62 | 85.1–86.8 | -0.19 ± 0.41 | -0.19 (sd 0.98; 1/5 ahead) | within noise | 0.8 |
 | 8 | operator_base_weights=[0.34,0.12,0.1,0.06,0.22,0.16] random_draw_share=1.0 | 5/5 | 5/5 | 86.00 | 1.22 | 84.4–87.8 | -0.24 ± 0.63 | -0.24 (sd 0.95; 1/5 ahead) | within noise | 0.9 |
 
-Beats the default: nothing (a cell counts as better only when its mean exceeds the default's by more than 2 standard errors of the difference and it is not less often feasible).
+Beats the default: nothing (a cell counts as better only when its mean exceeds the default's by more than 2 standard errors of the difference and it is not less often feasible). The paired column (the mean, over the seeds both cells finished, of the cell's points minus the default's) is shown for information; the verdict uses the unpaired difference.
 
 #### 2026 / local / 20000 iter (3 seeds per cell)
 
@@ -96,4 +96,4 @@ Beats the default: nothing (a cell counts as better only when its mean exceeds t
 | 7 | operator_base_weights=[0.34,0.12,0.1,0.06,0.22,0.16] random_draw_share=0.25 | 3/3 | 3/3 | 86.90 | 0.42 | 86.4–87.3 | -0.07 ± 0.46 | -0.07 (sd 0.44; 2/3 ahead) | within noise | 9.7 |
 | 8 | operator_base_weights=[0.34,0.12,0.1,0.06,0.22,0.16] random_draw_share=0.0 | 3/3 | 3/3 | 86.87 | 0.44 | 86.4–87.3 | -0.10 ± 0.47 | -0.10 (sd 0.42; 2/3 ahead) | within noise | 9.3 |
 
-Beats the default: nothing (a cell counts as better only when its mean exceeds the default's by more than 2 standard errors of the difference and it is not less often feasible).
+Beats the default: nothing (a cell counts as better only when its mean exceeds the default's by more than 2 standard errors of the difference and it is not less often feasible). The paired column (the mean, over the seeds both cells finished, of the cell's points minus the default's) is shown for information; the verdict uses the unpaired difference.

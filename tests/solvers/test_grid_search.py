@@ -337,6 +337,7 @@ def test_a_file_written_with_the_old_hashseed_column_loads_and_is_rewritten_with
     record = CellRecord(world="small", solver="local", seed=1, budget_kind="iterations", budget=300.0,
                         best_points=50.0, settings=settings_key(g.resolve("local", {})))
     header, row = records_to_csv([record]).splitlines()
+    header, row = header.removesuffix(",revision"), row.removesuffix(",")  # a file from before `revision`
     path.write_text(f"{header},hashseed\n{row},0\n")
     done = g.load_done(path)
     assert done == [record]
@@ -462,3 +463,42 @@ def test_a_cell_name_yaml_reads_as_a_boolean_is_rejected(tmp_path):
         g.load_spec(spec)
     spec.write_text('solver: local\ncells:\n  "off": {restarts: 1}\nbaseline: "off"\n')
     assert g.load_spec(spec)["baseline"] == "off"
+
+
+def test_the_footer_says_the_paired_column_is_not_what_the_verdict_uses():
+    default = settings_key(g.resolve("local", {}))
+    other = settings_key(g.resolve("local", {"restarts": 2}))
+    records = [_rec(default, s, 80.0 + s) for s in (1, 2, 3)] + [_rec(other, s, 81.0 + s + (s % 2)) for s in (1, 2, 3)]
+    table = g.grid_to_markdown(records)
+    assert "shown for information; the verdict uses the unpaired difference" in table
+
+
+def test_rows_record_the_code_revision(monkeypatch):
+    from terminliste.solvers import bench
+
+    monkeypatch.setattr(bench, "code_revision", lambda: "abc123")
+    task = _tasks([g.resolve("local", {})], seeds=(1,), iterations=50)[0]
+    assert g._run_task(task).revision == "abc123"
+    assert isinstance(bench.code_revision(), str)
+
+
+def test_reusing_rows_from_another_revision_warns_with_the_count_but_does_not_refuse(tmp_path, monkeypatch, capsys):
+    from terminliste.solvers import bench
+
+    path = tmp_path / "cells.csv"
+    tasks = _tasks([g.resolve("local", {})], seeds=(1, 2), iterations=50)
+    monkeypatch.setattr(bench, "code_revision", lambda: "aaa111")
+    g.run_grid(tasks, path, jobs=1)
+    assert "another code revision" not in capsys.readouterr().err
+    g.run_grid(tasks, path, jobs=1)
+    assert "another code revision" not in capsys.readouterr().err
+    monkeypatch.setattr(bench, "code_revision", lambda: "bbb222")
+    ran = []
+    g.run_grid(tasks, path, jobs=1, on_record=ran.append)
+    err = capsys.readouterr().err
+    assert ran == [] and "reusing 2 row(s)" in err and "aaa111: 2" in err and "bbb222" in err
+    # Rows from a file without the column count as unknown.
+    legacy = tmp_path / "old.csv"
+    legacy.write_text("\n".join(line.rsplit(",", 1)[0] for line in path.read_text().splitlines()) + "\n")
+    g.run_grid(tasks, legacy, jobs=1)
+    assert "unknown: 2" in capsys.readouterr().err
