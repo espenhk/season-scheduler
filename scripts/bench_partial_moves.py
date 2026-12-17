@@ -10,8 +10,9 @@ had it accepted.
     PYTHONHASHSEED=0 python scripts/bench_partial_moves.py --world 2026 --seeds 1,2,3,4,5,6,7,8 --iterations 15000
     PYTHONHASHSEED=0 python scripts/bench_partial_moves.py --world 2026 --seeds 1,2,3,4,5,6,7,8 --seconds 40
 
-Local search depends on string-hash order (#143), so fix `PYTHONHASHSEED` to compare
-runs. Restarts run in this process (one worker) so the operator counts are complete.
+`PYTHONHASHSEED` no longer changes the result (#143); the commands keep it so a run is
+the same on any interpreter. Restarts run in this process (one worker) so the operator
+counts are complete.
 """
 
 from __future__ import annotations
