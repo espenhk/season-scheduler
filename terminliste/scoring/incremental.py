@@ -666,21 +666,22 @@ class DeltaScorer:
         old_fields = [live._fields[i] for i in changed]
         live.sync(changed)
 
-        teams: set[str] = set()
-        venue_dates: set[tuple[str, date]] = set()
+        # Insertion-ordered dicts rather than sets: the units are summed in this
+        # order, and a set of strings iterates differently per process (#143).
+        teams: dict[str, None] = {}
+        venue_dates: dict[tuple[str, date], None] = {}
         for i, before in zip(changed, old_fields, strict=True):
             after = live._fields[i]
-            teams.update((before[0], before[1], after[0], after[1]))
-            venue_dates.add((before[2], before[3]))
-            venue_dates.add((after[2], after[3]))
+            teams.update(dict.fromkeys((before[0], before[1], after[0], after[1])))
+            venue_dates[(before[2], before[3])] = None
+            venue_dates[(after[2], after[3])] = None
         used = self._scope_set
         units: dict[str, object] = {"team": teams, "venue_date": venue_dates}
         if "club" in used:
-            units["club"] = {self._club_of[t] for t in teams if t in self._club_of}
+            units["club"] = dict.fromkeys(self._club_of[t] for t in teams if t in self._club_of)
         if "competition" in used:
-            units["competition"] = {matches[i].competition_id for i in changed}
+            units["competition"] = dict.fromkeys(matches[i].competition_id for i in changed)
         if "round" in used:
-            # A dict, not a set: its order reaches the cached float sums.
             units["round"] = dict.fromkeys(
                 (matches[i].competition_id, round_index)
                 for i, before in zip(changed, old_fields, strict=True)
@@ -769,24 +770,24 @@ class DeltaScorer:
                 delta += (totals[ci] - total_before) * sign
         return delta
 
-    def _teams_reordered(self, changed: Sequence[int], old_fields: list[_Fields]) -> set[str]:
+    def _teams_reordered(self, changed: Sequence[int], old_fields: list[_Fields]) -> dict[str, None]:
         """Teams whose home/away sequence may differ from before the move: a
         different match order or membership, or a match flipped. A date shift
         inside a slot leaves it alone."""
         live = self.live
-        moved: set[str] = set()
+        moved: dict[str, None] = {}
         for fields_before, i in zip(old_fields, changed, strict=True):
             fields_after = live._fields[i]
             for team in (fields_before[0], fields_before[1], fields_after[0], fields_after[1]):
                 if (fields_before[0] == team) != (fields_after[0] == team):
-                    moved.add(team)
+                    moved[team] = None
         for store, team, before in live._log:
             if store is not live.by_team or team in moved:
                 continue
             after = live.by_team.get(team, ())
             before = () if before is _MISSING else before
             if len(before) != len(after) or any(a is not b for a, b in zip(before, after, strict=True)):
-                moved.add(team)
+                moved[team] = None
         return moved
 
     def _broken(self, counts: list[int]) -> tuple[str, ...]:
