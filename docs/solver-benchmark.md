@@ -234,13 +234,13 @@ checks fewer matches before it proposes.
 
 ## Fix-and-optimise: `--solver alns` (#101)
 
-**Result.** On the small world `alns` is level with `local`. On the 2026 season it is level at
-20000 iterations (-0.14, 0.15 se) and slightly worse at 90 s (-0.15, 0.07 se: 2.1 se behind, 2 of 8 seeds
-ahead). Day and orientation repair of small neighbourhoods does not return what the 30% of the budget
-taken from the annealer would have. `cpsat` is far ahead of both on the small world and far behind on
-2026 at these budgets.
+**Result.** Level with `local` by the 2-se rule in all four rows: +0.12 (0.19) and +0.23 (0.14) on the
+small world, -0.14 (0.15) and -0.14 (0.09) on 2026, the last 1.6 se behind with 3 of 8 seeds ahead. Day
+and orientation repair of small neighbourhoods does not return what the 30% of the budget taken from
+the annealer would have, and at equal wall clock on 2026 it is, if anything, a little behind. `cpsat`
+is far ahead of both on the small world and behind on 2026 at these budgets.
 
-Measured on main at `3a8f070`, seeds 1-8, `--top-n 3`, OR-Tools 9.15, on a shared 4-core machine with
+Measured on main at `b4256eb`, seeds 1-8, `--top-n 3`, OR-Tools 9.15, on a shared 4-core machine with
 other jobs running (the `seconds` rows, and every wall-clock figure, depend on that load; the `iterations`
 rows do not). Paired difference is `alns` minus `local` per seed, best-option points, with its standard
 error. Reproduce with
@@ -257,13 +257,12 @@ python scripts/bench_solvers.py --world 2026 --solver cpsat --seeds 1,2,3,4,5,6,
 | World | Budget | local | alns | alns - local (se) | seeds ahead | cpsat |
 |---|---|---|---|---|---|---|
 | small | 8000 iterations | 86.46 | 86.58 | +0.12 (0.19) | 3/8 | 98.7 |
-| small | 10 s | 86.93 | 87.14 | +0.21 (0.17) | 6/8 | 96.1 |
-| 2026 | 20000 iterations | 87.07 | 86.92 | -0.14 (0.15) | 3/8 | not re-measured on this base |
-| 2026 | 90 s | 88.60 | 88.45 | -0.15 (0.07) | 2/8 | 69.0 (7/8 feasible) |
+| small | 10 s | 86.91 | 87.15 | +0.23 (0.14) | 4/8 | 96.4 |
+| 2026 | 20000 iterations | 87.07 | 86.92 | -0.14 (0.15) | 3/8 | not measured on this base |
+| 2026 | 90 s | 88.84 | 88.70 | -0.14 (0.09) | 3/8 | 75.4 (8/8 feasible) |
 
 Every `local` and `alns` run was feasible. `cpsat` at 8000 iterations is its deterministic single-worker
-mode (0.005 s each); at seconds it is the default all-worker mode. Before #136 changed the scores, 20000
-iterations on 2026 gave `cpsat` 65.4 (7/8 feasible), measured on an earlier base.
+mode (0.005 s each); at seconds it is the default all-worker mode.
 
 **Equal iterations are not equal compute.** At the same iteration count `alns` spends 30% of it as
 CP-SAT sub-solves, which cost far more wall-clock time than the moves they stand for: 2026 at 20000
@@ -274,21 +273,24 @@ The `seconds` rows are the equal-compute comparison.
 was kept. "Model only": the schedule changed, CP-SAT's objective rose and the scorer's cost did not drop,
 so the step was undone. "Same": the sub-solve returned the schedule it started from. "At limit": ended
 FEASIBLE rather than OPTIMAL. "Worse": returned a solution below the incumbent in CP-SAT's own objective;
-each sub-solve is hinted with the whole incumbent and bounded by its objective, so this is 0 by
-construction and counted to show it.
+each sub-solve is hinted with the whole incumbent through `cpsat._complete_hint`, which also bounds the
+objective by its value, so this is 0 by construction and counted to show it. The infeasible sub-solves
+are exactly those where the incumbent is not a point of the model (`fallbacks` in the audit, equal to
+`infeasible` in every row): the annealed option already breaks a hard rule the day model enforces, and
+the neighbourhood did not free the culprit.
 
 | World | Budget | sub-solves | improved | model only | same | infeasible | at limit | worse |
 |---|---|---|---|---|---|---|---|---|
 | small | 8000 iterations | 3200 | 19 (0.6%) | 0 | 3048 | 133 | 0 | 0 |
-| small | 10 s | 488 | 6 (1.2%) | 0 | 456 | 26 | 0 | 0 |
-| 2026 | 20000 iterations | 430 | 44 (10%) | 202 (47%) | 184 | 0 | 199 | 0 |
-| 2026 | 90 s | 330 | 15 (4.5%) | 137 (42%) | 178 | 0 | 151 | 0 |
+| small | 10 s | 509 | 4 (0.8%) | 0 | 472 | 33 | 0 | 0 |
+| 2026 | 20000 iterations | 428 | 44 (10%) | 199 (46%) | 185 | 0 | 197 | 0 |
+| 2026 | 90 s | 338 | 13 (3.8%) | 139 (41%) | 186 | 0 | 154 | 0 |
 
 - Small world: about one sub-solve in a hundred improves the scorer, the rest return the annealed
   schedule (the annealed days are already optimal inside the neighbourhoods) or are infeasible (an
   annealed option that already breaks a hard rule the day model cannot fix by moving days). On 2026 one in
   ten or fewer improves, as the research doc's source reports.
-- On the 2026 season 42-47% of sub-solves raise CP-SAT's objective without lowering the scorer's cost,
+- On the 2026 season 41-46% of sub-solves raise CP-SAT's objective without lowering the scorer's cost,
   and these are not the hand-off defect (an earlier version that did not start from the incumbent
   returned worse-than-incumbent solutions at its limit; that is fixed and `worse` is 0). They show that CP-SAT's
   objective and the scorer disagree on this season for reasons not attributed here (the small world has
