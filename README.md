@@ -968,3 +968,13 @@ need a machine with real network access, which the sandbox this was built in
 lacks: fetching the full 2026 fixture lists for the baselines (#3), running
 `refresh-reference-data` and `refresh-travel-times` against the real APIs
 (#103), and checking the `verified: false` data entries (#104).
+
+## Licence
+
+The code is licensed under the [PolyForm Noncommercial License
+1.0.0](LICENSE). Anyone, person or organisation (clubs and federations
+included), may use, modify, share and publish forks of it for non-commercial
+purposes; commercial use is not permitted. The fixture lists and reference
+data under `data/` and `baselines/` are facts published by third parties, and
+no licence is claimed over them. For commercial use, open an issue on this
+repository or contact [@espenhk](https://github.com/espenhk) on GitHub.
