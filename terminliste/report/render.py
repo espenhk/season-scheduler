@@ -22,7 +22,8 @@ from dataclasses import replace
 from datetime import UTC, date, datetime
 from pathlib import Path
 
-from jinja2 import Environment, FileSystemLoader, select_autoescape
+from jinja2 import Environment, FileSystemLoader
+from markupsafe import Markup
 
 from ..display import short_date
 from ..frame import build_playoff_weeks
@@ -115,7 +116,7 @@ def render_report(
     """
     env = Environment(
         loader=FileSystemLoader(TEMPLATE_DIR),
-        autoescape=select_autoescape(["html"]),
+        autoescape=True,
         trim_blocks=True,
         lstrip_blocks=True,
     )
@@ -223,9 +224,11 @@ def render_report(
         band_fair=SCORE_FAIR,
         tint_good=TINT_GOOD,
         tint_cost=-TINT_COST,
-        palette_css=payload.palette_css(club_colors, competitions),
-        report_data_json=payload.json_for_script(report_data),
-        client_js=(TEMPLATE_DIR / "report.js").read_text(encoding="utf-8"),
+        # The only values rendered unescaped: CSS, script-safe JSON (json_for_script) and the
+        # bundled client script, none of which can be HTML-escaped without breaking them.
+        palette_css=Markup(payload.palette_css(club_colors, competitions)),
+        report_data_json=Markup(payload.json_for_script(report_data)),
+        client_js=Markup((TEMPLATE_DIR / "report.js").read_text(encoding="utf-8")),
         playoff_views=_playoff_views(world, season),
     )
     output_path.parent.mkdir(parents=True, exist_ok=True)
