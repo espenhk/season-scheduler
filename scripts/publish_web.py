@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Build the season schedule report into site/ for the GitHub Pages deploy.
 
-    python scripts/publish_web.py [--season 2026] [--solver local]
+    python scripts/publish_web.py [--season 2026] [--solver local] [--solver cpsat]
 
 Runs the same solve-and-render path as `cli.py generate`, then renames the
 resulting self-contained HTML report to site/index.html. Generation happens in a
@@ -21,15 +21,28 @@ from pathlib import Path
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 SITE_DIR = PROJECT_ROOT / "site"
 
+sys.path.insert(0, str(PROJECT_ROOT))
+
+from terminliste.solvers.multi import parse_solver_names  # noqa: E402
+
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--season", default="2026")
-    parser.add_argument("--solver", choices=["local", "cpsat"], default="local")
+    parser.add_argument(
+        "--solver",
+        action="append",
+        help="repeat or comma-separate to compare several, each with the full --time-budget "
+        "(default local)",
+    )
     parser.add_argument("--seed", type=int, default=42)
-    parser.add_argument("--time-budget", type=float, default=60.0, help="seconds")
+    parser.add_argument("--time-budget", type=float, default=60.0, help="seconds per solver")
     parser.add_argument("--scenarios", type=int, default=200, help="cup/UEFA outcomes for the robustness section")
     args = parser.parse_args()
+    try:
+        solvers = parse_solver_names(args.solver)
+    except ValueError as exc:
+        return parser.error(str(exc))
 
     SITE_DIR.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=SITE_DIR) as tmp:
@@ -40,8 +53,7 @@ def main() -> int:
                 "generate",
                 "--season",
                 args.season,
-                "--solver",
-                args.solver,
+                *(arg for name in solvers for arg in ("--solver", name)),
                 "--seed",
                 str(args.seed),
                 "--time-budget",

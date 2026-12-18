@@ -93,6 +93,33 @@ def test_publish_web_requires_feasible(monkeypatch, tmp_path):
     assert (tmp_path / "2026.json").read_text() == "new json"
 
 
+def test_publish_web_passes_every_solver_through(monkeypatch, tmp_path):
+    calls = []
+
+    def fake_run(cmd, **kw):
+        calls.append(cmd)
+        (_out_dir(cmd) / "2026.html").write_text("html")
+        (_out_dir(cmd) / "2026.json").write_text("json")
+
+    monkeypatch.setattr(publish_web, "SITE_DIR", tmp_path)
+    monkeypatch.setattr(publish_web.subprocess, "run", fake_run)
+    argv = ["publish_web.py", "--solver", "local,cpsat", "--solver", "alns"]
+    monkeypatch.setattr(sys, "argv", argv)
+    assert publish_web.main() == 0
+    cmd = calls[0]
+    passed = [cmd[i + 1] for i, arg in enumerate(cmd) if arg == "--solver"]
+    assert passed == ["local", "cpsat", "alns"]
+
+
+def test_publish_web_rejects_an_unknown_solver(monkeypatch, tmp_path):
+    monkeypatch.setattr(publish_web, "SITE_DIR", tmp_path)
+    monkeypatch.setattr(sys, "argv", ["publish_web.py", "--solver", "nope"])
+    with pytest.raises(SystemExit) as exc:
+        publish_web.main()
+    assert exc.value.code == 2
+    assert list(tmp_path.iterdir()) == []
+
+
 def test_publish_web_failed_run_leaves_site_untouched(monkeypatch, tmp_path):
     (tmp_path / "index.html").write_text("old html")
     (tmp_path / "2026.html").write_text("old season html")
