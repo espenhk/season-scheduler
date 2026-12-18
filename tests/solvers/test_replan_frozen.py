@@ -20,7 +20,7 @@ from terminliste.scoring.registry import build_constraints
 from terminliste.solvers import local_search as ls
 from terminliste.solvers.base import SolveRequest, resolve_slot_plans
 
-SOLVERS = ["local"] + (["cpsat"] if HAS_ORTOOLS else [])
+SOLVERS = ["local"] + (["cpsat", "alns"] if HAS_ORTOOLS else [])
 FREEZE = date(2026, 5, 20)
 
 

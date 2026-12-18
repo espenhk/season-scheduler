@@ -30,6 +30,9 @@ python -m pytest tests/
 `--solver cpsat` uses OR-Tools to optimise a subset of the scorer's rules (listed
 under "Constraints implemented") — install it with
 `poetry install --with football-scheduler-cpsat` (or `pip install ortools`).
+`--solver alns` runs local search for 70% of the budget, then frees small parts of each of its
+options and re-solves them exactly with CP-SAT's day model, keeping a result only if the scorer
+agrees; it needs OR-Tools too (architecture notes below, measurements in `docs/solver-benchmark.md`).
 
 `--time-budget` defaults to 180s, the measured ceiling for the 2026 data
 rather than margin on top of it. A season with no European commitments needs
@@ -39,7 +42,7 @@ scheduler runs once a season, so an occasional slower seed is an acceptable
 trade for not making every run wait longer than it usually needs.
 
 Solver tuning values live in `terminliste/solvers/settings.py`, one frozen
-dataclass per backend (`LocalSearchSettings`, `CpSatSettings`); `from_overrides`
+dataclass per backend (`LocalSearchSettings`, `CpSatSettings`, `AlnsSettings`); `from_overrides`
 builds one from a dict of field names. `--restarts N` sets local search's
 restarts. `--workers N` is CP-SAT's search workers, which default to this
 machine's CPU count (the count was a literal 8 before, so CP-SAT runs differ on
@@ -175,6 +178,22 @@ gitignored `data/.refdata_cache/`, never to `data/*.yml`. See
     objects (`_Prices`), so it prices what the scorer scores; the steering
     prices that are not scorer rules (slot drift, extra slot, no-escape,
     relaxed rest) are `CpSatSettings` fields.
+  - `alns.py` (`--solver alns`, #101): fix-and-optimise. Phase 1 is
+    `LocalSearchScheduler` for `anneal_share` (70%) of the budget. Phase 2 takes
+    each of its options in turn, frees a neighbourhood and re-solves it with
+    `cpsat._build_level_two` (a day model built from the option's own matches, so
+    partial round and team swaps are repaired as they stand), and keeps the result
+    only if `DeltaScorer` says the schedule got cheaper: CP-SAT's objective leaves
+    three rules out, so it is never the judge. Neighbourhoods: the matches of the
+    worst events of the current `Score` (hard violations first), and both legs of
+    random pairings of one dual club (free in day and orientation); each grows when
+    its sub-solve proves optimality and shrinks when it times out. Rounds are never
+    moved between slots (that needs a Level 1 model over the option's pairings), so
+    the window-of-rounds and team-in-window neighbourhoods of #101 are not built.
+    With `--iterations N`, `0.7 N` moves of annealing and `0.3 N x 0.005`
+    deterministic seconds of single-worker sub-solves (at least 400 iterations'
+    worth), so the same seed gives the same schedule. No option ever scores
+    below the annealed one it started from. Needs OR-Tools.
 - **`terminliste/report/`** — Jinja2 → one self-contained HTML file. Tabs
   between candidate schedules, a score header, ranked "biggest upsides /
   biggest problems", a full per-rule breakdown table, and a calendar grid
@@ -879,12 +898,16 @@ python -m pytest tests/ -v
 - `test_fetch_real_schedule.py` — team-name matching (diacritics, club-type
   tokens, gender disambiguation, near-miss fuzzy matches) and both source
   JSON schemas, entirely offline via `--from-json`.
-- `test_solver_contract.py` — parametrized over both backends (`cpsat`
+- `test_solver_contract.py` — parametrized over the backends (`cpsat` and `alns`
   skipped if OR-Tools isn't installed): diverse top-N candidates, every
   fixture placed once, feasibility achievable, and a graceful report on an
   unsolvable calendar. Determinism is tested per backend: local search in
   `test_solver_contract.py`, CP-SAT's deterministic mode (including under
   different `PYTHONHASHSEED` values) in `test_cpsat_determinism.py`.
+- `test_alns.py` — `--solver alns`: determinism (also across hash seeds), the
+  never-worse guarantee, that a neighbourhood changes only what it frees and
+  leaves a complete schedule, orientation flips of both legs, acceptance by the
+  scorer and not by CP-SAT's objective, progress and the audit note.
 - `test_bench.py` (solvers) — the solver benchmark harness: one cell's record
   (scores, feasibility, divergence, time to first feasible), reproducible scores
   under `--iterations`, a pre-built scheduler or factory plugging in, a missing or

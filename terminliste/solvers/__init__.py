@@ -13,9 +13,10 @@ from .base import (
 from .greedy import build_initial_schedule, plan_competitions
 from .local_search import LocalSearchScheduler
 from .multi import parse_solver_names, solve_many
-from .settings import CpSatSettings, LocalSearchSettings
+from .settings import AlnsSettings, CpSatSettings, LocalSearchSettings
 
 __all__ = [
+    "AlnsSettings",
     "Candidate",
     "CpSatSettings",
     "LocalSearchScheduler",
@@ -39,7 +40,7 @@ __all__ = [
 def get_scheduler(name: str, overrides: dict | None = None):
     """Resolve a solver by name, with `overrides` applied to its settings.
 
-    CP-SAT is imported lazily so the default install stays free of OR-Tools and
+    CP-SAT and ALNS are imported lazily so the default install stays free of OR-Tools and
     a missing dependency produces a readable message rather than an ImportError
     at startup.
     """
@@ -49,4 +50,8 @@ def get_scheduler(name: str, overrides: dict | None = None):
         from .cpsat import CpSatScheduler
 
         return CpSatScheduler(CpSatSettings.from_overrides(overrides))
-    raise ValueError(f"unknown solver {name!r} — expected 'local' or 'cpsat'")
+    if name == "alns":
+        from .alns import AlnsScheduler
+
+        return AlnsScheduler(AlnsSettings.from_overrides(overrides))
+    raise ValueError(f"unknown solver {name!r} — expected 'local', 'cpsat' or 'alns'")

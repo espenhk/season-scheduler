@@ -79,7 +79,7 @@ def run(args: argparse.Namespace, scheduler_factory=None) -> list[CellRecord]:
         for solver in solvers:
             if by_time:
                 cell_budgets = [{"time_budget_s": b} for b in budgets]
-            elif solver != "local" and args.cpsat_seconds is not None:
+            elif solver == "cpsat" and args.cpsat_seconds is not None:
                 # Once per seed: the wall-clock budget does not vary with the iteration list.
                 cell_budgets = [{"time_budget_s": args.cpsat_seconds}]
             else:

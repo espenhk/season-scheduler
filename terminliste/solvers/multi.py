@@ -23,7 +23,7 @@ from .base import (
     severity_of,
 )
 
-SOLVER_NAMES = ("local", "cpsat")
+SOLVER_NAMES = ("local", "cpsat", "alns")
 
 # (solver name, its result or None, status, message) for each requested solver.
 Outcome = tuple[str, SolverResult | None, str, str]

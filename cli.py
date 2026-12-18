@@ -313,6 +313,7 @@ def cmd_generate(args: argparse.Namespace) -> int:
             **({"workers": args.workers} if args.workers is not None else {}),
             **({"deterministic": True} if args.deterministic else {}),
         },
+        "alns": {**({"workers": args.workers} if args.workers is not None else {})},
     }
 
     def make_scheduler(name: str):
@@ -801,7 +802,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_generate.add_argument(
         "--solver",
         action="append",
-        metavar="{local,cpsat}",
+        metavar="{local,cpsat,alns}",
         help=(
             "solver to run; repeat or comma-separate to compare several "
             "(e.g. --solver local --solver cpsat), each giving --top-n options. Default: local"
@@ -829,7 +830,8 @@ def build_parser() -> argparse.ArgumentParser:
             "run a fixed amount of work instead of pacing to --time-budget, so the same --seed "
             "and N give the same schedule (a time-budgeted run adapts to machine speed and is "
             "not reproducible): N moves for local search; for cpsat, deterministic mode with "
-            "N x 0.005 deterministic seconds of single-worker search (at least 400)"
+            "N x 0.005 deterministic seconds of single-worker search (at least 400); for alns, "
+            "70%% of N moves of annealing and the rest as deterministic seconds of sub-solves"
         ),
     )
     p_generate.add_argument(
