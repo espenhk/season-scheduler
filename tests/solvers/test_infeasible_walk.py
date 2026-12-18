@@ -62,8 +62,9 @@ def _anneal_from_feasible(walk: WalkSpec, iterations: int = 600, temperature: fl
     by_competition = calendars_by_competition(calendar, request.competitions)
     request = replace(request, slot_plans=resolve_slot_plans(request, calendar))
     job = ls._RestartJob(
-        0, 1, 7, 1.0, 1_500, scheduler.start_temperature, scheduler.end_temperature,
-        scheduler.operator_base_weights, False,
+        restart=0, restarts=1, seed=7, budget_s=1.0, iterations=1_500,
+        start_temperature=scheduler.start_temperature, end_temperature=scheduler.end_temperature,
+        base_weights=scheduler.operator_base_weights,
     )
     outcome = ls._run_restart(request, calendar, by_competition, job)
     state = [replace(m) for m in outcome.working]
