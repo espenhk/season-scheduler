@@ -72,7 +72,9 @@ constraint list, and suggested next steps.
 `.github/workflows/publish-pages.yml` runs `scripts/publish_web.py` on every
 push to `main` and deploys `site/` with GitHub Pages (source: GitHub Actions)
 to <https://espenhk.github.io/season-scheduler/>. Nothing generated is ever
-committed.
+committed. A push builds with `local` for 60 s; running the workflow by hand
+takes `time_budget_minutes` and `solvers` (comma-separated, each given the
+full budget) for a longer, multi-solver build, which the next push replaces.
 
 ## Running
 
