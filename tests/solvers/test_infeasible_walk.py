@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 import random
 from dataclasses import replace
 from datetime import timedelta
@@ -106,7 +107,7 @@ def test_the_scorer_reports_hard_violations_of_a_proposal_without_pruning():
             c.evaluate(ScheduleIndex(best), request.ctx).count for c in request.constraints if c.kind == "hard"
         )
         assert scorer.proposed_hard == full
-        assert cost == cost  # a finite number, not the pruned infinity
+        assert math.isfinite(cost)  # not the pruned infinity
         seen += full > 0
         match.date = before
         scorer.reject()

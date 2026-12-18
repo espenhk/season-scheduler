@@ -748,8 +748,8 @@ def _anneal(
         walking = penalty_walk is not None and penalty_walk.active(anneal_progress)
         # The operator set only decides which moves may add a violation; while the walk is
         # active every decision, repairs included, is priced by it.
-        prune = not (walking and penalty_walk.may_add_violations(operator))
-        new_cost, hard_ids = scorer.propose([entry[0] for entry in undo], prune=prune)
+        may_add_violations = walking and penalty_walk.may_add_violations(operator)
+        new_cost, hard_ids = scorer.propose([entry[0] for entry in undo], prune=not may_add_violations)
         stats.investigated += 1
         if hard_ids:
             stats.hard_violation_scenarios += 1
