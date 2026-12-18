@@ -10,7 +10,7 @@ import os
 from dataclasses import dataclass, fields, replace
 from typing import Any, Self
 
-from .acceptance import KINDS, AcceptanceSpec
+from .acceptance import KINDS, WALK_OPERATORS, AcceptanceSpec, WalkSpec
 
 
 def _require_bool(name: str, value: object) -> None:
@@ -62,6 +62,16 @@ class LocalSearchSettings(_Overridable):
     # "step_counting"; the last two use `history_length` moves of memory and no temperature.
     acceptance: str = "annealing"
     history_length: int = 200
+    # The infeasible walk (#127), off by default: for the first `infeasible_share` of each
+    # restart's moves a hard violation costs a finite, adaptive weight instead of rejecting
+    # the move, and a decision involving an infeasible state is made at `infeasible_temperature_scale`
+    # times the annealing temperature. `infeasible_operators` ("all", "coarse": round swap, team swap and the partial
+    # moves, or "partial") are the ones that may add violations. The rest of the restart, and
+    # the polish phase, is pruned as before. Annealing only.
+    infeasible_walk: bool = False
+    infeasible_operators: str = "coarse"
+    infeasible_share: float = 0.7
+    infeasible_temperature_scale: float = 1.0
 
     def __post_init__(self) -> None:
         weights = tuple(self.operator_base_weights)
@@ -83,6 +93,27 @@ class LocalSearchSettings(_Overridable):
             raise ValueError(f"acceptance must be one of {', '.join(KINDS)}, got {self.acceptance!r}")
         if isinstance(self.history_length, bool) or not isinstance(self.history_length, int) or self.history_length < 1:
             raise ValueError(f"history_length must be a whole number of at least 1, got {self.history_length!r}")
+        if not isinstance(self.infeasible_walk, bool):
+            raise ValueError(f"infeasible_walk must be true or false, got {self.infeasible_walk!r}")
+        if self.infeasible_walk and self.acceptance != "annealing":
+            raise ValueError(f"infeasible_walk applies to annealing only, not {self.acceptance}")
+        if self.infeasible_operators not in WALK_OPERATORS:
+            raise ValueError(
+                f"infeasible_operators must be one of {', '.join(WALK_OPERATORS)}, got {self.infeasible_operators!r}"
+            )
+        # Below 1 so every restart ends on a pruned stretch.
+        if not 0.0 < self.infeasible_share < 1.0:
+            raise ValueError(f"infeasible_share must be above 0 and below 1, got {self.infeasible_share}")
+        if not self.infeasible_temperature_scale > 0.0:
+            raise ValueError(f"infeasible_temperature_scale must be above 0, got {self.infeasible_temperature_scale}")
+
+    def walk_spec(self) -> WalkSpec:
+        return WalkSpec(
+            self.infeasible_walk,
+            self.infeasible_operators,
+            self.infeasible_share,
+            self.infeasible_temperature_scale,
+        )
 
     def acceptance_spec(self) -> AcceptanceSpec:
         return AcceptanceSpec(self.acceptance, self.history_length)

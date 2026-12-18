@@ -346,7 +346,7 @@ pairing instead. `replan`: both moves off, like the two coarse moves.
 **Open question for #97.** A partial move shifts several matches at once and
 will often add a rest or clash violation that a later move would clear. With
 `prune=True` those are all rejected. Whether to let these two operators through
-at a finite penalty, as [4] and [7] do, is worth measuring.
+at a finite penalty, as [4] and [7] do, is worth measuring. *Built in #127 (`docs/solver-infeasible-walk.md`), off by default; at the annealer's own temperatures the walk barely engages, and the temperature range where it does is being measured there.*
 
 **Effort.** M.
 
