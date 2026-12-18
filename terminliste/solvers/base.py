@@ -255,6 +255,11 @@ class SolveRequest:
     # Set to revise an existing schedule: its fixtures are reused, the frozen
     # matches never move, and the rest start where they were (#13).
     replan: ReplanSpec | None = None
+    # CP-SAT only: finished schedules to improve, one pass each, hinted with where their
+    # matches sit; a result never scores below its start (#128). A request field rather than a
+    # constructor argument because it is an input of one solve, like `replan`, so one scheduler
+    # object serves many requests (the benchmark and grid rigs reuse them).
+    starts: list[Candidate] = field(default_factory=list)
 
 
 def resolve_slot_plans(request: SolveRequest, calendar: SeasonCalendar) -> dict[str, SlotPlan]:

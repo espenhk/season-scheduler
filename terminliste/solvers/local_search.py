@@ -198,6 +198,8 @@ class LocalSearchScheduler:
                 "relax_min_rest is ignored: local search never relaxes min_rest_days, "
                 "so short rest is a hard violation here (only --solver cpsat relaxes it)"
             )
+        if request.starts:
+            notes.append("starts is ignored: local search always begins from its own greedy schedules (only --solver cpsat takes starting schedules)")
         overall_stats = SearchStats()
         reported_empty_domains = False
 

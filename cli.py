@@ -295,7 +295,7 @@ def cmd_generate(args: argparse.Namespace) -> int:
         progress=_print_progress if live else None,
     )
 
-    if args.deterministic and args.iterations is None and "local" in solver_names:
+    if args.deterministic and args.iterations is None and any(n.startswith("local") for n in solver_names):
         print(
             "FAIL: --deterministic only makes cpsat reproducible; the local solver needs "
             "--iterations N for a reproducible run. Give --iterations, or drop local from --solver.",
@@ -313,6 +313,7 @@ def cmd_generate(args: argparse.Namespace) -> int:
             **({"workers": args.workers} if args.workers is not None else {}),
             **({"deterministic": True} if args.deterministic else {}),
         },
+        "local+cpsat": {**({"workers": args.workers} if args.workers is not None else {})},
     }
 
     def make_scheduler(name: str):
@@ -801,10 +802,10 @@ def build_parser() -> argparse.ArgumentParser:
     p_generate.add_argument(
         "--solver",
         action="append",
-        metavar="{local,cpsat}",
+        metavar="{local,cpsat,local+cpsat}",
         help=(
             "solver to run; repeat or comma-separate to compare several "
-            "(e.g. --solver local --solver cpsat), each giving --top-n options. Default: local"
+            "(e.g. --solver local --solver cpsat), each giving --top-n options; local+cpsat anneals, then lets CP-SAT improve each option. Default: local"
         ),
     )
     p_generate.add_argument("--seed", type=int, default=42)

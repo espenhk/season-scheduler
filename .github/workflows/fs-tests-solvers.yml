@@ -11,6 +11,7 @@ on:
     paths:
       - "terminliste/solvers/**"
       - "scripts/bench_solvers.py"
+      - "scripts/bench_hybrid.py"
       - "scripts/bench_partial_moves.py"
       - "scripts/diagnose_swap_teams.py"
       - "scripts/grid_search.py"
