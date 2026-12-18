@@ -10,6 +10,8 @@ import os
 from dataclasses import dataclass, fields, replace
 from typing import Any, Self
 
+from .acceptance import KINDS, AcceptanceSpec
+
 
 def _require_bool(name: str, value: object) -> None:
     if not isinstance(value, bool):
@@ -56,6 +58,10 @@ class LocalSearchSettings(_Overridable):
     random_draw_share: float = 0.5
     # Start from the joint team-to-draw-position assignment of `assign_placeholders` (#122).
     pattern_start: bool = False
+    # How a move is accepted (#126): "annealing" (Metropolis), "late_acceptance" or
+    # "step_counting"; the last two use `history_length` moves of memory and no temperature.
+    acceptance: str = "annealing"
+    history_length: int = 200
 
     def __post_init__(self) -> None:
         weights = tuple(self.operator_base_weights)
@@ -73,6 +79,13 @@ class LocalSearchSettings(_Overridable):
         if not 0.0 <= self.random_draw_share <= 1.0:
             raise ValueError(f"random_draw_share must be within 0..1, got {self.random_draw_share}")
         _require_bool("pattern_start", self.pattern_start)
+        if self.acceptance not in KINDS:
+            raise ValueError(f"acceptance must be one of {', '.join(KINDS)}, got {self.acceptance!r}")
+        if isinstance(self.history_length, bool) or not isinstance(self.history_length, int) or self.history_length < 1:
+            raise ValueError(f"history_length must be a whole number of at least 1, got {self.history_length!r}")
+
+    def acceptance_spec(self) -> AcceptanceSpec:
+        return AcceptanceSpec(self.acceptance, self.history_length)
 
 
 @dataclass(frozen=True)
@@ -119,6 +132,26 @@ class CpSatSettings(_Overridable):
 
     def __post_init__(self) -> None:
         _require_bool("pattern_start", self.pattern_start)
+
+
+@dataclass(frozen=True)
+class HybridSettings(_Overridable):
+    """`local+cpsat`: anneal first, then give CP-SAT each annealed option to improve (#128)."""
+
+    # Share of the request's budget (seconds or iterations) the annealing phase takes;
+    # CP-SAT gets the rest.
+    anneal_share: float = 0.5
+    # Parallel restarts and CP-SAT threads; `None` leaves each backend's own default.
+    workers: int | None = None
+    # Local search's restarts in the annealing phase; `None` leaves its default.
+    restarts: int | None = None
+
+    def __post_init__(self) -> None:
+        if self.restarts is not None and self.restarts < 1:
+            raise ValueError(f"restarts must be at least 1, got {self.restarts}")
+        if not 0.0 < self.anneal_share < 1.0:
+            raise ValueError(f"anneal_share must be strictly between 0 and 1, got {self.anneal_share}")
+
 
 _ALNS_NEIGHBOURHOODS = ("worst", "club")
 

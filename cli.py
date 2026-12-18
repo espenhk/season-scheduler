@@ -296,7 +296,8 @@ def cmd_generate(args: argparse.Namespace) -> int:
         progress=_print_progress if live else None,
     )
 
-    if args.deterministic and args.iterations is None and ({"local", "alns"} & set(solver_names)):
+    annealing = any(n.startswith("local") or n == "alns" for n in solver_names)
+    if args.deterministic and args.iterations is None and annealing:
         print(
             "FAIL: --deterministic only makes cpsat reproducible; the local and alns solvers need "
             "--iterations N for a reproducible run. Give --iterations, or drop them from --solver.",
@@ -313,6 +314,10 @@ def cmd_generate(args: argparse.Namespace) -> int:
         "cpsat": {
             **({"workers": args.workers} if args.workers is not None else {}),
             **({"deterministic": True} if args.deterministic else {}),
+        },
+        "local+cpsat": {
+            **({"restarts": args.restarts} if args.restarts is not None else {}),
+            **({"workers": args.workers} if args.workers is not None else {}),
         },
         "alns": {
             **({"restarts": args.restarts} if args.restarts is not None else {}),
@@ -345,7 +350,7 @@ def cmd_generate(args: argparse.Namespace) -> int:
 
     try:
         result = solve_many(solver_names, request, make_scheduler, announce)
-    except RuntimeError as exc:
+    except (RuntimeError, ValueError) as exc:
         if live:
             print()
         print(f"FAIL: {exc}", file=sys.stderr)
@@ -823,10 +828,10 @@ def build_parser() -> argparse.ArgumentParser:
     p_generate.add_argument(
         "--solver",
         action="append",
-        metavar="{local,cpsat,alns}",
+        metavar="{local,cpsat,local+cpsat,alns}",
         help=(
             "solver to run; repeat or comma-separate to compare several "
-            "(e.g. --solver local --solver cpsat), each giving --top-n options. Default: local"
+            "(e.g. --solver local --solver cpsat), each giving --top-n options; local+cpsat anneals, then lets CP-SAT improve each option. Default: local"
         ),
     )
     p_generate.add_argument("--seed", type=int, default=42)
@@ -860,7 +865,7 @@ def build_parser() -> argparse.ArgumentParser:
         type=_positive_int,
         default=None,
         metavar="N",
-        help="local and alns solvers: independent annealing restarts (default 4)",
+        help="local, local+cpsat and alns only: independent annealing restarts (default 4)",
     )
     p_generate.add_argument(
         "--workers",

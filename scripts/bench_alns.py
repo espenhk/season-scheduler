@@ -26,7 +26,7 @@ from terminliste.solvers.bench import WORLDS, run_cell  # noqa: E402
 
 AUDIT_FIELDS = (
     "sub_solves", "improved", "model_only", "neutral", "unchanged", "infeasible",
-    "timed_out", "at_limit", "worse", "skipped_empty", "reverted_options",
+    "timed_out", "at_limit", "worse", "fallbacks", "skipped_empty", "reverted_options",
 )
 
 

@@ -1,0 +1,9 @@
+# The history rules on a wall-clock budget (#126): 30 seconds on the 2026 season. Run with
+# `--jobs 1`; the clock paces each cell, so the numbers move with the machine's load.
+title: Late acceptance and step counting, 30 s
+solver: local
+params:
+  acceptance: [late_acceptance, step_counting]
+  history_length: [10, 50]
+runs:
+  - {worlds: ["2026"], seeds: [1, 2, 3, 4, 5, 6, 7, 8], time_budget: 30}

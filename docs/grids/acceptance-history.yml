@@ -1,0 +1,11 @@
+# Acceptance rules with a history (#126): late acceptance and step counting hill climbing
+# against the default annealer (added as the reference cell), over four history lengths.
+title: Late acceptance and step counting
+solver: local
+params:
+  acceptance: [late_acceptance, step_counting]
+  history_length: [10, 50, 200, 1000]
+runs:
+  - {worlds: [small], seeds: [1, 2, 3, 4, 5, 6, 7, 8], iterations: 4000}
+  - {worlds: ["2026"], seeds: [1, 2, 3, 4, 5, 6, 7, 8], iterations: 15000}
+  - {worlds: ["2026"], seeds: [1, 2, 3, 4, 5, 6, 7, 8], iterations: 60000}

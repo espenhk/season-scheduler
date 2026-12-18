@@ -47,7 +47,7 @@ from .base import (
     info,
     resolve_slot_plans,
 )
-from .cpsat import _build_level_two, _forced_day, _Meter, _Placed, _Problem, _scaled
+from .cpsat import _build_level_two, _complete_hint, _forced_day, _Meter, _Placed, _Problem, _scaled
 from .local_search import (
     LocalSearchScheduler,
     WorkingMatch,
@@ -83,6 +83,8 @@ class AlnsAudit:
     # Changed the schedule without moving either objective (a tie or a trade the scorer prices equally).
     neutral: int = 0
     unchanged: int = 0
+    # Sub-solves run from a partial hint because the current schedule is not a point of the model.
+    fallbacks: int = 0
     # Sub-solves that ended FEASIBLE (at their limit) rather than OPTIMAL.
     at_limit: int = 0
     # Came back below the incumbent in CP-SAT's own objective; the bound makes this 0.
@@ -260,6 +262,11 @@ class AlnsScheduler:
                 + f", {audit.model_only} only raised CP-SAT's objective, {audit.neutral} changed "
                 f"nothing either measures, {audit.unchanged} returned the same schedule, "
                 f"{audit.infeasible} were infeasible, {audit.timed_out} found nothing in time"
+                + (
+                    f"; {audit.fallbacks} ran from a partial hint because the option breaks a rule "
+                    "the day model enforces"
+                    if audit.fallbacks else ""
+                )
             )
         ]
         if audit.reverted_options:
@@ -435,25 +442,16 @@ class _SubSolver:
         self.size[name] = max(_MIN_SHARE, self.size[name] / _GROW)
 
     def _incumbent(self, built, step: int) -> float | None:
-        """Solve the model with the current schedule pinned, hint every variable from that
-        solution and require at least its objective; returns the objective, or None when the
-        current schedule is not a point of the model (an option that breaks a hard rule)."""
-        cp_model = self.cp_model
-        solver = cp_model.CpSolver()
-        solver.parameters.num_search_workers = 1
-        solver.parameters.random_seed = self.request.seed + 31 * step
-        solver.parameters.max_deterministic_time = 1.0
-        solver.parameters.fix_variables_to_their_hinted_value = True
-        status = solver.Solve(built.model)
-        if status not in (cp_model.OPTIMAL, cp_model.FEASIBLE):
+        """Make the hint (the current schedule) a whole solution of the model and bound the
+        objective by its value, with cpsat's `_complete_hint`; returns that value, or None when
+        the current schedule is not a point of the model (an option that breaks a hard rule), in
+        which case the sub-solve runs from the partial hint and is counted as a fallback."""
+        if not _complete_hint(self.cp_model, self.problem, built.model, self.request.seed + 31 * step):
+            self.audit.fallbacks += 1
             return None
-        values = list(solver.ResponseProto().solution)
-        built.model.ClearHints()
-        for index, value in enumerate(values):
-            built.model.AddHint(built.model.GetIntVarFromProtoIndex(index), value)
-        objective = round(solver.ObjectiveValue())
-        built.model.Add(sum(c * v for c, v in built.terms) >= objective)
-        return float(objective)
+        proto = built.model.Proto()
+        # The bound's upper end is the incumbent's objective in the model's minimising sense.
+        return float(-proto.constraints[len(proto.constraints) - 1].linear.domain[1])
 
     # -- neighbourhoods ----------------------------------------------------------
 
