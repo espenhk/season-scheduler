@@ -296,12 +296,29 @@ def test_replan_spec_needs_a_complete_round_numbered_season(tmp_path, world, sea
 
 # -- rounds --------------------------------------------------------------
 
-BASELINE_CSV = PROJECT_ROOT / "baselines" / "sources" / "eliteserien_toppserien_2026.csv"
+# Round 1 of both 2026 leagues, in the shape the loader reads; a fixed input of
+# these tests, independent of whichever schedule the baseline holds.
+_ROUND_ONE = """\
+eliteserien_2026,2026-03-14,hamkam_m,viking_m,,1
+eliteserien_2026,2026-03-14,molde_m,rosenborg_m,,1
+eliteserien_2026,2026-03-15,kristiansund_m,brann_m,,1
+eliteserien_2026,2026-03-15,aalesund_m,lillestrom_m,,1
+eliteserien_2026,2026-03-15,kfum_oslo_m,start_m,,1
+eliteserien_2026,2026-03-15,sarpsborg08_m,bodo_glimt_m,,1
+eliteserien_2026,2026-03-15,valerenga_m,sandefjord_m,,1
+eliteserien_2026,2026-03-15,tromso_m,fredrikstad_m,,1
+toppserien_2026,2026-03-20,bodo_glimt_w,honefoss_w,,1
+toppserien_2026,2026-03-20,molde_w,brann_w,,1
+toppserien_2026,2026-03-21,lsk_kvinner_w,roa_w,,1
+toppserien_2026,2026-03-21,rosenborg_w,haugesund_w,,1
+toppserien_2026,2026-03-21,stabak_w,lyn_w,,1
+toppserien_2026,2026-03-21,valerenga_w,aalesund_w,,1
+"""
 
 
 def _baseline_rows() -> list[dict]:
-    with BASELINE_CSV.open(newline="", encoding="utf-8") as fh:
-        return list(csv.DictReader(fh))
+    fields = ["competition", "date", "home_team", "away_team", "venue", "round"]
+    return list(csv.DictReader(_ROUND_ONE.splitlines(), fieldnames=fields))
 
 
 def _write_rows(path: Path, rows: list[dict], *, rounds: bool) -> None:
