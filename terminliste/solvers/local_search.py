@@ -67,7 +67,7 @@ from ..scoring.base import (
 )
 from ..scoring.incremental import DeltaScorer, LiveIndex
 from ..slot_planner import SlotPlan
-from .acceptance import DEFAULT_ACCEPTANCE, AcceptanceSpec
+from .acceptance import DEFAULT_ACCEPTANCE, DEFAULT_WALK, AcceptanceSpec, WalkSpec
 from .base import (
     Candidate,
     ProgressUpdate,
@@ -231,6 +231,7 @@ class LocalSearchScheduler:
                 random_draw=random_flags[restart],
                 team_order=team_orders.get(restart),
                 acceptance=self.settings.acceptance_spec(),
+                walk=self.settings.walk_spec(),
             )
             for restart in range(self.restarts)
         ]
@@ -313,6 +314,7 @@ class _RestartJob:
     team_order: dict[str, list[str]] | None = None
     random_draw: bool = False
     acceptance: AcceptanceSpec = DEFAULT_ACCEPTANCE
+    walk: WalkSpec = DEFAULT_WALK
 
 
 def _random_draw_restart(restart: int, share: float) -> bool:
@@ -403,6 +405,7 @@ def _run_restart(
         iterations=job.iterations,
         base_weights=job.base_weights,
         acceptance=job.acceptance,
+        walk=job.walk,
     )
 
     matches = [m.to_match() for m in best]
@@ -669,12 +672,19 @@ def _anneal(
     iterations: int | None = None,
     base_weights: Sequence[float] | None = None,
     acceptance: AcceptanceSpec = DEFAULT_ACCEPTANCE,
+    walk: WalkSpec = DEFAULT_WALK,
 ) -> tuple[list[WorkingMatch], int, SearchStats]:
     """Anneal `matches` in place and return the best state seen.
 
     With `iterations`, runs exactly that many moves, so the seed fixes the
     result. Without, the move count follows the measured pace so the run fills
     `budget_s`. Cooling follows move progress either way.
+
+    With the infeasible walk on (#127), for the first share of the moves the operators it
+    covers are scored without pruning and every decision is priced by the walk (a violation
+    costs its adaptive weight). The state returned is the best by the scorer's cost, in which
+    a violation outweighs any soft gain, so a feasible state seen is never passed over for an
+    infeasible one, and an ending in infeasible territory falls back to it.
     """
     if any(m.slot is None for m in matches):
         plans = request.slot_plans or resolve_slot_plans(
@@ -698,6 +708,8 @@ def _anneal(
     total_iterations = _PROVISIONAL_ITERATIONS if paced else max(1, iterations)
     next_pace = _FIRST_PACE
     rule = acceptance.build(start_temperature, end_temperature, current_cost)
+    penalty_walk = walk.build()
+    current_hard = scorer.hard_count if penalty_walk is not None else 0
     stats = SearchStats()
     # Throttled by iteration count: a clock poll every iteration would be the
     # one genuinely costly thing in this loop. ~40 updates per restart is
@@ -735,7 +747,11 @@ def _anneal(
         operator = moves.last_operator
         tried[operator] += 1
 
-        new_cost, hard_ids = scorer.propose([entry[0] for entry in undo], prune=True)
+        walking = penalty_walk is not None and penalty_walk.active(anneal_progress)
+        # The operator set only decides which moves may add a violation; while the walk is
+        # active every decision, repairs included, is priced by it.
+        may_add_violations = walking and penalty_walk.may_add_violations(operator)
+        new_cost, hard_ids = scorer.propose([entry[0] for entry in undo], prune=not may_add_violations)
         stats.investigated += 1
         if hard_ids:
             stats.hard_violation_scenarios += 1
@@ -743,10 +759,16 @@ def _anneal(
         else:
             stats.feasible += 1
 
-        delta = new_cost - current_cost
+        if walking:
+            decided_new = penalty_walk.cost(new_cost, scorer.proposed_hard)
+            decided_current = penalty_walk.cost(current_cost, current_hard)
+            temperature = penalty_walk.temperature(temperature, current_hard, scorer.proposed_hard)
+        else:
+            decided_new, decided_current = new_cost, current_cost
+        delta = decided_new - decided_current
         new_best = False
 
-        if rule.accept(delta, new_cost, current_cost, temperature, rng):
+        if rule.accept(delta, decided_new, decided_current, temperature, rng):
             if best_is_current and new_cost >= best_cost:
                 # Leaving the best state: its snapshot is the matches as they
                 # were before this move.
@@ -756,6 +778,8 @@ def _anneal(
                 best_is_current = False
             scorer.accept()
             current_cost = new_cost
+            if penalty_walk is not None:
+                current_hard = scorer.hard_count
             if delta < 0:
                 improved[operator] += 1
             if new_cost < best_cost:
@@ -766,6 +790,8 @@ def _anneal(
             _restore(matches, undo)
             scorer.reject()
         rule.settle(current_cost, new_best)
+        if walking:
+            penalty_walk.settle(current_hard)
 
         if done % _REWEIGHT_EVERY == 0:
             moves.reweight(improved)
@@ -776,6 +802,8 @@ def _anneal(
             current_cost += correction
             best_cost += correction
             rule.rebase(correction)
+            if penalty_walk is not None:
+                current_hard = scorer.hard_count
 
         if request.progress is not None and done % report_every == 0:
             request.progress(

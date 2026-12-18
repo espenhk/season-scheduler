@@ -471,7 +471,16 @@ class DeltaScorer:
         self._planner = next(iter(planners.values())) if len(planners) == 1 else None
         self.tracker: ContingencyTracker | None = None
 
+        # Hard violations of the proposal last scored (`propose`), kept even when
+        # the move was pruned; `hard_count` is the same for the accepted state.
+        self.proposed_hard = 0
+
         self.resync()
+
+    @property
+    def hard_count(self) -> int:
+        """Hard violations of the accepted state."""
+        return sum(self._count[ci] for ci in self._hard)
 
     @property
     def _round_matches(self) -> dict[tuple[str, int], list]:
@@ -654,6 +663,9 @@ class DeltaScorer:
         """Score the matches' current state; returns (cost, ids of hard rules
         broken). Call `accept` to keep it or `reject` after restoring.
 
+        `proposed_hard` then holds the proposal's hard-violation count, with or
+        without `prune`.
+
         With `prune`, a move that adds a hard violation returns an infinite
         cost without scoring the soft rules: its cost rises by a whole
         `HARD_PENALTY`, which no soft gain offsets, so it is rejected whatever
@@ -703,6 +715,7 @@ class DeltaScorer:
         run = (changed, units, views, totals, counts, pending_cache, analysis_moved)
         self._pending = (pending_cache, totals, counts)
         cost = self.cost + self._score(self._hard_steps, run)
+        self.proposed_hard = sum(counts[ci] for ci in self._hard)
         if prune and cost >= self.cost + HARD_PENALTY / 2:
             self._pending = None
             return float("inf"), self._broken(counts)
