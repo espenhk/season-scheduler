@@ -15,8 +15,8 @@ Parameters are field names of the solver's settings object; a value may be a
 `[a,b,...]` list. The default settings are always run as the reference. Each
 cell's solver gets one worker. In `--iterations` mode the numbers do not depend
 on `--jobs`; `--time-budget` cells compete for cores, so keep `--jobs` low.
-Local search depends on string hash order (#143): set PYTHONHASHSEED to compare
-runs made in separate invocations.
+A spec may name cells (`cells:`) and pick one as `baseline:`; every other cell then gets
+its per-seed difference to the baseline in the table. See docs/solver-grid-search.md.
 """
 
 from __future__ import annotations
@@ -30,6 +30,7 @@ sys.path.insert(0, str(PROJECT_ROOT))
 
 from terminliste.solvers.bench import WORLDS  # noqa: E402
 from terminliste.solvers.grid import (  # noqa: E402
+    Grid,
     cpu_jobs,
     describe,
     expand_grid,
@@ -38,15 +39,17 @@ from terminliste.solvers.grid import (  # noqa: E402
     make_tasks,
     parse_param,
     record_key,
+    resolve,
     run_grid,
     sample_cells,
+    settings_key,
     split_values,
 )
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--spec", type=Path, action="append", default=[], help="YAML grid (repeatable): title, solver, worlds, seeds, iterations, time_budget, params, random, runs")
+    p.add_argument("--spec", type=Path, action="append", default=[], help="YAML grid (repeatable): title, solver, worlds, seeds, iterations, time_budget, params, cells, baseline, random, runs")
     p.add_argument("--param", action="append", default=[], metavar="NAME=V1,V2", help="repeatable; adds to the spec's params")
     p.add_argument("--solver", help="local or cpsat (default local)")
     p.add_argument("--world", action="append", choices=sorted(WORLDS), help="repeatable (default small)")
@@ -62,8 +65,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     return p.parse_args(argv)
 
 
-def _grids(args: argparse.Namespace) -> list[tuple[str | None, list]]:
-    """(title, tasks) per grid: one per --spec, or the one the flags describe."""
+def _grids(args: argparse.Namespace) -> list[Grid]:
+    """One grid per --spec block, or the one the flags describe."""
     specs = [(path.stem, load_spec(path)) for path in args.spec] or [(None, {})]
     # Flags that set worlds, seeds or the budget replace every `runs` block, which would all be one grid.
     flagged = any(v is not None for v in (args.world, args.seeds, args.iterations, args.time_budget))
@@ -71,11 +74,11 @@ def _grids(args: argparse.Namespace) -> list[tuple[str | None, list]]:
     for stem, spec in specs:
         # `runs` gives a spec its own worlds, seeds and budget per block.
         for block in [{}] if flagged else spec.get("runs") or [{}]:
-            grids.append((spec.get("title", stem), _tasks(args, {**spec, **block})))
+            grids.append(_grid(args, spec.get("title", stem), {**spec, **block}))
     return grids
 
 
-def _tasks(args: argparse.Namespace, spec: dict) -> list:
+def _grid(args: argparse.Namespace, title: str | None, spec: dict) -> Grid:
     solver = args.solver or spec.get("solver", "local")
     worlds = args.world or spec.get("worlds") or ["small"]
     unknown = [w for w in worlds if w not in WORLDS]
@@ -92,19 +95,27 @@ def _tasks(args: argparse.Namespace, spec: dict) -> list:
     for flag in args.param:
         name, values = parse_param(flag)
         params[name] = values
-    cells = expand_grid(solver, params)
+    named = dict(spec.get("cells") or {})
+    baseline = spec.get("baseline")
+    if isinstance(baseline, str):
+        if baseline not in named:
+            raise ValueError(f"baseline {baseline!r} is not one of the spec's cells ({', '.join(named) or 'none'})")
+        baseline = named[baseline]
+    cells = expand_grid(solver, params, named, baseline)
     n_random = args.random if args.random is not None else spec.get("random")
     if n_random is not None:
         sample_seed = args.sample_seed if args.sample_seed is not None else spec.get("sample_seed", 0)
-        cells = sample_cells(cells, n_random, sample_seed)
+        cells = sample_cells(cells, n_random, sample_seed, keep=[resolve(solver, o) for o in [*named.values(), *([baseline] if baseline else [])]])
     kind, budget = ("iterations", iterations) if iterations is not None else ("seconds", time_budget)
-    return make_tasks(worlds, solver, cells, seeds, kind, budget)
+    labels = {settings_key(resolve(solver, overrides)): name for name, overrides in named.items()}
+    reference = settings_key(resolve(solver, baseline)) if baseline is not None else None
+    return Grid(title, make_tasks(worlds, solver, cells, seeds, kind, budget), labels, reference)
 
 
 def run(args: argparse.Namespace) -> str:
     grids = _grids(args)
     # The same run in two grids (the defaults, usually) is measured once.
-    unique = {t.key: t for _, tasks in grids for t in tasks}
+    unique = {t.key: t for grid in grids for t in grid.tasks}
     print(f"grid: {len(grids)} grid(s), {len(unique)} runs", file=sys.stderr)
 
     def progress(r) -> None:
@@ -113,12 +124,12 @@ def run(args: argparse.Namespace) -> str:
     records = run_grid(list(unique.values()), args.out / "cells.csv", args.jobs, progress)
     by_key = {record_key(r): r for r in records}
     blocks, last_title = [], None
-    for title, tasks in grids:
-        chosen = [by_key[t.key] for t in tasks if t.key in by_key]
-        table = grid_to_markdown(chosen, level=4 if title else 3)
-        heading = f"### {title}\n\n" if title and title != last_title else ""
+    for grid in grids:
+        chosen = [by_key[t.key] for t in grid.tasks if t.key in by_key]
+        table = grid_to_markdown(chosen, level=4 if grid.title else 3, labels=grid.labels, baseline=grid.baseline)
+        heading = f"### {grid.title}\n\n" if grid.title and grid.title != last_title else ""
         blocks.append(heading + table)
-        last_title = title
+        last_title = grid.title
     table = "\n".join(blocks)
     (args.out / "summary.md").write_text(table, encoding="utf-8")
     if args.summary_out:

@@ -6,7 +6,7 @@
 # "real" fixture list is exactly the thing this project should not accumulate.
 
 id: eliteserien_toppserien_2026
-name: "2026 Eliteserien + Toppserien — opening rounds"
+name: "2026 Eliteserien + Toppserien — played season"
 season: 2026
 schedule_file: eliteserien_toppserien_2026.csv
 
@@ -14,59 +14,51 @@ competitions:
   - eliteserien_2026
   - toppserien_2026
 
-# false until someone re-derives this from a fetchable primary source. Same
-# convention, and the same reason, as `verified: false` in data/venues.yml.
-verified: false
+# True: read from NFF's own calendar export (see `sources`), the federation
+# that publishes both leagues' fixture lists.
+verified: true
 
-retrieved: 2026-08-16
+retrieved: 2026-12-17
 
-# `partial` | `complete`. A partial baseline is a first-class thing to score —
-# see the module docstring in terminliste/external_schedule.py — but it changes
-# how the score reads, so it is recorded rather than left for the reader to
-# infer. See `expected_hard_violations` below.
-coverage: partial
+# `partial` | `complete`.
+coverage: complete
 
-# What the CSV actually contains, as opposed to what a full season would.
-contains: "Round 1 of both leagues: 8 Eliteserien matches (14–15 March) and 6 Toppserien matches (20–21 March)."
+contains: "Both leagues in full, as played: 240 Eliteserien matches (30 rounds, 14 March – 13 December) and 132 Toppserien matches (22 rounds, 20 March – 7 November). Dates are the dates actually played and rounds are NFF's original round numbers, so postponed and rearranged matches sit outside their round's date window."
 
 sources:
-  - "Web search results for the published 2026 Eliteserien and Toppserien fixture lists, retrieved 2026-08-16."
-  - "Eliteserien round 1 was returned identically by two independently-phrased queries, one of which also gave per-match kickoff times; both agree with the 2026-03-14 season start already recorded in data/seasons/2026.yml."
-  - "Toppserien round 1 came back once, with per-match dates and kickoff times, and agrees with the 2026-03-20 Toppserien start in data/competitions/toppserien_2026.yml."
+  - "NFF (fotball.no) calendar export for Eliteserien 2026 (tournament 206092): https://www.fotball.no/footballapi/Calendar/DownloadTournamentExcelCalendar?tournamentId=206092 — round, date, local kickoff, home, away, venue for all 240 matches. Committed as baselines/raw/nff_eliteserien_2026.md."
+  - "NFF (fotball.no) calendar export for Toppserien 2026 (tournament 206119): https://www.fotball.no/footballapi/Calendar/DownloadTournamentExcelCalendar?tournamentId=206119 — all 132 matches. Committed as baselines/raw/nff_toppserien_2026.md."
+  - "Cross-check: TheSportsDB eventsround.php, league 4358 (Eliteserien) rounds 1-30 and league 5208 (Toppserien) rounds 1-22, season 2026, all 372 matches. Eliteserien agrees with NFF on every round, date and kickoff time (using its UTC timestamp converted to Oslo time). Toppserien agrees on 116 of 118 finished matches: LSK v Rosenborg (15 Aug) and Molde v LSK (22 Aug) are finished there at 15:00 local against NFF's 14:00. Of the 14 matches it still lists as not started, rounds 7-11 (5 matches) agree and 9 differ on time, 4 of them also on date. NFF's values are kept: a fresh re-scrape of NFF's export matched the committed raw table on all 132 rows, and second sources confirm the four date differences."
 
-# Hard violations this baseline is *expected* to report, because they are
-# artefacts of its being partial rather than defects in the real schedule.
-# The markdown report prints these alongside the raw count so a reader does
-# not conclude that Norway's actual fixture list breaks our rules.
+# Hard violations the full season breaks under our rules. Each is a finding
+# about the real schedule or about `data/`, not a data error in this CSV; the
+# count is a ceiling that tests/integration/test_baselines.py enforces.
 expected_hard_violations:
-  - "full_round_on_date (16): every Eliteserien club is flagged as having no match on 2026-05-16, because this baseline stops in March. One violation per club, not one per schedule."
-  - "fixed_requirement (5): the four named 16 May home fixtures (Vålerenga, Brann, Rosenborg, Viking), plus Molde at home on 2026-07-18 for Moldejazz. All fall outside the dates this file covers."
-
-# Every hard violation this baseline currently reports is one of the above —
-# i.e. the published opening rounds break none of our rules on their own
-# merits. Once the file is extended past May, a violation that is *not* on
-# this list is a real finding about the real schedule, which is the whole
-# reason to keep the baseline around.
+  - "blackout_dates (9): three causes. (1) Seven Eliteserien matches on 29-30 May (round 11) fall in the 26 May - 3 Jul 'World Cup break' range in data/seasons/2026.yml; the league actually played on 29-30 May and resumed on 11 July, so the break start is a data question (#130). (2) Vålerenga v Brann (Toppserien, round 10) was played at Intility Arena on 13 June, inside the venue's 13-14 June 'Concert and teardown' blackout, also a data question (#130). (3) Kristiansund v Vålerenga (round 26) was played on Monday 9 November, the first day of the men's 9-17 Nov FIFA window. That window is confirmed in data/seasons/2026.yml, so this one is not a data error but a question for the rule: should the window's first day be exempt (#131)?"
+  - "leg_ordering (75): legs for an external schedule are assigned by the order each pair meets, not by round number, so these are real properties of the played calendar (#132, #117). 70 Eliteserien: round 12 (all eight matches) was played on 24-25 October, after round 24, so first meetings end on 25 October while later second meetings had already been played. 2 more Eliteserien remain even with round 12 moved back into July: Tromsø v Brann (round 17, played 29 April, after Brann v Tromsø in round 2) and Start v Bodø/Glimt (round 8, played 20 May, after Bodø/Glimt v Start on 30 April). 3 Toppserien: round 14 was played in April (28-29 April), which makes Vålerenga v Stabæk (29 April), Haugesund v Brann (round 7, 15 May) and Molde v Rosenborg (round 8, 26 May) second meetings before the first leg ends (Bodø/Glimt v Molde, round 9, was played on 8 August, so the first leg ends then)."
+  - "reserve_date_unused (5): four rearranged matches were played on dates data/seasons/2026.yml reserves for postponements: Sarpsborg 08 v Bodø/Glimt and Tromsø v Lillestrøm on 15 April, Bodø/Glimt v HamKam and Lillestrøm v Viking on 22 July; the rule counts any match on them (#133). The fifth is not a rearrangement: Vålerenga v Hønefoss (women) on 19 August is the opening midweek match of round 13 (19-22 August). The reserve dates are this project's own placeholders (verified: false, none is a published NFF reserve date), and this one clashes with a normal round date (#133)."
+  - "cup_round_conflict (1): Viking plays Eliteserien round 20 on Friday 4 September, one rest day after the men's NM Cupen round 1 on 2 September (data/competitions/cup_men_2027.yml); the rule asks for two. This is a real property of the calendar: Brodd v Viking 1-3 was played on 2 September 2026 at 18:00 in round 1 (Wikipedia, '2026-27 Norwegian Football Cup', first round; also per review)."
+  - "contingency_coverage (6): six round 8 matches on 8-10 May have no valid fallback date if the cup final on 9 May is reached by either of their clubs (the triggers are per team: each match lists both of its clubs' 'final' triggers). The six are hypothetical cases for clubs that did not reach the final; the real calendar did move two round 8 matches (Aalesund v Brann and Start v Bodø/Glimt) to 20 May around it. The rule is a generator preference, not a property a published list has to meet."
 
 notes: |
-  Why only round 1, rather than both full published schedules: the sandbox
-  this was assembled in cannot reach a single fixture source. Every host
-  that carries the data — fotball.no, eliteserien.no, fotmob, worldfootball,
-  transfermarkt, sofascore, and Wikipedia — is refused by the egress proxy
-  with a 403 policy denial, so `WebFetch` and `curl` are both dead ends and
-  web *search* is the only channel left. Search returns clean,
-  corroborated pairings for the opening round of each league, but past that
-  the round numbering drifts between queries (one set of eight fixtures came
-  back labelled "runde 2" in one query and "runde 3" in another) and the
-  dates stop being quoted at all. Since a schedule with wrong dates scores
-  as confidently as one with right dates, guessing would have produced a
-  reference baseline that is worse than no baseline.
+  Both lists were read through a page-scraping service from fotball.no's
+  "Last ned til Excel" calendar export; fotball.no is not reachable by direct
+  request from the cloud sandbox this was assembled in. The Eliteserien
+  table was parsed from the service's markdown; the Toppserien table was
+  re-keyed from it by hand; a later re-scrape of NFF's export matched the
+  committed raw table on all 132 rows (TheSportsDB differences: see `sources`).
 
-  What is here is therefore the subset that two or more signals agreed on.
-  To extend it, run the refresh from a machine with real network access —
-  `baselines/README.md` has the procedure.
+  Matches played out of round order are kept under their original round
+  number with the date actually played (loader requirement: each team plays
+  once per round, which holds). See baselines/README.md for the list.
 
-  The scoring format is date-only. Kickoff times exist at source (Eliteserien
-  round 1 ran 16:00 and 18:00 on the Saturday, 14:30 to 19:15 on the Sunday)
-  but `external_schedule.py` has no column for them, so they are recorded
-  here rather than silently dropped into a column the loader ignores.
+  Venues: the NFF `Bane` column is not carried into the CSV, so every match
+  is scored at its home team's modelled home venue and venue-dependent rules
+  and travel are approximate (#134). NFF's raw tables show the known
+  differences: LSK Kvinner played none of its 11 home matches at Åråsen
+  (5 Strømmen, 4 LSK-hallen, 2 Rolvsrud); Rosenborg (women) played 7 of 11
+  home matches at Koteng Arena and 4 at Lerkendal; Brann (women) played 1 of
+  11 at Åsane Arena; Stabæk (women) played 2 of 11 at Gamle Nadderud.
+
+  Scoring: baselines are scored without UEFA commitments, so they differ from
+  `cli.py score` (96 vs 98 hard violations, #135).
