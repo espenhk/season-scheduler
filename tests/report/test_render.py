@@ -1261,7 +1261,9 @@ def test_render_report_shows_search_difficulty_section_when_stats_present():
 def test_render_report_escapes_markup_in_names_and_warnings():
     nasty = 'A<b>&"C'
     world, season, comp_m, comp_w = _two_dual_clubs_world()
+    escaped = "A&lt;b&gt;&amp;&#34;C"
     world.clubs["club_a"].name = nasty
+    world.competition("elite").name = nasty
     matches = [f.match("elite", "a_m", "opp_m", date(2026, 6, 6), "va")]
     candidate = _candidate(world, season, matches, [])
 
@@ -1269,8 +1271,14 @@ def test_render_report_escapes_markup_in_names_and_warnings():
 
     body = rendered.split('<script type="application/json"')[0]
     assert "A<b>" not in body
-    assert "A&lt;b&gt;&amp;&#34;C" in body
-    assert f"<title>{'A&lt;b&gt;&amp;&#34;C'}</title>" in body
+    assert escaped in body
+    assert f"<title>{escaped}</title>" in body
+    # An unescaped `"` would end an attribute early, so check each content= value.
+    assert '<meta name="description" content="' in body
+    assert f'<meta property="og:title" content="{escaped}">' in body
+    description = re.search(r'<meta name="description" content="([^"]*)">', body).group(1)
+    assert escaped in description
+    assert f'<meta property="og:description" content="{description}">' in body
     # The inline JSON stays parseable and carries the original text.
     assert json_for_script(nasty) in rendered
     assert _report_data(rendered)["clubNames"]["club_a"] == nasty
