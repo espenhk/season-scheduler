@@ -153,7 +153,7 @@ def test_the_hybrid_benchmark_script_prints_the_paired_report(capsys):
     script = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(script)
 
-    assert script.main(["--world", "small", "--seeds", "1", "--seconds", "4", "--top-n", "1"]) == 0
+    assert script.main(["--world", "small", "--seeds", "1", "--iterations", "400", "--top-n", "1"]) == 0
     out = capsys.readouterr().out
 
     assert "local+cpsat − local" in out and "matches hinted" in out

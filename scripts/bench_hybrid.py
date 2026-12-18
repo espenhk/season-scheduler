@@ -3,6 +3,10 @@
 
     python scripts/bench_hybrid.py --world small --seeds 1,2,3,4,5,6,7,8 --seconds 10
     python scripts/bench_hybrid.py --world 2026 --seeds 1,2,3,4,5,6,7,8 --seconds 60
+    python scripts/bench_hybrid.py --world small --seeds 1,2,3,4,5,6,7,8 --iterations 4000
+
+`--iterations` is the reproducible mode: local search moves and CP-SAT's deterministic single-worker
+budget (0.005 deterministic s each), the same numbers on any machine; the hybrid splits it.
 
 Every solver gets the same request and the same total budget; the hybrid splits it
 (`--anneal-share`) between its annealing and CP-SAT phases. Prints a Markdown report: one row per
@@ -39,14 +43,17 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--world", choices=sorted(WORLDS), default="small")
     p.add_argument("--seeds", default="1,2,3,4,5,6,7,8")
-    p.add_argument("--seconds", type=float, default=10.0, help="total wall-clock budget of every solver")
+    budget = p.add_mutually_exclusive_group()
+    budget.add_argument("--seconds", type=float, help="total wall-clock budget of every solver (default 10)")
+    budget.add_argument("--iterations", type=int, help="total iteration budget of every solver (reproducible)")
     p.add_argument("--anneal-share", type=float, default=HybridSettings().anneal_share)
     p.add_argument("--top-n", type=int, default=3)
     return p.parse_args(argv)
 
 
 def paired(cells: dict[str, dict[int, CellRecord]], left: str, right: str) -> str:
-    """Per-seed difference `left - right` in best points over the seeds both finished with a score."""
+    """Per-seed difference `left - right` in best points: mean ± standard error, the range, the
+    wins / ties / losses, and the 2-SE verdict the grid rig uses."""
     diffs = [
         cells[left][seed].best_points - cells[right][seed].best_points
         for seed in cells[left]
@@ -54,12 +61,15 @@ def paired(cells: dict[str, dict[int, CellRecord]], left: str, right: str) -> st
         and cells[left][seed].best_points is not None
         and cells[right][seed].best_points is not None
     ]
-    if not diffs:
-        return f"| {left} − {right} | – | – | – |"
+    if len(diffs) < 2:
+        return f"| {left} − {right} | – | – | – | – |"
+    mean = statistics.fmean(diffs)
+    se = statistics.stdev(diffs) / len(diffs) ** 0.5
     wins, losses = sum(d > 1e-9 for d in diffs), sum(d < -1e-9 for d in diffs)
+    verdict = "better" if mean > 2 * se else "worse" if mean < -2 * se else "within noise"
     return (
-        f"| {left} − {right} | {statistics.fmean(diffs):+.2f} | "
-        f"{min(diffs):+.2f} … {max(diffs):+.2f} | {wins} / {len(diffs) - wins - losses} / {losses} of {len(diffs)} |"
+        f"| {left} − {right} | {mean:+.2f} ± {se:.2f} | {min(diffs):+.2f} … {max(diffs):+.2f} | "
+        f"{wins} / {len(diffs) - wins - losses} / {losses} of {len(diffs)} | {verdict} |"
     )
 
 
@@ -77,7 +87,8 @@ def main(argv: list[str] | None = None) -> int:
                 if name == "local+cpsat"
                 else get_scheduler(name)
             )
-            record = run_cell(base, name, world=args.world, seed=seed, time_budget_s=args.seconds, scheduler=scheduler)
+            budget = {"iterations": args.iterations} if args.iterations else {"time_budget_s": args.seconds or 10.0}
+            record = run_cell(base, name, world=args.world, seed=seed, scheduler=scheduler, **budget)
             cells[name][seed] = record
             if name == "local+cpsat":
                 outcomes.extend(scheduler.start_outcomes)
@@ -88,7 +99,7 @@ def main(argv: list[str] | None = None) -> int:
             )
     records = [r for name in SOLVERS for r in cells[name].values()]
     print(summary_to_markdown(summarize(records)))
-    print("\n| Paired per seed | Mean best-points difference | Range | Hybrid wins / ties / losses |\n|---|---|---|---|")
+    print("\n| Paired per seed | Mean ± SE | Range | Wins / ties / losses | At 2 SE |\n|---|---|---|---|---|")
     print(paired(cells, "local+cpsat", "local"))
     print(paired(cells, "local+cpsat", "cpsat"))
     print(paired(cells, "local", "cpsat"))
