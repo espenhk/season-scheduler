@@ -132,3 +132,21 @@ class CpSatSettings(_Overridable):
 
     def __post_init__(self) -> None:
         _require_bool("pattern_start", self.pattern_start)
+
+@dataclass(frozen=True)
+class HybridSettings(_Overridable):
+    """`local+cpsat`: anneal first, then give CP-SAT each annealed option to improve (#128)."""
+
+    # Share of the request's budget (seconds or iterations) the annealing phase takes;
+    # CP-SAT gets the rest.
+    anneal_share: float = 0.5
+    # Parallel restarts and CP-SAT threads; `None` leaves each backend's own default.
+    workers: int | None = None
+    # Local search's restarts in the annealing phase; `None` leaves its default.
+    restarts: int | None = None
+
+    def __post_init__(self) -> None:
+        if self.restarts is not None and self.restarts < 1:
+            raise ValueError(f"restarts must be at least 1, got {self.restarts}")
+        if not 0.0 < self.anneal_share < 1.0:
+            raise ValueError(f"anneal_share must be strictly between 0 and 1, got {self.anneal_share}")

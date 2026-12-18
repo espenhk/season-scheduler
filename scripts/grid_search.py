@@ -51,7 +51,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--spec", type=Path, action="append", default=[], help="YAML grid (repeatable): title, solver, worlds, seeds, iterations, time_budget, params, cells, baseline, random, runs")
     p.add_argument("--param", action="append", default=[], metavar="NAME=V1,V2", help="repeatable; adds to the spec's params")
-    p.add_argument("--solver", help="local or cpsat (default local)")
+    p.add_argument("--solver", help="local, cpsat or local+cpsat (default local)")
     p.add_argument("--world", action="append", choices=sorted(WORLDS), help="repeatable (default small)")
     p.add_argument("--seeds", help="comma-separated (default 1,2,3)")
     budget = p.add_mutually_exclusive_group()

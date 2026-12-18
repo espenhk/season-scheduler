@@ -59,6 +59,7 @@ from .base import (
 from .greedy import PlannedCompetition, plan_competitions
 from .pattern_start import assign_placeholders
 from .settings import CpSatSettings
+from .warm_start import StartHints, StartOutcome, hints_for, start_fixtures
 
 _ONE_DAY = timedelta(days=1)
 
@@ -224,6 +225,7 @@ class _Problem:
         team_order: dict[str, list[str]] | None = None,
         settings: CpSatSettings | None = None,
         meter: _Meter | None = None,
+        fixtures: dict[str, list[Fixture]] | None = None,
     ):
         self.request = request
         self.settings = settings or CpSatSettings()
@@ -247,7 +249,7 @@ class _Problem:
             team_order=team_order,
             fixtures=(
                 {c.id: replan.fixtures(c.id) for c in request.competitions if c.format == "league"}
-                if replan else None
+                if replan else fixtures
             ),
         )
         self.planned = planned
@@ -435,6 +437,8 @@ class CpSatScheduler:
         self.settings = settings or CpSatSettings()
         # Level 1 starts from the first draw of `assign_placeholders` (#122).
         self.pattern_start = self.settings.pattern_start if pattern_start is None else pattern_start
+        # What the last solve from `request.starts` did with each start (#128).
+        self.start_outcomes: list[StartOutcome] = []
 
     def solve(self, request: SolveRequest) -> SolverResult:
         try:
@@ -451,6 +455,8 @@ class CpSatScheduler:
         meter = _Meter(request, self.settings)
         # Taken before the draw so its time comes out of the passes' budget (#122).
         season_deadline = meter.deadline(started)
+        if request.starts and request.replan is None:
+            return self._solve_from_starts(cp_model, request, calendar, slot_plans, meter, started, season_deadline)
         draws = assign_placeholders(request, slot_plans, 1, meter) if self.pattern_start else []
         team_order = draws[0] if draws else None
         problem = _Problem(
@@ -661,6 +667,103 @@ class CpSatScheduler:
         )
 
 
+    def _solve_from_starts(
+        self, cp_model, request: SolveRequest, calendar, slot_plans, meter: _Meter, started: float,
+        season_deadline: float,
+    ) -> SolverResult:
+        """Re-solve each start schedule on its own pairings, hinted with where its matches sit.
+
+        One pass per start, sharing the budget. The result for a start is whichever of
+        CP-SAT's schedule and the start scores better under the request's constraints: the
+        model prices only part of the scorer, so it can lose points while improving its own
+        objective (#128).
+        """
+        notes: list[str] = list(meter.mode_notes(request))
+        stats = SearchStats(samples_scenarios=False)
+        self.start_outcomes = []
+        results: list[Candidate] = []
+        plans_of: dict[int, dict[str, SlotPlan]] = {}
+        starts = request.starts
+        for position, start in enumerate(starts):
+            outcome = StartOutcome(label=start.label or f"start {position + 1}", start_points=start.score.points)
+            self.start_outcomes.append(outcome)
+            kept = replace(start)
+            results.append(kept)
+            fixtures, reason = start_fixtures(start, request.competitions)
+            if fixtures is None:
+                notes.append(info(f"{outcome.label}: kept as it was, not representable as hints — {reason}"))
+                continue
+            # Every slot stays open: the start may sit in one the allowance filter would drop.
+            problem = _Problem(
+                request, calendar, slot_plans, frozenset(c.id for c in request.competitions),
+                settings=self.settings, meter=meter, fixtures=fixtures,
+            )
+            hints = hints_for(problem, start)
+            outcome.hinted, outcome.total = hints.hinted, hints.total
+            if hints.skipped:
+                notes.append(
+                    info(
+                        f"{outcome.label}: {len(hints.skipped)} of {hints.total} matches left unhinted, "
+                        f"e.g. {hints.skipped[0]}"
+                    )
+                )
+            now = meter.now()
+            left = season_deadline - now
+            affordable = int(left / self.settings.min_pass_budget_s + self.settings.pass_count_slack)
+            if affordable < 1:
+                notes.append(info(f"{outcome.label}: kept as it was, the budget left no time for CP-SAT"))
+                continue
+            deadline = now + left / _pass_divisor(len(starts) - position, affordable)
+            found = _run_pass(
+                cp_model, problem, [], [], position, deadline, stats, notes, [], hints
+            )
+            outcome.solves, outcome.fallbacks = hints.solves, hints.fallbacks
+            if hints.fallbacks:
+                notes.append(
+                    info(
+                        f"{outcome.label}: the hint could not be completed in {hints.fallbacks} of "
+                        f"{hints.solves} hinted solve(s); those ran from a partial hint with no "
+                        "bound, so CP-SAT may have left the start"
+                    )
+                )
+            if found is None or isinstance(found, _Failure):
+                notes.append(info(f"{outcome.label}: kept as it was, CP-SAT found no schedule"))
+                continue
+            _, matches, plans = found
+            matches.sort(key=lambda m: (m.date, m.competition_id, m.home_team))
+            matches = assign_kickoff_times(matches, request.competitions, request.season.fixed_requirements)
+            score = evaluate(matches, request.constraints, _with_detail(request.ctx))
+            stats.investigated += 1
+            if score.feasible:
+                stats.feasible += 1
+            else:
+                stats.hard_violation_scenarios += 1
+                stats.hard_violation_counts.update(r.constraint_id for r in score.hard_results() if r.count)
+            outcome.cpsat_points = score.points
+            if score.sort_key < start.score.sort_key:
+                outcome.kept = "cpsat"
+                results[-1] = Candidate(
+                    matches=matches, score=score, label=start.label, seed=request.seed + position,
+                    round_slots={(c, r): plans[c].chosen[r] for c in plans for r in range(plans[c].rounds)},
+                    contingency_plan=plan_for(matches, request.constraints),
+                )
+                plans_of[id(results[-1])] = plans
+            else:
+                outcome.kept = "start"
+        chosen = select_diverse(results, request.top_n)
+        for position, candidate in enumerate(chosen, start=1):
+            candidate.label = f"Option {position}"
+        return SolverResult(
+            candidates=chosen,
+            solver=self.name,
+            iterations=meter.branches,
+            elapsed_s=time.perf_counter() - started,
+            notes=notes,
+            search_stats=stats,
+            slot_plans=(plans_of.get(id(chosen[0])) if chosen else None) or slot_plans,
+        )
+
+
 # -- re-plan ------------------------------------------------------------------
 
 def _solve_replan(cp_model, problem: _Problem, started: float, slot_plans) -> SolverResult:
@@ -810,7 +913,8 @@ def _report_progress(problem: _Problem, pass_index: int, stats: SearchStats) -> 
 
 
 def _run_pass(
-    cp_model, problem, previous, previous_dates, pass_index, deadline, stats, notes, learned
+    cp_model, problem, previous, previous_dates, pass_index, deadline, stats, notes, learned,
+    start: StartHints | None = None,
 ):
     """Level 1, then Level 2, re-solving Level 1 when Level 2 is proven infeasible.
 
@@ -858,7 +962,16 @@ def _run_pass(
             out_of_time = True
             break
         level_one = _build_level_one(cp_model, problem, cuts, tried + coverage_cuts)
+        complete = False
+        if start is not None:
+            _hint_level_one(level_one, start)
+            complete = _complete_hint(cp_model, problem, level_one.model, request.seed + pass_index + attempt)
+            start.solves += 1
+            start.fallbacks += not complete
+            remaining = deadline - problem.meter.now()
         solver = problem.meter.solver(cp_model, max(1.0, remaining * problem.settings.level_one_budget_share), request.seed + pass_index + attempt)
+        if start is not None:
+            solver.parameters.repair_hint = not complete
         status = problem.meter.solve(solver, level_one.model)
         _report_progress(problem, pass_index, stats)
 
@@ -900,10 +1013,21 @@ def _run_pass(
             failed_culprits.append(["no_day_for_fixture"])
             continue
 
-        built = _build_level_two(cp_model, problem, placed, previous_dates, relax=False)
+        built = _build_level_two(
+            cp_model, problem, placed, previous_dates, relax=False,
+            hint=start.dates if start is not None else None,
+        )
+        complete = False
+        if start is not None:
+            complete = _complete_hint(cp_model, problem, built.model, request.seed + pass_index + attempt)
+            start.solves += 1
+            start.fallbacks += not complete
+            remaining = deadline - problem.meter.now()
         # Leave the repairs time: Level 2 otherwise optimises until the deadline.
         share = problem.settings.first_solve_share if repairable else 1.0
         two = problem.meter.solver(cp_model, max(1.0, remaining * share), request.seed + pass_index + attempt)
+        if start is not None:
+            two.parameters.repair_hint = not complete
         status2 = problem.meter.solve(two, built.model)
         if attempt == 0 and pass_index == 0:
             notes.append(
@@ -1474,6 +1598,45 @@ def _conflicting_rounds(cp_model, problem: _Problem, placed, deadline, relax: bo
     return keep
 
 
+def _hint_level_one(level_one: _LevelOne, start: StartHints) -> None:
+    """Hint the slot of each round the start holds and every pairing's orientation as generated
+    (the model is built on the start's own pairings). Replaces the builder's hint at the planner's slots."""
+    level_one.model.ClearHints()
+    for (league, round_index, slot), var in level_one.x.items():
+        if (league, round_index) in start.slot_of:
+            level_one.model.AddHint(var, 1 if start.slot_of[(league, round_index)] == slot else 0)
+    for var in level_one.orient.values():
+        level_one.model.AddHint(var, 1)
+
+
+def _complete_hint(cp_model, problem: _Problem, model, seed: int) -> bool:
+    """Make `model`'s partial hint a whole solution and forbid anything its own pricing rates worse.
+
+    Solves the model once with the hinted variables held (a fraction of a second), hints every
+    variable at the value found, and bounds the objective by that solution's. The first solution
+    of the real solve is then the hint, and it can only move to one at least as good in the
+    model's own terms. False, leaving the model as it was, when the hint is not a point of the
+    model (#128).
+    """
+    probe = problem.meter.solver(cp_model, problem.settings.min_pass_budget_s, seed)
+    probe.parameters.num_search_workers = 1
+    probe.parameters.fix_variables_to_their_hinted_value = True
+    if problem.meter.solve(probe, model) not in (cp_model.OPTIMAL, cp_model.FEASIBLE):
+        return False
+    values = list(probe.ResponseProto().solution)
+    proto = model.Proto()
+    objective = proto.objective
+    held = sum(c * values[v] for v, c in zip(objective.vars, objective.coeffs, strict=True))
+    model.ClearHints()
+    proto.solution_hint.vars.extend(range(len(values)))
+    proto.solution_hint.values.extend(values)
+    bound = proto.constraints.add()
+    bound.linear.vars.extend(objective.vars)
+    bound.linear.coeffs.extend(objective.coeffs)
+    bound.linear.domain.extend([-(2**62), held])
+    return True
+
+
 def _read_level_one(solver, level_one: _LevelOne, problem: _Problem) -> _LevelOneSolution:
     slot_of = {
         (c, r): s for (c, r, s), var in level_one.x.items() if solver.Value(var)
@@ -1599,10 +1762,12 @@ def _build_level_two(
     for item in placed:
         days[item.index] = {d: model.NewBoolVar(f"d_{item.index}_{d}") for d in item.days}
         model.AddExactlyOne(days[item.index].values())
+        # A match whose hinted day the model does not offer is left to the solver (#128).
+        hinted = hint is not None and hint.get(item.key) in days[item.index]
         for d, var in days[item.index].items():
             if banned and (item.key, d) in banned:
                 model.Add(var == 0)
-            if hint is not None:
+            if hinted:
                 model.AddHint(var, 1 if hint.get(item.key) == d else 0)
 
     # The final round of a league shares one date.

@@ -13,11 +13,12 @@ from .base import (
 from .greedy import build_initial_schedule, plan_competitions
 from .local_search import LocalSearchScheduler
 from .multi import parse_solver_names, solve_many
-from .settings import CpSatSettings, LocalSearchSettings
+from .settings import CpSatSettings, HybridSettings, LocalSearchSettings
 
 __all__ = [
     "Candidate",
     "CpSatSettings",
+    "HybridSettings",
     "LocalSearchScheduler",
     "LocalSearchSettings",
     "ProgressUpdate",
@@ -49,4 +50,8 @@ def get_scheduler(name: str, overrides: dict | None = None):
         from .cpsat import CpSatScheduler
 
         return CpSatScheduler(CpSatSettings.from_overrides(overrides))
-    raise ValueError(f"unknown solver {name!r} — expected 'local' or 'cpsat'")
+    if name == "local+cpsat":
+        from .hybrid import HybridScheduler
+
+        return HybridScheduler(HybridSettings.from_overrides(overrides))
+    raise ValueError(f"unknown solver {name!r} — expected 'local', 'cpsat' or 'local+cpsat'")

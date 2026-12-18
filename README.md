@@ -30,6 +30,11 @@ python -m pytest tests/
 `--solver cpsat` uses OR-Tools to optimise a subset of the scorer's rules (listed
 under "Constraints implemented") — install it with
 `poetry install --with football-scheduler-cpsat` (or `pip install ortools`).
+`--solver local+cpsat` anneals for half the budget (`HybridSettings.anneal_share`), then
+re-solves each annealed option with CP-SAT, hinted with where its matches sit, and keeps
+whichever of the two scores better under the shared scorer. It is one name, so
+`--solver local,local+cpsat` still means two solvers. Measurements and a verdict:
+[docs/solver-warm-start.md](docs/solver-warm-start.md).
 
 `--time-budget` defaults to 180s, the measured ceiling for the 2026 data
 rather than margin on top of it. A season with no European commitments needs
@@ -166,6 +171,10 @@ time" below.
     home weekends before any search, but a finished schedule is not measurably
     better. `plan_competitions` takes any explicit order through `team_order`.
     Measurements: `docs/solver-research.md`.
+  - `hybrid.py`, `warm_start.py` (`--solver local+cpsat`): anneal, then give CP-SAT each
+    annealed option as a hint (`SolveRequest.starts`). CP-SAT is rebuilt on the option's own
+    pairings, rounds renumbered in slot order, so every match can be hinted whatever draw or
+    partial move produced it; a CP-SAT result that scores no better than its start is dropped.
   - `cpsat.py` (`--solver cpsat`): OR-Tools CP-SAT as a two-level model
     (#12). Level 1 puts each league's rounds in the planner's typed slots
     and orients every pairing home or away (breaks, home/away balance and
