@@ -102,7 +102,7 @@ def test_a_suite_asked_for_by_several_rules_runs_once():
 
 def test_global_paths_collapse_to_the_whole_tree():
     assert sel.select(["data/clubs.yaml", "terminliste/report/render.py"]) == ["."]
-    assert sel.matrix(["."]) == {"include": [{"suite": ".", "cpsat": True}]}
+    assert sel.matrix(["."])["include"][0] == {"suite": ".", "cpsat": True, "python": "3.11"}
 
 
 def test_unclaimed_paths_run_everything_and_prose_runs_nothing():
@@ -116,9 +116,15 @@ def test_only_the_solver_and_integration_suites_get_cpsat():
     assert got == {"report": False, "solvers": True, "integration": True, "scripts": False}
 
 
+def test_only_the_full_run_also_uses_the_latest_python():
+    full = sel.matrix(["."])["include"]
+    assert [(e["suite"], e["python"]) for e in full] == [(".", "3.11"), (".", "3.x")]
+    assert {e["python"] for e in sel.matrix(["report", "solvers"])["include"]} == {"3.11"}
+
+
 def test_main_prints_a_matrix(capsys):
     assert sel.main(["terminliste/report/x.py"]) == 0
-    assert json.loads(capsys.readouterr().out) == {"include": [{"suite": "report", "cpsat": False}]}
+    assert json.loads(capsys.readouterr().out) == {"include": [{"suite": "report", "cpsat": False, "python": "3.11"}]}
 
 
 def test_the_full_suite_runs_on_push_to_main():
@@ -142,4 +148,34 @@ def test_tests_ok_always_runs_after_every_other_job():
 def test_each_selected_suite_runs_through_the_reusable_workflow():
     job = _workflow()["jobs"]["test"]
     assert job["uses"] == "./.github/workflows/football-scheduler-tests-reusable.yml"
-    assert job["with"] == {"suites": "${{ matrix.suite }}", "with-cpsat": "${{ matrix.cpsat }}"}
+    assert job["with"] == {
+        "suites": "${{ matrix.suite }}",
+        "with-cpsat": "${{ matrix.cpsat }}",
+        "python-version": "${{ matrix.python }}",
+    }
+
+
+def test_every_external_action_is_pinned_to_a_commit_sha():
+    # A floating tag can be moved to different code; Dependabot bumps the SHA and its comment.
+    unpinned = []
+    for path in sorted((REPO / ".github" / "workflows").glob("*.yml")):
+        for line in path.read_text(encoding="utf-8").splitlines():
+            m = re.match(r"\s*(?:-\s+)?uses:\s*(\S+)(.*)", line)
+            if not m or m.group(1).startswith("./"):
+                continue
+            if not re.search(r"@[0-9a-f]{40}$", m.group(1)) or not m.group(2).strip().startswith("# v"):
+                unpinned.append(f"{path.name}: {line.strip()}")
+    assert unpinned == []
+
+
+def test_dependabot_watches_actions_and_python_weekly():
+    cfg = yaml.safe_load((REPO / ".github" / "dependabot.yml").read_text(encoding="utf-8"))
+    updates = {u["package-ecosystem"]: u for u in cfg["updates"]}
+    assert set(updates) == {"github-actions", "pip"}
+    assert all(u["schedule"]["interval"] == "weekly" and u["groups"] for u in updates.values())
+
+
+def test_codeql_scans_main_on_push_and_weekly():
+    triggers = _triggers(yaml.safe_load((REPO / ".github" / "workflows" / "codeql.yml").read_text(encoding="utf-8")))
+    assert triggers["push"] == {"branches": ["main"]}
+    assert len(triggers["schedule"]) == 1

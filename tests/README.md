@@ -22,7 +22,7 @@ tests/
 └── integration/                 # whole-pipeline tests: baselines, external schedules, generate+score
 ```
 
-`tests/report/test_report_page.py`, `test_report_a11y.py`, `test_report_links.py` and `test_report_size.py` need a browser: `poetry run playwright install chromium`
+`tests/report/test_report_page.py`, `test_report_a11y.py`, `test_report_links.py` and `test_report_size.py` need a browser: `poetry install --with football-scheduler-browser` and `poetry run playwright install chromium`
 once (CI does this for the `report` suite). It skips itself when Playwright or a Chromium is
 unavailable; set `PLAYWRIGHT_CHROMIUM_EXECUTABLE` to point it at an existing binary.
 
@@ -61,9 +61,11 @@ tests having run first.
 | `pyproject.toml`, `poetry.lock` | **all** |
 | `.github/workflows/football-scheduler-tests-reusable.yml` | **all** |
 
+`tests/scripts/test_workflow_paths.py` also checks that every external action in `.github/workflows/` is pinned to a commit SHA and that Dependabot and the `main` CodeQL scan are configured.
+
 A changed `tests/<area>/**` file runs that area, plus whatever else its rule lists.
 A path no rule claims runs **all**; prose (`README.md`, `CLAUDE.md`, `docs/**` outside `docs/grids/`) and the
-Pages/lint workflows run nothing.
+Pages, lint and CodeQL workflows and `.github/dependabot.yml` run nothing.
 
 `model/schema.py`, `model/loader.py`, `data/**`, and `tests/conftest.py`/
 `tests/factories.py` are genuinely global — nearly every module and every
@@ -88,8 +90,8 @@ cheap:
 `.github/workflows/tests.yml` is the one test workflow. On a pull request to `main` its `changes` job
 maps the changed paths to suites with `scripts/select_test_suites.py` (the rules are the table above),
 the `test` job runs each selected suite once through `football-scheduler-tests-reusable.yml`
-(OR-Tools is installed only for `solvers` and `integration`; Chromium only for `report`), and the
-`tests-ok` job reports a single result. A push to `main` runs the whole suite, with OR-Tools.
+(OR-Tools is installed only for `solvers` and `integration`; the `football-scheduler-browser` group and Chromium only for `report`; tests run in parallel with `pytest-xdist`), and the
+`tests-ok` job reports a single result. A push to `main` runs the whole suite, with OR-Tools, on Python 3.11 and on the latest release (`3.x`).
 Keep the rules in the script in sync with the table: `tests/scripts/test_workflow_paths.py` fails
 when a source or test file matches no rule, or when the table and the rules list different paths.
 

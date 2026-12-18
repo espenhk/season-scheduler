@@ -79,7 +79,7 @@ full budget) for a longer, multi-solver build, which the next push replaces.
 ## Running
 
 ```bash
-poetry install --with football-scheduler-test   # add football-scheduler-cpsat for OR-Tools
+poetry install --with football-scheduler-test   # add football-scheduler-cpsat for OR-Tools, football-scheduler-browser for the report browser tests
 poetry run python cli.py validate
 poetry run python -m pytest tests/
 poetry run python scripts/refresh_baselines.py --check
@@ -87,7 +87,8 @@ poetry run python scripts/refresh_baselines.py --check
 
 CI (`.github/workflows/tests.yml`) runs only the test folders a PR touches, each once — the
 path -> suites mapping is `scripts/select_test_suites.py`, mirrored in `tests/README.md`. The
-`tests-ok` job is the single check to require on `main`; a push to `main` runs everything.
+`tests-ok` job is the single check to require on `main`; a push to `main` runs everything, on Python 3.11 and the latest release.
+Actions are pinned to commit SHAs (Dependabot bumps them weekly, with `pip`); CodeQL also scans `main` on push and weekly.
 
 ---
 

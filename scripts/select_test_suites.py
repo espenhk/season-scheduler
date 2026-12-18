@@ -5,10 +5,10 @@
     python scripts/select_test_suites.py terminliste/scoring/soft.py cli.py
     git diff --name-only --no-renames HEAD^1 HEAD | python scripts/select_test_suites.py -
 
-Prints a GitHub Actions matrix as JSON: `{"include": [{"suite": ..., "cpsat": ...}]}`,
+Prints a GitHub Actions matrix as JSON: `{"include": [{"suite": ..., "cpsat": ..., "python": ...}]}`,
 one entry per suite, so a suite several rules ask for still runs once. `.` means the
-whole `tests/` tree. The rules below are the table in tests/README.md; the two are
-kept in step by tests/scripts/test_workflow_paths.py.
+whole `tests/` tree, which also runs on the latest Python. The rules below are the table
+in tests/README.md; the two are kept in step by tests/scripts/test_workflow_paths.py.
 """
 
 from __future__ import annotations
@@ -20,6 +20,10 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
 ALL = "."
+
+# Oldest supported interpreter (pyproject's `^3.11`) and the newest setup-python offers.
+PYTHON_FLOOR = "3.11"
+PYTHON_LATEST = "3.x"
 
 # Suites that use OR-Tools; the others skip that install.
 CPSAT_SUITES = frozenset({"solvers", "integration"})
@@ -123,6 +127,8 @@ NO_TESTS = [
     "docs/**",
     ".github/workflows/publish-pages.yml",
     ".github/workflows/pr-checks.yml",
+    ".github/workflows/codeql.yml",
+    ".github/dependabot.yml",
 ]
 
 
@@ -166,9 +172,14 @@ def select(paths: list[str]) -> list[str]:
 
 def matrix(suites: list[str]) -> dict:
     cpsat = ALL in suites or None
-    return {
-        "include": [{"suite": s, "cpsat": bool(cpsat or s in CPSAT_SUITES)} for s in suites]
-    }
+    include = [
+        {"suite": s, "cpsat": bool(cpsat or s in CPSAT_SUITES), "python": PYTHON_FLOOR}
+        for s in suites
+    ]
+    if ALL in suites:
+        # Only the full run pays for the extra interpreter.
+        include.append({"suite": ALL, "cpsat": True, "python": PYTHON_LATEST})
+    return {"include": include}
 
 
 def main(argv: list[str]) -> int:
