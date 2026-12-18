@@ -64,7 +64,7 @@ default 4 restarts; the walk-off row is the same two seeds without the walk):
 
 (Violating proposals include the ones pruned for the non-walk operators; "taken" counts accepted proposals that raised the hard count.) So at the
 default temperatures and up to about x30 the walk takes a handful of violations per solve, and none of them as a worsening step. It starts taking worsening
-steps around x100, and there the two seeds end 2 to 3 points lower than without the walk. Two seeds on one world is an exploration, not a verdict. The PR's claim is only that, in this
+steps around x100, and there the two seeds end about 3 and 2 points lower (-3.14 and -2.09) than without the walk. Two seeds on one world is an exploration, not a verdict. The PR's claim is only that, in this
 sweep, no temperature made the walk both engage and pay.
 
 ## Measurement

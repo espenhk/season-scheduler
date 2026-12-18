@@ -252,3 +252,20 @@ def test_a_replan_with_the_walk_on_never_moves_a_frozen_match():
 
 def test_the_default_acceptance_spec_is_untouched_by_the_walk_fields():
     assert LocalSearchSettings().acceptance_spec() == AcceptanceSpec()
+
+
+def test_the_walk_diagnosis_script_prints_its_operator_table_on_the_small_world(capsys, monkeypatch):
+    import importlib.util
+    import sys
+    from pathlib import Path
+
+    spec = importlib.util.spec_from_file_location(
+        "diagnose_infeasible_walk", Path(__file__).resolve().parents[2] / "scripts" / "diagnose_infeasible_walk.py"
+    )
+    module = importlib.util.module_from_spec(spec)
+    monkeypatch.setitem(sys.modules, spec.name, module)  # its dataclass looks the module up
+    spec.loader.exec_module(module)
+    module.main(["--world", "small", "--seeds", "1", "--iterations", "300", "--scale", "0,10"])
+    out = capsys.readouterr().out
+    assert "walk off" in out and "temperature x10" in out
+    assert out.count("operator ") == 2 and "round swap" in out
