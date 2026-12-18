@@ -242,3 +242,56 @@ draw, the joint draw and `align_dual_clubs`.
 Measured here: one world and one set of other weights, seeds 1-8. Not measured: other swap weights
 (only 0.08 against 0), the swap on a league without a pinned final round, or a cheaper swap that
 checks fewer matches before it proposes.
+
+## Fix-and-optimise: `--solver alns` (#101)
+
+Result: **null.** At equal total budget `alns` is level with `local` on the small world and
+0.4-0.5 points behind it on the 2026 season (one seed in eight ahead). Day and orientation repair
+of small neighbourhoods does not make up for the 30% of the budget taken from the annealer.
+
+Measured through `scripts/bench_solvers.py`'s `run` (a driver that also read each `alns` run's audit),
+`--solver local,cpsat,alns --top-n 3`, seeds 1-8, OR-Tools 9.15, on a shared 4-core machine
+with other jobs running (wall-clock rows, and so every `seconds` row, are load-sensitive). A budget is
+the same for the three solvers: `iterations N` is N moves for `local`, 0.7 N moves plus 0.3 N x 0.005
+deterministic seconds of sub-solves for `alns`, and N x 0.005 deterministic seconds for `cpsat`; `seconds S`
+is S wall seconds for each. Best-option points, mean over seeds; the difference is `alns` minus `local`
+paired per seed.
+
+| World | Budget | local | cpsat | alns | alns - local (se) | seeds ahead |
+|---|---|---|---|---|---|---|
+| small | 8000 iterations | 86.46 | 98.68 | 86.58 | +0.12 (0.19) | 3/8 (1 tie) |
+| small | 10 s | 87.10 | 96.22 | 87.16 | +0.07 (0.14) | 4/8 (1 tie) |
+| 2026 | 20000 iterations | 87.25 | 65.40 (7/8 feasible) | 86.79 | -0.46 (0.14) | 1/8 |
+| 2026 | 90 s | 88.59 | 74.35 | 88.20 | -0.39 (0.16) | 1/8 |
+
+Every `local` and `alns` run was feasible. The deterministic `cpsat` cells are far weaker than the
+default all-worker `cpsat` (see above) on the 2026 season.
+
+**What the sub-solves did** (summed over the 8 seeds; "improved" = the scorer's cost dropped and the
+step was kept; "model only" = CP-SAT's objective rose but the scorer's did not drop, so the step was
+undone; "neutral" = changed the schedule without moving either; "same" = returned the schedule it
+started from):
+
+| World | Budget | sub-solves | improved | model only | neutral | same | infeasible |
+|---|---|---|---|---|---|---|---|
+| small | 8000 iterations | 3200 | 19 (0.6%) | 0 | 365 | 2683 | 133 |
+| small | 10 s | 743 | 7 (0.9%) | 0 | 88 | 610 | 38 |
+| 2026 | 20000 iterations | 415 | 60 (14%) | 180 (43%) | 106 | 69 | 0 |
+| 2026 | 90 s | 329 | 14 (4.3%) | 142 (43%) | 108 | 65 | 0 |
+
+- On the small world fewer than one sub-solve in a hundred improves anything, in line with the
+  fewer-than-one-in-ten the research doc's source reports; most return the schedule they started from,
+  so the annealed day assignment is already optimal inside the neighbourhoods. The infeasible ones are
+  all on annealed options that already break a hard rule the day model cannot fix by moving days.
+- On the 2026 season 43% of sub-solves raise CP-SAT's objective and do not lower the scorer's cost.
+  With the extra terms below the small world has none, so the remainder is a gap between CP-SAT's
+  rest-comfort and exposed-day pricing and the scorer's, not an unmodelled rule: this is the evidence
+  for #90's "drifted subset" that acceptance by the scorer guards against.
+- Accepting by the scorer is what keeps this harmless: with CP-SAT's objective alone, the first
+  version (no home/away terms for flips, no `consecutive_away_days`) had 125 of 400 small-world
+  sub-solves "improve" while the scorer got worse.
+- The gain per kept step is small, and the 30% of the budget the annealer gives up costs more than the
+  repair returns. Not measured: other `anneal_share` values, a longer budget where the annealer has
+  stalled, neighbourhoods that free slots (the window-of-rounds and team-in-window ones of #101,
+  which need a Level 1 model over the option's own pairings), the learned neighbourhood choice, and
+  the grid rig over `AlnsSettings`.
