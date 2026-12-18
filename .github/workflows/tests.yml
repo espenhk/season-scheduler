@@ -1,0 +1,73 @@
+# Path -> suites mapping lives in scripts/select_test_suites.py (table in tests/README.md).
+# `tests-ok` is the one check to require on `main`.
+name: tests
+
+permissions:
+  contents: read
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    branches: [main]
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  changes:
+    # Skip draft PRs, but always run when a draft is converted to ready for review.
+    if: github.event_name == 'push' || github.event.action == 'ready_for_review' || !github.event.pull_request.draft
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.select.outputs.matrix }}
+      any: ${{ steps.select.outputs.any }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      - name: Select suites
+        id: select
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          if [ "$EVENT" = "pull_request" ]; then
+            # HEAD is the merge commit; its first parent is the base tip.
+            git diff --name-only --no-renames HEAD^1 HEAD | python3 scripts/select_test_suites.py - > matrix.json
+          else
+            python3 scripts/select_test_suites.py --all > matrix.json
+          fi
+          cat matrix.json
+          echo "matrix=$(cat matrix.json)" >> "$GITHUB_OUTPUT"
+          echo "any=$(python3 -c 'import json; print(str(bool(json.load(open("matrix.json"))["include"])).lower())')" >> "$GITHUB_OUTPUT"
+
+  test:
+    needs: changes
+    if: needs.changes.outputs.any == 'true'
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.changes.outputs.matrix) }}
+    uses: ./.github/workflows/football-scheduler-tests-reusable.yml
+    with:
+      suites: ${{ matrix.suite }}
+      with-cpsat: ${{ matrix.cpsat }}
+
+  # Always runs, so it reports on every PR: a suite that was not selected is not a failure,
+  # one that failed or was cancelled is.
+  tests-ok:
+    name: tests-ok
+    needs: [changes, test]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check suite results
+        env:
+          RESULTS: ${{ needs.changes.result }} ${{ needs.test.result }}
+        run: |
+          echo "changes / test: $RESULTS"
+          case "$RESULTS" in
+            *failure*|*cancelled*) exit 1 ;;
+          esac

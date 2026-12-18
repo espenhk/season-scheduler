@@ -18,7 +18,7 @@ tests/
 ├── solvers/               # the local-search and CP-SAT backends, and the contract both must satisfy
 ├── report/                 # the Jinja2 → HTML report renderer; test_report_page.py, test_report_a11y.py (axe-core + keyboard flows), test_report_links.py (hash state, export) and test_report_size.py (page bytes, gzip and node counts) drive it in Chromium via Playwright
 ├── refdata/                  # the optional reference-data and travel-time refresh/cache layer
-├── scripts/                    # scripts/fetch_real_schedule.py's CSV conversion; the CI workflow ↔ path-table sync check
+├── scripts/                    # scripts/fetch_real_schedule.py's CSV conversion; the CI path-rules ↔ path-table sync check
 └── integration/                 # whole-pipeline tests: baselines, external schedules, generate+score
 ```
 
@@ -56,12 +56,14 @@ tests having run first.
 | `data/**` | **all** |
 | `baselines/**` | `integration` |
 | `tests/conftest.py`, `tests/factories.py`, `conftest.py` (repo root) | **all** |
-| `tests/README.md`, `.github/workflows/fs-tests-*.yml` | `scripts`, `integration` (`tests/scripts/test_workflow_paths.py` checks the callers against this table and the source tree) |
+| `tests/README.md` | `scripts`, `integration` (`tests/scripts/test_workflow_paths.py` checks `scripts/select_test_suites.py` against this table and the source tree) |
+| `scripts/select_test_suites.py`, `.github/workflows/tests.yml` | **all** |
 | `pyproject.toml`, `poetry.lock` | **all** |
 | `.github/workflows/football-scheduler-tests-reusable.yml` | **all** |
 
-A changed `tests/<area>/**` file runs that area, plus whatever else its caller
-workflow lists.
+A changed `tests/<area>/**` file runs that area, plus whatever else its rule lists.
+A path no rule claims runs **all**; prose (`README.md`, `CLAUDE.md`, `docs/**` outside `docs/grids/`) and the
+Pages/lint workflows run nothing.
 
 `model/schema.py`, `model/loader.py`, `data/**`, and `tests/conftest.py`/
 `tests/factories.py` are genuinely global — nearly every module and every
@@ -83,17 +85,16 @@ cheap:
 
 ## CI
 
-Each row of the table above has a caller workflow, `.github/workflows/fs-tests-<area>.yml`
-(`all`, `rounds`, `scoring`, `solvers`, `report`, `refdata`, `integration`), that runs the
-listed folders through `football-scheduler-tests-reusable.yml` when a PR touches the
-matching paths. Keep the `paths:` in those files in sync with the table —
-`tests/scripts/test_workflow_paths.py` fails when a source or test file matches no caller, or
-when the table and the callers list different paths. `fs-tests-all.yml` also runs the whole
-suite, with OR-Tools, on every push to `main`. Callers whose
-suites include `solvers` or `integration` pass `with-cpsat: true`, which installs OR-Tools
-so the CP-SAT tests run; the others skip that install. They are
-deliberately not required status checks: a path-filtered workflow that doesn't match
-reports nothing, which would block unrelated PRs.
+`.github/workflows/tests.yml` is the one test workflow. On a pull request to `main` its `changes` job
+maps the changed paths to suites with `scripts/select_test_suites.py` (the rules are the table above),
+the `test` job runs each selected suite once through `football-scheduler-tests-reusable.yml`
+(OR-Tools is installed only for `solvers` and `integration`; Chromium only for `report`), and the
+`tests-ok` job reports a single result. A push to `main` runs the whole suite, with OR-Tools.
+Keep the rules in the script in sync with the table: `tests/scripts/test_workflow_paths.py` fails
+when a source or test file matches no rule, or when the table and the rules list different paths.
+
+`tests-ok` always runs, passes when nothing was selected or the PR is a draft, and fails when any
+suite failed or was cancelled, so it is the check to require on `main`. Draft PRs skip the suites.
 
 ## A note on `import factories`
 

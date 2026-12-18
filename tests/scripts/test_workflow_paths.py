@@ -1,40 +1,35 @@
-"""The fs-tests-*.yml callers, tests/README.md's path table and the tree agree.
+"""scripts/select_test_suites.py, tests/README.md's path table, the tree and tests.yml agree.
 
-A path-filtered workflow that matches nothing reports nothing, so a file left
-out of every `paths:` list merges without a single test having run.
+A changed file that selects no suite merges without a single test having run, so
+every tracked source or test file must be claimed by a rule (or be listed as test-free).
 """
 
 from __future__ import annotations
 
+import importlib.util
+import json
 import re
 import subprocess
 from pathlib import Path
 
-import pytest
 import yaml
 
 REPO = Path(__file__).resolve().parents[2]
-WORKFLOWS = REPO / ".github" / "workflows"
+WORKFLOW = REPO / ".github" / "workflows" / "tests.yml"
 README = REPO / "tests" / "README.md"
 
-
-def _caller_paths() -> dict[str, list[str]]:
-    callers = {}
-    for workflow in sorted(WORKFLOWS.glob("fs-tests-*.yml")):
-        doc = yaml.safe_load(workflow.read_text(encoding="utf-8"))
-        # YAML 1.1 reads the bare key `on` as the boolean True.
-        triggers = doc.get("on", doc.get(True))
-        callers[workflow.name] = triggers["pull_request"]["paths"]
-    return callers
+_spec = importlib.util.spec_from_file_location("select_test_suites", REPO / "scripts" / "select_test_suites.py")
+sel = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(sel)
 
 
-def _matches(pattern: str, path: str) -> bool:
-    """GitHub's `paths:` globbing: `*` stops at a slash, `**` does not."""
-    regex = "".join(
-        ".*" if part == "**" else "[^/]*" if part == "*" else re.escape(part)
-        for part in re.split(r"(\*\*|\*)", pattern)
-    )
-    return re.fullmatch(regex, path) is not None
+def _workflow() -> dict:
+    return yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))
+
+
+def _triggers(doc: dict) -> dict:
+    # YAML 1.1 reads the bare key `on` as the boolean True.
+    return doc.get("on", doc.get(True))
 
 
 def _tracked_files() -> list[str]:
@@ -61,9 +56,9 @@ def _walk(root: Path) -> list[Path]:
     return [root] if root.is_file() else [p for p in root.rglob("*") if p.is_file()]
 
 
-def _unmapped(files: list[str], callers: dict[str, list[str]]) -> list[str]:
-    patterns = [pattern for paths in callers.values() for pattern in paths]
-    return [f for f in files if not any(_matches(p, f) for p in patterns)]
+def _unclaimed(files: list[str]) -> list[str]:
+    patterns = sel.all_patterns() | set(sel.NO_TESTS)
+    return [f for f in files if not any(sel.matches(p, f) for p in patterns)]
 
 
 def _readme_table_paths() -> set[str]:
@@ -73,41 +68,78 @@ def _readme_table_paths() -> set[str]:
 
 
 def test_glob_matching_follows_github_rules():
-    assert _matches("terminliste/model/**", "terminliste/model/sub/schema.py")
-    assert _matches(".github/workflows/fs-tests-*.yml", ".github/workflows/fs-tests-all.yml")
-    assert not _matches("scripts/*.py", "scripts/sub/tool.py")
-    assert not _matches("terminliste/display.py", "terminliste/displayxpy")
+    assert sel.matches("terminliste/model/**", "terminliste/model/sub/schema.py")
+    assert sel.matches(".github/workflows/tests.yml", ".github/workflows/tests.yml")
+    assert not sel.matches("scripts/*.py", "scripts/sub/tool.py")
+    assert not sel.matches("terminliste/display.py", "terminliste/displayxpy")
 
 
-def test_every_source_and_test_file_triggers_a_workflow():
-    assert _unmapped(_tracked_files(), _caller_paths()) == []
+def test_every_source_and_test_file_is_claimed_by_a_rule():
+    assert _unclaimed(_tracked_files()) == []
 
 
-def test_an_unmapped_file_is_reported():
+def test_an_unclaimed_file_is_reported():
     files = [*_tracked_files(), "terminliste/brand_new_module.py"]
-    assert _unmapped(files, _caller_paths()) == ["terminliste/brand_new_module.py"]
+    assert _unclaimed(files) == ["terminliste/brand_new_module.py"]
 
 
-def test_readme_table_lists_the_same_paths_as_the_workflows():
-    in_workflows = {
-        pattern
-        for name, paths in _caller_paths().items()
-        for pattern in paths
-        # A caller watching its own suites' tests and its own file needs no table row.
-        if not re.fullmatch(r"tests/\w+/\*\*", pattern) and pattern != f".github/workflows/{name}"
-    }
-    assert in_workflows == _readme_table_paths()
+def test_readme_table_lists_the_same_paths_as_the_rules():
+    in_rules = {p for p in sel.all_patterns() if not re.fullmatch(r"tests/\w+/\*\*", p)}
+    assert in_rules == _readme_table_paths()
 
 
-@pytest.mark.parametrize("name", sorted(_caller_paths()))
-def test_caller_runs_only_existing_suites(name):
-    doc = yaml.safe_load((WORKFLOWS / name).read_text(encoding="utf-8"))
-    suites = doc["jobs"]["test"]["with"]["suites"].split()
+def test_rules_run_only_existing_suites():
+    suites = {s for _, group in sel.RULES for s in group} - {sel.ALL}
     assert all((REPO / "tests" / suite).is_dir() for suite in suites)
 
 
-def test_full_suite_runs_on_push_to_main_with_cpsat():
-    doc = yaml.safe_load((WORKFLOWS / "fs-tests-all.yml").read_text(encoding="utf-8"))
-    push = doc.get("on", doc.get(True))["push"]
-    assert push == {"branches": ["main"]}
-    assert doc["jobs"]["test"]["with"] == {"suites": ".", "with-cpsat": True}
+def test_a_suite_asked_for_by_several_rules_runs_once():
+    # scoring/** and solvers/local_search.py both ask for solvers, report and integration.
+    chosen = sel.select(["terminliste/scoring/soft.py", "terminliste/solvers/local_search.py", "cli.py"])
+    assert chosen == sorted(set(chosen))
+    assert chosen == ["integration", "report", "scoring", "scripts", "solvers"]
+
+
+def test_global_paths_collapse_to_the_whole_tree():
+    assert sel.select(["data/clubs.yaml", "terminliste/report/render.py"]) == ["."]
+    assert sel.matrix(["."]) == {"include": [{"suite": ".", "cpsat": True}]}
+
+
+def test_unclaimed_paths_run_everything_and_prose_runs_nothing():
+    assert sel.select(["brand_new_top_level.py"]) == ["."]
+    assert sel.select(["README.md", "docs/solver-research.md", ".github/workflows/publish-pages.yml"]) == []
+    assert sel.matrix([]) == {"include": []}
+
+
+def test_only_the_solver_and_integration_suites_get_cpsat():
+    got = {e["suite"]: e["cpsat"] for e in sel.matrix(["report", "solvers", "integration", "scripts"])["include"]}
+    assert got == {"report": False, "solvers": True, "integration": True, "scripts": False}
+
+
+def test_main_prints_a_matrix(capsys):
+    assert sel.main(["terminliste/report/x.py"]) == 0
+    assert json.loads(capsys.readouterr().out) == {"include": [{"suite": "report", "cpsat": False}]}
+
+
+def test_the_full_suite_runs_on_push_to_main():
+    assert _triggers(_workflow())["push"] == {"branches": ["main"]}
+    step = next(s for s in _workflow()["jobs"]["changes"]["steps"] if s.get("id") == "select")
+    assert "select_test_suites.py --all" in step["run"]
+
+
+def test_pull_requests_are_not_path_filtered():
+    # A path filter would make the workflow, and so `tests-ok`, skip on some PRs.
+    assert "paths" not in _triggers(_workflow())["pull_request"]
+
+
+def test_tests_ok_always_runs_after_every_other_job():
+    jobs = _workflow()["jobs"]
+    assert jobs["tests-ok"]["name"] == "tests-ok"
+    assert jobs["tests-ok"]["if"] == "always()"
+    assert set(jobs["tests-ok"]["needs"]) == set(jobs) - {"tests-ok"}
+
+
+def test_each_selected_suite_runs_through_the_reusable_workflow():
+    job = _workflow()["jobs"]["test"]
+    assert job["uses"] == "./.github/workflows/football-scheduler-tests-reusable.yml"
+    assert job["with"] == {"suites": "${{ matrix.suite }}", "with-cpsat": "${{ matrix.cpsat }}"}
