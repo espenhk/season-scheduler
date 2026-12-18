@@ -10,6 +10,8 @@ import os
 from dataclasses import dataclass, fields, replace
 from typing import Any, Self
 
+from .acceptance import KINDS, AcceptanceSpec
+
 
 def _require_bool(name: str, value: object) -> None:
     if not isinstance(value, bool):
@@ -56,6 +58,10 @@ class LocalSearchSettings(_Overridable):
     random_draw_share: float = 0.5
     # Start from the joint team-to-draw-position assignment of `assign_placeholders` (#122).
     pattern_start: bool = False
+    # How a move is accepted (#126): "annealing" (Metropolis), "late_acceptance" or
+    # "step_counting"; the last two use `history_length` moves of memory and no temperature.
+    acceptance: str = "annealing"
+    history_length: int = 200
 
     def __post_init__(self) -> None:
         weights = tuple(self.operator_base_weights)
@@ -73,6 +79,13 @@ class LocalSearchSettings(_Overridable):
         if not 0.0 <= self.random_draw_share <= 1.0:
             raise ValueError(f"random_draw_share must be within 0..1, got {self.random_draw_share}")
         _require_bool("pattern_start", self.pattern_start)
+        if self.acceptance not in KINDS:
+            raise ValueError(f"acceptance must be one of {', '.join(KINDS)}, got {self.acceptance!r}")
+        if isinstance(self.history_length, bool) or not isinstance(self.history_length, int) or self.history_length < 1:
+            raise ValueError(f"history_length must be a whole number of at least 1, got {self.history_length!r}")
+
+    def acceptance_spec(self) -> AcceptanceSpec:
+        return AcceptanceSpec(self.acceptance, self.history_length)
 
 
 @dataclass(frozen=True)

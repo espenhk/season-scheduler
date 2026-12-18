@@ -42,7 +42,6 @@ rather than one more blind draw.
 
 from __future__ import annotations
 
-import math
 import multiprocessing
 import os
 import queue
@@ -68,6 +67,7 @@ from ..scoring.base import (
 )
 from ..scoring.incremental import DeltaScorer, LiveIndex
 from ..slot_planner import SlotPlan
+from .acceptance import DEFAULT_ACCEPTANCE, AcceptanceSpec
 from .base import (
     Candidate,
     ProgressUpdate,
@@ -230,6 +230,7 @@ class LocalSearchScheduler:
                 base_weights=self.operator_base_weights,
                 random_draw=random_flags[restart],
                 team_order=team_orders.get(restart),
+                acceptance=self.settings.acceptance_spec(),
             )
             for restart in range(self.restarts)
         ]
@@ -268,6 +269,7 @@ class LocalSearchScheduler:
                 notes=notes,
                 iterations=polish_iterations_total,
                 base_weights=self.operator_base_weights,
+                acceptance=self.settings.acceptance_spec(),
             )
             total_iterations += polish_iterations
             overall_stats += polish_stats
@@ -310,6 +312,7 @@ class _RestartJob:
     base_weights: tuple[float, ...]
     team_order: dict[str, list[str]] | None = None
     random_draw: bool = False
+    acceptance: AcceptanceSpec = DEFAULT_ACCEPTANCE
 
 
 def _random_draw_restart(restart: int, share: float) -> bool:
@@ -399,6 +402,7 @@ def _run_restart(
         total_restarts=job.restarts,
         iterations=job.iterations,
         base_weights=job.base_weights,
+        acceptance=job.acceptance,
     )
 
     matches = [m.to_match() for m in best]
@@ -549,6 +553,7 @@ def _polish_candidates(
     notes: list[str],
     iterations: int | None = None,
     base_weights: Sequence[float] | None = None,
+    acceptance: AcceptanceSpec = DEFAULT_ACCEPTANCE,
 ) -> tuple[int, SearchStats]:
     """Anneal each shortlisted candidate further from its own final state, at a
     low temperature so moves stay local (espenhk/espenhk-hobby-projects#98).
@@ -581,6 +586,7 @@ def _polish_candidates(
             total_restarts=restarts + len(chosen),
             iterations=per_candidate_iterations,
             base_weights=base_weights,
+            acceptance=acceptance,
         )
         total_iterations += iterations
         stats += restart_stats
@@ -662,6 +668,7 @@ def _anneal(
     total_restarts: int = 1,
     iterations: int | None = None,
     base_weights: Sequence[float] | None = None,
+    acceptance: AcceptanceSpec = DEFAULT_ACCEPTANCE,
 ) -> tuple[list[WorkingMatch], int, SearchStats]:
     """Anneal `matches` in place and return the best state seen.
 
@@ -690,7 +697,7 @@ def _anneal(
     paced = iterations is None
     total_iterations = _PROVISIONAL_ITERATIONS if paced else max(1, iterations)
     next_pace = _FIRST_PACE
-    decay = math.log(end_temperature / start_temperature)
+    rule = acceptance.build(start_temperature, end_temperature, current_cost)
     stats = SearchStats()
     # Throttled by iteration count: a clock poll every iteration would be the
     # one genuinely costly thing in this loop. ~40 updates per restart is
@@ -712,7 +719,7 @@ def _anneal(
             report_every = max(1, total_iterations // 40)
 
         anneal_progress = done / max(1, total_iterations - 1)
-        temperature = start_temperature * math.exp(decay * anneal_progress)
+        temperature = rule.temperature(anneal_progress)
 
         undo = moves.apply(rng)
         if undo is None:
@@ -737,8 +744,9 @@ def _anneal(
             stats.feasible += 1
 
         delta = new_cost - current_cost
+        new_best = False
 
-        if delta <= 0 or rng.random() < math.exp(-delta / max(temperature, 1e-9)):
+        if rule.accept(delta, new_cost, current_cost, temperature, rng):
             if best_is_current and new_cost >= best_cost:
                 # Leaving the best state: its snapshot is the matches as they
                 # were before this move.
@@ -753,9 +761,11 @@ def _anneal(
             if new_cost < best_cost:
                 best_cost = new_cost
                 best_is_current = True
+                new_best = True
         else:
             _restore(matches, undo)
             scorer.reject()
+        rule.settle(current_cost, new_best)
 
         if done % _REWEIGHT_EVERY == 0:
             moves.reweight(improved)
@@ -765,6 +775,7 @@ def _anneal(
             correction = scorer.cost - current_cost
             current_cost += correction
             best_cost += correction
+            rule.rebase(correction)
 
         if request.progress is not None and done % report_every == 0:
             request.progress(
