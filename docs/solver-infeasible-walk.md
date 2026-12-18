@@ -56,7 +56,7 @@ Measured on main 13c5073 plus this PR (60541b3), 2026 season, seeds 1 and 2, 150
 | Setting | Violating proposals | Taken | Taken at a soft loss | Repairs taken | Best points (seed 1, seed 2) |
 |---|---|---|---|---|---|
 | walk off | – | – | – | – | 87.45, 85.61 |
-| x1 | 1500 | 5 | 0 | 6 (of 16 proposed) | 87.45, 85.68 |
+| x1 | 1500 | 5 | 0 | 6 | 87.45, 85.68 |
 | x10 | 1386 | 7 | 2 | 9 | 87.45, 86.11 |
 | x30 | 1311 | 12 | 5 | 14 | 86.04, 85.53 |
 | x100 | 1575 | 74 | 38 | 87 | 85.28, 85.65 |
@@ -101,5 +101,5 @@ paired SE about 0.18 so below 2 SE) and `coarse` x10 at 30 s, and at x1 the walk
 once a few decisions change, not the walk's mechanism at work: they are a weak lead for a repeat on more seeds, nothing more. Unpruned scoring costs about 5% per move
 (`scripts/bench_scoring.py`), which the end-to-end moves per second do not show.
 
-Why it does not pay here: a violating move costs 50 to 160 soft points in this schedule, so it takes a temperature of about x100 for the walk to take any, and a hot decision at an infeasible state drags the search away from the good solutions
+A likely reason it does not pay here: a violating move costs 50 to 160 soft points in this schedule, so it takes a temperature of about x100 for the walk to take any, and a hot decision at an infeasible state drags the search away from the good solutions
 the pruned search would have kept. Not measured: other walk shares, a walk applied only to a stretch before the pruned phase with its own cooling, the penalty weight's constants.
