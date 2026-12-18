@@ -266,7 +266,7 @@ mode (0.005 s each); at seconds it is the default all-worker mode.
 
 **Equal iterations are not equal compute.** At the same iteration count `alns` spends 30% of it as
 CP-SAT sub-solves, which cost far more wall-clock time than the moves they stand for: 2026 at 20000
-iterations took 94 s per run for `alns` against 6.6 s for `local`, the small world 21 s against 1.5 s.
+iterations took 92 s per run for `alns` against 5.5 s for `local`, the small world 20 s against 0.9 s.
 The `seconds` rows are the equal-compute comparison.
 
 **What the sub-solves did**, summed over the 8 seeds. "Improved": the scorer's cost dropped and the step
