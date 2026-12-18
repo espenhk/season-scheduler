@@ -21,7 +21,7 @@ on:
         type: boolean
       python-version:
         description: >
-          setup-python version spec; "3.x" is the latest release.
+          setup-python version spec.
         required: false
         default: "3.11"
         type: string

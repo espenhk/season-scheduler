@@ -87,7 +87,7 @@ poetry run python scripts/refresh_baselines.py --check
 
 CI (`.github/workflows/tests.yml`) runs only the test folders a PR touches, each once — the
 path -> suites mapping is `scripts/select_test_suites.py`, mirrored in `tests/README.md`. The
-`tests-ok` job is the single check to require on `main`; a push to `main` runs everything, on Python 3.11 and the latest release.
+`tests-ok` job is the single check to require on `main`; a push to `main` runs everything, on Python 3.11 and 3.13.
 Actions are pinned to commit SHAs (Dependabot bumps them weekly, with `pip`); CodeQL also scans `main` on push and weekly.
 
 ---

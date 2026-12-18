@@ -91,7 +91,7 @@ cheap:
 maps the changed paths to suites with `scripts/select_test_suites.py` (the rules are the table above),
 the `test` job runs each selected suite once through `football-scheduler-tests-reusable.yml`
 (OR-Tools is installed only for `solvers` and `integration`; the `football-scheduler-browser` group and Chromium only for `report`; tests run in parallel with `pytest-xdist`), and the
-`tests-ok` job reports a single result. A push to `main` runs the whole suite, with OR-Tools, on Python 3.11 and on the latest release (`3.x`).
+`tests-ok` job reports a single result. A push to `main` runs the whole suite, with OR-Tools, on Python 3.11 and on Python 3.13 as well.
 Keep the rules in the script in sync with the table: `tests/scripts/test_workflow_paths.py` fails
 when a source or test file matches no rule, or when the table and the rules list different paths.
 

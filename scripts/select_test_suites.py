@@ -7,7 +7,7 @@
 
 Prints a GitHub Actions matrix as JSON: `{"include": [{"suite": ..., "cpsat": ..., "python": ...}]}`,
 one entry per suite, so a suite several rules ask for still runs once. `.` means the
-whole `tests/` tree, which also runs on the latest Python. The rules below are the table
+whole `tests/` tree, which also runs on the newest Python. The rules below are the table
 in tests/README.md; the two are kept in step by tests/scripts/test_workflow_paths.py.
 """
 
@@ -21,9 +21,9 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent.parent
 ALL = "."
 
-# Oldest supported interpreter (pyproject's `^3.11`) and the newest setup-python offers.
+# Oldest supported interpreter (pyproject's `^3.11`) and the newest one OR-Tools ships wheels for.
 PYTHON_FLOOR = "3.11"
-PYTHON_LATEST = "3.x"
+PYTHON_LATEST = "3.13"
 
 # Suites that use OR-Tools; the others skip that install.
 CPSAT_SUITES = frozenset({"solvers", "integration"})

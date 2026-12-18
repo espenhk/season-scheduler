@@ -116,9 +116,9 @@ def test_only_the_solver_and_integration_suites_get_cpsat():
     assert got == {"report": False, "solvers": True, "integration": True, "scripts": False}
 
 
-def test_only_the_full_run_also_uses_the_latest_python():
+def test_only_the_full_run_also_uses_the_newest_python():
     full = sel.matrix(["."])["include"]
-    assert [(e["suite"], e["python"]) for e in full] == [(".", "3.11"), (".", "3.x")]
+    assert [(e["suite"], e["python"]) for e in full] == [(".", "3.11"), (".", "3.13")]
     assert {e["python"] for e in sel.matrix(["report", "solvers"])["include"]} == {"3.11"}
 
 
