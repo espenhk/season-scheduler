@@ -1,0 +1,19 @@
+# The four arms of the partial-moves benchmark (#99): the partial moves and the random draw each off
+# or on, paired per seed against `off`. `off` is the search measured before #99 and #148: the
+# four-operator mix with the team swap at 0 (its old 0.10 share, which proposed nothing, spread over
+# the other three), no partial moves, no random draw. `moves` and `both` use the default weights;
+# `both` is the defaults. Add `--time-budget 40 --jobs 1` for the wall-clock row (flags replace the
+# runs below).
+title: Partial moves and the random draw
+solver: local
+cells:
+  "off": {operator_base_weights: [0.61, 0.22, 0.17, 0, 0, 0], random_draw_share: 0}
+  moves: {random_draw_share: 0}
+  draw: {operator_base_weights: [0.61, 0.22, 0.17, 0, 0, 0], random_draw_share: 0.5}
+  both: {}
+baseline: "off"
+worlds: ["2026"]
+seeds: [1, 2, 3, 4, 5, 6, 7, 8]
+runs:
+  - {iterations: 15000}
+  - {iterations: 60000}

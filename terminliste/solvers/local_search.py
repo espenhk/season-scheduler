@@ -81,6 +81,7 @@ from .base import (
 )
 from .domains import DayDomains
 from .greedy import build_initial_schedule
+from .pattern_start import assign_placeholders
 from .settings import LocalSearchSettings
 
 
@@ -144,11 +145,18 @@ class LocalSearchScheduler:
     # the polish phase (espenhk/espenhk-hobby-projects#98), which cools from `end_temperature` down to
     # `polish_end_temperature` — near hill-climbing, to fix the last trouble
     # spots rather than explore again.
-    def __init__(self, settings: LocalSearchSettings | None = None, **overrides: float) -> None:
+    def __init__(
+        self,
+        settings: LocalSearchSettings | None = None,
+        pattern_start: bool | None = None,
+        **overrides: float,
+    ) -> None:
         settings = settings or LocalSearchSettings()
         if overrides:
             settings = LocalSearchSettings.from_overrides({**asdict(settings), **overrides})
         self.settings = settings
+        # Restart i starts from the i-th draw of `assign_placeholders` (#122); the keyword wins over the setting.
+        self.pattern_start = settings.pattern_start if pattern_start is None else pattern_start
         self.restarts = settings.restarts
         self.start_temperature = settings.start_temperature
         self.end_temperature = settings.end_temperature
@@ -197,6 +205,17 @@ class LocalSearchScheduler:
         # Restarts run `workers` at a time, so each may use that much more of the budget.
         waves = -(-self.restarts // workers)
         budget_per_restart = explore_budget_s / waves
+        # Random-draw restarts have their own pairings, which the joint assignment (computed on
+        # the circle method's positions) does not describe, so they keep the shuffle and
+        # `align_dual_clubs`; the circle-method restarts take its draws in order (#122).
+        random_flags = [_random_draw_restart(r, self.random_draw_share) for r in range(self.restarts)]
+        circle_restarts = [r for r, flagged in enumerate(random_flags) if not flagged]
+        draws = (
+            assign_placeholders(request, slot_plans, len(circle_restarts))
+            if self.pattern_start and replan is None and circle_restarts
+            else []
+        )
+        team_orders = dict(zip(circle_restarts, draws, strict=False))
         jobs = [
             _RestartJob(
                 restart=restart,
@@ -207,7 +226,8 @@ class LocalSearchScheduler:
                 start_temperature=self.start_temperature,
                 end_temperature=self.end_temperature,
                 base_weights=self.operator_base_weights,
-                random_draw=_random_draw_restart(restart, self.random_draw_share),
+                random_draw=random_flags[restart],
+                team_order=team_orders.get(restart),
                 acceptance=self.settings.acceptance_spec(),
             )
             for restart in range(self.restarts)
@@ -288,6 +308,7 @@ class _RestartJob:
     start_temperature: float
     end_temperature: float
     base_weights: tuple[float, ...]
+    team_order: dict[str, list[str]] | None = None
     random_draw: bool = False
     acceptance: AcceptanceSpec = DEFAULT_ACCEPTANCE
 
@@ -334,6 +355,7 @@ def _run_restart(
                 commitments=request.commitments,
                 slot_plans=slot_plans,
                 random_draw=job.random_draw,
+                team_order=job.team_order,
             )
     except ValueError as exc:
         return _RestartOutcome(error=f"restart {job.restart}: {exc}")
