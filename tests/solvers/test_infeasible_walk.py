@@ -271,3 +271,4 @@ def test_the_walk_diagnosis_script_prints_its_operator_table_on_the_small_world(
     out = capsys.readouterr().out
     assert "walk off" in out and "temperature x10" in out
     assert out.count("operator ") == 2 and "round swap" in out
+    assert "soft change of the" in out and "median" in out

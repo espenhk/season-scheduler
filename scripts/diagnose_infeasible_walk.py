@@ -41,8 +41,9 @@ class Tally:
     repair_loss: float = 0.0
 
 
-def measure(world: str, seed: int, iterations: int, overrides: dict) -> tuple[dict[int, Tally], float, bool]:
+def measure(world: str, seed: int, iterations: int, overrides: dict) -> tuple[dict[int, Tally], float, bool, list[float]]:
     tallies: dict[int, Tally] = defaultdict(Tally)
+    violating_soft: list[float] = []
     state = {"operator": 0, "pending": None}
     propose, accept = DeltaScorer.propose, DeltaScorer.accept
     apply = local_search._MoveSet.apply
@@ -60,6 +61,8 @@ def measure(world: str, seed: int, iterations: int, overrides: dict) -> tuple[di
         tally = tallies[state["operator"]]
         if hard > before_hard:
             tally.violating += 1
+            if soft_change is not None:
+                violating_soft.append(soft_change)
         elif hard < before_hard:
             tally.repairs += 1
         state["pending"] = (state["operator"], hard - before_hard, soft_change)
@@ -87,7 +90,7 @@ def measure(world: str, seed: int, iterations: int, overrides: dict) -> tuple[di
     finally:
         DeltaScorer.propose, DeltaScorer.accept = propose, accept
         local_search._MoveSet.apply = apply
-    return tallies, record.best_points, record.feasible
+    return tallies, record.best_points, record.feasible, violating_soft
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -107,14 +110,19 @@ def main(argv: list[str] | None = None) -> int:
         }
         total: dict[int, Tally] = defaultdict(Tally)
         points = []
+        soft: list[float] = []
         for seed in (int(x) for x in args.seeds.split(",")):
-            tallies, best, feasible = measure(args.world, seed, args.iterations, overrides)
+            tallies, best, feasible, changes = measure(args.world, seed, args.iterations, overrides)
+            soft += changes
             points.append(f"{best:.2f}{'' if feasible else '!'}")
             for op, t in tallies.items():
                 for name in t.__dataclass_fields__:
                     setattr(total[op], name, getattr(total[op], name) + getattr(t, name))
         label = "walk off" if scale == 0 else f"{args.operators}, temperature x{scale:g}"
         print(f"\n{args.world}, {args.iterations} it, seeds {args.seeds}: {label}; best points {' '.join(points)}")
+        if soft:
+            soft.sort()
+            print(f"soft change of the {len(soft)} unpruned violating proposals: p10 {soft[len(soft) // 10]:+.1f}, median {soft[len(soft) // 2]:+.1f}")
         print(f"{'operator':14s} {'violating':>9s} {'taken':>6s} {'taken+worse':>11s} {'repairs':>8s} {'taken':>6s} {'soft lost':>9s}")
         for op in sorted(total):
             t = total[op]

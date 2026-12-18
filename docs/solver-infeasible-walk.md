@@ -41,8 +41,8 @@ rule, a small minority, so unpruned scoring costs about 5% per move.
 
 ## Does it engage? Exploratory sweep
 
-At the annealer's own temperatures (0.5 down to 0.05) a violating move's soft loss alone is usually far above the temperature (a median near +110 points in the
-reviewer's counts), so the walk barely engages whatever `w` is, which the first version of this PR did not test for.
+At the annealer's own temperatures (0.5 down to 0.05) a violating move's soft loss alone is usually far above the temperature: with the walk on at x1 (below), the 656 unpruned violating proposals of the two solves
+had a soft change of +47.7 at the 10th percentile and +118.3 at the median (printed by the command below), so the walk barely engages whatever `w` is, which the first version of this PR did not test for.
 `scripts/diagnose_infeasible_walk.py` counts, per operator, the proposals that raise the hard count, the ones accepted, and the accepted ones that
 *lost* soft score (a worsening step through infeasible space, as against a violation taken for a soft gain), plus accepted repairs.
 
@@ -95,11 +95,11 @@ seconds, mean over the eight seeds) are 1861 to 1972 across the five cells, with
 
 ## Conclusion
 
-**The default stays off.** No cell beats the default by anything near 2 standard errors, and where the walk does what it is meant to (x100: most violations taken are worsening steps through infeasible space)
-it loses about 1.5 points on the season at every budget and 0.7 to 0.9 on the small world. The cells that win nominally are `coarse` x1 (+0.21, +0.08, +0.32 on the season, 7 of 8 seeds ahead at 30 s,
-paired SE about 0.18 so below 2 SE) and `coarse` x10 at 30 s, and at x1 the walk took 5 violations in a 15000-move solve, so those differences are the search following a different trajectory
-once a few decisions change, not the walk's mechanism at work: they are a weak lead for a repeat on more seeds, nothing more. Unpruned scoring costs about 5% per move
+**The default stays off.** No cell reaches 2 standard errors better, and where the walk does what it is meant to (x100: about half of the 74 violations taken are worsening steps through infeasible space)
+it loses about 1.5 points on the season at every budget and 0.7 to 0.9 on the small world. The nominal leader is `coarse` x1 (+0.21, +0.08, +0.32 on the season, 7 of 8 seeds ahead at 30 s,
+a paired difference of about 1.8 standard errors there, 0.32 against 0.51/sqrt(8)), and at x1 the walk took 5 violations over the two 15000-move solves of the sweep, so those differences are the search following a different trajectory
+once a few decisions change, not the walk's mechanism at work: a weak lead for a repeat on more seeds, nothing more. Unpruned scoring costs about 5% per move
 (`scripts/bench_scoring.py`), which the end-to-end moves per second do not show.
 
-A likely reason it does not pay here: a violating move costs 50 to 160 soft points in this schedule, so it takes a temperature of about x100 for the walk to take any, and a hot decision at an infeasible state drags the search away from the good solutions
+A likely reason it does not pay here: a violating move typically costs tens of soft points (median +118.3 at x1, from the sweep command above), so it takes a temperature of about x100 for the walk to take worsening steps, and a hot decision at an infeasible state drags the search away from the good solutions
 the pruned search would have kept. Not measured: other walk shares, a walk applied only to a stretch before the pruned phase with its own cooling, the penalty weight's constants.
