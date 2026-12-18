@@ -164,6 +164,7 @@ class CpSatSettings(_Overridable):
     def __post_init__(self) -> None:
         _require_bool("pattern_start", self.pattern_start)
 
+
 @dataclass(frozen=True)
 class HybridSettings(_Overridable):
     """`local+cpsat`: anneal first, then give CP-SAT each annealed option to improve (#128)."""
@@ -181,3 +182,45 @@ class HybridSettings(_Overridable):
             raise ValueError(f"restarts must be at least 1, got {self.restarts}")
         if not 0.0 < self.anneal_share < 1.0:
             raise ValueError(f"anneal_share must be strictly between 0 and 1, got {self.anneal_share}")
+
+
+_ALNS_NEIGHBOURHOODS = ("worst", "club")
+
+
+@dataclass(frozen=True)
+class AlnsSettings(_Overridable):
+    # Share of the budget the annealer gets; the rest goes to the exact sub-solves.
+    anneal_share: float = 0.7
+    # Share of an option's matches a neighbourhood frees to start with; each neighbourhood type
+    # then grows when its sub-solves finish early and shrinks when they hit their limit.
+    neighbourhood_share: float = 0.05
+    # The most one sub-solve may spend: deterministic seconds when the request sets
+    # `iterations`, wall seconds otherwise.
+    sub_solve_s: float = 1.0
+    # Hard stop on sub-solves per run, so a budget the sub-solves finish well inside of
+    # does not turn into thousands of model builds.
+    max_sub_solves: int = 400
+    # Which neighbourhood types are drawn from, uniformly (#101).
+    neighbourhoods: tuple[str, ...] = _ALNS_NEIGHBOURHOODS
+    # The annealer's restarts, and how many run at once (`None` as in `LocalSearchSettings`).
+    restarts: int = 4
+    workers: int | None = None
+
+    def __post_init__(self) -> None:
+        if not 0.0 < self.anneal_share < 1.0:
+            raise ValueError(f"anneal_share must be within 0..1 exclusive, got {self.anneal_share}")
+        if not 0.0 < self.neighbourhood_share <= 0.5:
+            raise ValueError(f"neighbourhood_share must be within 0..0.5, got {self.neighbourhood_share}")
+        if self.sub_solve_s <= 0:
+            raise ValueError(f"sub_solve_s must be positive, got {self.sub_solve_s}")
+        if self.restarts < 1:
+            raise ValueError(f"restarts must be at least 1, got {self.restarts}")
+        if self.max_sub_solves < 1:
+            raise ValueError(f"max_sub_solves must be at least 1, got {self.max_sub_solves}")
+        names = tuple(self.neighbourhoods)
+        unknown = sorted(set(names) - set(_ALNS_NEIGHBOURHOODS))
+        if unknown or not names:
+            raise ValueError(
+                f"neighbourhoods must be a non-empty subset of {', '.join(_ALNS_NEIGHBOURHOODS)}, got {names}"
+            )
+        object.__setattr__(self, "neighbourhoods", names)

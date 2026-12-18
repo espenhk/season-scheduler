@@ -423,6 +423,11 @@ class _Placed:
     venue: str
     slot: RoundSlot
     days: list[date]
+    # Set for a match whose orientation is left open (`--solver alns`): the pair's two
+    # orientations are two items sharing this group, `orientation` 0 as played and 1 flipped;
+    # the group's flip literal switches one item's days on and the other's off.
+    flip_group: object | None = None
+    orientation: int = 0
 
     @property
     def key(self) -> str:
@@ -1741,12 +1746,17 @@ class _LevelTwo:
     days: dict[int, dict[date, object]]
     assumptions: dict[str, object]
     counts: tuple[int, int] = (0, 0)
+    # The objective's (coefficient, variable) terms, for a caller that bounds it.
+    terms: list[tuple[int, object]] = field(default_factory=list)
 
 
 def _build_level_two(
     cp_model, problem: _Problem, placed: list[_Placed], previous_dates, relax: bool,
     banned: set[tuple[str, date]] | None = None, hint: dict[str, date] | None = None,
+    extra=None,
 ):
+    """`extra(model, flips, placed, days)` returns more objective terms, given each flip group's
+    literal and each item's day variables."""
     model = cp_model.CpModel()
     world = problem.world
     season = problem.season
@@ -1759,9 +1769,20 @@ def _build_level_two(
         return assumptions[name]
 
     days: dict[int, dict[date, object]] = {}
+    flips: dict[object, object] = {}
     for item in placed:
         days[item.index] = {d: model.NewBoolVar(f"d_{item.index}_{d}") for d in item.days}
-        model.AddExactlyOne(days[item.index].values())
+        if item.flip_group is None:
+            model.AddExactlyOne(days[item.index].values())
+        else:
+            if item.flip_group not in flips:
+                flips[item.flip_group] = model.NewBoolVar(f"flip_{len(flips)}")
+                if hint is not None:
+                    model.AddHint(flips[item.flip_group], 0)
+            flipped = flips[item.flip_group]
+            on = flipped if item.orientation else flipped.Not()
+            model.Add(sum(days[item.index].values()) == 1).OnlyEnforceIf(on)
+            model.Add(sum(days[item.index].values()) == 0).OnlyEnforceIf(on.Not())
         # A match whose hinted day the model does not offer is left to the solver (#128).
         hinted = hint is not None and hint.get(item.key) in days[item.index]
         for d, var in days[item.index].items():
@@ -1973,13 +1994,16 @@ def _build_level_two(
         if same:
             model.Add(sum(same) <= int(len(same) * problem.settings.slot_reuse_share)).OnlyEnforceIf(assume(_DIVERSITY))
 
+    if extra is not None:
+        terms.extend(extra(model, flips, placed, days))
     model.Maximize(sum(coefficient * var for coefficient, var in terms + relax_terms))
     for literal in assumptions.values():
         model.AddAssumption(literal)
 
     proto = model.Proto()
     return _LevelTwo(
-        model, placed, days, assumptions, counts=(len(proto.variables), len(proto.constraints))
+        model, placed, days, assumptions, counts=(len(proto.variables), len(proto.constraints)),
+        terms=terms + relax_terms,
     )
 
 

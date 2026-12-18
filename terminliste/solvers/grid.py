@@ -36,9 +36,14 @@ from .bench import (
     settings_key,
     summarize,
 )
-from .settings import CpSatSettings, HybridSettings, LocalSearchSettings
+from .settings import AlnsSettings, CpSatSettings, HybridSettings, LocalSearchSettings
 
-SETTINGS_CLASSES = {"local": LocalSearchSettings, "cpsat": CpSatSettings, "local+cpsat": HybridSettings}
+SETTINGS_CLASSES = {
+    "local": LocalSearchSettings,
+    "cpsat": CpSatSettings,
+    "local+cpsat": HybridSettings,
+    "alns": AlnsSettings,
+}
 
 # A cell must beat the default's mean by this many standard errors of the difference to
 # count as better (or fall short by as many to count as worse).

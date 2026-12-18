@@ -32,7 +32,7 @@ season-scheduler/
 │   ├── model/               # Pydantic schema + loader (World), calendar, travel model
 │   ├── rounds/               # circle-method round-robin pairing generator
 │   ├── scoring/               # constraint framework: hard.py, soft.py, registry.py
-│   ├── solvers/                # local-search (default), CP-SAT (--solver cpsat) and local+cpsat backends
+│   ├── solvers/                # local-search (default), CP-SAT (--solver cpsat), local+cpsat and fix-and-optimise (--solver alns) backends
 │   ├── report/                  # Jinja2 -> self-contained HTML season report
 │   ├── external_schedule.py      # score a real/proposed CSV or JSON schedule
 │   └── baseline.py                # score the committed baselines, write their reports

@@ -24,7 +24,7 @@ from .base import (
 )
 
 # "local+cpsat" is one name: `--solver` splits on commas only (#128).
-SOLVER_NAMES = ("local", "cpsat", "local+cpsat")
+SOLVER_NAMES = ("local", "cpsat", "local+cpsat", "alns")
 
 # (solver name, its result or None, status, message) for each requested solver.
 Outcome = tuple[str, SolverResult | None, str, str]

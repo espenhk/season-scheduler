@@ -61,7 +61,7 @@ def _get_scheduler(name: str):
     return get_scheduler(name)
 
 
-SOLVERS = ["local"] + (["cpsat"] if HAS_ORTOOLS else [])
+SOLVERS = ["local"] + (["cpsat", "alns"] if HAS_ORTOOLS else [])
 
 
 @pytest.mark.parametrize("solver_name", SOLVERS)
@@ -182,7 +182,7 @@ def test_search_stats_account_for_every_scenario_investigated(solver_name):
     assert stats.feasible + stats.hard_violation_scenarios == stats.investigated
     assert 0.0 <= stats.feasible_rate <= 1.0
     # CP-SAT's scenarios are solved passes, not a sample, so it has no difficulty (#91).
-    assert stats.difficulty in (("easy", "moderate", "hard") if solver_name == "local" else ("unknown",))
+    assert stats.difficulty in (("easy", "moderate", "hard") if solver_name != "cpsat" else ("unknown",))
     if stats.hard_violation_scenarios:
         assert stats.hard_violation_counts
         assert all(count > 0 for count in stats.hard_violation_counts.values())
