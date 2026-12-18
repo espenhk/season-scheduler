@@ -8,7 +8,9 @@ coupling this project exists to handle well.
 
 The latest generated season report is published at
 <https://espenhk.github.io/season-scheduler/>, rebuilt by CI on every merge to
-`main` (see `scripts/publish_web.py`).
+`main` (see `scripts/publish_web.py`) with a fixed iteration count, so the
+same seed reproduces the same page; the seeds and iteration count are in the
+report's "How this schedule was generated" section and the JSON twin.
 
 ## Quickstart
 
