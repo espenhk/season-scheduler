@@ -234,53 +234,66 @@ checks fewer matches before it proposes.
 
 ## Fix-and-optimise: `--solver alns` (#101)
 
-Result: **null.** At equal total budget `alns` is level with `local` on the small world and
-0.4-0.5 points behind it on the 2026 season (one seed in eight ahead). Day and orientation repair
-of small neighbourhoods does not make up for the 30% of the budget taken from the annealer.
+**Result.** On the small world `alns` is level with `local`. On the 2026 season it is level at
+20000 iterations (-0.14, 0.15 se) and slightly worse at 90 s (-0.15, 0.07 se: 2.1 se behind, 2 of 8 seeds
+ahead). Day and orientation repair of small neighbourhoods does not return what the 30% of the budget
+taken from the annealer would have. `cpsat` is far ahead of both on the small world and far behind on
+2026 at these budgets.
 
-Measured through `scripts/bench_solvers.py`'s `run` (a driver that also read each `alns` run's audit),
-`--solver local,cpsat,alns --top-n 3`, seeds 1-8, OR-Tools 9.15, on a shared 4-core machine
-with other jobs running (wall-clock rows, and so every `seconds` row, are load-sensitive). A budget is
-the same for the three solvers: `iterations N` is N moves for `local`, 0.7 N moves plus 0.3 N x 0.005
-deterministic seconds of sub-solves for `alns`, and N x 0.005 deterministic seconds for `cpsat`; `seconds S`
-is S wall seconds for each. Best-option points, mean over seeds; the difference is `alns` minus `local`
-paired per seed.
+Measured on main at `3a8f070`, seeds 1-8, `--top-n 3`, OR-Tools 9.15, on a shared 4-core machine with
+other jobs running (the `seconds` rows, and every wall-clock figure, depend on that load; the `iterations`
+rows do not). Paired difference is `alns` minus `local` per seed, best-option points, with its standard
+error. Reproduce with
 
-| World | Budget | local | cpsat | alns | alns - local (se) | seeds ahead |
+```
+python scripts/bench_alns.py --world small --seeds 1,2,3,4,5,6,7,8 --iterations 8000
+python scripts/bench_alns.py --world small --seeds 1,2,3,4,5,6,7,8 --seconds 10
+python scripts/bench_alns.py --world 2026 --seeds 1,2,3,4,5,6,7,8 --iterations 20000
+python scripts/bench_alns.py --world 2026 --seeds 1,2,3,4,5,6,7,8 --seconds 90
+python scripts/bench_solvers.py --world small --solver cpsat --seeds 1,2,3,4,5,6,7,8 --iterations 8000   # and --seconds 10
+python scripts/bench_solvers.py --world 2026 --solver cpsat --seeds 1,2,3,4,5,6,7,8 --seconds 90
+```
+
+| World | Budget | local | alns | alns - local (se) | seeds ahead | cpsat |
 |---|---|---|---|---|---|---|
-| small | 8000 iterations | 86.46 | 98.68 | 86.58 | +0.12 (0.19) | 3/8 (1 tie) |
-| small | 10 s | 87.10 | 96.22 | 87.16 | +0.07 (0.14) | 4/8 (1 tie) |
-| 2026 | 20000 iterations | 87.25 | 65.40 (7/8 feasible) | 86.79 | -0.46 (0.14) | 1/8 |
-| 2026 | 90 s | 88.59 | 74.35 | 88.20 | -0.39 (0.16) | 1/8 |
+| small | 8000 iterations | 86.46 | 86.58 | +0.12 (0.19) | 3/8 | 98.7 |
+| small | 10 s | 86.93 | 87.14 | +0.21 (0.17) | 6/8 | 96.1 |
+| 2026 | 20000 iterations | 87.07 | 86.92 | -0.14 (0.15) | 3/8 | not re-measured on this base |
+| 2026 | 90 s | 88.60 | 88.45 | -0.15 (0.07) | 2/8 | 69.0 (7/8 feasible) |
 
-Every `local` and `alns` run was feasible. The deterministic `cpsat` cells are far weaker than the
-default all-worker `cpsat` (see above) on the 2026 season.
+Every `local` and `alns` run was feasible. `cpsat` at 8000 iterations is its deterministic single-worker
+mode (0.005 s each); at seconds it is the default all-worker mode. Before #136 changed the scores, 20000
+iterations on 2026 gave `cpsat` 65.4 (7/8 feasible), measured on an earlier base.
 
-**What the sub-solves did** (summed over the 8 seeds; "improved" = the scorer's cost dropped and the
-step was kept; "model only" = CP-SAT's objective rose but the scorer's did not drop, so the step was
-undone; "neutral" = changed the schedule without moving either; "same" = returned the schedule it
-started from):
+**Equal iterations are not equal compute.** At the same iteration count `alns` spends 30% of it as
+CP-SAT sub-solves, which cost far more wall-clock time than the moves they stand for: 2026 at 20000
+iterations took 94 s per run for `alns` against 6.6 s for `local`, the small world 21 s against 1.5 s.
+The `seconds` rows are the equal-compute comparison.
 
-| World | Budget | sub-solves | improved | model only | neutral | same | infeasible |
-|---|---|---|---|---|---|---|---|
-| small | 8000 iterations | 3200 | 19 (0.6%) | 0 | 365 | 2683 | 133 |
-| small | 10 s | 743 | 7 (0.9%) | 0 | 88 | 610 | 38 |
-| 2026 | 20000 iterations | 415 | 60 (14%) | 180 (43%) | 106 | 69 | 0 |
-| 2026 | 90 s | 329 | 14 (4.3%) | 142 (43%) | 108 | 65 | 0 |
+**What the sub-solves did**, summed over the 8 seeds. "Improved": the scorer's cost dropped and the step
+was kept. "Model only": the schedule changed, CP-SAT's objective rose and the scorer's cost did not drop,
+so the step was undone. "Same": the sub-solve returned the schedule it started from. "At limit": ended
+FEASIBLE rather than OPTIMAL. "Worse": returned a solution below the incumbent in CP-SAT's own objective;
+each sub-solve is hinted with the whole incumbent and bounded by its objective, so this is 0 by
+construction and counted to show it.
 
-- On the small world fewer than one sub-solve in a hundred improves anything, in line with the
-  fewer-than-one-in-ten the research doc's source reports; most return the schedule they started from,
-  so the annealed day assignment is already optimal inside the neighbourhoods. The infeasible ones are
-  all on annealed options that already break a hard rule the day model cannot fix by moving days.
-- On the 2026 season 43% of sub-solves raise CP-SAT's objective and do not lower the scorer's cost.
-  With the extra terms below the small world has none, so the remainder is a gap between CP-SAT's
-  rest-comfort and exposed-day pricing and the scorer's, not an unmodelled rule: this is the evidence
-  for #90's "drifted subset" that acceptance by the scorer guards against.
-- Accepting by the scorer is what keeps this harmless: with CP-SAT's objective alone, the first
-  version (no home/away terms for flips, no `consecutive_away_days`) had 125 of 400 small-world
-  sub-solves "improve" while the scorer got worse.
-- The gain per kept step is small, and the 30% of the budget the annealer gives up costs more than the
-  repair returns. Not measured: other `anneal_share` values, a longer budget where the annealer has
-  stalled, neighbourhoods that free slots (the window-of-rounds and team-in-window ones of #101,
-  which need a Level 1 model over the option's own pairings), the learned neighbourhood choice, and
-  the grid rig over `AlnsSettings`.
+| World | Budget | sub-solves | improved | model only | same | infeasible | at limit | worse |
+|---|---|---|---|---|---|---|---|---|
+| small | 8000 iterations | 3200 | 19 (0.6%) | 0 | 3048 | 133 | 0 | 0 |
+| small | 10 s | 488 | 6 (1.2%) | 0 | 456 | 26 | 0 | 0 |
+| 2026 | 20000 iterations | 430 | 44 (10%) | 202 (47%) | 184 | 0 | 199 | 0 |
+| 2026 | 90 s | 330 | 15 (4.5%) | 137 (42%) | 178 | 0 | 151 | 0 |
+
+- Small world: about one sub-solve in a hundred improves the scorer, the rest return the annealed
+  schedule (the annealed days are already optimal inside the neighbourhoods) or are infeasible (an
+  annealed option that already breaks a hard rule the day model cannot fix by moving days). On 2026 one in
+  ten or fewer improves, as the research doc's source reports.
+- On the 2026 season 42-47% of sub-solves raise CP-SAT's objective without lowering the scorer's cost,
+  and these are not the hand-off defect (an earlier version that did not start from the incumbent
+  returned worse-than-incumbent solutions at its limit; that is fixed and `worse` is 0). They show that CP-SAT's
+  objective and the scorer disagree on this season for reasons not attributed here (the small world has
+  none); acceptance by the scorer is what keeps them harmless.
+- Not measured: other `anneal_share` values, a longer budget where the annealer has stalled, the
+  neighbourhoods that free slots (window of rounds, team in a window: these need a Level 1 model over the
+  option's own pairings and are not built), a learned neighbourhood choice, and the grid rig over
+  `AlnsSettings`.
