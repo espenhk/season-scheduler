@@ -57,6 +57,7 @@ from .base import (
     select_diverse,
 )
 from .greedy import PlannedCompetition, plan_competitions
+from .pattern_start import assign_placeholders
 from .settings import CpSatSettings
 
 _ONE_DAY = timedelta(days=1)
@@ -220,6 +221,7 @@ class _Problem:
     def __init__(
         self, request: SolveRequest, calendar: SeasonCalendar, slot_plans,
         unfiltered: frozenset[str] = frozenset(),
+        team_order: dict[str, list[str]] | None = None,
         settings: CpSatSettings | None = None,
         meter: _Meter | None = None,
     ):
@@ -242,6 +244,7 @@ class _Problem:
         planned = plan_competitions(
             request.world, request.season, request.competitions, calendar,
             slot_plans=slot_plans,
+            team_order=team_order,
             fixtures=(
                 {c.id: replan.fixtures(c.id) for c in request.competitions if c.format == "league"}
                 if replan else None
@@ -428,8 +431,10 @@ class _Placed:
 class CpSatScheduler:
     name = "cpsat"
 
-    def __init__(self, settings: CpSatSettings | None = None) -> None:
+    def __init__(self, settings: CpSatSettings | None = None, pattern_start: bool | None = None) -> None:
         self.settings = settings or CpSatSettings()
+        # Level 1 starts from the first draw of `assign_placeholders` (#122).
+        self.pattern_start = self.settings.pattern_start if pattern_start is None else pattern_start
 
     def solve(self, request: SolveRequest) -> SolverResult:
         try:
@@ -443,8 +448,14 @@ class CpSatScheduler:
         started = time.perf_counter()
         calendar = build_calendar(request.world, request.season)
         slot_plans = resolve_slot_plans(request, calendar)
-        problem = _Problem(request, calendar, slot_plans, settings=self.settings)
-        meter = problem.meter
+        meter = _Meter(request, self.settings)
+        # Taken before the draw so its time comes out of the passes' budget (#122).
+        season_deadline = meter.deadline(started)
+        draws = assign_placeholders(request, slot_plans, 1, meter) if self.pattern_start else []
+        team_order = draws[0] if draws else None
+        problem = _Problem(
+            request, calendar, slot_plans, settings=self.settings, meter=meter, team_order=team_order
+        )
 
         notes: list[str] = list(meter.mode_notes(request))
         stats = SearchStats(samples_scenarios=False)
@@ -473,7 +484,6 @@ class CpSatScheduler:
 
         previous: list[_LevelOneSolution] = []
         previous_dates: list[dict[str, date]] = []
-        season_deadline = meter.deadline(started)
 
         learned: list[tuple[_LevelOneSolution, list | None]] = []
         short_of_budget = False
@@ -495,6 +505,9 @@ class CpSatScheduler:
                     deadline = min(deadline, max(season_deadline - reserve, now + problem.settings.min_pass_budget_s))
                 stats_mark = copy.deepcopy(stats)
                 notes_mark = len(notes)
+            draw_mark = (
+                (copy.deepcopy(stats), len(notes)) if team_order is not None and not candidates else None
+            )
             outcome = _run_pass(
                 cp_model, problem, previous, previous_dates, pass_index, deadline, stats, notes,
                 learned,
@@ -507,7 +520,8 @@ class CpSatScheduler:
                 names = [problem.world.competition(lg.id).name for lg in problem.filtered]
                 problem = _Problem(
                     request, calendar, slot_plans,
-                    frozenset(lg.id for lg in problem.filtered), self.settings, meter,
+                    frozenset(lg.id for lg in problem.filtered),
+                    settings=self.settings, meter=meter, team_order=team_order,
                 )
                 learned.clear()
                 known_conflicts = 0
@@ -533,6 +547,38 @@ class CpSatScheduler:
                 now = problem.meter.now()
                 left = season_deadline - now
                 affordable = int(left / problem.settings.min_pass_budget_s + problem.settings.pass_count_slack)
+                deadline = now + left / _pass_divisor(request.top_n - pass_index, affordable)
+                if draw_mark is not None:
+                    # The retry below undoes only the restored attempt's notes and counts.
+                    draw_mark = (copy.deepcopy(stats), len(notes))
+                outcome = _run_pass(
+                    cp_model, problem, previous, previous_dates, pass_index, deadline, stats,
+                    notes, learned,
+                )
+            if (outcome is None or isinstance(outcome, _Failure)) and draw_mark and team_order is not None:
+                # The draw's team order left no match-day assignment: go back to the data
+                # order for the rest of the budget, as the restore above does for slots (#122).
+                team_order = None
+                stats.__dict__.update(draw_mark[0].__dict__)
+                del notes[draw_mark[1]:]
+                notes.append(
+                    info(
+                        "the joint starting draw's team order left no match-day assignment; "
+                        "rebuilt on the data order and retried"
+                    )
+                )
+                problem = _Problem(
+                    request, calendar, slot_plans, problem.unfiltered,
+                    settings=self.settings, meter=meter, team_order=None,
+                )
+                learned.clear()
+                known_conflicts = 0
+                now = problem.meter.now()
+                left = season_deadline - now
+                affordable = int(left / problem.settings.min_pass_budget_s + problem.settings.pass_count_slack)
+                # The retry may take one minimum pass past the budget: a small budget must
+                # still yield a schedule (#91).
+                left = max(left, problem.settings.min_pass_budget_s)
                 deadline = now + left / _pass_divisor(request.top_n - pass_index, affordable)
                 outcome = _run_pass(
                     cp_model, problem, previous, previous_dates, pass_index, deadline, stats,
