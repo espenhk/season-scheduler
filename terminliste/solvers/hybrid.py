@@ -90,7 +90,9 @@ class HybridScheduler:
                 f"{share:.0%} of the budget, CP-SAT improved {won}, "
                 f"{lost} CP-SAT result(s) scored no better than their start and were discarded, "
                 f"{sum(o.hinted for o in self.start_outcomes)} of "
-                f"{sum(o.total for o in self.start_outcomes)} matches were hinted"
+                f"{sum(o.total for o in self.start_outcomes)} matches were hinted, "
+                f"{sum(o.fallbacks for o in self.start_outcomes)} of "
+                f"{sum(o.solves for o in self.start_outcomes)} hinted solves fell back to a partial hint"
             ),
             *(_prefixed("cpsat", n) for n in refined.notes),
         ]

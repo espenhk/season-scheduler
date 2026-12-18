@@ -260,3 +260,26 @@ def test_the_grid_script_runs_the_hybrid(tmp_path):
     )
     assert done.returncode == 0, done.stderr
     assert "anneal_share" in done.stdout
+
+
+@needs_ortools
+def test_a_hint_that_cannot_be_completed_is_counted_noted_and_never_worse(monkeypatch):
+    from terminliste.solvers import cpsat
+
+    request, starts = _annealed(top_n=1)
+    monkeypatch.setattr(cpsat, "_complete_hint", lambda *a, **k: False)
+    scheduler, result = _refine(request, starts, iterations=400)
+
+    outcome = scheduler.start_outcomes[0]
+    assert outcome.solves >= 1 and outcome.fallbacks == outcome.solves
+    assert any("could not be completed" in n and severity_of(n) == "info" for n in result.notes)
+    assert result.best.score.sort_key <= starts[0].score.sort_key
+
+
+@needs_ortools
+def test_a_completed_hint_reports_no_fallback():
+    request, starts = _annealed(top_n=1)
+    scheduler, result = _refine(request, starts, iterations=400)
+
+    assert scheduler.start_outcomes[0].solves >= 2 and scheduler.start_outcomes[0].fallbacks == 0
+    assert not any("could not be completed" in n for n in result.notes)

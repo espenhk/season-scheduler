@@ -111,7 +111,9 @@ def main(argv: list[str] | None = None) -> int:
         f"{hinted} of {total} matches hinted ({hinted / total:.1%}); CP-SAT produced a schedule for {len(ran)}, "
         f"which scored better than its start for {sum(o.kept == 'cpsat' for o in ran)} and no better "
         f"(discarded) for {sum(o.kept == 'start' for o in ran)}; "
-        f"{len(outcomes) - len(ran)} starts got no CP-SAT schedule."
+        f"{len(outcomes) - len(ran)} starts got no CP-SAT schedule; "
+        f"{sum(o.fallbacks for o in outcomes)} of {sum(o.solves for o in outcomes)} hinted solves "
+        "fell back to a partial hint (the hint could not be completed)."
         if total else "\nNo hybrid starts were solved."
     )
     return 0

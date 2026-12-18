@@ -30,6 +30,10 @@ class StartHints:
     dates: dict[str, date] = field(default_factory=dict)
     total: int = 0
     skipped: list[str] = field(default_factory=list)
+    # Hinted solves made, and those that fell back to a partial hint with no objective bound
+    # because the hint could not be completed.
+    solves: int = 0
+    fallbacks: int = 0
 
     @property
     def hinted(self) -> int:
@@ -48,6 +52,9 @@ class StartOutcome:
     cpsat_points: float | None = None
     # "start" when the start stayed (CP-SAT lost, tied or found nothing), "cpsat" when CP-SAT's schedule won.
     kept: str = "start"
+    # Hinted solves (Level 1 and 2 attempts) and how many of them could not complete the hint.
+    solves: int = 0
+    fallbacks: int = 0
 
 
 def start_fixtures(

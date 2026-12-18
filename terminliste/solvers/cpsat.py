@@ -717,6 +717,15 @@ class CpSatScheduler:
             found = _run_pass(
                 cp_model, problem, [], [], position, deadline, stats, notes, [], hints
             )
+            outcome.solves, outcome.fallbacks = hints.solves, hints.fallbacks
+            if hints.fallbacks:
+                notes.append(
+                    info(
+                        f"{outcome.label}: the hint could not be completed in {hints.fallbacks} of "
+                        f"{hints.solves} hinted solve(s); those ran from a partial hint with no "
+                        "bound, so CP-SAT may have left the start"
+                    )
+                )
             if found is None or isinstance(found, _Failure):
                 notes.append(info(f"{outcome.label}: kept as it was, CP-SAT found no schedule"))
                 continue
@@ -957,6 +966,8 @@ def _run_pass(
         if start is not None:
             _hint_level_one(level_one, start)
             complete = _complete_hint(cp_model, problem, level_one.model, request.seed + pass_index + attempt)
+            start.solves += 1
+            start.fallbacks += not complete
             remaining = deadline - problem.meter.now()
         solver = problem.meter.solver(cp_model, max(1.0, remaining * problem.settings.level_one_budget_share), request.seed + pass_index + attempt)
         if start is not None:
@@ -1009,6 +1020,8 @@ def _run_pass(
         complete = False
         if start is not None:
             complete = _complete_hint(cp_model, problem, built.model, request.seed + pass_index + attempt)
+            start.solves += 1
+            start.fallbacks += not complete
             remaining = deadline - problem.meter.now()
         # Leave the repairs time: Level 2 otherwise optimises until the deadline.
         share = problem.settings.first_solve_share if repairable else 1.0
