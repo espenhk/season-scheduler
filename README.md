@@ -142,7 +142,10 @@ gitignored `data/.refdata_cache/`, never to `data/*.yml`. See
     budget, so the same `--seed` and N give the same schedule in any
     process, whatever `PYTHONHASHSEED` it starts with (summed costs follow
     insertion or sorted order, never set order); a time-budgeted run adapts
-    to machine speed and is not reproducible.
+    to machine speed and is not reproducible. The same holds across Python
+    3.11, 3.12 and 3.13 (checked byte for byte on a fixed-seed run, apart from
+    elapsed time): final totals use `math.fsum`, so they do not shift in the
+    last bit with the interpreter's float `sum` (#154).
     CP-SAT has the same switch: `--iterations N` (or `--deterministic`) runs
     one worker bounded by `max_deterministic_time` instead of the wall clock,
     with every solver instance seeded, and spends `N x 0.005` deterministic

@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import calendar
 import json
+import math
 import re
 import subprocess
 from collections import defaultdict
@@ -919,7 +920,7 @@ def _pinned_fixture_counts(entries: list[dict]) -> dict[str, int]:
 
 def _gross_movement(score: Score) -> float:
     """Total soft movement, the denominator of every rule's share (#34)."""
-    return sum(abs(r.total) for r in score.soft_results())
+    return math.fsum(abs(r.total) for r in score.soft_results())
 
 
 def _scoring_view(score: Score, gross: float) -> dict:
@@ -958,8 +959,8 @@ def _soft_summary(score: Score, gross: float, world: World, pinned: dict[str, in
     """Every soft rule grouped by effect, and how the gains and costs net out."""
     soft = score.soft_results()
     rows = [_result_row(r, world, pinned, full=True, gross=gross) for r in soft]
-    helped = sum(r.total for r in soft if r.total > 0)
-    hurt = sum(r.total for r in soft if r.total < 0)
+    helped = math.fsum(r.total for r in soft if r.total > 0)
+    hurt = math.fsum(r.total for r in soft if r.total < 0)
     moved = helped - hurt
     return {
         "count": len(soft),
