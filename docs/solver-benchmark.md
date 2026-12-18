@@ -119,6 +119,8 @@ python scripts/grid_search.py --spec docs/grids/local-partial-moves.yml --time-b
 
 The first command runs the 15000 and 60000 iteration rows; the second the 40 s row (`--time-budget`
 replaces the spec's iteration blocks; `--jobs 1`, because wall-clock runs compete for cores).
+Seconds-budget verdicts near the 2-standard-error line move with machine load; the iteration-budget rows
+are the ones that reproduce digit for digit.
 
 Points are `Score.points` of the best option. The difference columns pair each
 arm with `off` on the same seed; "ahead" counts seeds where the arm scored
@@ -146,15 +148,17 @@ repeat exactly. The verdict column is the rig's unpaired rule
 
 **Per budget.** At 15000 iterations no arm differs from `off`. At 60000 iterations `moves` and `both`
 are both better than `off` by the rig's rule (+0.31 on 7 of 8 seeds, +0.45 on 8 of 8); `draw` alone
-is flat. At 40 s only `both` beats `off` by the rule (+0.33, 4 of 8 seeds ahead, so the verdict
-rests on a few large seeds); `moves` alone is +0.22 within noise. The earlier tables had `moves`
+is flat. At 40 s `both` is +0.33 ± 0.16, which sits at the rule's 2-standard-error line
+(4 of 8 seeds ahead, so it rests on a few large seeds); a rerun under different machine load
+gave +0.21 ± 0.18 on 6 of 8 seeds, within noise, in the same direction. `moves` alone is +0.22 within noise. The earlier tables had `moves`
 at +0.14 at 60000 iterations and `both` at +0.51 and +0.70 at 60000 and 40 s; with the team
 swap now out of the mix, `moves` alone gets more of the gain. `both` against `moves` (the random
 draw's share of it) is +0.14 at 60000 iterations and +0.12 at 40 s and -0.26 at 15000 iterations, which
 these 8 seeds cannot separate from zero: the rig does not test that pair.
 
-**Defaults.** No default is changed here. What the rows support: the partial moves on, at 60000 iterations and
-at 40 s, and no cost at 15000 iterations (a default `generate` run is far above that budget). They say
+**Defaults.** No default is changed here. What the rows support: the partial moves on, resting on the 60000-iteration rows (both
+`moves` and `both` better), with the 40 s row consistent in direction but not a second
+"better", and no cost at 15000 iterations (a default `generate` run is far above that budget). They say
 less about `random_draw_share=0.5` than the earlier tables did: `draw` alone is flat everywhere, and
 `both` against `moves` is not resolved.
 
@@ -215,7 +219,7 @@ best-option points; the 20 s row was rerun on the head of #149 (the iteration ro
 
 At equal moves the two are level (6000) or the swap slightly behind (20000); under a clock the swap is
 behind because each proposal rewrites a team pair's whole season, so the run makes fewer moves (in the first
-run of the 20 s row, about 19300 against 25500 moves in 20 s, with a mean of -0.56; the 20 s row depends on the machine's load: an earlier run of the
+run of the 20 s row, about 19300 against 25500 moves in 20 s, with a mean of -0.56; the 20 s row depends on the machine's load (a rerun at `--jobs 2` under heavy load gave -0.42, worse by the rule, against the committed -0.35, within noise: same direction, so a seconds-budget verdict near the 2-standard-error line is not a stable one): an earlier run of the
 same grid on a busier machine had 13200 against 20200 moves and swap off ahead on 6 of 8 seeds, +0.45).
 The reviewer of #151 also tried a swap weight of 0.04: swap on minus off was +0.43 (7/8 seeds) at 6000
 iterations, -0.04 at 20000 and -0.17 at 20 s, so a small share helps only at the shortest budget.

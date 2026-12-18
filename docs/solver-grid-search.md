@@ -39,7 +39,8 @@ python scripts/grid_search.py --spec docs/grids/local-partial-moves.yml --jobs 2
   `workers=1` is the same cell as the default one. Such cells run more processes than `--jobs`
   suggests, so with `--jobs` above 1 the rig prints a note that they compete for cores (wall times,
   and time-budget scores, are then not comparable); use `--jobs 1` for them. In `--iterations` mode the numbers do not depend
-  on `--jobs`. `--time-budget` cells are paced by the clock, so run them with `--jobs 1` or a few.
+  on `--jobs`. `--time-budget` cells are paced by the clock, so run them with `--jobs 1` or a few; their verdicts near the
+  2-standard-error line move with machine load, and only iteration-budget rows reproduce digit for digit.
 - **Resume.** Each finished run is appended to `<out>/cells.csv`, keyed by (world, solver, resolved
   settings, seed, budget). The `settings` column holds every settings field a cell ran with (except
   a worker count of 1), not just the overrides, so a changed default never reuses old rows and
