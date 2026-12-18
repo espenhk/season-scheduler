@@ -25,7 +25,7 @@ from terminliste.solvers.settings import LocalSearchSettings
 _DEFAULT_DIGEST = "9241d0a58fb94ac1d5a7d5a948a3bd7071d5f0923f82c698f3a896e78c6e881c"
 
 
-_PINNED = {"operator_base_weights": (0.48, 0.17, 0.13, 0.0, 0.13, 0.09), "random_draw_share": 0.5}
+_PINNED = {"operator_base_weights": (0.48, 0.17, 0.13, 0.0, 0.13, 0.09), "random_draw_share": 0.5, "pattern_start": False}
 
 
 def _solve(seed: int = 7, iterations: int = 1_500, **settings):
@@ -135,12 +135,14 @@ def test_invalid_acceptance_settings_are_refused(overrides):
         LocalSearchSettings.from_overrides(overrides)
 
 
-def test_the_grid_rig_sweeps_text_fields():
+def test_the_grid_rig_sweeps_the_acceptance_fields():
     cls = LocalSearchSettings
-    assert coerce_value(cls, "acceptance", " late_acceptance ") == "late_acceptance"
+    assert coerce_value(cls, "acceptance", "late_acceptance") == "late_acceptance"
     assert coerce_value(cls, "history_length", "1e2") == 100
-    for name, value in (("acceptance", 3), ("history_length", 0)):
+    with pytest.raises(ValueError):
+        coerce_value(cls, "acceptance", 3)
+    for bad in ({"history_length": 0}, {"acceptance": "tabu"}):
         with pytest.raises(ValueError):
-            coerce_value(cls, name, value)
+            resolve("local", bad)
     cell = resolve("local", {"acceptance": "step_counting"})
     assert cell["acceptance"] == "step_counting"

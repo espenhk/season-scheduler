@@ -13,6 +13,11 @@ from typing import Any, Self
 from .acceptance import KINDS, WALK_OPERATORS, AcceptanceSpec, WalkSpec
 
 
+def _require_bool(name: str, value: object) -> None:
+    if not isinstance(value, bool):
+        raise ValueError(f"{name} must be true or false, got {value!r}")
+
+
 class _Overridable:
     @classmethod
     def from_overrides(cls, overrides: dict[str, Any] | None = None) -> Self:
@@ -51,6 +56,8 @@ class LocalSearchSettings(_Overridable):
     # Share of restarts that start from a random round-robin draw instead of the
     # circle-method one, spread evenly across the restarts (#99).
     random_draw_share: float = 0.5
+    # Start from the joint team-to-draw-position assignment of `assign_placeholders` (#122).
+    pattern_start: bool = False
     # How a move is accepted (#126): "annealing" (Metropolis), "late_acceptance" or
     # "step_counting"; the last two use `history_length` moves of memory and no temperature.
     acceptance: str = "annealing"
@@ -81,6 +88,7 @@ class LocalSearchSettings(_Overridable):
         object.__setattr__(self, "operator_base_weights", weights)
         if not 0.0 <= self.random_draw_share <= 1.0:
             raise ValueError(f"random_draw_share must be within 0..1, got {self.random_draw_share}")
+        _require_bool("pattern_start", self.pattern_start)
         if self.acceptance not in KINDS:
             raise ValueError(f"acceptance must be one of {', '.join(KINDS)}, got {self.acceptance!r}")
         if isinstance(self.history_length, bool) or not isinstance(self.history_length, int) or self.history_length < 1:
@@ -120,6 +128,8 @@ class CpSatSettings(_Overridable):
     # `max_deterministic_time` counts in, roughly a second of one core), which replaces the
     # request's time budget in this mode, but never under `min_pass_budget_s` (400 iterations).
     deterministic: bool = False
+    # Start from the joint team-to-draw-position assignment of `assign_placeholders` (#122).
+    pattern_start: bool = False
     deterministic_seconds_per_iteration: float = 0.005
     # Share of rounds a later pass may leave in an earlier pass's slot, and of a
     # round's matches it may leave on an earlier pass's day.
@@ -150,3 +160,6 @@ class CpSatSettings(_Overridable):
     # Well above any real soft weight, so a relaxed `min_rest_days` is only
     # traded away when the model has no legal alternative.
     min_rest_relax_price: float = 500.0
+
+    def __post_init__(self) -> None:
+        _require_bool("pattern_start", self.pattern_start)

@@ -48,7 +48,6 @@ tests having run first.
 | `scripts/**` | `scripts`, `integration` (`refresh_baselines.py --check` is asserted by `tests/integration/test_baselines.py`) |
 | `scripts/bench_scoring.py` | `scoring`, `solvers`, `report`, `integration` (`tests/scoring/test_incremental.py` builds its schedule through it) |
 | `scripts/bench_solvers.py` | `scripts`, `solvers`, `integration` (its smoke test is `tests/solvers/test_bench.py`) |
-| `scripts/bench_partial_moves.py` | `solvers`, `integration` (its smoke test is in `tests/solvers/test_partial_moves.py`) |
 | `scripts/diagnose_swap_teams.py` | `solvers`, `integration` (its smoke test is in `tests/solvers/test_partial_moves.py`) |
 | `scripts/diagnose_infeasible_walk.py` | `solvers`, `integration` (its smoke test is in `tests/solvers/test_infeasible_walk.py`) |
 | `scripts/grid_search.py`, `docs/grids/**` | `scripts`, `solvers`, `integration` (`tests/solvers/test_grid_search.py` runs the script) |

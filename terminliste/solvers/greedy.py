@@ -102,6 +102,7 @@ def plan_competitions(
     rng: random.Random | None = None,
     slot_plans: dict[str, SlotPlan] | None = None,
     fixtures: dict[str, list[Fixture]] | None = None,
+    team_order: dict[str, list[str]] | None = None,
     random_draw: bool = False,
 ) -> list[PlannedCompetition]:
     """Generate fixtures and take each round's slot and anchor from the plan.
@@ -112,6 +113,11 @@ def plan_competitions(
     near-identical schedules and the options offered at the end aren't a real
     choice.
 
+    `team_order` maps a competition id to the exact order to feed the circle
+    method (position *i* is `team_order[id][i]`), e.g. from `assign_placeholders`
+    (#122). It replaces the shuffle for that competition, must be a permutation
+    of its teams, and leaves competitions it does not name to `rng`.
+
     `slot_plans` come from the season frame; without them the slots are
     planned against blackouts alone. `fixtures` (a re-plan's, #13) replace the
     generated ones. With `random_draw` (and an `rng`) the pairings are a random
@@ -120,13 +126,21 @@ def plan_competitions(
     """
     if slot_plans is None:
         slot_plans = plan_slots(world, season, competitions, calendar)
+    if random_draw and team_order:
+        raise ValueError("team_order describes circle-method positions and cannot be combined with random_draw")
     planned: list[PlannedCompetition] = []
     for competition in competitions:
         if fixtures is not None:
             league_fixtures = list(fixtures[competition.id])
         else:
             teams = list(competition.teams)
-            if rng is not None:
+            if team_order is not None and competition.id in team_order:
+                teams = list(team_order[competition.id])
+                if sorted(teams) != sorted(competition.teams):
+                    raise ValueError(
+                        f"team_order for {competition.id} must list each of its teams exactly once"
+                    )
+            elif rng is not None:
                 rng.shuffle(teams)
             league_fixtures = generate_fixtures(
                 competition.id,
@@ -496,6 +510,7 @@ def build_initial_schedule(
     cup_schedules: list[CupSchedule] | None = None,
     commitments: CommitmentSet | None = None,
     slot_plans: dict[str, SlotPlan] | None = None,
+    team_order: dict[str, list[str]] | None = None,
     random_draw: bool = False,
 ) -> tuple[list[Match], set[str], list[str]]:
     """Return a complete schedule, the keys of fixtures pinned to a date, and
@@ -515,6 +530,10 @@ def build_initial_schedule(
     `slot_plans` fix which slot each round sits in; without them they are
     planned from the same cups and commitments. `random_draw` starts from a random
     round-robin pairing rather than the circle-method one (#99).
+
+    `team_order` fixes the draw (see `plan_competitions`) and skips the
+    dual-club alignment pass, which would only relabel it. It describes
+    circle-method positions, so it cannot be combined with `random_draw` (#122).
     """
     rng = random.Random(seed)
     calendar = calendar or build_calendar(world, season)
@@ -525,9 +544,10 @@ def build_initial_schedule(
         )
         slot_plans = plan_slots(world, season, competitions, calendar, frame)
     planned = plan_competitions(
-        world, season, competitions, calendar, rng, slot_plans, random_draw=random_draw
+        world, season, competitions, calendar, rng, slot_plans,
+        random_draw=random_draw, team_order=team_order,
     )
-    if align:
+    if align and team_order is None:
         align_dual_clubs(world, planned)
     commitments = commitments or CommitmentSet()
     round_pins, pin_warnings = resolve_round_pins(season, planned, by_competition, commitments)

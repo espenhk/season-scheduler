@@ -21,7 +21,7 @@ python cli.py generate --from-schedule schedules/2026.json --freeze-before 2026-
     --outcomes results.yml                            # re-plan, played rounds frozen
 python cli.py score my_schedule.csv --season 2026     # score a real/proposed schedule
 python cli.py refresh-reference-data                  # diff data/*.yml against a live API
-python cli.py refresh-travel-times                    # fetch real ground travel times
+python cli.py refresh-travel-times                    # regenerate data/travel_times.yml from OSRM
 python scripts/refresh_baselines.py                   # re-score the committed real-schedule baselines
 python -m pytest tests/
 ```
@@ -68,10 +68,11 @@ no solver produced any.
 `validate`, `generate` and `score` never touch the network — everything
 about them is exactly as reproducible as the YAML in `data/`.
 `refresh-reference-data` and `refresh-travel-times` are the two commands that
-do, and both only read: `refresh-reference-data` prints a diff against
-`data/*.yml` and never rewrites it; `refresh-travel-times` writes to the
-gitignored `data/.refdata_cache/`, never to `data/*.yml`. See
-"Reference-data refresh" and "Travel time" below.
+do, and both only read from the network: `refresh-reference-data` prints a
+diff against `data/*.yml` and never rewrites it; `refresh-travel-times`
+regenerates the committed `data/travel_times.yml` (raw responses go to the
+gitignored `data/.refdata_cache/`). See "Reference-data refresh" and "Travel
+time" below.
 
 ## What's here
 
@@ -137,7 +138,10 @@ gitignored `data/.refdata_cache/`, never to `data/*.yml`. See
     budget, so the same `--seed` and N give the same schedule in any
     process, whatever `PYTHONHASHSEED` it starts with (summed costs follow
     insertion or sorted order, never set order); a time-budgeted run adapts
-    to machine speed and is not reproducible.
+    to machine speed and is not reproducible. The same holds across Python
+    3.11, 3.12 and 3.13 (checked byte for byte on a fixed-seed run, apart from
+    elapsed time): final totals use `math.fsum`, so they do not shift in the
+    last bit with the interpreter's float `sum` (#154).
     CP-SAT has the same switch: `--iterations N` (or `--deterministic`) runs
     one worker bounded by `max_deterministic_time` instead of the wall clock,
     with every solver instance seeded, and spends `N x 0.005` deterministic
@@ -151,6 +155,17 @@ gitignored `data/.refdata_cache/`, never to `data/*.yml`. See
     `python scripts/bench_solvers.py` measures what each solver delivers
     (best and mean option score, feasibility, time to first feasible,
     divergence) across seeds and budgets (#97). No extra dependencies.
+  - `pattern_start.py`: not a backend. `assign_placeholders` picks which team
+    takes which draw position in both leagues together (CP-SAT, or a
+    pairwise-exchange hill climb without OR-Tools), maximising back-to-back
+    home weekends for dual clubs and the fixed-date, rivalry, grass-pitch and
+    forced-clash terms that depend only on team, round and home/away, with
+    weights read from the constraint objects (#122). Off by default for both
+    backends (`pattern_start` in `LocalSearchSettings` and `CpSatSettings`, or
+    `get_scheduler(name, {"pattern_start": True})`): it gives clearly more back-to-back
+    home weekends before any search, but a finished schedule is not measurably
+    better. `plan_competitions` takes any explicit order through `team_order`.
+    Measurements: `docs/solver-research.md`.
   - `cpsat.py` (`--solver cpsat`): OR-Tools CP-SAT as a two-level model
     (#12). Level 1 puts each league's rounds in the planner's typed slots
     and orients every pairing home or away (breaks, home/away balance and
@@ -345,7 +360,8 @@ leg). Half the restarts start from a random round-robin draw instead of the
 circle-method one, because on the circle draw a 12-team league has no partial
 move to make. `operator_base_weights` (a zero switches a move off; the team swap is at 0 by default, as
 it did not pay on the 2026 season, #148) and
-`random_draw_share` are in `LocalSearchSettings`. Proposals that would put a
+`random_draw_share` are in `LocalSearchSettings`, as is `pattern_start` (default false:
+turns on the joint starting draw, #122; `CpSatSettings` has it too). Proposals that would put a
 team on a blackout, cup or UEFA date, or break rest, are dropped before the
 scorer runs. CP-SAT's candidate dates per fixture are the slot's allowed days.
 Solvers place matches only on their slot's days; `match_window_days` does not
@@ -772,27 +788,36 @@ capacity or a coordinate feeding into the scheduler is worth a human glance
 before it changes, so this prints a diff and stops; folding an accepted
 change in is still a hand edit, the same as any other data correction.
 
-It fails soft, on purpose: an unreachable API (or, inside this project's own
-sandboxed dev environment, an egress policy that blocks the API host
-outright) falls back to the last cache, or to reporting "no data to
-compare" — never a crash, and never worse than not running it at all. Try
-it yourself and you'll likely see exactly that fallback fire, which is the
-point:
+It fails soft, on purpose: an unreachable API (or a sandbox whose egress
+policy blocks the host) falls back to the last cache, or to reporting "no data
+to compare" — never a crash, and never worse than not running it at all.
 
-```
-$ python cli.py refresh-reference-data
-=== eliteserien_2026 (Norwegian Eliteserien) — source: unavailable ===
-  note: could not reach https://www.thesportsdb.com/api/v1/json/3: ...
-  no data to compare — using whatever is already in data/*.yml
-```
+First run against the real API (2026-12-17), with TheSportsDB's free test key
+`123` (set once, as `API_KEY` in `client.py`; the old key `3` is permanently
+disabled and answers 403):
 
-The `API_LEAGUE_NAMES` mapping in `cli.py` (TheSportsDB's league-name string
-per competition) and the field names `client.py` reads (`strTeam`,
-`strStadium`, `intStadiumCapacity`) are a documented best guess, not something
-this environment could confirm against a live call — verify them the first
-time this runs somewhere with real network access (#103). The diff covers
-stadium name and capacity only: TheSportsDB's team records carry no lat/lon,
-so `venues.yml`'s coordinates stay unverified even once it has run.
+- League names that work in `search_all_teams.php?l=...`: `Norwegian
+  Eliteserien` and `Norway Toppserien` (`API_LEAGUE_NAMES` in `cli.py`).
+  `Norwegian Toppserien` returns no teams; `search_all_leagues.php?c=Norway&s=Soccer`
+  lists the right strings.
+- **The free key caps a league listing at 10 teams** (it returned exactly 10 for
+  both leagues, which have 16 and 12), so the diff covers 10 of 16 men's teams
+  and 10 of 12 women's, and the command says so rather than presenting the
+  diff as complete. The full lists need a paid key; `lookup_all_teams.php` on the
+  free key ignores the league id and returns an unrelated English league.
+- A team record has `idTeam`, `strTeam`, `strStadium` and `idVenue` but no
+  capacity field; capacity comes from one `lookupvenue.php?id=...` call per
+  team (`intCapacity`), and `strMap` ("lat,lon") gives coordinates for only
+  some venues. The refresh uses both and diffs coordinates past 1 km. Coverage
+  is partial, so `venues.yml`'s coordinates are still unverified.
+- Team names don't match club names ("Aalesund", "KFUM-Kameratene Oslo",
+  "Brann Women"), so teams are matched by TheSportsDB team id
+  (`API_TEAM_IDS` in `refresh.py`), falling back to the name.
+- Requests are paced two seconds apart and send a generic User-Agent.
+
+TheSportsDB is one source among several: where it disagrees with
+`venues.yml` (corrected from Wikipedia and NFF), the diff is a list to look
+into, not a correction.
 
 ## Travel time
 
@@ -800,32 +825,38 @@ The `consecutive_away_days` soft rule (below) only rewards a back-to-back
 away pairing if the squad can plausibly get from one venue to the other, so
 it needs a real travel-time number, not a straight-line guess. There's no
 self-rolled distance-over-average-speed model for roads: `python cli.py
-refresh-travel-times` fetches an actual driving route (time and distance)
-for every venue pair from [OSRM](https://project-osrm.org)'s free public
-routing API (`terminliste/refdata/travel_client.py`), and caches the result
-for 30 days in `data/.refdata_cache/travel.json`
-(`terminliste/refdata/travel_refresh.py`) — gitignored, so it starts empty
-in a fresh clone, same as the `refresh-reference-data` cache.
-`ApiTravelModel` (`terminliste/model/travel.py`) only ever reads that cache;
-it never calls the network itself, keeping `validate`/`generate`/`score`
-fully offline.
+refresh-travel-times` asks [OSRM](https://project-osrm.org)'s free public
+routing API for the driving time and distance between every venue pair in a
+single `table` request (`terminliste/refdata/travel_client.py`; the demo server
+asks for about one request per second, and a route call per pair would need
+210). `terminliste/refdata/travel_refresh.py` writes the result to
+**`data/travel_times.yml`**, committed and sorted, with the retrieval date and
+source in its header; each pair is the mean of the two directions. The raw
+response is kept for 30 days in the gitignored `data/.refdata_cache/travel.json`
+so a re-run costs no request. `ApiTravelModel` (`terminliste/model/travel.py`)
+reads only the committed file, so `validate`/`generate`/`score`, the tests and
+the Pages build stay offline and the published report scores on road times.
+Re-run the command (and review the diff) after adding or moving a venue; a test
+fails if a venue pair has no road time on file.
 
 Great-circle distance is a bad proxy for a road (Norwegian roads follow
 fjords and go around mountains), but it's *exactly* what a flight covers —
 so it's still used, just honestly, to estimate air time: cruise speed plus a
-fixed door-to-door overhead for check-in/security/boarding. Air time is
-checked whenever ground travel is missing (no cached route yet) or slow, and
-the cheaper of the two wins. A pair where neither gets under
-`UNTRAVELABLE_THRESHOLD_HOURS` (8h by default) is flagged unreachable.
-`travel_overrides.yml` still wins over both, for the rare pair the API (or
-the flight estimate) gets wrong — mountain crossings with no direct route,
-or the far north where nothing short of flying is realistic.
+fixed door-to-door overhead for check-in/security/boarding. The cheaper of
+road and air wins, so road time only changes the result for pairs under about
+three hours apart; longer pairs are still scored on the flight estimate. A
+pair where neither gets under `UNTRAVELABLE_THRESHOLD_HOURS` (8h by default) is
+flagged unreachable. `travel_overrides.yml` still wins over both, for the rare
+pair the API (or the flight estimate) gets wrong — mountain crossings with no
+direct route, or the far north where nothing short of flying is realistic.
 
-Like `refresh-reference-data`, this fails soft: the same sandboxed dev
-environment that blocks TheSportsDB also blocks OSRM, so
-`refresh-travel-times` here will report every pair as failed and leave the
-cache empty — `ApiTravelModel` falls straight through to the flight
-estimate for every pair until it's run somewhere with real network access.
+First run (2026-12-17): all 210 pairs routed, none missing; the venue
+coordinates are moved at most 302 m onto a road. Times look plausible
+(Oslo–Bergen 7.8 h, Oslo–Trondheim 7.3 h, Bodø–Tromsø 9.1 h, Tromsø–Stavanger
+32.6 h) and run on OSRM's car profile, which may route over ferries without
+waiting time. Several curated overrides in `travel_overrides.yml` differ from
+the road times by more than an hour (e.g. Bergen–Trondheim 14.0 h there, 10.8 h
+by road) and were left as they are, since they win over both sources.
 
 ## Testing
 
@@ -855,9 +886,10 @@ python -m pytest tests/ -v
   one window, and the error paths (unknown entrant, dangling cascade
   pointer).
 - `test_refdata.py` — the reference-data client, cache and diff logic behind
-  `cli.py refresh-reference-data`, entirely mocked at the HTTP layer.
-- `test_travel_refresh.py` — the OSRM client and cache-refresh logic behind
-  `cli.py refresh-travel-times`, also entirely mocked at the HTTP layer.
+  `cli.py refresh-reference-data`, mocked at the HTTP layer with responses
+  recorded from the real API (`tests/refdata/fixtures/`).
+- `test_travel_refresh.py` — the OSRM client and the `travel_times.yml` writer
+  behind `cli.py refresh-travel-times`, against a recorded real response.
 - `test_external_schedule.py` — CSV/JSON parsing, leg inference, coverage
   warnings, and a schedule with deliberate flaws scoring the right hard
   violations.
