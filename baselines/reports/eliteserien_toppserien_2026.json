@@ -15,7 +15,7 @@
     "cup_round_conflict (1): Viking plays Eliteserien round 20 on Friday 4 September, one rest day after the men's NM Cupen round 1 on 2 September (data/competitions/cup_men_2027.yml); the rule asks for two. This is a real property of the calendar: Brodd v Viking 1-3 was played on 2 September 2026 at 18:00 in round 1 (Wikipedia, '2026-27 Norwegian Football Cup', first round; also per review).",
     "contingency_coverage (6): six round 8 matches on 8-10 May have no valid fallback date if the cup final on 9 May is reached by either of their clubs (the triggers are per team: each match lists both of its clubs' 'final' triggers). The six are hypothetical cases for clubs that did not reach the final; the real calendar did move two round 8 matches (Aalesund v Brann and Start v Bodø/Glimt) to 20 May around it. The rule is a generator preference, not a property a published list has to meet."
   ],
-  "soft_total": 203.58,
+  "soft_total": 211.33,
   "points": 0.0,
   "coverage_warnings": [
     "NM Cupen 2026/27 (menn): Round 2 override for FK Bodø/Glimt falls on blackout date Thu 1 Oct",
@@ -44,7 +44,7 @@
     {
       "constraint": "consecutive_away_days",
       "kind": "soft",
-      "total": 118.6,
+      "total": 126.35,
       "count": 12
     },
     {

@@ -1,0 +1,13 @@
+{
+ "venues": [
+  {
+   "idVenue": "17301",
+   "strVenue": "Brann Stadion",
+   "strSport": "Soccer",
+   "intCapacity": "17500",
+   "strCountry": "Norway",
+   "strLocation": "Bergen, Norway",
+   "strMap": "60.36694,5.35750"
+  }
+ ]
+}
