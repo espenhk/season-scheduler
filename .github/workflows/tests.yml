@@ -25,7 +25,7 @@ jobs:
       matrix: ${{ steps.select.outputs.matrix }}
       any: ${{ steps.select.outputs.any }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 2
 
@@ -54,6 +54,7 @@ jobs:
     with:
       suites: ${{ matrix.suite }}
       with-cpsat: ${{ matrix.cpsat }}
+      python-version: ${{ matrix.python }}
 
   # Always runs, so it reports on every PR: a suite that was not selected is not a failure,
   # one that failed or was cancelled is.
