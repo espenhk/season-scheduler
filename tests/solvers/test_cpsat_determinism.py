@@ -171,7 +171,7 @@ def _cli(*args):
     )
 
 
-def test_deterministic_with_local_search_and_no_iterations_is_refused():
-    for solver in ("local", "local,cpsat"):
+def test_deterministic_with_an_annealing_solver_and_no_iterations_is_refused():
+    for solver in ("local", "alns", "local,cpsat"):
         done = _cli("--solver", solver, "--deterministic")
         assert done.returncode == 1 and "--iterations" in done.stderr

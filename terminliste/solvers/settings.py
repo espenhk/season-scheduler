@@ -138,7 +138,8 @@ class AlnsSettings(_Overridable):
     max_sub_solves: int = 400
     # Which neighbourhood types are drawn from, uniformly (#101).
     neighbourhoods: tuple[str, ...] = _ALNS_NEIGHBOURHOODS
-    # Annealing restarts run this many at a time; `None` as in `LocalSearchSettings`.
+    # The annealer's restarts, and how many run at once (`None` as in `LocalSearchSettings`).
+    restarts: int = 4
     workers: int | None = None
 
     def __post_init__(self) -> None:
@@ -148,6 +149,8 @@ class AlnsSettings(_Overridable):
             raise ValueError(f"neighbourhood_share must be within 0..0.5, got {self.neighbourhood_share}")
         if self.sub_solve_s <= 0:
             raise ValueError(f"sub_solve_s must be positive, got {self.sub_solve_s}")
+        if self.restarts < 1:
+            raise ValueError(f"restarts must be at least 1, got {self.restarts}")
         if self.max_sub_solves < 1:
             raise ValueError(f"max_sub_solves must be at least 1, got {self.max_sub_solves}")
         names = tuple(self.neighbourhoods)

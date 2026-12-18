@@ -296,10 +296,10 @@ def cmd_generate(args: argparse.Namespace) -> int:
         progress=_print_progress if live else None,
     )
 
-    if args.deterministic and args.iterations is None and "local" in solver_names:
+    if args.deterministic and args.iterations is None and ({"local", "alns"} & set(solver_names)):
         print(
-            "FAIL: --deterministic only makes cpsat reproducible; the local solver needs "
-            "--iterations N for a reproducible run. Give --iterations, or drop local from --solver.",
+            "FAIL: --deterministic only makes cpsat reproducible; the local and alns solvers need "
+            "--iterations N for a reproducible run. Give --iterations, or drop them from --solver.",
             file=sys.stderr,
         )
         return 1
@@ -314,7 +314,10 @@ def cmd_generate(args: argparse.Namespace) -> int:
             **({"workers": args.workers} if args.workers is not None else {}),
             **({"deterministic": True} if args.deterministic else {}),
         },
-        "alns": {**({"workers": args.workers} if args.workers is not None else {})},
+        "alns": {
+            **({"restarts": args.restarts} if args.restarts is not None else {}),
+            **({"workers": args.workers} if args.workers is not None else {}),
+        },
     }
 
     def make_scheduler(name: str):
@@ -857,7 +860,7 @@ def build_parser() -> argparse.ArgumentParser:
         type=_positive_int,
         default=None,
         metavar="N",
-        help="local solver only: independent annealing restarts (default 4)",
+        help="local and alns solvers: independent annealing restarts (default 4)",
     )
     p_generate.add_argument(
         "--workers",

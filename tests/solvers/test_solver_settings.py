@@ -163,8 +163,11 @@ def test_operator_base_weights_are_a_setting_that_reaches_the_move_picker():
 @pytest.mark.parametrize(
     ("argv", "expected"),
     [
-        (["--restarts", "2", "--workers", "3"], {"local": {"restarts": 2, "workers": 3}, "cpsat": {"workers": 3}}),
-        ([], {"local": {}, "cpsat": {}}),
+        (
+            ["--restarts", "2", "--workers", "3"],
+            {"local": {"restarts": 2, "workers": 3}, "cpsat": {"workers": 3}, "alns": {"restarts": 2, "workers": 3}},
+        ),
+        ([], {"local": {}, "cpsat": {}, "alns": {}}),
     ],
 )
 def test_generate_sends_each_flag_to_the_solvers_it_tunes(monkeypatch, tmp_path, argv, expected):
@@ -189,7 +192,7 @@ def test_generate_sends_each_flag_to_the_solvers_it_tunes(monkeypatch, tmp_path,
         return _NoOptions()
 
     monkeypatch.setattr(cli, "get_scheduler", recorder)
-    cli.main(["generate", "--solver", "local,cpsat", "--iterations", "10", "--out", str(tmp_path), *argv])
+    cli.main(["generate", "--solver", "local,cpsat,alns", "--iterations", "10", "--out", str(tmp_path), *argv])
 
     assert seen == expected
 

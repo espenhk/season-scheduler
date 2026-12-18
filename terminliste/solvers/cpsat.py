@@ -1583,6 +1583,8 @@ class _LevelTwo:
     days: dict[int, dict[date, object]]
     assumptions: dict[str, object]
     counts: tuple[int, int] = (0, 0)
+    # The objective's (coefficient, variable) terms, for a caller that bounds it.
+    terms: list[tuple[int, object]] = field(default_factory=list)
 
 
 def _build_level_two(
@@ -1835,7 +1837,8 @@ def _build_level_two(
 
     proto = model.Proto()
     return _LevelTwo(
-        model, placed, days, assumptions, counts=(len(proto.variables), len(proto.constraints))
+        model, placed, days, assumptions, counts=(len(proto.variables), len(proto.constraints)),
+        terms=terms + relax_terms,
     )
 
 

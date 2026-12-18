@@ -279,3 +279,34 @@ def test_the_cpsat_passes_build_no_flip_variables():
 
 def test_the_annealing_phase_uses_the_local_search_defaults_bar_the_workers():
     assert LocalSearchSettings.from_overrides({"workers": None}) == LocalSearchSettings()
+
+
+@needs_ortools
+def test_a_sub_solve_at_its_limit_never_comes_back_below_the_incumbent():
+    """The incumbent is hinted in full and bounds the objective, so a solve cut short by its
+    limit returns the incumbent or better in CP-SAT's own objective."""
+    scheduler = get_scheduler("alns", {"max_sub_solves": 40, "sub_solve_s": 0.01})
+    scheduler.solve(_request())
+
+    audit = scheduler.last_audit
+    assert audit.at_limit > 0, "no sub-solve hit its limit; the test would prove nothing"
+    assert audit.worse == 0
+
+
+def test_restarts_reach_the_annealer():
+    assert AlnsSettings.from_overrides({"restarts": 2}).restarts == 2
+    with pytest.raises(ValueError):
+        AlnsSettings.from_overrides({"restarts": 0})
+
+
+@needs_ortools
+def test_the_alns_benchmark_script_reports_the_pairing_and_the_audit(capsys):
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location("bench_alns", REPO / "scripts" / "bench_alns.py")
+    script = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(script)
+    script.main(["--world", "small", "--seeds", "1,2", "--iterations", "1500", "--top-n", "1"])
+
+    out = capsys.readouterr().out
+    assert "alns - local:" in out and "sub_solves" in out and "worse 0" in out

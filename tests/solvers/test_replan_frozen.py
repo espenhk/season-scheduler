@@ -17,6 +17,7 @@ from terminliste.replan import ReplanSpec, check_frozen, diff_schedules
 from terminliste.rounds.commitments import CommitmentSet
 from terminliste.scoring.base import EvalContext, ScheduleIndex
 from terminliste.scoring.registry import build_constraints
+from terminliste.solvers import AlnsSettings
 from terminliste.solvers import local_search as ls
 from terminliste.solvers.base import SolveRequest, resolve_slot_plans
 
@@ -513,4 +514,59 @@ def test_a_blocked_required_date_still_returns_a_revision_that_shows_the_broken_
             f"{tv[0].home_team} v {tv[0].away_team}" in n and str(TV_DAY) in n
             and getattr(n, "severity", "warning") == "warning"
             for n in result.notes
+        )
+
+
+@pytest.mark.skipif(not HAS_ORTOOLS, reason="needs ortools")
+@pytest.mark.parametrize("name", ["worst", "club"])
+def test_alns_changes_open_matches_and_never_touches_a_pinned_one(name, base, monkeypatch):
+    """Every sub-solve is made to move something (a reward for a different day, any change kept),
+    so the write-back path runs: pinned matches must stay as they are and out of `freed`."""
+    from terminliste.solvers import alns as alns_module
+
+    spec = _spec(base)
+    changed_steps, freed_sets = [], []
+    real_step = alns_module._SubSolver._step
+
+    for hook in ("_worst", "_club"):
+        original = getattr(alns_module._SubSolver, hook)
+
+        def recorded(self, option, count, original=original):
+            freed = original(self, option, count)
+            freed_sets.append((set(freed), option.pinned))
+            return freed
+
+        monkeypatch.setattr(alns_module._SubSolver, hook, recorded)
+
+    def reward_other_days(self, option, flexible):
+        def terms(model, flips, placed, days):
+            return [(1000, list(days[p.index].values())[-1]) for p in placed if len(days[p.index]) > 1]
+
+        return terms
+
+    def step(self, option, step_name, count, seconds):
+        def state():
+            return [(m.home_team, m.away_team, m.date, m.venue) for m in option.working]
+
+        before = state()
+        result = real_step(self, option, step_name, count, seconds)
+        after = state()
+        if after != before:
+            changed_steps.append(1)
+        for i in option.pinned:
+            assert after[i] == before[i]
+        return result
+
+    monkeypatch.setattr(alns_module._SubSolver, "_orientation_terms", reward_other_days)
+    monkeypatch.setattr(alns_module._SubSolver, "_step", step)
+    monkeypatch.setattr(alns_module, "_EPSILON", -1e18)
+    scheduler = alns_module.AlnsScheduler(AlnsSettings(neighbourhoods=(name,), max_sub_solves=8))
+    result = scheduler.solve(_request(spec))
+
+    assert changed_steps, "no sub-solve changed the schedule"
+    assert freed_sets and all(not freed & pinned for freed, pinned in freed_sets)
+    by_key = {m.key: m for m in result.best.matches}
+    for key in spec.pinned_keys:
+        assert by_key[key] == next(m for m in spec.reference if m.key == key).model_copy(
+            update={"kickoff_time": by_key[key].kickoff_time}
         )

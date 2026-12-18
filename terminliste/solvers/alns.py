@@ -83,6 +83,10 @@ class AlnsAudit:
     # Changed the schedule without moving either objective (a tie or a trade the scorer prices equally).
     neutral: int = 0
     unchanged: int = 0
+    # Sub-solves that ended FEASIBLE (at their limit) rather than OPTIMAL.
+    at_limit: int = 0
+    # Came back below the incumbent in CP-SAT's own objective; the bound makes this 0.
+    worse: int = 0
     infeasible: int = 0
     timed_out: int = 0
     skipped_empty: int = 0
@@ -162,7 +166,9 @@ class AlnsScheduler:
             time_budget_s=request.time_budget_s * settings.anneal_share,
             relax_min_rest=False,
         )
-        local = LocalSearchScheduler(LocalSearchSettings.from_overrides({"workers": settings.workers}))
+        local = LocalSearchScheduler(LocalSearchSettings.from_overrides(
+                {"restarts": settings.restarts, "workers": settings.workers}
+            ))
         phase_one = local.solve(anneal_request)
         notes = [n for n in phase_one.notes]
         if request.relax_min_rest:
@@ -350,6 +356,9 @@ class _SubSolver:
             cp_model, self.problem, placed, [], relax=False, hint=hint,
             extra=self._orientation_terms(option, flips),
         )
+        # The incumbent is a feasible point of this model: hint all of it and bound the objective
+        # by its value, so the sub-solve returns the incumbent or something better in CP-SAT's terms.
+        incumbent = self._incumbent(built, step)
         solver = self.meter.solver(cp_model, seconds, self.request.seed + 31 * step)
         status = self.meter.solve(solver, built.model)
         if status == cp_model.INFEASIBLE:
@@ -360,6 +369,10 @@ class _SubSolver:
             audit.timed_out += 1
             self._shrink(name)
             return
+        if status == cp_model.FEASIBLE:
+            audit.at_limit += 1
+        if incumbent is not None and solver.ObjectiveValue() < incumbent - 0.5:
+            audit.worse += 1
         (self._grow if status == cp_model.OPTIMAL else self._shrink)(name)
 
         working = option.working
@@ -388,9 +401,8 @@ class _SubSolver:
         before_cost = scorer.cost
         cost, hard_ids = scorer.propose(changed)
         better = cost < before_cost - _EPSILON
-        # CP-SAT's own view of the step, asked of the same model with the old assignment fixed.
-        model_gain = solver.ObjectiveValue() - self._objective_of_hint(built, step)
-        self._gain = model_gain
+        # CP-SAT's own view of the step; without an incumbent (the old schedule breaks the model) no gain is claimed.
+        model_gain = solver.ObjectiveValue() - incumbent if incumbent is not None else 0.0
         if better:
             scorer.accept()
             option.accepted += 1
@@ -422,8 +434,10 @@ class _SubSolver:
     def _shrink(self, name: str) -> None:
         self.size[name] = max(_MIN_SHARE, self.size[name] / _GROW)
 
-    def _objective_of_hint(self, built, step: int) -> float:
-        """CP-SAT's objective at the assignment the sub-solve started from."""
+    def _incumbent(self, built, step: int) -> float | None:
+        """Solve the model with the current schedule pinned, hint every variable from that
+        solution and require at least its objective; returns the objective, or None when the
+        current schedule is not a point of the model (an option that breaks a hard rule)."""
         cp_model = self.cp_model
         solver = cp_model.CpSolver()
         solver.parameters.num_search_workers = 1
@@ -431,9 +445,15 @@ class _SubSolver:
         solver.parameters.max_deterministic_time = 1.0
         solver.parameters.fix_variables_to_their_hinted_value = True
         status = solver.Solve(built.model)
-        if status in (cp_model.OPTIMAL, cp_model.FEASIBLE):
-            return solver.ObjectiveValue()
-        return float("inf")
+        if status not in (cp_model.OPTIMAL, cp_model.FEASIBLE):
+            return None
+        values = list(solver.ResponseProto().solution)
+        built.model.ClearHints()
+        for index, value in enumerate(values):
+            built.model.AddHint(built.model.GetIntVarFromProtoIndex(index), value)
+        objective = round(solver.ObjectiveValue())
+        built.model.Add(sum(c * v for c, v in built.terms) >= objective)
+        return float(objective)
 
     # -- neighbourhoods ----------------------------------------------------------
 
