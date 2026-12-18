@@ -85,8 +85,9 @@ poetry run python -m pytest tests/
 poetry run python scripts/refresh_baselines.py --check
 ```
 
-CI runs only the test folders a PR touches — the path -> suites mapping is in
-`tests/README.md` and the `fs-tests-*.yml` workflows.
+CI (`.github/workflows/tests.yml`) runs only the test folders a PR touches, each once — the
+path -> suites mapping is `scripts/select_test_suites.py`, mirrored in `tests/README.md`. The
+`tests-ok` job is the single check to require on `main`; a push to `main` runs everything.
 
 ---
 
