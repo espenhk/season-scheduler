@@ -19,41 +19,54 @@ on:
         required: false
         default: false
         type: boolean
+      python-version:
+        description: >
+          setup-python version spec.
+        required: false
+        default: "3.11"
+        type: string
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}-${{ inputs.suites }}
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ inputs.suites }}-${{ inputs.python-version }}
   cancel-in-progress: true
 
 jobs:
   test:
     runs-on: ubuntu-latest
+    env:
+      # The browser stack is only needed by the report suite (and the full run).
+      NEEDS_BROWSER: ${{ inputs.suites == '.' || contains(format(' {0} ', inputs.suites), ' report ') }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        id: python
         with:
-          python-version: "3.11"
+          python-version: ${{ inputs.python-version }}
 
-      - uses: snok/install-poetry@v1
+      - uses: snok/install-poetry@a783c322200f0519c7926aa6faa857c4e23e9263 # v1.4.2
         with:
           virtualenvs-create: true
           virtualenvs-in-project: true
 
       - name: Cache virtualenv
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: .venv
-          key: venv-fs-${{ inputs.with-cpsat && 'cpsat-' || '' }}${{ runner.os }}-py3.11-${{ hashFiles('poetry.lock') }}
+          key: venv-fs-${{ inputs.with-cpsat && 'cpsat-' || '' }}${{ env.NEEDS_BROWSER == 'true' && 'browser-' || '' }}${{ runner.os }}-py${{ steps.python.outputs.python-version }}-${{ hashFiles('poetry.lock') }}
 
       - name: Install dependencies
         env:
-          GROUPS_TO_INSTALL: football-scheduler,football-scheduler-test${{ inputs.with-cpsat && ',football-scheduler-cpsat' || '' }}
-        run: poetry install --only "$GROUPS_TO_INSTALL"
+          GROUPS_BASE: football-scheduler,football-scheduler-test${{ inputs.with-cpsat && ',football-scheduler-cpsat' || '' }}
+        run: |
+          groups="$GROUPS_BASE"
+          if [ "$NEEDS_BROWSER" = "true" ]; then groups="$groups,football-scheduler-browser"; fi
+          poetry install --only "$groups"
 
       # Only the report suite drives a browser (tests/report/test_report_page.py,
       # test_report_a11y.py, test_report_links.py and test_report_size.py), which skip themselves when none is installed.
       - name: Install Chromium for the report browser test
-        if: inputs.suites == '.' || contains(format(' {0} ', inputs.suites), ' report ')
+        if: env.NEEDS_BROWSER == 'true'
         run: poetry run playwright install --with-deps chromium
 
       - name: Run tests
@@ -64,4 +77,4 @@ jobs:
           for suite in $SUITES; do
             paths="$paths tests/$suite"
           done
-          poetry run python -m pytest $paths -v
+          poetry run python -m pytest $paths -v -n auto
