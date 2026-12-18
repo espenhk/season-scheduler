@@ -23,7 +23,7 @@ for itself, so `--iterations` runs stay identical at any worker count and hash s
 `grids/acceptance-history.yml` and `grids/acceptance-seconds.yml`, run through the grid rig; the full
 tables are in [`grids/acceptance-summary.md`](grids/acceptance-summary.md). Eight seeds per cell, 4 restarts,
 one worker per cell, **paired against the current defaults** (main at 3a8f070: team swap off, `random_draw_share=0.5`,
-`pattern_start` off, annealing), measured with the rig as merged in #150:
+`pattern_start` off, annealing), with the rig as merged in #150:
 
 ```
 python scripts/grid_search.py --spec docs/grids/acceptance-history.yml --jobs 2 --out schedules/grid-acceptance --summary-out schedules/acceptance-iterations.md
@@ -46,28 +46,30 @@ standard error), and seeds where the cell scored higher. Every run was feasible.
 
 | Cell | small, 4000 it | 2026, 15000 it | 2026, 60000 it | 2026, 30 s |
 |---|---|---|---|---|
-| step counting, L=10 | -0.13 (sd 0.60; 2/8) | -1.53 (sd 0.36; 0/8) | -0.71 (sd 0.42; 0/8) | -0.64 (sd 0.48; 1/8) |
-| late acceptance, L=10 | -0.54 (sd 0.94; 2/8) | -2.58 (sd 0.50; 0/8) | -1.51 (sd 0.59; 0/8) | -1.34 (sd 0.54; 0/8) |
-| step counting, L=50 | -1.24 (sd 1.03; 1/8) | -3.20 (sd 0.53; 0/8) | -1.70 (sd 0.50; 0/8) | -1.47 (sd 0.40; 0/8) |
-| late acceptance, L=50 | -1.32 (sd 1.07; 1/8) | -4.13 (sd 0.59; 0/8) | -3.07 (sd 0.40; 0/8) | -2.55 (sd 0.43; 0/8) |
-| either, L=200 or 1000 | -1.2 to -1.5 (1/8) | -4.4 to -4.5 (0/8) | -4.1 to -5.6 (0/8) | not run |
+| step counting, L=10 | -0.13 (sd 0.60; 2/8) | -1.13 (sd 0.55; 0/8) | -0.36 (sd 0.53; 3/8) | -0.08 (sd 0.41; 3/8) |
+| late acceptance, L=10 | -0.54 (sd 0.94; 2/8) | -2.29 (sd 0.54; 0/8) | -1.37 (sd 0.49; 0/8) | -0.86 (sd 0.42; 0/8) |
+| step counting, L=50 | -1.24 (sd 1.03; 1/8) | -2.96 (sd 0.59; 0/8) | -1.58 (sd 0.60; 0/8) | -1.28 (sd 0.33; 0/8) |
+| late acceptance, L=50 | -1.32 (sd 1.07; 1/8) | -3.88 (sd 0.56; 0/8) | -2.75 (sd 0.61; 0/8) | -2.26 (sd 0.37; 0/8) |
+| either, L=200 or 1000 | -1.2 to -1.5 (1/8) | -4.2 to -4.3 (0/8) | -3.8 to -5.5 (0/8) | not run |
 
 ## Result: no rule beats the default
 
-- **Late acceptance and step counting are worse at every history length and budget**, and the longer
-  the history the worse. Even the best cell (step counting, L=10) is behind the default on every row; on the
-  rig's unpaired rule (more than 2 standard errors of the difference) it is "within noise" on small/4000 and
-  "worse" on 2026 at 15000 and 60000 iterations and at 30 s. Late acceptance at L=10 is within noise on
+- **Late acceptance and step counting are worse than the default or at best tied with it, at every
+  history length and budget; none is better.** The longer the history the worse. The nearest cell is step
+  counting at L=10: on the rig's unpaired rule (more than 2 standard errors of the difference) it is "within
+  noise" on small/4000, at 60000 iterations and at 30 s, and "worse" at 2026/15000; its paired mean is
+  negative in all four rows and it is ahead on at most 3 of 8 seeds. Late acceptance at L=10 is within noise on
   small/4000 only. The long histories start with the greedy
   schedule's cost as their threshold and so accept a lot of worsening early; the default's temperatures
   were calibrated low because this landscape rewards hill climbing with the odd escape, and a rule with
   no temperature has no way to turn that down. The gap is smaller at 60000 iterations than at 15000 for
   the short histories but not for the long ones, so a much larger budget could change the picture.
-- **Unchanged by the re-measurement on the final defaults:** the earlier tables (measured at da960b2, before
-  the team swap was switched off and before the joint start existed) said the same: nothing beats the default.
-  What moved: step counting at L=10 is now worse at 60000 iterations and 30 s too (it was inside the noise
-  there), so no cell in this table is close to the default except on the small world, where the 8-seed spread is wide. The 30 s rows are
-  load-sensitive; the iteration rows are the ones that reproduce.
+- **Against the earlier measurement.** The first tables were taken at da960b2, then again after merging
+  the rig of #150, the joint start of #140 and the road travel times of #136; this write-up holds the last.
+  The conclusion did not change (nothing beats the default), but one cell did move: step counting at L=10
+  was "worse" at 60000 iterations and 30 s on the earlier final-defaults run and is "within noise" here, so
+  it is the one cell whose verdict depends on the data, with 8 seeds. The 30 s rows are load-sensitive; the
+  iteration rows are the ones that reproduce.
 - **Reheating** (annealing that jumps back to a share of the start temperature after a stretch without a
   new best) did nothing useful. Six cells (`reheat_idle_share` 0.1, 0.2, 0.4 × `reheat_temperature_share`
   0.25, 0.5) at three budgets, 18 in all: 12 reproduce the default's best points to the second decimal and
