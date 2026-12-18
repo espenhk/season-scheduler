@@ -29,7 +29,7 @@ python -m pytest tests/
 `generate` defaults to the local-search solver (no extra dependencies).
 `--solver cpsat` uses OR-Tools to optimise a subset of the scorer's rules (listed
 under "Constraints implemented") — install it with
-`poetry install --with football-scheduler-cpsat` (or `pip install ortools`).
+`poetry install --with cpsat` (or `pip install ortools`).
 `--solver local+cpsat` anneals for half the budget (`HybridSettings.anneal_share`), then
 re-solves each annealed option with CP-SAT, hinted with where its matches sit, and keeps
 whichever of the two scores better under the shared scorer. It is one name, so
@@ -186,7 +186,7 @@ time" below.
     infeasible level names the rule families and the frame entries that close
     slots. `min_rest_days` is never relaxed unless `--relax-min-rest` is
     passed, and the result notes say so. Needs the optional
-    `football-scheduler-cpsat` dependency group.
+    `cpsat` dependency group.
     Its objective reads every soft weight from the request's constraint
     objects (`_Prices`), so it prices what the scorer scores; the steering
     prices that are not scorer rules (slot drift, extra slot, no-escape,

@@ -5,7 +5,7 @@ source path maps to one or a few `tests/<area>/` folders — the point being
 to always run what could plausibly break, not the whole suite on every edit
 (issue espenhk/espenhk-hobby-projects#104). The full count varies by environment — `tests/solvers/`
 collects extra cases when the optional `ortools` dependency is installed
-(`poetry install --with football-scheduler-cpsat`) — so nothing here pins
+(`poetry install --with cpsat`) — so nothing here pins
 an exact number.
 
 ```
@@ -22,7 +22,7 @@ tests/
 └── integration/                 # whole-pipeline tests: baselines, external schedules, generate+score
 ```
 
-`tests/report/test_report_page.py`, `test_report_a11y.py`, `test_report_links.py` and `test_report_size.py` need a browser: `poetry install --with football-scheduler-browser` and `poetry run playwright install chromium`
+`tests/report/test_report_page.py`, `test_report_a11y.py`, `test_report_links.py` and `test_report_size.py` need a browser: `poetry install --with browser` and `poetry run playwright install chromium`
 once (CI does this for the `report` suite). It skips itself when Playwright or a Chromium is
 unavailable; set `PLAYWRIGHT_CHROMIUM_EXECUTABLE` to point it at an existing binary.
 
@@ -59,7 +59,7 @@ tests having run first.
 | `tests/README.md` | `scripts`, `integration` (`tests/scripts/test_workflow_paths.py` checks `scripts/select_test_suites.py` against this table and the source tree) |
 | `scripts/select_test_suites.py`, `.github/workflows/tests.yml` | **all** |
 | `pyproject.toml`, `poetry.lock` | **all** |
-| `.github/workflows/football-scheduler-tests-reusable.yml` | **all** |
+| `.github/workflows/tests-reusable.yml` | **all** |
 
 `tests/scripts/test_workflow_paths.py` also checks that every external action in `.github/workflows/` is pinned to a commit SHA and that Dependabot and the `main` CodeQL scan are configured.
 
@@ -89,8 +89,8 @@ cheap:
 
 `.github/workflows/tests.yml` is the one test workflow. On a pull request to `main` its `changes` job
 maps the changed paths to suites with `scripts/select_test_suites.py` (the rules are the table above),
-the `test` job runs each selected suite once through `football-scheduler-tests-reusable.yml`
-(OR-Tools is installed only for `solvers` and `integration`; the `football-scheduler-browser` group and Chromium only for `report`; tests run in parallel with `pytest-xdist`), and the
+the `test` job runs each selected suite once through `tests-reusable.yml`
+(OR-Tools is installed only for `solvers` and `integration`; the `browser` group and Chromium only for `report`; tests run in parallel with `pytest-xdist`), and the
 `tests-ok` job reports a single result. A push to `main` runs the whole suite, with OR-Tools, on Python 3.11 and on Python 3.13 as well.
 Keep the rules in the script in sync with the table: `tests/scripts/test_workflow_paths.py` fails
 when a source or test file matches no rule, or when the table and the rules list different paths.

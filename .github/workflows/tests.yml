@@ -50,7 +50,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.changes.outputs.matrix) }}
-    uses: ./.github/workflows/football-scheduler-tests-reusable.yml
+    uses: ./.github/workflows/tests-reusable.yml
     with:
       suites: ${{ matrix.suite }}
       with-cpsat: ${{ matrix.cpsat }}

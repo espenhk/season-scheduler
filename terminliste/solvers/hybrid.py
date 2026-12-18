@@ -41,7 +41,7 @@ class HybridScheduler:
         except ImportError as exc:  # pragma: no cover - exercised by absence
             raise SolverUnavailableError(
                 "the local+cpsat solver needs OR-Tools — install it with "
-                "`poetry install --with football-scheduler-cpsat` or `pip install ortools`"
+                "`poetry install --with cpsat` or `pip install ortools`"
             ) from exc
 
         if request.replan is not None:

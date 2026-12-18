@@ -152,7 +152,7 @@ class AlnsScheduler:
         except ImportError as exc:
             raise SolverUnavailableError(
                 "the alns solver needs OR-Tools — install it with "
-                "`poetry install --with football-scheduler-cpsat` or `pip install ortools`"
+                "`poetry install --with cpsat` or `pip install ortools`"
             ) from exc
 
         settings = self.settings
