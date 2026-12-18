@@ -7,15 +7,16 @@ differences. `scripts/grid_search.py` is the command line.
 
 from __future__ import annotations
 
+import collections
 import concurrent.futures
 import csv
 import io
 import itertools
 import json
 import math
-import multiprocessing
 import os
 import random
+import statistics
 import sys
 import typing
 from collections.abc import Callable, Iterable, Iterator
@@ -24,7 +25,7 @@ from pathlib import Path
 
 import yaml
 
-from . import get_scheduler
+from . import bench, get_scheduler
 from .bench import (
     WORLDS,
     CellRecord,
@@ -72,10 +73,19 @@ def parse_param(flag: str) -> tuple[str, list]:
 
 def load_spec(path: Path) -> dict:
     spec = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
-    known = {"title", "solver", "worlds", "seeds", "iterations", "time_budget", "params", "random", "sample_seed", "runs"}
+    known = {
+        "title", "solver", "worlds", "seeds", "iterations", "time_budget", "params", "cells", "baseline",
+        "random", "sample_seed", "runs",
+    }
     unknown = sorted(set(spec) - known)
     if unknown:
         raise ValueError(f"unknown grid spec key(s) {', '.join(unknown)} — expected {', '.join(sorted(known))}")
+    cells = spec.get("cells") or {}
+    if not isinstance(cells, dict) or not all(isinstance(n, str) and isinstance(v, dict) for n, v in cells.items()):
+        raise ValueError(f"{path}: cells must map a name to a dict of settings (quote names YAML reads as booleans, like \"off\")")
+    baseline = spec.get("baseline")
+    if baseline is not None and not isinstance(baseline, (str, dict)):
+        raise ValueError(f"{path}: baseline must be a cell name or a dict of settings, got {baseline!r}")
     return spec
 
 
@@ -119,6 +129,14 @@ def coerce_value(cls, name: str, value):
     if value is None and _NONE in args:
         return None
     kind = next(a for a in args if a is not _NONE) if _NONE in args else hint
+    if kind is bool:
+        if not isinstance(value, bool):
+            raise ValueError(f"{cls.__name__}.{name}: expected true or false, got {value!r}")
+        return value
+    if kind is str:
+        if not isinstance(value, str):
+            raise ValueError(f"{cls.__name__}.{name}: expected text, got {value!r}")
+        return value
     if typing.get_origin(kind) is tuple:
         if not isinstance(value, (list, tuple)):
             raise ValueError(f"{cls.__name__}.{name}: expected a list of numbers, got {value!r}")
@@ -148,8 +166,10 @@ def resolve(solver: str, overrides: dict | None = None) -> dict:
     return resolved
 
 
-def expand_grid(solver: str, params: dict[str, list]) -> list[dict]:
-    """Every combination of `params` as a resolved settings dict, duplicates merged.
+def expand_grid(
+    solver: str, params: dict[str, list], named: dict[str, dict] | None = None, baseline: dict | None = None
+) -> list[dict]:
+    """Every combination of `params`, the `named` cells and the baseline as resolved settings dicts, duplicates merged.
 
     The all-defaults cell is always first, so there is a row to compare against.
     Unknown names and invalid values raise ValueError here, before any run.
@@ -160,17 +180,35 @@ def expand_grid(solver: str, params: dict[str, list]) -> list[dict]:
     names = list(params)
     first = resolve(solver, {})
     cells: dict[str, dict] = {settings_key(first): first}
-    for combo in itertools.product(*(params[n] for n in names)):
-        resolved = resolve(solver, dict(zip(names, combo, strict=True)))
+    extra = ([baseline] if baseline is not None else []) + list((named or {}).values())
+    for overrides in extra:
+        resolved = resolve(solver, overrides)
         cells.setdefault(settings_key(resolved), resolved)
+    if params:
+        for combo in itertools.product(*(params[n] for n in names)):
+            resolved = resolve(solver, dict(zip(names, combo, strict=True)))
+            cells.setdefault(settings_key(resolved), resolved)
     return list(cells.values())
 
 
-def sample_cells(cells: list[dict], n: int, seed: int = 0) -> list[dict]:
-    """`n` random cells from the grid, plus the default cell (kept first)."""
-    others = cells[1:]
+def sample_cells(cells: list[dict], n: int, seed: int = 0, keep: Iterable[dict] = ()) -> list[dict]:
+    """`n` random cells from the grid, plus the default cell (kept first) and the `keep` cells (resolved, as `expand_grid` returns them)."""
+    kept = {settings_key(c) for c in keep} | {settings_key(cells[0])}
+    others = [c for c in cells[1:] if settings_key(c) not in kept]
     picked = random.Random(seed).sample(range(len(others)), min(n, len(others)))
-    return [cells[0]] + [others[i] for i in sorted(picked)]
+    return [cells[0]] + [c for c in cells[1:] if settings_key(c) in kept] + [others[i] for i in sorted(picked)]
+
+
+@dataclass(frozen=True)
+class Grid:
+    """The runs of one spec block, and how to name and compare its cells."""
+
+    title: str | None
+    tasks: list
+    # settings_key -> the spec's name for that cell.
+    labels: dict[str, str]
+    # settings_key of the cell the others are compared with; None is the defaults.
+    baseline: str | None = None
 
 
 @dataclass(frozen=True)
@@ -200,8 +238,14 @@ def make_tasks(worlds, solver, cells, seeds, budget_kind, budget) -> list[Task]:
     ]
 
 
-# Requests are built before the pool forks and found here by the children, never pickled.
+# One request per world and process, built on first use: a worker started with spawn has none.
 _REQUESTS: dict[str, object] = {}
+
+
+def _request(world: str):
+    if world not in _REQUESTS:
+        _REQUESTS[world] = WORLDS[world]()
+    return _REQUESTS[world]
 
 
 def _run_task(task: Task) -> CellRecord:
@@ -213,29 +257,28 @@ def _run_task(task: Task) -> CellRecord:
 
     budget = {"iterations": int(task.budget)} if task.budget_kind == "iterations" else {"time_budget_s": task.budget}
     return run_cell(
-        _REQUESTS[task.world], task.solver, world=task.world, seed=task.seed,
+        _request(task.world), task.solver, world=task.world, seed=task.seed,
         scheduler_factory=build, settings=settings, **budget,
     )
 
 
 def _imap(tasks: list[Task], jobs: int) -> Iterator[CellRecord]:
-    # Local search depends on string hash order; only forked workers share the parent's (#143).
-    if jobs > 1 and "fork" not in multiprocessing.get_all_start_methods():
-        print("grid: fork is unavailable here, running in one process", file=sys.stderr)
-        jobs = 1
     if jobs <= 1 or len(tasks) <= 1:
         yield from map(_run_task, tasks)
         return
     # Not multiprocessing.Pool: its daemonic workers could not start the restart pool of a
     # cell that sweeps `workers`.
-    context = multiprocessing.get_context("fork")
-    with concurrent.futures.ProcessPoolExecutor(min(jobs, len(tasks)), mp_context=context) as pool:
+    with concurrent.futures.ProcessPoolExecutor(min(jobs, len(tasks))) as pool:
         futures = [pool.submit(_run_task, t) for t in tasks]
         for future in concurrent.futures.as_completed(futures):
             yield future.result()
 
 
 CSV_HEADER_FIELDS = [f.name for f in fields(CellRecord)]
+# Files written by earlier versions lack `revision` and may carry a `hashseed` column; the
+# latter is ignored, and such a file is rewritten with the current columns.
+LEGACY_COLUMNS = ["hashseed"]
+OPTIONAL_COLUMNS = ["revision"]
 
 
 def load_done(path: Path) -> list[CellRecord]:
@@ -247,7 +290,12 @@ def load_done(path: Path) -> list[CellRecord]:
         return []
     text = path.read_text(encoding="utf-8")
     reader = csv.DictReader(io.StringIO(text), restkey="_extra")
-    if reader.fieldnames != CSV_HEADER_FIELDS:
+    names = reader.fieldnames or []
+    required = [c for c in CSV_HEADER_FIELDS if c not in OPTIONAL_COLUMNS]
+    legacy = names != CSV_HEADER_FIELDS and names in (
+        required, required + LEGACY_COLUMNS, CSV_HEADER_FIELDS + LEGACY_COLUMNS
+    )
+    if names != CSV_HEADER_FIELDS and not legacy:
         raise ValueError(f"{path} has other columns than this version writes; use a new --out folder")
     rows = list(reader)
     # A last line without its newline was cut short, whatever it happens to parse as.
@@ -264,19 +312,24 @@ def load_done(path: Path) -> list[CellRecord]:
             bad += 1
     if bad:
         print(f"grid: dropped {bad} incomplete row(s) from {path}", file=sys.stderr)
+    if bad or legacy:
         path.write_text(records_to_csv(good), encoding="utf-8", newline="")
     return good
 
 
-def _check_hash_seed(done: list[CellRecord], path: Path) -> None:
-    """Local search depends on string hash order (#143): rows made under another seed do not resume."""
-    current = os.environ.get("PYTHONHASHSEED", "")
-    others = sorted({r.hashseed for r in done if r.hashseed != current})
-    if others:
-        shown = ", ".join(repr(o) if o else "unset" for o in others)
-        raise ValueError(
-            f"{path} holds rows made with PYTHONHASHSEED {shown}, this run has "
-            f"{current or 'it unset'}; set it to match or use a new --out folder"
+def _warn_other_revisions(done: list[CellRecord], wanted: set[tuple], path: Path) -> None:
+    """Say so when rows about to be reused were made by other solver code: the settings key cannot tell."""
+    current = bench.code_revision()
+    reused = collections.Counter(
+        r.revision for r in done if r.status == "ok" and record_key(r) in wanted and r.revision != current
+    )
+    if reused:
+        shown = ", ".join(f"{rev or 'unknown'}: {n}" for rev, n in sorted(reused.items()))
+        print(
+            f"grid: reusing {sum(reused.values())} row(s) in {path} made at another code revision "
+            f"({shown}; this run is at {current or 'unknown'}); if the solver changed since, "
+            "use a new --out folder to measure it again",
+            file=sys.stderr,
         )
 
 
@@ -292,16 +345,9 @@ def run_grid(
     """
     csv_path.parent.mkdir(parents=True, exist_ok=True)
     done = load_done(csv_path)
-    _check_hash_seed(done, csv_path)
     finished = {record_key(r) for r in done if r.status == "ok"}
     todo = [t for t in tasks if t.key not in finished]
-    if done and todo and "PYTHONHASHSEED" not in os.environ:
-        print(
-            f"grid: PYTHONHASHSEED is unset, so the {len(done)} rows already in {csv_path} used another "
-            "string hash order than the new ones; the table cannot be reproduced until #143 is fixed "
-            "(set PYTHONHASHSEED to a fixed value)",
-            file=sys.stderr,
-        )
+    _warn_other_revisions(done, {t.key for t in tasks}, csv_path)
     if jobs > 1 and any(json.loads(t.settings).get("workers", 1) != 1 for t in todo):
         print(
             "grid: some cells use more than one worker (None is one per restart, up to the CPU count) "
@@ -309,9 +355,6 @@ def run_grid(
             "time-budget runs, are not comparable; use --jobs 1",
             file=sys.stderr,
         )
-    for world in {t.world for t in todo}:
-        if world not in _REQUESTS:
-            _REQUESTS[world] = WORLDS[world]()
     fresh = not done and not (csv_path.exists() and csv_path.stat().st_size)
     records = list(done)
     with csv_path.open("a", encoding="utf-8", newline="") as handle:
@@ -334,9 +377,12 @@ class GridRow:
     settings: str
     summary: SummaryRow
     is_default: bool
+    is_reference: bool = False
     delta: float | None = None
     delta_se: float | None = None
     verdict: str = ""
+    # Per-seed differences to the reference cell, over the seeds both finished.
+    paired: list[float] | None = None
 
 
 def _se(row: SummaryRow) -> float | None:
@@ -344,7 +390,7 @@ def _se(row: SummaryRow) -> float | None:
 
 
 def judge(row: SummaryRow, default: SummaryRow) -> tuple[float | None, float | None, str]:
-    """Difference in mean best points to the default, its standard error, and the call."""
+    """Difference in mean best points to the reference, its standard error, and the call."""
     if row.best_points_mean is None or default.best_points_mean is None:
         return None, None, "no data"
     delta = row.best_points_mean - default.best_points_mean
@@ -363,9 +409,20 @@ def judge(row: SummaryRow, default: SummaryRow) -> tuple[float | None, float | N
     return delta, se, "within noise"
 
 
-def grid_rows(records: Iterable[CellRecord]) -> dict[tuple, list[GridRow]]:
-    """Per (world, solver, budget): one row per settings, best mean first, with the default's verdicts.
+def _points_by_seed(records: list[CellRecord]) -> dict[int, float]:
+    return {r.seed: r.best_points for r in records if r.status == "ok" and r.best_points is not None}
 
+
+def paired_differences(cell: list[CellRecord], reference: list[CellRecord]) -> list[float]:
+    """The cell's best points minus the reference's, per seed both have a finished run for."""
+    mine, theirs = _points_by_seed(cell), _points_by_seed(reference)
+    return [mine[s] - theirs[s] for s in sorted(mine.keys() & theirs.keys())]
+
+
+def grid_rows(records: Iterable[CellRecord], baseline: str | None = None) -> dict[tuple, list[GridRow]]:
+    """Per (world, solver, budget): one row per settings, best mean first, with the reference's verdicts.
+
+    The reference is the `baseline` settings if that cell ran there, else the defaults.
     Only the latest record of each key counts, so a rerun of a failed cell replaces it.
     """
     latest: dict[tuple, CellRecord] = {}
@@ -377,22 +434,27 @@ def grid_rows(records: Iterable[CellRecord]) -> dict[tuple, list[GridRow]]:
     out = {}
     for group, by_settings in groups.items():
         default_key = settings_key(resolve(group[1], {}))
-        rows = [GridRow(s, summarize(rs)[0], s == default_key) for s, rs in by_settings.items()]
-        default = next((r for r in rows if r.is_default), None)
+        reference_key = baseline if baseline in by_settings else default_key
+        rows = [GridRow(s, summarize(rs)[0], s == default_key, s == reference_key) for s, rs in by_settings.items()]
+        reference = next((r for r in rows if r.is_reference), None)
         for row in rows:
-            if default is not None and not row.is_default:
-                row.delta, row.delta_se, row.verdict = judge(row.summary, default.summary)
+            if reference is not None and not row.is_reference:
+                row.delta, row.delta_se, row.verdict = judge(row.summary, reference.summary)
+                row.paired = paired_differences(by_settings[row.settings], by_settings[reference.settings])
         rows.sort(key=lambda r: (r.summary.best_points_mean is None, -(r.summary.best_points_mean or 0)))
         out[group] = rows
     return out
 
 
-def describe(solver: str, settings: str) -> str:
-    """The settings that differ from the current defaults, or "defaults"."""
+def describe(solver: str, settings: str, labels: dict[str, str] | None = None) -> str:
+    """The settings that differ from the current defaults, or "defaults"; a labelled cell leads with its name."""
     default = resolve(solver, {})
     full = json.loads(settings)
     changed = {k: v for k, v in full.items() if k not in default or default[k] != v}
     text = " ".join(f"{k}={json.dumps(v, separators=(',', ':'))}" for k, v in sorted(changed.items()))
+    label = (labels or {}).get(settings)
+    if label:
+        return f"{label} ({text or 'defaults'})"
     return text or "defaults"
 
 
@@ -400,40 +462,62 @@ def _f(value: float | None, digits: int = 1) -> str:
     return "–" if value is None else f"{value:.{digits}f}"
 
 
-def grid_to_markdown(records: Iterable[CellRecord], level: int = 3) -> str:
-    """One table per world x solver x budget, ranked by mean best points; the default row is marked."""
+def _paired_text(diffs: list[float] | None) -> str:
+    if not diffs:
+        return "–"
+    sd = f"{statistics.stdev(diffs):.2f}" if len(diffs) > 1 else "–"
+    return f"{statistics.fmean(diffs):+.2f} (sd {sd}; {sum(d > 0 for d in diffs)}/{len(diffs)} ahead)"
+
+
+def grid_to_markdown(
+    records: Iterable[CellRecord], level: int = 3, labels: dict[str, str] | None = None, baseline: str | None = None
+) -> str:
+    """One table per world x solver x budget, ranked by mean best points; the reference row is marked.
+
+    The reference is the defaults, or the `baseline` settings when given. The paired column
+    is the per-seed difference to it: the same seeds run on both, so it removes what the
+    seeds share.
+    """
     blocks = []
-    for (world, solver, kind, budget), rows in grid_rows(records).items():
+    for (world, solver, kind, budget), rows in grid_rows(records, baseline).items():
         unit = "iter" if kind == "iterations" else "s"
         seeds = max((r.summary.ok for r in rows), default=0)
+        custom = any(r.is_reference and not r.is_default for r in rows)
+        ref = "baseline" if custom else "default"
         lines = [
             f"{'#' * level} {world} / {solver} / {budget:g} {unit} ({seeds} seeds per cell)",
             "",
-            "| Rank | Settings | Cells ok | Feasible | Best pts mean | sd | min–max | Δ vs default (± SE) | Verdict | Wall s |",
-            "|---|---|---|---|---|---|---|---|---|---|",
+            f"| Rank | Settings | Cells ok | Feasible | Best pts mean | sd | min–max | Δ vs {ref} (± SE) | Paired Δ vs {ref} | Verdict | Wall s |",
+            "|---|---|---|---|---|---|---|---|---|---|---|",
         ]
         for rank, row in enumerate(rows, 1):
             s = row.summary
-            name = describe(solver, row.settings) + (" **(default)**" if row.is_default else "")
+            name = describe(solver, row.settings, labels)
+            if row.is_default:
+                name += " **(default)**"
+            if row.is_reference and custom:
+                name += " **(baseline)**"
             feasible = "–" if s.feasible_rate is None else f"{round(s.feasible_rate * s.ok)}/{s.ok}"
-            delta = "–" if row.is_default or row.delta is None else (
+            delta = "–" if row.is_reference or row.delta is None else (
                 f"{row.delta:+.2f}" + (f" ± {row.delta_se:.2f}" if row.delta_se is not None else "")
             )
             lines.append(
                 f"| {rank} | {name} | {s.ok}/{s.cells} | {feasible} | {_f(s.best_points_mean, 2)} | "
                 f"{_f(s.best_points_sd, 2)} | {_f(s.best_points_min)}–{_f(s.best_points_max)} | "
-                f"{delta} | {'–' if row.is_default else row.verdict} | {_f(s.elapsed_mean_s)} |"
+                f"{delta} | {_paired_text(row.paired)} | {'–' if row.is_reference else row.verdict} | {_f(s.elapsed_mean_s)} |"
             )
-        wins = [describe(solver, r.settings) for r in rows if r.verdict == "better"]
+        wins = [describe(solver, r.settings, labels) for r in rows if r.verdict == "better"]
         lines += [
             "",
-            f"Beats the default: {'; '.join(wins) if wins else 'nothing'} "
-            f"(a cell counts as better only when its mean exceeds the default's by more than "
-            f"{WIN_MARGIN_SE:g} standard errors of the difference and it is not less often feasible).",
+            f"Beats the {ref}: {'; '.join(wins) if wins else 'nothing'} "
+            f"(a cell counts as better only when its mean exceeds the {ref}'s by more than "
+            f"{WIN_MARGIN_SE:g} standard errors of the difference and it is not less often feasible). "
+            "The paired column (the mean, over the seeds both cells finished, of the cell's points minus the "
+            f"{ref}'s) is shown for information; the verdict uses the unpaired difference.",
         ]
-        failed = [f"- {describe(solver, r.settings)}: {r.summary.note}" for r in rows if r.summary.note]
+        failed = [f"- {describe(solver, r.settings, labels)}: {r.summary.note}" for r in rows if r.summary.note]
         if failed:
-            lines += ["", "Cells with runs that did not finish:", *failed]
+            lines += ["", "Cells with runs that did not finish or came with a warning:", *failed]
         blocks.append("\n".join(lines))
     return "\n\n".join(blocks) + "\n"
 
@@ -443,6 +527,6 @@ def cpu_jobs() -> int:
 
 
 __all__ = [
-    "Task", "expand_grid", "grid_to_markdown", "load_spec", "make_tasks", "parse_param", "record_key", "run_grid",
-    "sample_cells", "split_values",
+    "Grid", "Task", "cpu_jobs", "describe", "expand_grid", "grid_to_markdown", "load_spec", "make_tasks", "parse_param",
+    "record_key", "resolve", "run_grid", "sample_cells", "settings_key", "split_values",
 ]

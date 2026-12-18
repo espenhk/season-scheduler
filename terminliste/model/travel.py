@@ -4,10 +4,10 @@ Used by the away-day pairing bonus: two away matches on consecutive days are
 only a good thing if the squad can actually get from one to the other.
 
 Ground travel comes from a routing API (OSRM), fetched ahead of time by
-`cli.py refresh-travel-times` and read only from
-`data/.refdata_cache/travel.json`, so validate/generate/score never touch the
-network. Nothing approximates roads: Norwegian ones follow fjords and go
-around mountains, and the routing API already knows that.
+`cli.py refresh-travel-times` into the committed `data/travel_times.yml`, so
+validate/generate/score never touch the network. Nothing approximates roads:
+Norwegian ones follow fjords and go around mountains, and the routing API
+already knows that.
 
 Air travel *is* well approximated — great-circle distance is what a plane
 actually covers — as distance over cruise speed plus a door-to-door overhead.
@@ -18,11 +18,12 @@ wrong.
 
 from __future__ import annotations
 
-import json
 import math
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
+
+import yaml
 
 from .loader import World
 from .schema import Venue
@@ -43,9 +44,7 @@ UNTRAVELABLE_THRESHOLD_HOURS = 8.0
 # Returned for pairs with no reasonable connection at all.
 UNREACHABLE = math.inf
 
-DEFAULT_GROUND_CACHE_PATH = (
-    Path(__file__).resolve().parent.parent.parent / "data" / ".refdata_cache" / "travel.json"
-)
+DEFAULT_GROUND_TIMES_PATH = Path(__file__).resolve().parent.parent.parent / "data" / "travel_times.yml"
 
 
 class TravelModel(Protocol):
@@ -72,7 +71,7 @@ def air_hours(a: Venue, b: Venue) -> float:
 class TravelEstimate:
     """Both travel times for a pair, and the effective one scoring should use."""
 
-    ground_hours: float | None  # None: no cached route for this pair yet
+    ground_hours: float | None  # None: no road time on file for this pair
     air_hours: float | None  # None: not computed — a curated override settled it
     threshold_hours: float
 
@@ -86,18 +85,18 @@ class TravelEstimate:
 
 
 class ApiTravelModel:
-    """Ground time from the cached OSRM fetch; air time computed on the fly;
+    """Ground time from the committed OSRM fetch; air time computed on the fly;
     curated overrides win over both."""
 
     def __init__(
         self,
         world: World,
-        ground_cache_path: Path = DEFAULT_GROUND_CACHE_PATH,
+        ground_times_path: Path = DEFAULT_GROUND_TIMES_PATH,
         threshold_hours: float = UNTRAVELABLE_THRESHOLD_HOURS,
     ) -> None:
         self._world = world
         self._threshold = threshold_hours
-        self._ground = _load_ground_cache(ground_cache_path)
+        self._ground = _load_ground_times(ground_times_path)
         self._overrides: dict[tuple[str, str], float] = {}
         for override in world.travel_overrides:
             value = UNREACHABLE if override.hours is None else float(override.hours)
@@ -126,21 +125,17 @@ class ApiTravelModel:
         return UNREACHABLE if estimate.unreachable else estimate.hours
 
 
-def _load_ground_cache(path: Path) -> dict[tuple[str, str], float]:
-    if not path.exists():
-        return {}
+def _load_ground_times(path: Path) -> dict[tuple[str, str], float]:
+    """Hours per venue pair from `travel_times.yml`; empty if the file is
+    missing or unreadable, so scoring then falls back to the air estimate."""
     try:
-        raw = json.loads(path.read_text())
-        payload = raw.get("payload", {})
-    except (json.JSONDecodeError, OSError, AttributeError):
-        return {}
-    if not isinstance(payload, dict):
+        pairs = yaml.safe_load(path.read_text())["pairs"]
+    except (OSError, yaml.YAMLError, KeyError, TypeError):
         return {}
     result: dict[tuple[str, str], float] = {}
-    for key, entry in payload.items():
+    for row in pairs or []:
         try:
-            venue_a, venue_b = key.split("|", 1)
-            result[_pair(venue_a, venue_b)] = float(entry["duration_hours"])
+            result[_pair(str(row["a"]), str(row["b"]))] = float(row["hours"])
         except (KeyError, TypeError, ValueError):
             continue
     return result

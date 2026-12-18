@@ -16,10 +16,10 @@
 `validate` and `score` need no solver and run in well under a second.
 `generate` runs the local-search solver by default (`--solver cpsat` needs
 OR-Tools installed). `refresh-reference-data` and `refresh-travel-times` are
-the only commands that touch the network, and only to read — neither
-rewrites `data/*.yml`; `refresh-travel-times` writes to the gitignored
-`data/.refdata_cache/` instead. See `terminliste/refdata/refresh.py` and
-`terminliste/refdata/travel_refresh.py`.
+the only commands that touch the network, and only to read — the first never
+rewrites `data/*.yml`; the second regenerates `data/travel_times.yml` (with a
+raw-response scratch cache in the gitignored `data/.refdata_cache/`). See
+`terminliste/refdata/refresh.py` and `terminliste/refdata/travel_refresh.py`.
 """
 
 from __future__ import annotations
@@ -50,6 +50,7 @@ from terminliste.model.loader import DataError, load_world  # noqa: E402
 from terminliste.model.schema import Match  # noqa: E402
 from terminliste.model.travel import ApiTravelModel  # noqa: E402
 from terminliste.refdata import refresh_competition, refresh_travel_times  # noqa: E402
+from terminliste.refdata.client import FREE_TIER_TEAM_CAP  # noqa: E402
 from terminliste.replan import (  # noqa: E402
     ReplanError,
     affected_teams,
@@ -89,12 +90,12 @@ from terminliste.solvers import (  # noqa: E402
     solve_many,
 )
 
-# TheSportsDB's league-name string per competition. Unconfirmed against a live
-# call — this sandbox's egress policy blocks the API host — so verify these the
-# first time this runs somewhere that can reach it.
+# TheSportsDB's league-name string per competition, as `search_all_leagues.php`
+# lists them for Norway (the women's league is "Norway Toppserien", not
+# "Norwegian Toppserien", which returns no teams) (#103).
 API_LEAGUE_NAMES = {
     "eliteserien_2026": "Norwegian Eliteserien",
-    "toppserien_2026": "Norwegian Toppserien",
+    "toppserien_2026": "Norway Toppserien",
 }
 
 
@@ -598,6 +599,18 @@ def cmd_refresh_reference_data(args: argparse.Namespace) -> int:
             print("  no data to compare — using whatever is already in data/*.yml")
             continue
 
+        print(f"  API returned {report.api_team_count} team(s); the league has {report.local_team_count}")
+        if report.possibly_truncated:
+            cap_note = (
+                f" — TheSportsDB's free key caps a league listing at {FREE_TIER_TEAM_CAP} teams"
+                " (a paid key is needed for the full list)"
+                if report.api_team_count == FREE_TIER_TEAM_CAP
+                else ""
+            )
+            print(
+                f"  ⚠ INCOMPLETE: the API listed {report.api_team_count} of "
+                f"{report.local_team_count} teams{cap_note}; the rest are not compared."
+            )
         if not report.diffs and not report.unmatched_api_teams and not report.unmatched_local_teams:
             print("  no differences found")
         for diff in report.diffs:
@@ -608,7 +621,8 @@ def cmd_refresh_reference_data(args: argparse.Namespace) -> int:
             print(f"  API teams not matched to a local team: {', '.join(report.unmatched_api_teams)}")
         if report.unmatched_local_teams:
             any_diffs = True
-            print(f"  local teams not matched to an API team: {', '.join(report.unmatched_local_teams)}")
+            label = "not in the API listing" if report.possibly_truncated else "not matched to an API team"
+            print(f"  local teams {label}: {', '.join(report.unmatched_local_teams)}")
 
     print(
         "\nThis only reports differences — nothing in data/*.yml has been changed. "
@@ -621,17 +635,21 @@ def cmd_refresh_travel_times(args: argparse.Namespace) -> int:
     world = _load_world_or_exit()
     report = refresh_travel_times(world, force=args.force)
 
+    source = "1 OSRM request" if report.requests_made else "scratch cache (no request)"
     print(
-        f"{report.fetched} fetched, {report.reused} reused from cache, "
-        f"{len(report.failed)} failed (of {report.pairs_total} venue pairs)"
+        f"{report.written} of {report.pairs_total} venue pairs written via {source}, "
+        f"{len(report.failed)} failed"
     )
+    if report.output_path is not None:
+        print(f"  wrote {report.output_path}; largest coordinate-to-road snap {report.max_snap_m:.0f} m")
     for error in report.failed:
         print(f"  ⚠ {error}")
     if report.failed:
         print(
-            "\nFailed pairs keep whatever was cached before (or fall back to the "
-            "air-travel estimate at run time). Re-run to retry them."
+            "\nPairs without a road time fall back to the air-travel estimate at run "
+            "time. Re-run to retry."
         )
+        return 1
     return 0
 
 
@@ -946,12 +964,12 @@ def build_parser() -> argparse.ArgumentParser:
     p_refresh_travel = sub.add_parser(
         "refresh-travel-times",
         help=(
-            "fetch real ground travel times between venues via OSRM and cache them "
-            "(never touches data/*.yml; needs network)"
+            "fetch road travel times between all venues via OSRM (one request) and "
+            "write data/travel_times.yml (needs network)"
         ),
     )
     p_refresh_travel.add_argument(
-        "--force", action="store_true", help="ignore the cache and re-fetch every pair"
+        "--force", action="store_true", help="ignore the scratch cache and re-fetch"
     )
     p_refresh_travel.set_defaults(func=cmd_refresh_travel_times)
 

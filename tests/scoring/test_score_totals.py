@@ -43,4 +43,4 @@ def test_seeded_starting_schedule_total_to_full_precision():
     spec.loader.exec_module(bench)
     request, working, _, _ = bench.build_state(seed=3)
     score = evaluate([m.to_match() for m in working], request.constraints, request.ctx)
-    assert repr(score.soft_total) == "1340.907849540716"
+    assert repr(score.soft_total) == "1343.63311104999"

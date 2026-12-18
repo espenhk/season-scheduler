@@ -1,0 +1,31 @@
+{
+ "teams": [
+  {
+   "idTeam": "135497",
+   "strTeam": "Bodø/Glimt",
+   "strStadium": "Aspmyra Stadion",
+   "idVenue": "17297",
+   "strGender": "Male",
+   "strLeague": "Norwegian Eliteserien",
+   "strCountry": "Norway"
+  },
+  {
+   "idTeam": "134571",
+   "strTeam": "Brann",
+   "strStadium": "Brann Stadion",
+   "idVenue": "17301",
+   "strGender": "Male",
+   "strLeague": "Norwegian Eliteserien",
+   "strCountry": "Norway"
+  },
+  {
+   "idTeam": "135723",
+   "strTeam": "KFUM-Kameratene Oslo",
+   "strStadium": "KFUM Arena",
+   "idVenue": "17274",
+   "strGender": "Male",
+   "strLeague": "Norwegian Eliteserien",
+   "strCountry": "Norway"
+  }
+ ]
+}
