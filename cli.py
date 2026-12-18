@@ -314,7 +314,10 @@ def cmd_generate(args: argparse.Namespace) -> int:
             **({"workers": args.workers} if args.workers is not None else {}),
             **({"deterministic": True} if args.deterministic else {}),
         },
-        "local+cpsat": {**({"workers": args.workers} if args.workers is not None else {})},
+        "local+cpsat": {
+            **({"restarts": args.restarts} if args.restarts is not None else {}),
+            **({"workers": args.workers} if args.workers is not None else {}),
+        },
     }
 
     def make_scheduler(name: str):
@@ -342,7 +345,7 @@ def cmd_generate(args: argparse.Namespace) -> int:
 
     try:
         result = solve_many(solver_names, request, make_scheduler, announce)
-    except RuntimeError as exc:
+    except (RuntimeError, ValueError) as exc:
         if live:
             print()
         print(f"FAIL: {exc}", file=sys.stderr)
@@ -856,7 +859,7 @@ def build_parser() -> argparse.ArgumentParser:
         type=_positive_int,
         default=None,
         metavar="N",
-        help="local solver only: independent annealing restarts (default 4)",
+        help="local and local+cpsat only: independent annealing restarts (default 4)",
     )
     p_generate.add_argument(
         "--workers",

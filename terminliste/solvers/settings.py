@@ -129,7 +129,11 @@ class HybridSettings(_Overridable):
     anneal_share: float = 0.5
     # Parallel restarts and CP-SAT threads; `None` leaves each backend's own default.
     workers: int | None = None
+    # Local search's restarts in the annealing phase; `None` leaves its default.
+    restarts: int | None = None
 
     def __post_init__(self) -> None:
+        if self.restarts is not None and self.restarts < 1:
+            raise ValueError(f"restarts must be at least 1, got {self.restarts}")
         if not 0.0 < self.anneal_share < 1.0:
             raise ValueError(f"anneal_share must be strictly between 0 and 1, got {self.anneal_share}")

@@ -953,10 +953,14 @@ def _run_pass(
             out_of_time = True
             break
         level_one = _build_level_one(cp_model, problem, cuts, tried + coverage_cuts)
-        solver = problem.meter.solver(cp_model, max(1.0, remaining * problem.settings.level_one_budget_share), request.seed + pass_index + attempt)
+        complete = False
         if start is not None:
             _hint_level_one(level_one, start)
-            solver.parameters.repair_hint = True
+            complete = _complete_hint(cp_model, problem, level_one.model, request.seed + pass_index + attempt)
+            remaining = deadline - problem.meter.now()
+        solver = problem.meter.solver(cp_model, max(1.0, remaining * problem.settings.level_one_budget_share), request.seed + pass_index + attempt)
+        if start is not None:
+            solver.parameters.repair_hint = not complete
         status = problem.meter.solve(solver, level_one.model)
         _report_progress(problem, pass_index, stats)
 
@@ -1002,11 +1006,15 @@ def _run_pass(
             cp_model, problem, placed, previous_dates, relax=False,
             hint=start.dates if start is not None else None,
         )
+        complete = False
+        if start is not None:
+            complete = _complete_hint(cp_model, problem, built.model, request.seed + pass_index + attempt)
+            remaining = deadline - problem.meter.now()
         # Leave the repairs time: Level 2 otherwise optimises until the deadline.
         share = problem.settings.first_solve_share if repairable else 1.0
         two = problem.meter.solver(cp_model, max(1.0, remaining * share), request.seed + pass_index + attempt)
         if start is not None:
-            two.parameters.repair_hint = True
+            two.parameters.repair_hint = not complete
         status2 = problem.meter.solve(two, built.model)
         if attempt == 0 and pass_index == 0:
             notes.append(
@@ -1586,6 +1594,34 @@ def _hint_level_one(level_one: _LevelOne, start: StartHints) -> None:
             level_one.model.AddHint(var, 1 if start.slot_of[(league, round_index)] == slot else 0)
     for var in level_one.orient.values():
         level_one.model.AddHint(var, 1)
+
+
+def _complete_hint(cp_model, problem: _Problem, model, seed: int) -> bool:
+    """Make `model`'s partial hint a whole solution and forbid anything its own pricing rates worse.
+
+    Solves the model once with the hinted variables held (a fraction of a second), hints every
+    variable at the value found, and bounds the objective by that solution's. The first solution
+    of the real solve is then the hint, and it can only move to one at least as good in the
+    model's own terms. False, leaving the model as it was, when the hint is not a point of the
+    model (#128).
+    """
+    probe = problem.meter.solver(cp_model, problem.settings.min_pass_budget_s, seed)
+    probe.parameters.num_search_workers = 1
+    probe.parameters.fix_variables_to_their_hinted_value = True
+    if problem.meter.solve(probe, model) not in (cp_model.OPTIMAL, cp_model.FEASIBLE):
+        return False
+    values = list(probe.ResponseProto().solution)
+    proto = model.Proto()
+    objective = proto.objective
+    held = sum(c * values[v] for v, c in zip(objective.vars, objective.coeffs, strict=True))
+    model.ClearHints()
+    proto.solution_hint.vars.extend(range(len(values)))
+    proto.solution_hint.values.extend(values)
+    bound = proto.constraints.add()
+    bound.linear.vars.extend(objective.vars)
+    bound.linear.coeffs.extend(objective.coeffs)
+    bound.linear.domain.extend([-(2**62), held])
+    return True
 
 
 def _read_level_one(solver, level_one: _LevelOne, problem: _Problem) -> _LevelOneSolution:

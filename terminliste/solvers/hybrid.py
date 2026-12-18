@@ -12,7 +12,15 @@ from __future__ import annotations
 
 from dataclasses import replace
 
-from .base import SolveRequest, SolverResult, SolverUnavailableError, info
+from .base import (
+    Note,
+    SolveRequest,
+    SolverResult,
+    SolverUnavailableError,
+    info,
+    select_diverse,
+    severity_of,
+)
 from .cpsat import CpSatScheduler
 from .local_search import LocalSearchScheduler
 from .settings import CpSatSettings, HybridSettings, LocalSearchSettings
@@ -36,9 +44,18 @@ class HybridScheduler:
                 "`poetry install --with football-scheduler-cpsat` or `pip install ortools`"
             ) from exc
 
+        if request.replan is not None:
+            raise ValueError(
+                "local+cpsat cannot revise a schedule (--replan): CP-SAT's re-plan has no starting "
+                "schedule to improve. Use --solver local or --solver cpsat"
+            )
         share = self.settings.anneal_share
         workers = self.settings.workers
-        local = LocalSearchScheduler(LocalSearchSettings.from_overrides({"workers": workers} if workers else None))
+        local = LocalSearchScheduler(
+            LocalSearchSettings.from_overrides(
+                {**({"workers": workers} if workers else {}), **({"restarts": self.settings.restarts} if self.settings.restarts else {})}
+            )
+        )
         cpsat = CpSatScheduler(CpSatSettings.from_overrides({"workers": workers} if workers else None))
 
         anneal = replace(
@@ -67,7 +84,7 @@ class HybridScheduler:
         won = sum(o.kept == "cpsat" for o in self.start_outcomes)
         lost = sum(o.cpsat_points is not None and o.kept == "start" for o in self.start_outcomes)
         notes = [
-            *(f"local: {n}" if not str(n).startswith("local") else n for n in annealed.notes),
+            *(_prefixed("local", n) for n in annealed.notes),
             info(
                 f"local+cpsat: annealed {len(annealed.candidates)} option(s) for "
                 f"{share:.0%} of the budget, CP-SAT improved {won}, "
@@ -75,12 +92,17 @@ class HybridScheduler:
                 f"{sum(o.hinted for o in self.start_outcomes)} of "
                 f"{sum(o.total for o in self.start_outcomes)} matches were hinted"
             ),
-            *(f"cpsat: {n}" if not str(n).startswith("cpsat") else n for n in refined.notes),
+            *(_prefixed("cpsat", n) for n in refined.notes),
         ]
         stats = annealed.search_stats
         stats += refined.search_stats
+        # Whatever CP-SAT returned, the annealed options stay in the running.
+        pool = {id(c): c for c in [*refined.candidates, *annealed.candidates]}
+        candidates = select_diverse(list(pool.values()), request.top_n)
+        for position, candidate in enumerate(candidates, start=1):
+            candidate.label = f"Option {position}"
         return SolverResult(
-            candidates=refined.candidates,
+            candidates=candidates,
             solver=self.name,
             iterations=annealed.iterations + refined.iterations,
             elapsed_s=annealed.elapsed_s + refined.elapsed_s,
@@ -88,3 +110,9 @@ class HybridScheduler:
             search_stats=stats,
             slot_plans=refined.slot_plans or annealed.slot_plans,
         )
+
+
+def _prefixed(solver: str, note: str) -> Note:
+    """`note` tagged with its phase's solver, keeping its severity."""
+    text = str(note)
+    return Note(text if text.startswith(solver) else f"{solver}: {text}", severity_of(note))

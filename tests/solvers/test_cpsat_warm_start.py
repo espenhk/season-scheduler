@@ -157,3 +157,106 @@ def test_the_hybrid_benchmark_script_prints_the_paired_report(capsys):
     out = capsys.readouterr().out
 
     assert "local+cpsat − local" in out and "matches hinted" in out
+
+
+def _hinted_level_one(request, start):
+    """Level 1 built on the start's pairings with its hint, and that problem."""
+    from ortools.sat.python import cp_model
+
+    from terminliste.model.calendar import build_calendar
+    from terminliste.solvers import cpsat
+    from terminliste.solvers.base import resolve_slot_plans
+    from terminliste.solvers.warm_start import hints_for
+
+    calendar = build_calendar(request.world, request.season)
+    plans = resolve_slot_plans(request, calendar)
+    fixtures, _ = start_fixtures(start, request.competitions)
+    problem = cpsat._Problem(
+        request, calendar, plans, frozenset(c.id for c in request.competitions), fixtures=fixtures
+    )
+    level_one = cpsat._build_level_one(cp_model, problem, [], [])
+    cpsat._hint_level_one(level_one, hints_for(problem, start))
+    return cp_model, cpsat, problem, level_one
+
+
+@needs_ortools
+def test_level_one_starts_from_the_hint_and_never_returns_worse_than_it():
+    request, starts = _annealed(top_n=1)
+    cp_model, cpsat, problem, level_one = _hinted_level_one(request, starts[0])
+    held = cp_model.CpSolver()
+    held.parameters.num_search_workers = 1
+    held.parameters.fix_variables_to_their_hinted_value = True
+    assert held.Solve(level_one.model) == cp_model.OPTIMAL
+
+    assert cpsat._complete_hint(cp_model, problem, level_one.model, 1)
+    assert len(level_one.model.Proto().solution_hint.vars) == len(level_one.model.Proto().variables)
+    solver = cp_model.CpSolver()
+    solver.parameters.num_search_workers = 1
+    solver.parameters.max_deterministic_time = 1.0
+    assert solver.Solve(level_one.model) in (cp_model.OPTIMAL, cp_model.FEASIBLE)
+
+    assert solver.ObjectiveValue() >= held.ObjectiveValue() - 1e-6
+
+
+@needs_ortools
+def test_with_next_to_no_time_the_hinted_solve_returns_the_start(monkeypatch):
+    from terminliste.solvers import cpsat
+
+    request, starts = _annealed(top_n=1)
+    solve = cpsat._Meter.solve
+
+    def hurried(self, solver, model):
+        if not solver.parameters.fix_variables_to_their_hinted_value:
+            solver.parameters.max_deterministic_time = 0.05
+        return solve(self, solver, model)
+
+    monkeypatch.setattr(cpsat._Meter, "solve", hurried)
+    scheduler, result = _refine(request, starts)
+
+    assert result.best.assignment() == starts[0].assignment()
+    assert result.best.score.sort_key == starts[0].score.sort_key
+    assert scheduler.start_outcomes[0].cpsat_points in (None, pytest.approx(starts[0].score.points))
+
+
+@needs_ortools
+def test_the_hybrid_refuses_a_replan():
+    request = dataclasses.replace(_cpsat_request(), seed=1, iterations=400, replan=object())
+
+    with pytest.raises(ValueError, match="cannot revise"):
+        get_scheduler("local+cpsat").solve(request)
+
+
+@needs_ortools
+def test_the_hybrid_keeps_the_severity_of_the_notes_it_prefixes():
+    request = dataclasses.replace(_cpsat_request(top_n=1), seed=7, iterations=600)
+    result = get_scheduler("local+cpsat").solve(request)
+
+    polish = [n for n in result.notes if "polish phase" in n]
+    assert polish and all(severity_of(n) == "info" and n.startswith("local: ") for n in polish)
+    assert all(severity_of(n) == "info" for n in result.notes if n.startswith("cpsat deterministic mode"))
+
+
+def test_hybrid_settings_reach_the_phases_and_the_grid_rig_knows_them():
+    from terminliste.solvers import grid
+
+    assert HybridSettings.from_overrides({"restarts": 2}).restarts == 2
+    with pytest.raises(ValueError, match="restarts"):
+        HybridSettings(restarts=0)
+    assert grid.resolve("local+cpsat", {"anneal_share": 0.3}) == {"anneal_share": 0.3, "restarts": None}
+
+
+@needs_ortools
+def test_the_grid_script_runs_the_hybrid(tmp_path):
+    import subprocess
+    import sys
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[2]
+    done = subprocess.run(
+        [sys.executable, str(root / "scripts" / "grid_search.py"), "--solver", "local+cpsat", "--world", "small",
+         "--seeds", "1", "--iterations", "400", "--param", "anneal_share=0.3", "--jobs", "1",
+         "--out", str(tmp_path)],
+        capture_output=True, text=True, cwd=root, timeout=600,
+    )
+    assert done.returncode == 0, done.stderr
+    assert "anneal_share" in done.stdout
