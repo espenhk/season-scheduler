@@ -77,7 +77,9 @@ seed gives the same page on any runner (a time budget adapts to machine speed
 and does not); running the workflow by hand takes `iterations` (0 paces to
 `time_budget_minutes` instead, not reproducible) and `solvers` (comma-separated,
 each given the full amount) for a longer, multi-solver build, which the next push
-replaces.
+replaces. The build job has `timeout-minutes: 30` as the only upper bound, since a fixed
+iteration count ignores the time budget. The report and JSON record the base seed and the
+requested iterations (null when time-paced).
 
 ## Running
 

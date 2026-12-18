@@ -2114,6 +2114,20 @@ def test_write_json_emits_notes_with_their_severity(tmp_path):
     ]
 
 
+def test_run_facts_and_json_record_the_inputs_that_reproduce_a_run(tmp_path):
+    from terminliste.report.render import _run_facts, write_json
+
+    fixed = SolverResult(solver="local", base_seed=42, requested_iterations=150_000)
+    paced = SolverResult(solver="local", base_seed=42)
+    assert _run_facts(fixed)["base_seed"] == 42
+    assert _run_facts(fixed)["requested_iterations"] == 150_000
+    assert _run_facts(paced)["requested_iterations"] is None
+    data = json.loads(write_json(fixed, tmp_path / "f.json").read_text(encoding="utf-8"))
+    assert (data["base_seed"], data["requested_iterations"]) == (42, 150_000)
+    data = json.loads(write_json(paced, tmp_path / "p.json").read_text(encoding="utf-8"))
+    assert (data["base_seed"], data["requested_iterations"]) == (42, None)
+
+
 # -- polish (#39) ----------------------------------------------------------------
 
 
