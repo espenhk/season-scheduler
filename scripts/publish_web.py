@@ -42,7 +42,7 @@ def main() -> int:
     try:
         solvers = parse_solver_names(args.solver)
     except ValueError as exc:
-        parser.error(str(exc))
+        return parser.error(str(exc))
 
     SITE_DIR.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=SITE_DIR) as tmp:
