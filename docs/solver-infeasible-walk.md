@@ -42,34 +42,64 @@ rule, a small minority, so unpruned scoring costs about 5% per move.
 ## Does it engage? Exploratory sweep
 
 At the annealer's own temperatures (0.5 down to 0.05) a violating move's soft loss alone is usually far above the temperature (a median near +110 points in the
-reviewer's counts), so the walk barely engages whatever `w` is; the first version of this PR measured that and called it a null, which was not a test of the idea.
+reviewer's counts), so the walk barely engages whatever `w` is, which the first version of this PR did not test for.
 `scripts/diagnose_infeasible_walk.py` counts, per operator, the proposals that raise the hard count, the ones accepted, and the accepted ones that
-*lost* soft score (a worsening step through infeasible space, as against a violation taken for a soft gain), plus accepted repairs and their soft loss.
+*lost* soft score (a worsening step through infeasible space, as against a violation taken for a soft gain), plus accepted repairs.
 
 ```
-PYTHONHASHSEED=0 python scripts/diagnose_infeasible_walk.py --world 2026 --seeds 1,2 --iterations 15000 --scale 0,1,10,30,100,300 --operators coarse
+python scripts/diagnose_infeasible_walk.py --world 2026 --seeds 1,2 --iterations 15000 --scale 0,1,10,30,100,300 --operators coarse
 ```
 
-2026 season, seeds 1 and 2, 15000 iterations, `coarse`, summed over the walk operators and both seeds (`x` is `infeasible_temperature_scale`;
-default 4 restarts; the walk-off row is the same two seeds without the walk):
+Measured on main 13c5073 plus this PR (60541b3), 2026 season, seeds 1 and 2, 15000 iterations, `coarse`, summed over the walk operators and both seeds
+(`x` is `infeasible_temperature_scale`; 4 restarts; "Violating proposals" includes ones pruned for the non-walk operators; "Taken" counts accepted proposals that raised the hard count):
 
 | Setting | Violating proposals | Taken | Taken at a soft loss | Repairs taken | Best points (seed 1, seed 2) |
 |---|---|---|---|---|---|
-| walk off | – | – | – | – | 87.51, 86.18 |
-| x1 | 1530 | 5 | 0 | 6 | 87.51, 85.59 |
-| x10 | 1397 | 8 | 2 | 10 | 87.51, 85.74 |
-| x30 | 1336 | 15 | 5 | 19 | 86.34, 85.33 |
-| x100 | 1524 | 66 | 35 | 79 | 84.37, 84.09 |
-| x300 | 1911 | 158 | 97 | 181 | 84.90, 83.71 |
+| walk off | – | – | – | – | 87.45, 85.61 |
+| x1 | 1500 | 5 | 0 | 6 (of 16 proposed) | 87.45, 85.68 |
+| x10 | 1386 | 7 | 2 | 9 | 87.45, 86.11 |
+| x30 | 1311 | 12 | 5 | 14 | 86.04, 85.53 |
+| x100 | 1575 | 74 | 38 | 87 | 85.28, 85.65 |
+| x300 | 1786 | 151 | 100 | 177 | 85.28, 84.20 |
 
-(Violating proposals include the ones pruned for the non-walk operators; "taken" counts accepted proposals that raised the hard count.) So at the
-default temperatures (x1) the walk takes 5 violations over the two solves, none of them as a worsening step; at x10 and x30 it takes 8 and 15, of which
-2 and 5 lose soft score. Worsening steps become common from about x100 (35 of 66 taken; 97 of 158 at x300), and there the two seeds end about 3 and 2 points lower
-(-3.14 and -2.09) than without the walk; x30 already costs seed 1 -1.17 and seed 2 -0.85, and x1 and x10 cost seed 2 -0.59 and -0.44. Two seeds on one world is an exploration, not a verdict. The PR's claim is only that, in this
-sweep, no temperature made the walk both engage and pay.
+At the default temperature (x1) the walk takes 5 violations over the two solves, none as a worsening step; at x10 and x30 it takes 7 and 12, of which 2 and 5 lose soft score.
+Worsening steps become common from about x100 (38 of 74; 100 of 151 at x300). So the walk only starts doing what it was built to do at x100 and above.
 
 ## Measurement
 
-The paired comparison (eight seeds, 2026 at 15000 and 60000 iterations and 30 s, and the small world, against the default, over the temperature range above) is
-taken once on the final defaults with the reconciled grid rig, after the PRs ahead of this one have merged; the tables will be added here then. The earlier tables were
-taken with a weight that was close to inert and a pricing that differed by operator, and were dropped.
+Eight seeds per cell, 4 restarts, one worker per cell, the defaults (walk off) as baseline; `coarse` and `partial` operators at x1, x10, x30 and x100 on the short grids,
+`coarse` only at 60000 iterations and 30 s. Measured on main 13c5073 plus this PR (60541b3); the committed tables are
+[`grids/infeasible-walk-summary.md`](grids/infeasible-walk-summary.md). The iteration grids ran with `--jobs 2`, the 30 s grid with `--jobs 1`, on a shared 4-core machine
+that was busy (load average 3 to 7 during the runs, other agents' jobs included), so the 30 s row and all wall times are load-sensitive; the iteration rows reproduce.
+
+```
+python scripts/grid_search.py --spec docs/grids/infeasible-walk.yml --spec docs/grids/infeasible-walk-long.yml --jobs 2 --out schedules/grid-walk
+python scripts/grid_search.py --spec docs/grids/infeasible-walk-seconds.yml --jobs 1 --out schedules/grid-walk-s
+```
+
+Paired per-seed difference from the default in mean best points (mean; seeds ahead of 8; every run in every cell was feasible):
+
+| Cell | small, 4000 it | 2026, 15000 it | 2026, 60000 it | 2026, 30 s |
+|---|---|---|---|---|
+| coarse x1 | +0.02 (1/8) | +0.21 (4/8) | +0.08 (6/8) | +0.32 (7/8) |
+| coarse x10 | +0.07 (2/8) | -0.12 (2/8) | -0.22 (3/8) | +0.09 (4/8) |
+| coarse x30 | -0.29 (2/8) | -0.86 (0/8), worse | -0.44 (4/8) | -0.11 (3/8) |
+| coarse x100 | -0.70 (1/8) | -1.51 (1/8), worse | -1.46 (0/8), worse | -1.44 (0/8), worse |
+| partial x1 | +0.02 (1/8) | +0.11 (3/8) | not run | not run |
+| partial x10 | +0.07 (2/8) | -0.07 (1/8) | not run | not run |
+| partial x30 | -0.41 (1/8) | -0.30 (1/8) | not run | not run |
+| partial x100 | -0.89 (1/8) | -1.24 (0/8), worse | not run | not run |
+
+"Worse" is the rig's verdict (the unpaired difference exceeds 2 standard errors); no cell is "better". Moves per second from the `--jobs 1` 30 s run (iterations / wall
+seconds, mean over the eight seeds) are 1861 to 1972 across the five cells, within load noise of each other, and the median time to the first feasible report is 0.063 to 0.066 s in all five.
+
+## Conclusion
+
+**The default stays off.** No cell beats the default by anything near 2 standard errors, and where the walk does what it is meant to (x100: most violations taken are worsening steps through infeasible space)
+it loses about 1.5 points on the season at every budget and 0.7 to 0.9 on the small world. The cells that win nominally are `coarse` x1 (+0.21, +0.08, +0.32 on the season, 7 of 8 seeds ahead at 30 s,
+paired SE about 0.18 so below 2 SE) and `coarse` x10 at 30 s, and at x1 the walk took 5 violations in a 15000-move solve, so those differences are the search following a different trajectory
+once a few decisions change, not the walk's mechanism at work: they are a weak lead for a repeat on more seeds, nothing more. Unpruned scoring costs about 5% per move
+(`scripts/bench_scoring.py`), which the end-to-end moves per second do not show.
+
+Why it does not pay here: a violating move costs 50 to 160 soft points in this schedule, so it takes a temperature of about x100 for the walk to take any, and a hot decision at an infeasible state drags the search away from the good solutions
+the pruned search would have kept. Not measured: other walk shares, a walk applied only to a stretch before the pruned phase with its own cooling, the penalty weight's constants.
