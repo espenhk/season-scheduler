@@ -8,7 +8,7 @@ from datetime import date
 
 import factories as f
 import pytest
-from report_support import _FixedTravel, _world
+from report_support import _FixedTravel, _world, control_label
 
 from terminliste.contingency import ContingencyPlan, ContingencyPlanner, Fallback
 from terminliste.report.contingency_view import (
@@ -266,7 +266,7 @@ def test_the_month_calendar_marks_the_destination_day_and_lists_the_ghost(page, 
     body = page.locator('#panel-1 .view-pane[data-view="month-calendar"] .pane-body')
     cell = body.locator(f'.cal-day[data-date="{dest}"]')
     assert cell.locator(".cal-move").count() == 1
-    assert "may move here" in cell.get_attribute("aria-label")
+    assert "may move here" in control_label(cell)
     assert body.locator(f'.cal-day[data-date="{SAT.isoformat()}"] .cal-move').count() == 0
     cell.click()
     assert body.locator(".day-detail .fx-ghost").count() == 1

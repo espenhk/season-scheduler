@@ -1261,8 +1261,12 @@
           return DATA.competitions[c.comp].name + ' ' + c.n;
         }).join(', ') : '') +
         (sum ? '; ' + plural(sum.games, 'game', 'games') + (sum.badged ? '; net ' + netText(sum.net) + ' pts' : '') : '');
-      button.setAttribute('aria-label', label);
       button.setAttribute('data-label', label);
+      // A day with codes or figures drawn is named by its content, the label first, so the
+      // name always holds the visible text (WCAG 2.5.3); a bare day number is inside the label (the other-dates chips draw a short date besides).
+      var decorated = !withNumber || comps.length || sum || maybes[iso] || ghosts.length;
+      if (decorated) button.appendChild(el('span', 'sr-only day-desc', withNumber ? label + '. ' : label.replace(/^\S+ \d+ /, '')));
+      else button.setAttribute('aria-label', label);
       if (withNumber) append(button, el('span', 'cal-daynum', String(+iso.slice(8))));
       var box = el('span', 'cal-comps');
       comps.forEach(function (c) {
@@ -1325,8 +1329,10 @@
       });
       if (!dated) return;
       var jumpButton = el('button', '', shortLabel(month, index === 0));
+      // A short month with no year drawn gets the rest of the month name and the year as hidden text.
+      var spelled = MONTHS[+month.key.slice(5) - 1];
+      if (shortLabel(month, index === 0).length <= 3) jumpButton.appendChild(el('span', 'sr-only', spelled.slice(3) + ' ' + month.key.slice(0, 4)));
       jumpButton.type = 'button';
-      jumpButton.setAttribute('aria-label', month.label);
       jumpButton.setAttribute('data-jump', month.key);
       jump.appendChild(jumpButton);
       if (!hasLeague(month)) { others.push(month); return; }
@@ -1367,6 +1373,7 @@
           week.forEach(function (iso) {
             if (!iso || !days[iso]) return;
             var chip = dayButton(iso, 'cal-day other-date', false);
+            // The short date comes first and the hidden label carries on from it ("Wed 8 July 2026: ...").
             chip.insertBefore(el('span', 'other-day', weekday(iso).slice(0, 3) + ' ' + String(+iso.slice(8))), chip.firstChild);
             chips.appendChild(chip);
             placed++;
@@ -2368,7 +2375,10 @@
         count.setAttribute('aria-hidden', 'true');
         button.appendChild(count);
       }
-      button.setAttribute('aria-label', button.dataset.label + (n ? ': ' + plural(n, 'fixture', 'fixtures') + ' with ' + name : ''));
+      var label = button.dataset.label + (n ? ': ' + plural(n, 'fixture', 'fixtures') + ' with ' + name : '');
+      var desc = button.querySelector('.day-desc');
+      if (desc) desc.textContent = desc.closest('.other-date') ? label.replace(/^\S+ \d+ /, '') : label + '. ';
+      else button.setAttribute('aria-label', label);
     });
   };
 
@@ -2386,16 +2396,16 @@
     var changedKinds = !sameKinds(state.kinds, DEFAULT_KINDS);
     teamChip.hidden = !state.team;
     teamChip.querySelector('.chip-text').textContent = teamName;
-    teamChip.setAttribute('aria-label', 'Remove team filter: ' + teamName);
+    teamChip.setAttribute('aria-label', teamName + ', remove team filter');
     clubChip.hidden = !state.club;
     lensChip.hidden = !stats;
     kindChip.hidden = !changedKinds;
     clubChip.querySelector('.chip-text').textContent = clubName;
     lensChip.querySelector('.chip-text').textContent = lensName;
     kindChip.querySelector('.chip-text').textContent = 'Shown: ' + kindsText(state.kinds);
-    clubChip.setAttribute('aria-label', 'Remove club filter: ' + clubName);
-    lensChip.setAttribute('aria-label', 'Clear highlighted rule: ' + lensName);
-    kindChip.setAttribute('aria-label', 'Reset competitions shown to ' + kindsText(DEFAULT_KINDS));
+    clubChip.setAttribute('aria-label', clubName + ', remove club filter');
+    lensChip.setAttribute('aria-label', lensName + ', clear highlighted rule');
+    kindChip.setAttribute('aria-label', 'Shown: ' + kindsText(state.kinds) + ', reset competitions shown to ' + kindsText(DEFAULT_KINDS));
     var count = (state.club ? 1 : 0) + (state.team ? 1 : 0) + (stats ? 1 : 0) + (changedKinds ? 1 : 0);
     this.panel.querySelector('.filters-toggle').textContent = count ? 'Filters ' + count : 'Filters';
   };
@@ -2559,8 +2569,13 @@
       button.appendChild(hard);
     }
     var label = round.title + ': ' + summaryText(sum);
-    button.setAttribute('aria-label', label);
-    button.title = label;
+    // The tooltip sits on an aria-hidden overlay covering the cell: a title on the button would be announced again as its description.
+    var tip = el('span', 'strip-tip');
+    tip.setAttribute('aria-hidden', 'true');
+    tip.title = label;
+    button.appendChild(tip);
+    // Named by content, the label first, so the name holds the round and net drawn (WCAG 2.5.3).
+    button.insertBefore(el('span', 'sr-only strip-desc', label + '. '), button.firstChild);
     button.addEventListener('click', function () { opt.jumpTo(round.ids); });
     return button;
   }

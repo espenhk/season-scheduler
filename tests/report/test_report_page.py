@@ -18,7 +18,14 @@ import pytest
 
 sync_api = pytest.importorskip("playwright.sync_api")
 
-from report_support import DAY, OPPONENT, _base_matches, _report_url, _world  # noqa: E402
+from report_support import (  # noqa: E402
+    DAY,
+    OPPONENT,
+    _base_matches,
+    _report_url,
+    _world,
+    control_label,
+)
 
 
 @pytest.fixture(scope="module")
@@ -858,7 +865,7 @@ def test_month_days_show_their_net_and_the_day_detail_its_totals(page):
     body = _view(page, "month-calendar")
     day = body.locator(f'.cal-day[data-date="{DAY}"]')
     assert _texts(day.locator(".cal-value")) == ["+12.5"]  # the net; the total is in the label, not drawn
-    assert "3 games; net +12.5 pts" in day.get_attribute("aria-label")
+    assert "3 games; net +12.5 pts" in control_label(day)
     day.click()
     assert _texts(body.locator(".day-detail .rsum")) == ["+12.5 pts · 3 games"]
     assert _texts(body.locator('.cal-day[data-date="2026-06-13"] .cal-value')) == ["0"]
@@ -884,7 +891,7 @@ def test_the_season_strip_has_a_button_per_round_in_both_league_rows(page):
     assert len(_texts(strip.locator(".strip-name"))) == 2
     cells = strip.locator(".strip-cell")
     assert _texts(cells) == ["1 +13", "2 0", "1 +13"]  # whole points fit the cell; the label keeps the decimal
-    assert cells.first.get_attribute("aria-label") == "Round 1: +12.5 pts · 1 game"
+    assert control_label(cells.first) == "Round 1: +12.5 pts · 1 game"
 
     _view(page, "combined-calendar")
     assert strip.is_visible()
@@ -973,7 +980,7 @@ def test_round_labels_count_costs_and_repeated_badges_and_flag_hard_breaks(rules
 
 
 def page_label(page, index):
-    return page.locator("#panel-1 .strip-cell").nth(index).get_attribute("aria-label")
+    return control_label(page.locator("#panel-1 .strip-cell").nth(index))
 
 
 INK = "rgb(148, 98, 10)"  # --warn-ink, the text colour of a cost figure
@@ -1561,14 +1568,14 @@ def test_day_cells_count_each_competitions_games_under_the_club_filter(rules_pag
     # Club A's men play twice on 6 June, so Eliteserien shows a count of 2.
     assert _texts(cell.locator(".cal-comp .cal-n")) == ["2"]
     assert elite.short_name in _texts(cell.locator(".cal-comp .cal-lbl"))
-    label = cell.get_attribute("aria-label")
+    label = control_label(cell)
     assert label.startswith("Saturday 6 June 2026: ")  # full date, no zero before the day
     assert f"{elite.name} 2" in label
     assert "games" in label  # the total stays in the label, not drawn in the cell
 
     rules_page.select_option(".club-select", "club_b")
     assert body.locator(f'.cal-day[data-date="{DAY}"] .cal-comp').count() == 0
-    assert f"{elite.name} 2" not in body.locator(f'.cal-day[data-date="{DAY}"]').get_attribute("aria-label")
+    assert f"{elite.name} 2" not in control_label(body.locator(f'.cal-day[data-date="{DAY}"]'))
 
     rules_page.select_option(".club-select", "club_a")
     assert _texts(body.locator(f'.cal-day[data-date="{DAY}"] .cal-comp .cal-n')) == ["2"]
