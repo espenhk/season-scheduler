@@ -17,10 +17,15 @@ import yaml
 REPO = Path(__file__).resolve().parents[2]
 WORKFLOW = REPO / ".github" / "workflows" / "tests.yml"
 README = REPO / "tests" / "README.md"
+PUBLISH = REPO / ".github" / "workflows" / "publish-pages.yml"
 
 _spec = importlib.util.spec_from_file_location("select_test_suites", REPO / "scripts" / "select_test_suites.py")
 sel = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(sel)
+
+_gate_spec = importlib.util.spec_from_file_location("pages_gate", REPO / "scripts" / "pages_gate.py")
+gate = importlib.util.module_from_spec(_gate_spec)
+_gate_spec.loader.exec_module(gate)
 
 
 def _workflow() -> dict:
@@ -179,3 +184,87 @@ def test_codeql_scans_main_on_push_and_weekly():
     triggers = _triggers(yaml.safe_load((REPO / ".github" / "workflows" / "codeql.yml").read_text(encoding="utf-8")))
     assert triggers["push"] == {"branches": ["main"]}
     assert len(triggers["schedule"]) == 1
+
+
+def _publish() -> dict:
+    return yaml.safe_load(PUBLISH.read_text(encoding="utf-8"))
+
+
+def test_pages_is_built_only_after_the_tests_workflow_completes_on_main():
+    triggers = _triggers(_publish())
+    assert "push" not in triggers
+    assert triggers["workflow_run"] == {"workflows": [_workflow()["name"]], "types": ["completed"], "branches": ["main"]}
+    assert "inputs" in triggers["workflow_dispatch"]
+
+
+def test_the_gate_demands_a_green_push_run_on_main_of_this_repo():
+    cond = " ".join(_publish()["jobs"]["gate"]["if"].split())
+    for needed in (
+        "github.event.workflow_run.conclusion == 'success'",
+        "github.event.workflow_run.event == 'push'",
+        "github.event.workflow_run.head_branch == 'main'",
+        "github.event.workflow_run.head_repository.full_name == github.repository",
+    ):
+        assert needed in cond
+
+
+def test_pages_builds_the_commit_the_tests_ran_on_and_deploys_only_what_the_gate_allows():
+    doc = _publish()
+    assert "github.event.workflow_run.head_sha" in doc["env"]["SHA"]
+    checkout = doc["jobs"]["build"]["steps"][0]
+    assert checkout["with"]["ref"] == "${{ env.SHA }}"
+    assert doc["jobs"]["build"]["needs"] == "gate"
+    assert doc["jobs"]["deploy"]["needs"] == ["gate", "build"]
+    assert "needs.gate.outputs.deploy == 'true'" in doc["jobs"]["deploy"]["if"]
+    assert "github.ref == 'refs/heads/main'" in doc["jobs"]["deploy"]["if"]
+
+
+def test_pages_write_permissions_are_on_the_deploy_job_only():
+    doc = _publish()
+    assert doc["permissions"] == {"contents": "read"}
+    assert doc["jobs"]["deploy"]["permissions"] == {"pages": "write", "id-token": "write"}
+    for name in ("gate", "build"):
+        assert not {"pages", "id-token"} & set(doc["jobs"][name].get("permissions", {}))
+
+
+def test_pages_queues_are_on_build_and_deploy_only_and_never_cancel_a_running_job():
+    # A workflow-level group would let a run whose gate skips everything replace an older pending
+    # run that still has code to build.
+    doc = _publish()
+    assert "concurrency" not in doc
+    assert "concurrency" not in doc["jobs"]["gate"]
+    assert doc["jobs"]["build"]["concurrency"] == {"group": "pages-build", "cancel-in-progress": False}
+    assert doc["jobs"]["deploy"]["concurrency"] == {"group": "pages-deploy", "cancel-in-progress": False}
+
+
+def test_gate_skips_prose_only_pushes_and_only_those():
+    assert gate.only_ignored(["README.md", "docs/solver-research.md", "docs/grids/x.yml", "a/b/NOTES.md"])
+    assert not gate.only_ignored(["README.md", "terminliste/report/render.py"])
+    assert not gate.only_ignored([])
+
+
+def _run(event, **kw):
+    args = {"changed": ["terminliste/x.py"], "ref_is_main": True, "tests_passed": True, "live_relation": "ahead"}
+    return gate.decide(event, **{**args, **kw})[:2]
+
+
+def test_gate_builds_when_the_diff_since_live_is_unknown():
+    assert _run("workflow_run", changed=None, live_relation=None) == (True, True)
+    assert _run("workflow_run", changed=None) == (True, True)
+    # An earlier undeployed code commit makes a docs-only head build: the diff is live..head.
+    assert _run("workflow_run", changed=["terminliste/x.py", "README.md"]) == (True, True)
+
+
+def test_gate_decisions_for_a_push_that_passed_its_tests():
+    assert _run("workflow_run") == (True, True)
+    assert _run("workflow_run", live_relation=None) == (True, True)
+    assert _run("workflow_run", changed=["README.md"]) == (False, False)
+    assert _run("workflow_run", live_relation="behind") == (False, False)
+
+
+def test_gate_decisions_for_a_manual_run():
+    assert _run("workflow_dispatch") == (True, True)
+    assert _run("workflow_dispatch", live_relation="identical") == (True, True)
+    assert _run("workflow_dispatch", tests_passed=False) == (True, False)
+    assert _run("workflow_dispatch", ref_is_main=False) == (True, False)
+    assert _run("workflow_dispatch", live_relation="behind") == (True, False)
