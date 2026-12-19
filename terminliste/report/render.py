@@ -66,6 +66,7 @@ from .contingency_view import (
 TEMPLATE_DIR = Path(__file__).parent / "templates"
 
 REPO_URL = "https://github.com/espenhk/season-scheduler"
+PAGE_URL = "https://espenhk.github.io/season-scheduler/"
 
 # Fallback for a competition with no declared `color` (espenhk/espenhk-hobby-projects#77). The loader
 # catches this in the shipped data, but a `World` built without it — a test
@@ -301,6 +302,7 @@ def _header_view(full_diagnostics: bool, generated_at: datetime, json_name: str 
         "generated": stamp,
         "commit": _git_short_commit(),
         "repo_url": REPO_URL,
+        "page_url": PAGE_URL,
         "json_name": json_name,
     }
 
