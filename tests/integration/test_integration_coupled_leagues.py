@@ -26,7 +26,9 @@ def test_dual_clubs_never_clash_at_two_different_venues(world, season, competiti
     assert clash.count == 0
 
 
-def test_venue_sharing_dual_clubs_never_double_book_their_shared_ground(world, season, competitions, travel):
+def test_venue_sharing_dual_clubs_never_double_book_their_shared_ground(
+    world, season, competitions, travel
+):
     """Every dual club in the shipped data shares one stadium between its
     men's and women's team, so this is where the coupling actually has to pay
     off — the same-venue case `club_home_clash` deliberately excludes."""
@@ -44,7 +46,9 @@ def test_alignment_produces_more_back_to_back_home_days_than_independent_schedul
     constraints = build_constraints(world, season, competitions)
     calendar = build_calendar(world, season)
 
-    aligned, _, _ = build_initial_schedule(world, season, competitions, seed=42, calendar=calendar, align=True)
+    aligned, _, _ = build_initial_schedule(
+        world, season, competitions, seed=42, calendar=calendar, align=True
+    )
     independent, _, _ = build_initial_schedule(
         world, season, competitions, seed=42, calendar=calendar, align=False
     )

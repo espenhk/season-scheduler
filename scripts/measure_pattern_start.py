@@ -54,8 +54,14 @@ def _setup():
 def _request(setup, seed, **kwargs):
     world, season, competitions, constraints, ctx, plans = setup
     return SolveRequest(
-        world=world, season=season, competitions=competitions, constraints=constraints,
-        ctx=ctx, seed=seed, slot_plans=plans, **kwargs,
+        world=world,
+        season=season,
+        competitions=competitions,
+        constraints=constraints,
+        ctx=ctx,
+        seed=seed,
+        slot_plans=plans,
+        **kwargs,
     )
 
 
@@ -84,7 +90,13 @@ def draws(seeds: int) -> None:
             ("draw", {"team_order": order}),
         ):
             matches, _, _ = build_initial_schedule(
-                world, season, competitions, seed=seed, calendar=calendar, slot_plans=plans, **kwargs
+                world,
+                season,
+                competitions,
+                seed=seed,
+                calendar=calendar,
+                slot_plans=plans,
+                **kwargs,
             )
             score = evaluate(matches, constraints, ctx)
             rows[label].append((score.soft_total, score.result("consecutive_home_days").count))
@@ -122,20 +134,27 @@ def solves(solver: str, world: str, seeds: int, overrides: dict | None = None, *
         retried[label] = []
         arms[label] = [
             run_cell(
-                request, solver, world=world, seed=seed,
-                scheduler=_Noting(cls(pattern_start=flag, **extra), retried[label]), **budget,
+                request,
+                solver,
+                world=world,
+                seed=seed,
+                scheduler=_Noting(cls(pattern_start=flag, **extra), retried[label]),
+                **budget,
             )
             for seed in range(1, seeds + 1)
         ]
         print(summary_to_markdown(summarize(arms[label])), flush=True)
     print(f"load average at the end: {os.getloadavg()[0]:.1f} on {os.cpu_count()} cores")
     for seed, a, b in zip(range(1, seeds + 1), arms["without"], arms["with"], strict=True):
+
         def show(c):
             if c.best_points is None:
                 return "no schedule"
             return f"{c.best_points:.2f} ({'feasible' if c.feasible else 'INFEASIBLE'})"
 
-        print(f"seed {seed}: without {show(a)}, with {show(b)}{' [retried on the data order]' if retried['with'][seed - 1] else ''}")
+        print(
+            f"seed {seed}: without {show(a)}, with {show(b)}{' [retried on the data order]' if retried['with'][seed - 1] else ''}"
+        )
     print(f"runs with the draw that retried on the data order: {sum(retried['with'])} of {seeds}")
     points = {k: [c.best_points or 0.0 for c in v] for k, v in arms.items()}
     off, on = points["without"], points["with"]
@@ -157,12 +176,18 @@ if __name__ == "__main__":
     p = sub.add_parser("local")
     p.add_argument("--seeds", type=int, default=8)
     p.add_argument("--iterations", type=int, default=4000)
-    p.add_argument("--seconds", type=float, help="wall-clock budget per run instead of --iterations")
-    p.add_argument("--random-draw-share", type=float, help="override LocalSearchSettings.random_draw_share")
+    p.add_argument(
+        "--seconds", type=float, help="wall-clock budget per run instead of --iterations"
+    )
+    p.add_argument(
+        "--random-draw-share", type=float, help="override LocalSearchSettings.random_draw_share"
+    )
     p = sub.add_parser("cpsat")
     p.add_argument("--seeds", type=int, default=5)
     p.add_argument("--budget", type=float, default=40.0)
-    p.add_argument("--iterations", type=int, help="deterministic budget (iterations) instead of --budget")
+    p.add_argument(
+        "--iterations", type=int, help="deterministic budget (iterations) instead of --budget"
+    )
     for p in sub.choices.values():
         p.add_argument("--world", choices=sorted(WORLDS), default="2026")
     args = parser.parse_args()
@@ -172,8 +197,12 @@ if __name__ == "__main__":
         overrides = (
             {} if args.random_draw_share is None else {"random_draw_share": args.random_draw_share}
         )
-        budget = {"time_budget_s": args.seconds} if args.seconds else {"iterations": args.iterations}
+        budget = (
+            {"time_budget_s": args.seconds} if args.seconds else {"iterations": args.iterations}
+        )
         solves("local", args.world, args.seeds, overrides, **budget)
     else:
-        budget = {"iterations": args.iterations} if args.iterations else {"time_budget_s": args.budget}
+        budget = (
+            {"iterations": args.iterations} if args.iterations else {"time_budget_s": args.budget}
+        )
         solves("cpsat", args.world, args.seeds, **budget)

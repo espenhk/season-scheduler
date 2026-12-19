@@ -101,7 +101,9 @@ def build_constraints(
             constraints.append(CommitmentConflict(commitments=commitments, source=source))
     planner = None
     if any(not c.hard for c in commitments):
-        planner = ContingencyPlanner(world, season, competitions, commitments, frozen=frozen, earliest=earliest)
+        planner = ContingencyPlanner(
+            world, season, competitions, commitments, frozen=frozen, earliest=earliest
+        )
         constraints.append(ContingencyCoverage(planner=planner))
         constraints.append(ContingencyCollision(planner=planner))
 

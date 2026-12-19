@@ -35,7 +35,9 @@ def test_lost_drops_every_commitment_after_it(world, season):
 
 
 def test_reached_makes_earlier_rounds_certain_too(world, season):
-    after = _commitments(world, season, {"brann_m": {"conference_league_2026": {"playoff": "reached"}}})
+    after = _commitments(
+        world, season, {"brann_m": {"conference_league_2026": {"playoff": "reached"}}}
+    )
 
     assert after[Q3].hard and after[PLAYOFF].hard
 
@@ -98,7 +100,9 @@ def test_winning_retires_the_branch_it_rules_out(world, season):
     )[0].commitments
     triggered, retired = settled_nodes(before, after)
 
-    siblings = {c.node_id for c in before if c.node_id.startswith("bodo_glimt_m/europa_league_main_2026/")}
+    siblings = {
+        c.node_id for c in before if c.node_id.startswith("bodo_glimt_m/europa_league_main_2026/")
+    }
     assert siblings and siblings <= set(retired)
     assert "bodo_glimt_m/champions_league_2026/playoff" in triggered
     assert not set(retired) & {c.node_id for c in after if c.reached_probability > 0}

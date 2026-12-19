@@ -15,9 +15,17 @@ DAY = date(2026, 8, 1)
 
 def _node(node_id, *, on_win=None, on_loss=None, offset=0, known=False, source="uefa", win_p=0.5):
     return OutcomeNode(
-        node_id=node_id, team_id="t", competition_id="c", round_id=node_id, source=source,
-        min_rest_days=2, legs=((node_id, DAY + timedelta(days=offset)),), on_win=on_win,
-        on_loss=on_loss, known_reached=known, win_probability=win_p,
+        node_id=node_id,
+        team_id="t",
+        competition_id="c",
+        round_id=node_id,
+        source=source,
+        min_rest_days=2,
+        legs=((node_id, DAY + timedelta(days=offset)),),
+        on_win=on_win,
+        on_loss=on_loss,
+        known_reached=known,
+        win_probability=win_p,
     )
 
 
@@ -85,7 +93,10 @@ def test_no_demotion_or_warning_at_the_default_threshold():
 
 def test_reached_teams_on_a_cup_round_make_the_earlier_rounds_certain():
     cup = f.competition(
-        "cup", ["a"], format="cup", advance_probability=0.5,
+        "cup",
+        ["a"],
+        format="cup",
+        advance_probability=0.5,
         cup_rounds=[
             f.cup_round("r1", forced_date=date(2026, 4, 1)),
             f.cup_round("r2", forced_date=date(2026, 4, 15)),
@@ -95,7 +106,12 @@ def test_reached_teams_on_a_cup_round_make_the_earlier_rounds_certain():
     )
     schedules, _ = schedule_cups([cup], f.season())
     tree = build_cup_trees([cup], schedules)["a"]
-    assert [tree.probabilities[f"a/cup/{r}"] for r in ("r1", "r2", "r3", "r4")] == [1.0, 1.0, 1.0, 0.5]
+    assert [tree.probabilities[f"a/cup/{r}"] for r in ("r1", "r2", "r3", "r4")] == [
+        1.0,
+        1.0,
+        1.0,
+        0.5,
+    ]
     hard = {c.node_id for c in tree.commitments(1.0) if c.hard}
     assert hard == {"a/cup/r1", "a/cup/r2", "a/cup/r3"}
 

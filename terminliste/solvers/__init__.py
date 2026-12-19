@@ -59,4 +59,6 @@ def get_scheduler(name: str, overrides: dict | None = None):
         from .hybrid import HybridScheduler
 
         return HybridScheduler(HybridSettings.from_overrides(overrides))
-    raise ValueError(f"unknown solver {name!r} — expected 'local', 'cpsat', 'local+cpsat' or 'alns'")
+    raise ValueError(
+        f"unknown solver {name!r} — expected 'local', 'cpsat', 'local+cpsat' or 'alns'"
+    )

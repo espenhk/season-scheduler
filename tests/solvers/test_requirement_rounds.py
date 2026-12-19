@@ -36,7 +36,9 @@ def _setup(season_kwargs=None):
     competition = f.competition("men", TEAMS)
     world = f.world(clubs, venues, [competition])
     season = f.season(
-        competitions=["men"], start=date(2026, 3, 1), end=date(2026, 9, 30),
+        competitions=["men"],
+        start=date(2026, 3, 1),
+        end=date(2026, 9, 30),
         **(season_kwargs or {}),
     )
     return world, season, competition
@@ -46,8 +48,14 @@ def _request(world, season, competition, time_budget_s=10.0):
     constraints = build_constraints(world, season, [competition])
     ctx = EvalContext(world=world, season=season, travel=ApiTravelModel(world))
     return SolveRequest(
-        world=world, season=season, competitions=[competition], constraints=constraints,
-        ctx=ctx, seed=1, top_n=1, time_budget_s=time_budget_s,
+        world=world,
+        season=season,
+        competitions=[competition],
+        constraints=constraints,
+        ctx=ctx,
+        seed=1,
+        top_n=1,
+        time_budget_s=time_budget_s,
     )
 
 
@@ -76,11 +84,11 @@ def test_greedy_and_cpsat_pin_a_requirement_to_the_same_round(monkeypatch):
     round_index = 5
     day = probe.slots[round_index].days[-1]
     team = next(x for x in probe.fixtures if x.round_index == round_index).home_team
-    requirement = FixedRequirement(
-        id="r1", date=day, home_team=team, competition="men"
-    )
+    requirement = FixedRequirement(id="r1", date=day, home_team=team, competition="men")
     season = f.season(
-        competitions=["men"], start=season.start, end=season.end,
+        competitions=["men"],
+        start=season.start,
+        end=season.end,
         fixed_requirements=[requirement],
     )
 
@@ -96,7 +104,10 @@ def test_greedy_and_cpsat_pin_a_requirement_to_the_same_round(monkeypatch):
     monkeypatch.setattr(cpsat, "plan_competitions", skewed)
 
     planned = skewed(
-        world, season, [competition], build_calendar(world, season),
+        world,
+        season,
+        [competition],
+        build_calendar(world, season),
         slot_plans=resolve_slot_plans(
             _request(world, season, competition), build_calendar(world, season)
         ),
@@ -106,9 +117,7 @@ def test_greedy_and_cpsat_pin_a_requirement_to_the_same_round(monkeypatch):
 
     result = cpsat.CpSatScheduler().solve(_request(world, season, competition))
     assert result.best is not None
-    pinned = next(
-        m for m in result.best.matches if m.home_team == team and m.date == day
-    )
+    pinned = next(m for m in result.best.matches if m.home_team == team and m.date == day)
     assert pinned.round_index == greedy_pick.round_index
 
 
@@ -117,11 +126,15 @@ def test_cpsat_closes_a_fully_blocked_slot_and_plays_the_round_elsewhere():
     plan = _planned(world, season, competition)[0]
     blocked_days = set(plan.slots[3].days)
     blocked_season = f.season(
-        competitions=["men"], start=season.start, end=season.end,
+        competitions=["men"],
+        start=season.start,
+        end=season.end,
         global_blackouts=[DatedNote(date=d, reason="blocked") for d in sorted(blocked_days)],
     )
 
-    result = cpsat.CpSatScheduler().solve(_request(world, blocked_season, competition, time_budget_s=20.0))
+    result = cpsat.CpSatScheduler().solve(
+        _request(world, blocked_season, competition, time_budget_s=20.0)
+    )
 
     assert result.candidates
     candidate = result.candidates[0]
@@ -161,9 +174,7 @@ def test_separate_required_teams_gives_up_when_no_team_is_free_to_swap():
     world, season, competition = _setup()
     plan = _planned(world, season, competition)[0]
     team_a, team_b = _two_required_teams_meeting(plan)
-    needs = [(team_a, 2), (team_b, 2)] + [
-        (t, 9) for t in TEAMS if t not in (team_a, team_b)
-    ]
+    needs = [(team_a, 2), (team_b, 2)] + [(t, 9) for t in TEAMS if t not in (team_a, team_b)]
     before = list(plan.fixtures)
 
     assert _separate_required_teams(plan, needs) is False
@@ -176,7 +187,9 @@ def test_two_required_home_teams_that_meet_both_end_up_home_in_the_round():
     team_a, team_b = _two_required_teams_meeting(plan)
     day = plan.slots[2].days[0]
     season = f.season(
-        competitions=["men"], start=season.start, end=season.end,
+        competitions=["men"],
+        start=season.start,
+        end=season.end,
         fixed_requirements=[
             FixedRequirement(id="a", date=day, home_team=team_a, competition="men"),
             FixedRequirement(id="b", date=day, home_team=team_b, competition="men"),

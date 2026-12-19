@@ -34,7 +34,11 @@ def test_level_one_slots_stay_within_the_contingent_clash_allowance(world, seaso
         commitments=frame.commitments,
         frame=frame,
     )
-    problem = _Problem(request, build_calendar(world, season), resolve_slot_plans(request, build_calendar(world, season)))
+    problem = _Problem(
+        request,
+        build_calendar(world, season),
+        resolve_slot_plans(request, build_calendar(world, season)),
+    )
     built = _build_level_one(cp_model, problem, [], [])
     solver = cp_model.CpSolver()
     solver.parameters.max_time_in_seconds = 60
@@ -61,7 +65,8 @@ def _request_with_over_allowance(over, fixed_round=None):
         day = resolve_slot_plans(request, calendar)["men"].candidates[index].default_day
         competitions = [
             c.model_copy(update={"fixed_round_dates": [FixedRoundDate(round=number, date=day)]})
-            if c.id == "men" else c
+            if c.id == "men"
+            else c
             for c in request.competitions
         ]
         request = replace(request, competitions=competitions)
@@ -164,8 +169,9 @@ def test_a_first_attempt_that_runs_out_of_time_is_not_retried_without_the_filter
     timeout = "pass 0: time budget ran out before a schedule was found"
     calls = []
 
-    def run_pass(cp_model, problem, previous, previous_dates, pass_index, deadline, stats, notes,
-                 learned):
+    def run_pass(
+        cp_model, problem, previous, previous_dates, pass_index, deadline, stats, notes, learned
+    ):
         calls.append(problem.filtered)
         notes.append(timeout)
         return cpsat._Failure.OTHER
@@ -200,7 +206,9 @@ def test_a_dead_end_on_the_filtered_slots_is_retried_and_its_notes_follow_the_wa
         calls.append(problem.filtered)
         if len(calls) == 1:
             rest[-2].append(reason)
-            rest[-2].append("cpsat level 1 (rounds -> slots, home/away): 1 variables, 1 constraints")
+            rest[-2].append(
+                "cpsat level 1 (rounds -> slots, home/away): 1 variables, 1 constraints"
+            )
             return getattr(cpsat._Failure, failure)
         return real_run_pass(cp_model, problem, *rest)
 
@@ -218,9 +226,7 @@ def test_a_dead_end_on_the_filtered_slots_is_retried_and_its_notes_follow_the_wa
 
 
 @pytest.mark.parametrize(("top_n", "reserved"), [(1, True), (3, False)])
-def test_only_the_last_pass_holds_back_time_for_the_retry(
-    monkeypatch, top_n, reserved
-):
+def test_only_the_last_pass_holds_back_time_for_the_retry(monkeypatch, top_n, reserved):
     import time
 
     from terminliste.solvers import cpsat
@@ -228,15 +234,18 @@ def test_only_the_last_pass_holds_back_time_for_the_retry(
     budget = 100.0
     left = []
 
-    def run_pass(cp_model, problem, previous, previous_dates, pass_index, deadline, stats, notes,
-                 learned):
+    def run_pass(
+        cp_model, problem, previous, previous_dates, pass_index, deadline, stats, notes, learned
+    ):
         left.append(deadline - time.perf_counter())
         return cpsat._Failure.OTHER
 
     monkeypatch.setattr(cpsat, "_run_pass", run_pass)
     cpsat.CpSatScheduler().solve(_filtered_request(top_n=top_n, budget=budget))
 
-    expected = budget * (1 - cpsat.CpSatSettings().restore_reserve_share) if reserved else budget / top_n
+    expected = (
+        budget * (1 - cpsat.CpSatSettings().restore_reserve_share) if reserved else budget / top_n
+    )
     assert left[0] == pytest.approx(expected, abs=2.0)
 
 

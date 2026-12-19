@@ -29,10 +29,14 @@ _CROSS_BACKEND_MARGIN_POINTS = 3.0
 
 def _request(world, season, competitions, seed=1, budget=None) -> SolveRequest:
     return SolveRequest(
-        world=world, season=season, competitions=competitions,
+        world=world,
+        season=season,
+        competitions=competitions,
         constraints=build_constraints(world, season, competitions),
         ctx=EvalContext(world=world, season=season, travel=ApiTravelModel(world)),
-        seed=seed, top_n=1, time_budget_s=budget or _BUDGET_S,
+        seed=seed,
+        top_n=1,
+        time_budget_s=budget or _BUDGET_S,
     )
 
 
@@ -48,7 +52,10 @@ def test_prices_come_from_the_request_constraints():
     men, women = competitions
     women = women.model_copy(update={"weights": {"preferred_weekday": 9.0}})
     prices = cpsat._Prices(
-        [PreferredWeekday(competitions=[men, women], weight=2.5), ScheduleStability(reference={}, weight=7.0)],
+        [
+            PreferredWeekday(competitions=[men, women], weight=2.5),
+            ScheduleStability(reference={}, weight=7.0),
+        ],
         [men, women],
     )
 
@@ -72,8 +79,14 @@ def test_a_rule_missing_from_the_request_costs_nothing():
 
 # Every soft weight the CP-SAT objective reads, bar the one rule under test.
 _SOFT_WEIGHTS = (
-    "preferred_weekday", "consecutive_home_days", "home_away_breaks", "home_away_balance",
-    "rest_comfort", "soft_venue_preference", "grass_away_round_one", "grass_season_edge",
+    "preferred_weekday",
+    "consecutive_home_days",
+    "home_away_breaks",
+    "home_away_balance",
+    "rest_comfort",
+    "soft_venue_preference",
+    "grass_away_round_one",
+    "grass_season_edge",
 )
 
 
@@ -97,7 +110,9 @@ def _isolated(rule_id: str, priced: bool):
     ]
     world = f.world(list(world.clubs.values()), venues, competitions)
     season = f.season(
-        competitions=["men", "women"], start=date(2026, 3, 1), end=date(2026, 9, 30),
+        competitions=["men", "women"],
+        start=date(2026, 3, 1),
+        end=date(2026, 9, 30),
         fixed_requirements=[
             FixedRequirement(
                 id="m1_june", date=date(2026, 6, 14), home_team="m1", competition="men", hard=False
@@ -105,8 +120,11 @@ def _isolated(rule_id: str, priced: bool):
         ],
         rivalry_fixtures=[
             RivalryFixture(
-                id="m2_m3", date=date(2026, 6, 21), competition="men",
-                team_even_year_home="m2", team_odd_year_home="m3",
+                id="m2_m3",
+                date=date(2026, 6, 21),
+                competition="men",
+                team_even_year_home="m2",
+                team_odd_year_home="m3",
             )
         ],
     )
@@ -122,7 +140,10 @@ def _isolated(rule_id: str, priced: bool):
 
 @needs_ortools
 def test_pricing_grass_away_round_one_puts_more_grass_clubs_away():
-    priced, unpriced = _isolated("grass_away_round_one", True), _isolated("grass_away_round_one", False)
+    priced, unpriced = (
+        _isolated("grass_away_round_one", True),
+        _isolated("grass_away_round_one", False),
+    )
 
     assert priced.total > unpriced.total
 
@@ -136,14 +157,20 @@ def test_pricing_grass_season_edge_cuts_the_penalty():
 
 @needs_ortools
 def test_pricing_a_preferred_requirement_gets_its_date():
-    priced, unpriced = _isolated("fixed_requirement_preferred", True), _isolated("fixed_requirement_preferred", False)
+    priced, unpriced = (
+        _isolated("fixed_requirement_preferred", True),
+        _isolated("fixed_requirement_preferred", False),
+    )
 
     assert (priced.count, unpriced.count) == (0, 1)
 
 
 @needs_ortools
 def test_pricing_a_rivalry_fixture_lands_it_on_its_date():
-    priced, unpriced = _isolated("rivalry_fixture_on_date", True), _isolated("rivalry_fixture_on_date", False)
+    priced, unpriced = (
+        _isolated("rivalry_fixture_on_date", True),
+        _isolated("rivalry_fixture_on_date", False),
+    )
 
     assert (priced.count, unpriced.count) == (1, 0)
 

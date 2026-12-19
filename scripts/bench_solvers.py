@@ -44,22 +44,32 @@ def _numbers(text: str, cast) -> list:
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
-    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--world", action="append", choices=sorted(WORLDS), help="repeatable; default small")
+    p = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     p.add_argument(
-        "--solver", action="append",
+        "--world", action="append", choices=sorted(WORLDS), help="repeatable; default small"
+    )
+    p.add_argument(
+        "--solver",
+        action="append",
         help=f"comma-separated or repeated ({', '.join(SOLVER_NAMES)}); default: all of them",
     )
     p.add_argument("--seeds", default="1,2,3", help="comma-separated seeds (default 1,2,3)")
     budget = p.add_mutually_exclusive_group()
-    budget.add_argument("--iterations", help=(
+    budget.add_argument(
+        "--iterations",
+        help=(
             "comma-separated iteration budgets (default 4000): local search moves, and CP-SAT's "
             "deterministic single-worker budget (0.005 deterministic s each, at least 400) "
             "unless --cpsat-seconds is given"
-        ),)
+        ),
+    )
     budget.add_argument("--seconds", help="comma-separated wall-clock budgets for every solver")
     p.add_argument(
-        "--cpsat-seconds", type=float, default=None,
+        "--cpsat-seconds",
+        type=float,
+        default=None,
         help="with --iterations, run CP-SAT on this wall-clock budget instead of the iteration count",
     )
     p.add_argument("--top-n", type=int, default=3)
@@ -87,7 +97,12 @@ def run(args: argparse.Namespace, scheduler_factory=None) -> list[CellRecord]:
             for kwargs in cell_budgets:
                 for seed in seeds:
                     record = run_cell(
-                        base, solver, world=world, seed=seed, scheduler_factory=scheduler_factory, **kwargs
+                        base,
+                        solver,
+                        world=world,
+                        seed=seed,
+                        scheduler_factory=scheduler_factory,
+                        **kwargs,
                     )
                     records.append(record)
                     print(

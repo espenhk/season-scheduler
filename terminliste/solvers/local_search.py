@@ -199,7 +199,9 @@ class LocalSearchScheduler:
                 "so short rest is a hard violation here (only --solver cpsat relaxes it)"
             )
         if request.starts:
-            notes.append("starts is ignored: local search always begins from its own greedy schedules (only --solver cpsat takes starting schedules)")
+            notes.append(
+                "starts is ignored: local search always begins from its own greedy schedules (only --solver cpsat takes starting schedules)"
+            )
         overall_stats = SearchStats()
         reported_empty_domains = False
 
@@ -210,7 +212,9 @@ class LocalSearchScheduler:
         # Random-draw restarts have their own pairings, which the joint assignment (computed on
         # the circle method's positions) does not describe, so they keep the shuffle and
         # `align_dual_clubs`; the circle-method restarts take its draws in order (#122).
-        random_flags = [_random_draw_restart(r, self.random_draw_share) for r in range(self.restarts)]
+        random_flags = [
+            _random_draw_restart(r, self.random_draw_share) for r in range(self.restarts)
+        ]
         circle_restarts = [r for r, flagged in enumerate(random_flags) if not flagged]
         draws = (
             assign_placeholders(request, slot_plans, len(circle_restarts))
@@ -514,14 +518,10 @@ def _distinct(candidates: list[Candidate]) -> list[Candidate]:
 
 def _round_slots(matches: list[WorkingMatch]) -> dict[tuple[str, int], RoundSlot]:
     """Where each round ended up: round-swap moves reorder rounds across slots."""
-    return {
-        (m.competition_id, m.round_index): m.slot for m in matches if m.slot is not None
-    }
+    return {(m.competition_id, m.round_index): m.slot for m in matches if m.slot is not None}
 
 
-def _assign_missing_slots(
-    matches: list[WorkingMatch], slot_plans: dict[str, SlotPlan]
-) -> None:
+def _assign_missing_slots(matches: list[WorkingMatch], slot_plans: dict[str, SlotPlan]) -> None:
     """Fallback slots for states built outside `solve` (tests); `solve` sets
     them exactly, so production never reaches this."""
     dates_by_round: dict[tuple[str, int], list[date]] = {}
@@ -630,7 +630,9 @@ class _CostResult:
     hard_ids: tuple[str, ...]
 
 
-def _cost(matches: list[WorkingMatch], constraints: list[Constraint], ctx: EvalContext) -> _CostResult:
+def _cost(
+    matches: list[WorkingMatch], constraints: list[Constraint], ctx: EvalContext
+) -> _CostResult:
     index = ScheduleIndex(matches)  # type: ignore[arg-type]
     cost = 0.0
     hard_ids: list[str] = []
@@ -693,7 +695,9 @@ def _anneal(
         _assign_missing_slots(matches, plans)
 
     scorer = DeltaScorer(matches, request.constraints, request.ctx)
-    moves = _MoveSet(matches, pinned, request, calendars, live=scorer.live, base_weights=base_weights)
+    moves = _MoveSet(
+        matches, pinned, request, calendars, live=scorer.live, base_weights=base_weights
+    )
     rng = random.Random(seed)
 
     current_cost = scorer.cost
@@ -751,7 +755,9 @@ def _anneal(
         # The operator set only decides which moves may add a violation; while the walk is
         # active every decision, repairs included, is priced by it.
         may_add_violations = walking and penalty_walk.may_add_violations(operator)
-        new_cost, hard_ids = scorer.propose([entry[0] for entry in undo], prune=not may_add_violations)
+        new_cost, hard_ids = scorer.propose(
+            [entry[0] for entry in undo], prune=not may_add_violations
+        )
         stats.investigated += 1
         if hard_ids:
             stats.hard_violation_scenarios += 1
@@ -899,7 +905,9 @@ class _MoveSet:
         # A revision's switched-off operators leave the others' mix, and its
         # reweighting, as if they were not there.
         dropped = sum(w for w, on in zip(self._base_weights, self._enabled, strict=True) if not on)
-        self._prior = list(self._base_weights) if dropped == 0 else self._normalised(self._base_weights)
+        self._prior = (
+            list(self._base_weights) if dropped == 0 else self._normalised(self._base_weights)
+        )
         self._weights = list(self._prior)
         self._cuts = self._cumulative(self._weights)
         self.last_operator = 0
@@ -917,9 +925,14 @@ class _MoveSet:
         self._movable = [i for i in range(len(matches)) if i not in self._pinned_indexes]
         # A pinned round's date is team-agnostic, so a team swap may relabel its
         # matches; a hard requirement names its home team and must not (#148).
-        hard = {(r.competition, r.home_team, r.date) for r in request.season.fixed_requirements if r.hard}
+        hard = {
+            (r.competition, r.home_team, r.date)
+            for r in request.season.fixed_requirements
+            if r.hard
+        }
         self._requirement_indexes = {
-            i for i in self._pinned_indexes
+            i
+            for i in self._pinned_indexes
             if (matches[i].competition_id, matches[i].home_team, matches[i].date) in hard
         }
 
@@ -930,9 +943,9 @@ class _MoveSet:
         self._round_of = [m.round_index for m in matches]
         self._renumbered: list[int] = []
         for i, match in enumerate(matches):
-            self._indexes_by_round.setdefault(
-                (match.competition_id, match.round_index), []
-            ).append(i)
+            self._indexes_by_round.setdefault((match.competition_id, match.round_index), []).append(
+                i
+            )
 
         self._rounds_by_leg: dict[tuple[str, int], list[int]] = {}
         for (competition_id, round_index), indexes in self._indexes_by_round.items():
@@ -990,7 +1003,10 @@ class _MoveSet:
             (improved[i] + _WEIGHT_PRIOR * self._prior[i]) / (total + _WEIGHT_PRIOR)
             for i in range(_OPERATORS)
         ]
-        blended = [max(0.5 * w + 0.5 * share, _MIN_WEIGHT) for w, share in zip(self._weights, shares, strict=True)]
+        blended = [
+            max(0.5 * w + 0.5 * share, _MIN_WEIGHT)
+            for w, share in zip(self._weights, shares, strict=True)
+        ]
         self._weights = self._normalised(blended)
         self._cuts = self._cumulative(self._weights)
 

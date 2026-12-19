@@ -43,7 +43,12 @@ def test_alns_is_a_named_solver_with_its_own_validated_settings():
     assert AlnsSettings.from_overrides({"sub_solve_s": 0.5}).sub_solve_s == 0.5
     with pytest.raises(ValueError, match="unknown AlnsSettings"):
         AlnsSettings.from_overrides({"nope": 1})
-    for bad in ({"anneal_share": 1.0}, {"neighbourhoods": ("window",)}, {"sub_solve_s": 0}, {"max_sub_solves": 0}):
+    for bad in (
+        {"anneal_share": 1.0},
+        {"neighbourhoods": ("window",)},
+        {"sub_solve_s": 0},
+        {"max_sub_solves": 0},
+    ):
         with pytest.raises(ValueError):
             AlnsSettings.from_overrides(bad)
 
@@ -81,7 +86,12 @@ def test_deterministic_runs_agree_across_hash_seeds():
     for hash_seed in ("1", "2"):
         env = {**os.environ, "PYTHONHASHSEED": hash_seed}
         done = subprocess.run(
-            [sys.executable, "-c", script], env=env, cwd=REPO, capture_output=True, text=True, check=True
+            [sys.executable, "-c", script],
+            env=env,
+            cwd=REPO,
+            capture_output=True,
+            text=True,
+            check=True,
         )
         prints.add(done.stdout.strip().splitlines()[-1])
 
@@ -92,7 +102,9 @@ def test_deterministic_runs_agree_across_hash_seeds():
 def test_no_option_scores_below_the_annealed_option_it_started_from():
     request = _request()
     result = _get_scheduler("alns").solve(request)
-    anneal = dataclasses.replace(request, iterations=round(ITERATIONS * AlnsSettings().anneal_share))
+    anneal = dataclasses.replace(
+        request, iterations=round(ITERATIONS * AlnsSettings().anneal_share)
+    )
     annealed = {c.seed: c for c in get_scheduler("local").solve(anneal).candidates}
 
     assert result.candidates
@@ -134,16 +146,22 @@ def test_an_option_the_full_score_does_not_favour_keeps_its_annealed_schedule():
 
 
 def _state(option):
-    return [(m.home_team, m.away_team, m.date, m.venue, m.round_index, m.slot) for m in option.working]
+    return [
+        (m.home_team, m.away_team, m.date, m.venue, m.round_index, m.slot) for m in option.working
+    ]
 
 
 def _pairings(option):
-    return Counter((m.competition_id, m.leg, frozenset((m.home_team, m.away_team))) for m in option.working)
+    return Counter(
+        (m.competition_id, m.leg, frozenset((m.home_team, m.away_team))) for m in option.working
+    )
 
 
 @needs_ortools
 @pytest.mark.parametrize("name", ["worst", "club"])
-def test_a_neighbourhood_touches_only_what_it_frees_and_leaves_a_complete_schedule(name, monkeypatch):
+def test_a_neighbourhood_touches_only_what_it_frees_and_leaves_a_complete_schedule(
+    name, monkeypatch
+):
     checked = []
     real_step = alns_module._SubSolver._step
     freed_of = {}
@@ -171,7 +189,9 @@ def test_a_neighbourhood_touches_only_what_it_frees_and_leaves_a_complete_schedu
         return result
 
     monkeypatch.setattr(alns_module._SubSolver, "_step", step)
-    result = get_scheduler("alns", {"neighbourhoods": (name,), "max_sub_solves": 8}).solve(_request())
+    result = get_scheduler("alns", {"neighbourhoods": (name,), "max_sub_solves": 8}).solve(
+        _request()
+    )
 
     assert any(checked), "the neighbourhood never freed anything"
     for candidate in result.candidates:
@@ -187,9 +207,13 @@ def test_orientation_flips_both_legs_together_and_updates_the_venue(monkeypatch)
     option = solver.options[0]
     lg_rounds = {lg.id: lg.rounds for lg in solver.problem.leagues}
     indexes = next(
-        v for _, v in sorted(option.by_pairing.items(), key=lambda kv: kv[1])
+        v
+        for _, v in sorted(option.by_pairing.items(), key=lambda kv: kv[1])
         if len(v) == 2
-        and all(0 < option.working[i].round_index < lg_rounds[option.working[i].competition_id] - 1 for i in v)
+        and all(
+            0 < option.working[i].round_index < lg_rounds[option.working[i].competition_id] - 1
+            for i in v
+        )
     )
     first, second = (option.working[i] for i in indexes)
     hosts = (first.home_team, second.home_team)

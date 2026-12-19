@@ -42,16 +42,21 @@ def _small_world(min_rest_days: int = 3):
         clubs.append(f.club(f"club{i}", [men_teams[i]]))
 
     comp_m = f.competition(
-        "men", [t.id for t in men_teams], gender="men", preferred_weekday="sunday",
+        "men",
+        [t.id for t in men_teams],
+        gender="men",
+        preferred_weekday="sunday",
         min_rest_days=min_rest_days,
     )
     comp_w = f.competition(
-        "women", [t.id for t in women_teams], gender="women", preferred_weekday="saturday", min_rest_days=3
+        "women",
+        [t.id for t in women_teams],
+        gender="women",
+        preferred_weekday="saturday",
+        min_rest_days=3,
     )
     world = f.world(clubs, venues, [comp_m, comp_w])
-    season = f.season(
-        competitions=["men", "women"], start=date(2026, 3, 1), end=date(2026, 9, 30)
-    )
+    season = f.season(competitions=["men", "women"], start=date(2026, 3, 1), end=date(2026, 9, 30))
     return world, season, [comp_m, comp_w]
 
 
@@ -70,8 +75,14 @@ def test_returns_requested_number_of_diverse_candidates(solver_name):
     constraints = build_constraints(world, season, competitions)
     ctx = EvalContext(world=world, season=season, travel=ApiTravelModel(world))
     request = SolveRequest(
-        world=world, season=season, competitions=competitions, constraints=constraints,
-        ctx=ctx, seed=1, top_n=3, time_budget_s=10.0,
+        world=world,
+        season=season,
+        competitions=competitions,
+        constraints=constraints,
+        ctx=ctx,
+        seed=1,
+        top_n=3,
+        time_budget_s=10.0,
     )
     result = _get_scheduler(solver_name).solve(request)
 
@@ -88,8 +99,14 @@ def test_every_fixture_is_placed_exactly_once(solver_name):
     constraints = build_constraints(world, season, competitions)
     ctx = EvalContext(world=world, season=season, travel=ApiTravelModel(world))
     request = SolveRequest(
-        world=world, season=season, competitions=competitions, constraints=constraints,
-        ctx=ctx, seed=2, top_n=1, time_budget_s=10.0,
+        world=world,
+        season=season,
+        competitions=competitions,
+        constraints=constraints,
+        ctx=ctx,
+        seed=2,
+        top_n=1,
+        time_budget_s=10.0,
     )
     result = _get_scheduler(solver_name).solve(request)
     candidate = result.best
@@ -137,8 +154,15 @@ def test_cup_schedule_is_respected_by_both_backends(solver_name):
     constraints = build_constraints(world, season, competitions, commitments)
     ctx = EvalContext(world=world, season=season, travel=ApiTravelModel(world))
     request = SolveRequest(
-        world=world, season=season, competitions=competitions, cup_schedules=cup_schedules,
-        commitments=commitments, constraints=constraints, ctx=ctx, seed=11, top_n=1,
+        world=world,
+        season=season,
+        competitions=competitions,
+        cup_schedules=cup_schedules,
+        commitments=commitments,
+        constraints=constraints,
+        ctx=ctx,
+        seed=11,
+        top_n=1,
         time_budget_s=15.0,
     )
     result = _get_scheduler(solver_name).solve(request)
@@ -155,8 +179,14 @@ def test_zero_hard_violations_is_achievable_on_an_easy_calendar(solver_name):
     constraints = build_constraints(world, season, competitions)
     ctx = EvalContext(world=world, season=season, travel=ApiTravelModel(world))
     request = SolveRequest(
-        world=world, season=season, competitions=competitions, constraints=constraints,
-        ctx=ctx, seed=3, top_n=1, time_budget_s=15.0,
+        world=world,
+        season=season,
+        competitions=competitions,
+        constraints=constraints,
+        ctx=ctx,
+        seed=3,
+        top_n=1,
+        time_budget_s=15.0,
     )
     result = _get_scheduler(solver_name).solve(request)
     assert result.best is not None
@@ -172,8 +202,14 @@ def test_search_stats_account_for_every_scenario_investigated(solver_name):
     constraints = build_constraints(world, season, competitions)
     ctx = EvalContext(world=world, season=season, travel=ApiTravelModel(world))
     request = SolveRequest(
-        world=world, season=season, competitions=competitions, constraints=constraints,
-        ctx=ctx, seed=6, top_n=1, time_budget_s=10.0,
+        world=world,
+        season=season,
+        competitions=competitions,
+        constraints=constraints,
+        ctx=ctx,
+        seed=6,
+        top_n=1,
+        time_budget_s=10.0,
     )
     result = _get_scheduler(solver_name).solve(request)
     stats = result.search_stats
@@ -182,7 +218,9 @@ def test_search_stats_account_for_every_scenario_investigated(solver_name):
     assert stats.feasible + stats.hard_violation_scenarios == stats.investigated
     assert 0.0 <= stats.feasible_rate <= 1.0
     # CP-SAT's scenarios are solved passes, not a sample, so it has no difficulty (#91).
-    assert stats.difficulty in (("easy", "moderate", "hard") if solver_name != "cpsat" else ("unknown",))
+    assert stats.difficulty in (
+        ("easy", "moderate", "hard") if solver_name != "cpsat" else ("unknown",)
+    )
     if stats.hard_violation_scenarios:
         assert stats.hard_violation_counts
         assert all(count > 0 for count in stats.hard_violation_counts.values())
@@ -197,8 +235,15 @@ def test_local_search_progress_callback_reports_a_live_running_total():
     ctx = EvalContext(world=world, season=season, travel=ApiTravelModel(world))
     updates = []
     request = SolveRequest(
-        world=world, season=season, competitions=competitions, constraints=constraints,
-        ctx=ctx, seed=8, top_n=1, time_budget_s=4.0, progress=updates.append,
+        world=world,
+        season=season,
+        competitions=competitions,
+        constraints=constraints,
+        ctx=ctx,
+        seed=8,
+        top_n=1,
+        time_budget_s=4.0,
+        progress=updates.append,
     )
     result = _get_scheduler("local").solve(request)
 
@@ -224,8 +269,15 @@ def test_polish_phase_runs_as_its_own_restart_index_beyond_the_explore_restarts(
     updates = []
     scheduler = LocalSearchScheduler(restarts=2, polish_fraction=0.3)
     request = SolveRequest(
-        world=world, season=season, competitions=competitions, constraints=constraints,
-        ctx=ctx, seed=9, top_n=2, time_budget_s=6.0, progress=updates.append,
+        world=world,
+        season=season,
+        competitions=competitions,
+        constraints=constraints,
+        ctx=ctx,
+        seed=9,
+        top_n=2,
+        time_budget_s=6.0,
+        progress=updates.append,
     )
     scheduler.solve(request)
 
@@ -248,8 +300,15 @@ def test_polish_phase_disabled_by_zero_fraction_keeps_only_explore_restarts():
     updates = []
     scheduler = LocalSearchScheduler(restarts=2, polish_fraction=0.0)
     request = SolveRequest(
-        world=world, season=season, competitions=competitions, constraints=constraints,
-        ctx=ctx, seed=9, top_n=2, time_budget_s=6.0, progress=updates.append,
+        world=world,
+        season=season,
+        competitions=competitions,
+        constraints=constraints,
+        ctx=ctx,
+        seed=9,
+        top_n=2,
+        time_budget_s=6.0,
+        progress=updates.append,
     )
     result = scheduler.solve(request)
 
@@ -271,8 +330,14 @@ def test_polish_phase_never_regresses_a_shortlisted_candidate():
     constraints = build_constraints(world, season, competitions)
     ctx = EvalContext(world=world, season=season, travel=ApiTravelModel(world))
     request = SolveRequest(
-        world=world, season=season, competitions=competitions, constraints=constraints,
-        ctx=ctx, seed=10, top_n=1, time_budget_s=6.0,
+        world=world,
+        season=season,
+        competitions=competitions,
+        constraints=constraints,
+        ctx=ctx,
+        seed=10,
+        top_n=1,
+        time_budget_s=6.0,
     )
 
     scheduler = LocalSearchScheduler(restarts=1)
@@ -282,8 +347,13 @@ def test_polish_phase_never_regresses_a_shortlisted_candidate():
 
     working = [
         WorkingMatch(
-            competition_id=m.competition_id, home_team=m.home_team, away_team=m.away_team,
-            leg=m.leg, round_index=m.round_index, date=m.date, venue=m.venue,
+            competition_id=m.competition_id,
+            home_team=m.home_team,
+            away_team=m.away_team,
+            leg=m.leg,
+            round_index=m.round_index,
+            date=m.date,
+            venue=m.venue,
         )
         for m in candidate.matches
     ]
@@ -323,8 +393,15 @@ def test_local_search_is_deterministic_for_a_fixed_seed():
         # A move count rather than a time budget: a paced run follows the
         # machine's speed, so only a fixed count is reproducible (#11).
         request = SolveRequest(
-            world=world, season=season, competitions=competitions, constraints=constraints,
-            ctx=ctx, seed=7, top_n=1, time_budget_s=4.0, iterations=3_000,
+            world=world,
+            season=season,
+            competitions=competitions,
+            constraints=constraints,
+            ctx=ctx,
+            seed=7,
+            top_n=1,
+            time_budget_s=4.0,
+            iterations=3_000,
         )
         return scheduler.solve(request).best.assignment()
 
@@ -352,8 +429,14 @@ def test_final_round_and_full_round_pins_are_honoured(solver_name):
     constraints = build_constraints(world, season, competitions)
     ctx = EvalContext(world=world, season=season, travel=ApiTravelModel(world))
     request = SolveRequest(
-        world=world, season=season, competitions=competitions, constraints=constraints,
-        ctx=ctx, seed=4, top_n=1, time_budget_s=15.0,
+        world=world,
+        season=season,
+        competitions=competitions,
+        constraints=constraints,
+        ctx=ctx,
+        seed=4,
+        top_n=1,
+        time_budget_s=15.0,
     )
     result = _get_scheduler(solver_name).solve(request)
     assert result.best is not None
@@ -386,8 +469,14 @@ def test_unsolvable_calendar_reports_which_hard_rule_is_broken():
     constraints = build_constraints(world, tight_season, competitions)
     ctx = EvalContext(world=world, season=tight_season, travel=ApiTravelModel(world))
     request = SolveRequest(
-        world=world, season=tight_season, competitions=competitions, constraints=constraints,
-        ctx=ctx, seed=5, top_n=1, time_budget_s=6.0,
+        world=world,
+        season=tight_season,
+        competitions=competitions,
+        constraints=constraints,
+        ctx=ctx,
+        seed=5,
+        top_n=1,
+        time_budget_s=6.0,
     )
     result = _get_scheduler("local").solve(request)
     # Either it found a feasible arrangement despite the squeeze, or it says so.
@@ -416,7 +505,9 @@ def test_cpsat_never_relaxes_min_rest_days_unless_asked():
         FixedRequirement(id="r2", date=date(2026, 3, 20), home_team="m0", competition="men"),
     ]
     season = f.season(
-        competitions=season.competitions, start=season.start, end=season.end,
+        competitions=season.competitions,
+        start=season.start,
+        end=season.end,
         fixed_requirements=reqs,
     )
     constraints = build_constraints(world, season, competitions)
@@ -424,8 +515,15 @@ def test_cpsat_never_relaxes_min_rest_days_unless_asked():
 
     def solve(relax):
         request = SolveRequest(
-            world=world, season=season, competitions=competitions, constraints=constraints,
-            ctx=ctx, seed=1, top_n=1, time_budget_s=15.0, relax_min_rest=relax,
+            world=world,
+            season=season,
+            competitions=competitions,
+            constraints=constraints,
+            ctx=ctx,
+            seed=1,
+            top_n=1,
+            time_budget_s=15.0,
+            relax_min_rest=relax,
         )
         return _get_scheduler("cpsat").solve(request)
 
@@ -457,14 +555,23 @@ def test_cpsat_does_not_hide_an_unrelated_impossibility_behind_the_rest_relaxati
         FixedRequirement(id="r2", date=date(2026, 3, 14), home_team="m7", competition="men"),
     ]
     season = f.season(
-        competitions=season.competitions, start=season.start, end=season.end,
+        competitions=season.competitions,
+        start=season.start,
+        end=season.end,
         fixed_requirements=reqs,
     )
     constraints = build_constraints(world, season, competitions)
     ctx = EvalContext(world=world, season=season, travel=ApiTravelModel(world))
     request = SolveRequest(
-        world=world, season=season, competitions=competitions, constraints=constraints,
-        ctx=ctx, seed=1, top_n=1, time_budget_s=15.0, relax_min_rest=True,
+        world=world,
+        season=season,
+        competitions=competitions,
+        constraints=constraints,
+        ctx=ctx,
+        seed=1,
+        top_n=1,
+        time_budget_s=15.0,
+        relax_min_rest=True,
     )
     result = _get_scheduler("cpsat").solve(request)
 
@@ -480,16 +587,26 @@ def test_cpsat_names_the_requirement_when_its_date_lies_in_no_slot():
     from terminliste.model.schema import FixedRequirement
 
     world, season, competitions = _small_world()
-    reqs = [FixedRequirement(id="midweek", date=date(2026, 3, 18), home_team="m0", competition="men")]
+    reqs = [
+        FixedRequirement(id="midweek", date=date(2026, 3, 18), home_team="m0", competition="men")
+    ]
     season = f.season(
-        competitions=season.competitions, start=season.start, end=season.end,
+        competitions=season.competitions,
+        start=season.start,
+        end=season.end,
         fixed_requirements=reqs,
     )
     constraints = build_constraints(world, season, competitions)
     ctx = EvalContext(world=world, season=season, travel=ApiTravelModel(world))
     request = SolveRequest(
-        world=world, season=season, competitions=competitions, constraints=constraints,
-        ctx=ctx, seed=1, top_n=1, time_budget_s=15.0,
+        world=world,
+        season=season,
+        competitions=competitions,
+        constraints=constraints,
+        ctx=ctx,
+        seed=1,
+        top_n=1,
+        time_budget_s=15.0,
     )
     result = _get_scheduler("cpsat").solve(request)
 
@@ -508,16 +625,28 @@ def test_cpsat_names_the_frame_entry_that_closes_every_slot():
     commitments = CommitmentSet(
         [
             Commitment(
-                team_id="m0", date=date(2026, 6, 1), min_rest_days=400,
-                label="Test qualifier", source="uefa", competition_id="uefa", node_id="q1",
+                team_id="m0",
+                date=date(2026, 6, 1),
+                min_rest_days=400,
+                label="Test qualifier",
+                source="uefa",
+                competition_id="uefa",
+                node_id="q1",
             )
         ]
     )
     constraints = build_constraints(world, season, competitions, commitments)
     ctx = EvalContext(world=world, season=season, travel=ApiTravelModel(world))
     request = SolveRequest(
-        world=world, season=season, competitions=competitions, constraints=constraints,
-        ctx=ctx, seed=1, top_n=1, time_budget_s=15.0, commitments=commitments,
+        world=world,
+        season=season,
+        competitions=competitions,
+        constraints=constraints,
+        ctx=ctx,
+        seed=1,
+        top_n=1,
+        time_budget_s=15.0,
+        commitments=commitments,
     )
     result = _get_scheduler("cpsat").solve(request)
 
@@ -534,8 +663,14 @@ def test_cpsat_reports_model_sizes_and_orients_pairings_itself():
     constraints = build_constraints(world, season, competitions)
     ctx = EvalContext(world=world, season=season, travel=ApiTravelModel(world))
     request = SolveRequest(
-        world=world, season=season, competitions=competitions, constraints=constraints,
-        ctx=ctx, seed=1, top_n=1, time_budget_s=10.0,
+        world=world,
+        season=season,
+        competitions=competitions,
+        constraints=constraints,
+        ctx=ctx,
+        seed=1,
+        top_n=1,
+        time_budget_s=10.0,
     )
     result = _get_scheduler("cpsat").solve(request)
 
@@ -551,8 +686,14 @@ def _cpsat_request(top_n=1, budget=20.0, season=None):
     constraints = build_constraints(world, season, competitions)
     ctx = EvalContext(world=world, season=season, travel=ApiTravelModel(world))
     return SolveRequest(
-        world=world, season=season, competitions=competitions, constraints=constraints,
-        ctx=ctx, seed=1, top_n=top_n, time_budget_s=budget,
+        world=world,
+        season=season,
+        competitions=competitions,
+        constraints=constraints,
+        ctx=ctx,
+        seed=1,
+        top_n=top_n,
+        time_budget_s=budget,
     )
 
 
@@ -655,9 +796,13 @@ def test_place_forces_a_fixed_requirements_date_once_the_home_team_is_placed():
     assert len(days) > 1
     target = days[-1]
 
-    problem.season = problem.season.model_copy(update={"fixed_requirements": [
-        FixedRequirement(id="pin", date=target, home_team="m0", competition="men")
-    ]})
+    problem.season = problem.season.model_copy(
+        update={
+            "fixed_requirements": [
+                FixedRequirement(id="pin", date=target, home_team="m0", competition="men")
+            ]
+        }
+    )
     solution = _LevelOneSolution(
         slot_of={(lg.id, r): r for lg in problem.leagues for r in range(lg.rounds)},
         flipped={
@@ -666,19 +811,24 @@ def test_place_forces_a_fixed_requirements_date_once_the_home_team_is_placed():
                 and frozenset(pair) == frozenset((fixture.home_team, fixture.away_team))
                 and fixture.home_team != "m0"
             )
-            for lg in problem.leagues for pair in lg.pairs
+            for lg in problem.leagues
+            for pair in lg.pairs
         },
     )
     placed, error = _place(problem, solution)
 
     assert error is None
     pinned = next(
-        p for p in placed
-        if p.league.id == "men" and p.fixture.round_index == round_index and p.fixture.home_team == "m0"
+        p
+        for p in placed
+        if p.league.id == "men"
+        and p.fixture.round_index == round_index
+        and p.fixture.home_team == "m0"
     )
     assert pinned.days == [target]
     others = [
-        p for p in placed
+        p
+        for p in placed
         if p.league.id == "men" and p.fixture.round_index == round_index and p is not pinned
     ]
     assert any(len(p.days) > 1 for p in others)
@@ -692,8 +842,14 @@ def test_every_round_sits_in_one_planned_slot_and_both_backends_share_the_plan(s
     constraints = build_constraints(world, season, competitions)
     ctx = EvalContext(world=world, season=season, travel=ApiTravelModel(world))
     request = SolveRequest(
-        world=world, season=season, competitions=competitions, constraints=constraints,
-        ctx=ctx, seed=3, top_n=1, time_budget_s=6.0,
+        world=world,
+        season=season,
+        competitions=competitions,
+        constraints=constraints,
+        ctx=ctx,
+        seed=3,
+        top_n=1,
+        time_budget_s=6.0,
     )
     result = _get_scheduler(solver_name).solve(request)
 
@@ -725,8 +881,15 @@ def test_both_backends_report_the_same_slot_search_space():
     constraints = build_constraints(world, season, competitions)
     ctx = EvalContext(world=world, season=season, travel=ApiTravelModel(world))
     request = SolveRequest(
-        world=world, season=season, competitions=competitions, constraints=constraints,
-        ctx=ctx, seed=3, top_n=1, time_budget_s=15.0, iterations=500,
+        world=world,
+        season=season,
+        competitions=competitions,
+        constraints=constraints,
+        ctx=ctx,
+        seed=3,
+        top_n=1,
+        time_budget_s=15.0,
+        iterations=500,
     )
     local = _get_scheduler("local").solve(request)
     cpsat = _get_scheduler("cpsat").solve(request)
@@ -773,8 +936,14 @@ def test_solve_fails_clearly_when_a_league_has_too_few_slots():
     constraints = build_constraints(world, season, competitions)
     ctx = EvalContext(world=world, season=season, travel=ApiTravelModel(world))
     request = SolveRequest(
-        world=world, season=season, competitions=competitions, constraints=constraints,
-        ctx=ctx, seed=3, top_n=1, time_budget_s=2.0,
+        world=world,
+        season=season,
+        competitions=competitions,
+        constraints=constraints,
+        ctx=ctx,
+        seed=3,
+        top_n=1,
+        time_budget_s=2.0,
     )
 
     with pytest.raises(SlotPlanningError, match="round slots for"):
@@ -797,27 +966,35 @@ def test_a_round_swap_moves_the_slot_with_the_round_and_undo_restores_it():
     )
     working = [
         WorkingMatch(
-            competition_id=m.competition_id, home_team=m.home_team, away_team=m.away_team,
-            leg=m.leg, round_index=m.round_index, date=m.date, venue=m.venue,
+            competition_id=m.competition_id,
+            home_team=m.home_team,
+            away_team=m.away_team,
+            leg=m.leg,
+            round_index=m.round_index,
+            date=m.date,
+            venue=m.venue,
             slot=plans[m.competition_id].slot_of(m.round_index),
         )
         for m in initial
     ]
     ctx = EvalContext(world=world, season=season, travel=ApiTravelModel(world))
     request = SolveRequest(
-        world=world, season=season, competitions=competitions,
-        constraints=build_constraints(world, season, competitions), ctx=ctx,
+        world=world,
+        season=season,
+        competitions=competitions,
+        constraints=build_constraints(world, season, competitions),
+        ctx=ctx,
     )
-    moves = _MoveSet(
-        working, pinned, request, calendars_by_competition(calendar, competitions)
-    )
+    moves = _MoveSet(working, pinned, request, calendars_by_competition(calendar, competitions))
     before = [(m.date, m.slot) for m in working]
 
     rng = random.Random(1)
     snapshot = None
     while snapshot is None:
         snapshot = moves._swap_rounds(rng)
-    moved = [i for i, (m, b) in enumerate(zip(working, before, strict=True)) if (m.date, m.slot) != b]
+    moved = [
+        i for i, (m, b) in enumerate(zip(working, before, strict=True)) if (m.date, m.slot) != b
+    ]
     assert moved
     for i in moved:
         assert working[i].slot != before[i][1]
@@ -834,8 +1011,14 @@ def test_every_match_stays_on_a_day_of_its_rounds_slot(solver_name):
     constraints = build_constraints(world, season, competitions)
     ctx = EvalContext(world=world, season=season, travel=ApiTravelModel(world))
     request = SolveRequest(
-        world=world, season=season, competitions=competitions, constraints=constraints,
-        ctx=ctx, seed=4, top_n=2, time_budget_s=8.0,
+        world=world,
+        season=season,
+        competitions=competitions,
+        constraints=constraints,
+        ctx=ctx,
+        seed=4,
+        top_n=2,
+        time_budget_s=8.0,
     )
     result = _get_scheduler(solver_name).solve(request)
 
@@ -877,14 +1060,21 @@ def test_local_moves_never_leave_the_round_slot():
     )
     working = [
         WorkingMatch(
-            competition_id=m.competition_id, home_team=m.home_team, away_team=m.away_team,
-            leg=m.leg, round_index=m.round_index, date=m.date, venue=m.venue,
+            competition_id=m.competition_id,
+            home_team=m.home_team,
+            away_team=m.away_team,
+            leg=m.leg,
+            round_index=m.round_index,
+            date=m.date,
+            venue=m.venue,
             slot=plans[m.competition_id].slot_of(m.round_index),
         )
         for m in initial
     ]
     request = SolveRequest(
-        world=world, season=season, competitions=competitions,
+        world=world,
+        season=season,
+        competitions=competitions,
         constraints=build_constraints(world, season, competitions),
         ctx=EvalContext(world=world, season=season, travel=ApiTravelModel(world)),
     )
@@ -898,7 +1088,11 @@ def test_local_moves_never_leave_the_round_slot():
 def _cup_request(rounds, cup_teams=None, **overrides):
     world, season, competitions = _small_world()
     cup = f.competition(
-        "cup", cup_teams or competitions[0].teams, format="cup", min_rest_days=3, match_window_days=2,
+        "cup",
+        cup_teams or competitions[0].teams,
+        format="cup",
+        min_rest_days=3,
+        match_window_days=2,
         cup_rounds=rounds,
     )
     schedules, _ = schedule_cups([cup], season)
@@ -906,9 +1100,17 @@ def _cup_request(rounds, cup_teams=None, **overrides):
     constraints = build_constraints(world, season, competitions, commitments)
     ctx = EvalContext(world=world, season=season, travel=ApiTravelModel(world))
     request = SolveRequest(
-        world=world, season=season, competitions=competitions, cup_schedules=schedules,
-        commitments=commitments, constraints=constraints, ctx=ctx, seed=1, top_n=1,
-        time_budget_s=20.0, **overrides,
+        world=world,
+        season=season,
+        competitions=competitions,
+        cup_schedules=schedules,
+        commitments=commitments,
+        constraints=constraints,
+        ctx=ctx,
+        seed=1,
+        top_n=1,
+        time_budget_s=20.0,
+        **overrides,
     )
     return request, commitments
 
@@ -942,7 +1144,9 @@ def test_cpsat_excludes_hard_cup_dates_but_keeps_contingent_ones_in_the_domain()
     # Treated as hard, one blocked club is enough to close the later weekend's slot.
     hard_everywhere = CommitmentSet(replace(c, hard=True) for c in request.commitments)
     forced = _Problem(
-        replace(request, commitments=hard_everywhere), calendar, resolve_slot_plans(request, calendar)
+        replace(request, commitments=hard_everywhere),
+        calendar,
+        resolve_slot_plans(request, calendar),
     )
     assert later_slot in forced.by_id["men"].closed or later_slot not in forced.by_id["men"].slots
 

@@ -117,8 +117,7 @@ def load_baseline(sidecar_path: Path) -> BaselineSource:
     raw_verified = raw["verified"]
     if not isinstance(raw_verified, bool):
         raise BaselineError(
-            f"{sidecar_path}: 'verified' must be a YAML boolean (true/false), "
-            f"got {raw_verified!r}"
+            f"{sidecar_path}: 'verified' must be a YAML boolean (true/false), got {raw_verified!r}"
         )
 
     # A scalar string (a forgotten leading "- ") passes the presence check
@@ -255,7 +254,9 @@ def _json_payload(evaluation: BaselineEvaluation) -> dict:
                 "away": m.away_team,
                 "venue": m.venue,
             }
-            for m in sorted(evaluation.matches, key=lambda m: (m.date, m.competition_id, m.home_team))
+            for m in sorted(
+                evaluation.matches, key=lambda m: (m.date, m.competition_id, m.home_team)
+            )
         ],
     }
 

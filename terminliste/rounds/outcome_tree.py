@@ -90,7 +90,8 @@ class OutcomeTree:
         known = {
             node_id
             for node_id, node in self.nodes.items()
-            if node.known_reached or any(self.nodes[s].known_reached for s in self._successors[node_id])
+            if node.known_reached
+            or any(self.nodes[s].known_reached for s in self._successors[node_id])
         }
         probabilities = {node_id: 0.0 for node_id in self.nodes}
         self._win_chance = {}

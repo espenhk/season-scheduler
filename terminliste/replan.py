@@ -113,7 +113,10 @@ def build_replan_spec(
     """The spec for revising `schedule`, after checking it is a complete,
     round-numbered season of exactly `competitions`' leagues."""
     if schedule.bad_given_rounds:
-        raise ReplanError("the schedule to revise gives rounds that cannot be used: " + " ".join(schedule.bad_given_rounds))
+        raise ReplanError(
+            "the schedule to revise gives rounds that cannot be used: "
+            + " ".join(schedule.bad_given_rounds)
+        )
     if not schedule.has_rounds:
         raise ReplanError(
             "every row of the schedule to revise needs a round number: use a JSON file written "
@@ -127,7 +130,9 @@ def build_replan_spec(
                 f"the season's leagues ({', '.join(sorted(leagues))})"
             )
     for competition in leagues.values():
-        _check_complete(competition, [m for m in schedule.matches if m.competition_id == competition.id])
+        _check_complete(
+            competition, [m for m in schedule.matches if m.competition_id == competition.id]
+        )
     return ReplanSpec.build(schedule.matches, freeze_before, schedule.locked)
 
 
@@ -139,11 +144,15 @@ def _check_complete(competition: Competition, matches: list[Match]) -> None:
     for m in matches:
         by_round.setdefault(m.round_index, []).append(m)
     if sorted(by_round) != list(range(competition.rounds)):
-        problems.append(f"rounds {sorted(r + 1 for r in by_round)}, expected 1..{competition.rounds}")
+        problems.append(
+            f"rounds {sorted(r + 1 for r in by_round)}, expected 1..{competition.rounds}"
+        )
     for round_index, round_matches in sorted(by_round.items()):
         teams = [t for m in round_matches for t in (m.home_team, m.away_team)]
         if sorted(teams) != sorted(competition.teams):
-            problems.append(f"round {round_index + 1} does not have every team playing exactly once")
+            problems.append(
+                f"round {round_index + 1} does not have every team playing exactly once"
+            )
             break
     meetings: dict[tuple[str, str], int] = {}
     for m in matches:
@@ -276,7 +285,9 @@ class ReplanDiff:
         if self.retired:
             lines.append(f"contingencies retired: {', '.join(self.retired)}")
         if self.fallbacks_before is not None and self.fallbacks_after is not None:
-            lines.append(f"fallback dates planned: {self.fallbacks_before} -> {self.fallbacks_after}")
+            lines.append(
+                f"fallback dates planned: {self.fallbacks_before} -> {self.fallbacks_after}"
+            )
         return lines
 
 
@@ -303,8 +314,13 @@ def diff_schedules(
         if old.date != match.date or flipped:
             moved.append(
                 MatchMove(
-                    match.competition_id, match.round_index, match.home_team, match.away_team,
-                    old.date, match.date, flipped,
+                    match.competition_id,
+                    match.round_index,
+                    match.home_team,
+                    match.away_team,
+                    old.date,
+                    match.date,
+                    flipped,
                 )
             )
     moved.sort(key=lambda m: (m.from_date, m.competition_id, m.home_team))

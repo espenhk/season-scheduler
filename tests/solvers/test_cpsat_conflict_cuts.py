@@ -64,8 +64,7 @@ def test_cut_forbids_only_the_conflicting_rounds_slots_and_orientations():
         def pin(built):
             literals = [built.x[(c, r, failed.slot_of[(c, r)])] for c, r in rounds_to_repeat]
             literals += [
-                built.orient[k] if not failed.flipped[k] else built.orient[k].Not()
-                for k in pairs
+                built.orient[k] if not failed.flipped[k] else built.orient[k].Not() for k in pairs
             ]
             literals.append(built.x[(moved[0], moved[1], failed.slot_of[moved])].Not())
             return literals
@@ -74,21 +73,30 @@ def test_cut_forbids_only_the_conflicting_rounds_slots_and_orientations():
 
     # Same conflicting rounds, a different slot elsewhere: the narrow cut rules it out.
     narrow, status = _solve_level_one(
-        cp_model, problem, [], [(failed, CONFLICT)],
+        cp_model,
+        problem,
+        [],
+        [(failed, CONFLICT)],
         pin=repeat_conflict_and_move(CONFLICT, ("men", other)),
     )
     assert narrow is None and status == cp_model.INFEASIBLE
 
     # The full-assignment cut (no conflict known) would have let it through.
     wide, status = _solve_level_one(
-        cp_model, problem, [], [(failed, None)],
+        cp_model,
+        problem,
+        [],
+        [(failed, None)],
         pin=repeat_conflict_and_move(CONFLICT, ("men", other)),
     )
     assert wide is not None, status
 
     # Changing one conflicting round's slot is allowed again.
     moved_conflict, status = _solve_level_one(
-        cp_model, problem, [], [(failed, CONFLICT)],
+        cp_model,
+        problem,
+        [],
+        [(failed, CONFLICT)],
         pin=repeat_conflict_and_move(CONFLICT[:1], CONFLICT[1]),
     )
     assert moved_conflict is not None, status
@@ -117,8 +125,7 @@ def _fake_level_two(monkeypatch, conflict, seen, clock=None):
 
 def _placed(rounds):
     return [
-        SimpleNamespace(fixture=SimpleNamespace(competition_id=c, round_index=r))
-        for c, r in rounds
+        SimpleNamespace(fixture=SimpleNamespace(competition_id=c, round_index=r)) for c, r in rounds
     ]
 
 
@@ -235,4 +242,7 @@ def test_diversity_cut_moves_the_next_level_one_solve_off_the_previous_slots():
     assert solve([]).slot_of == first.slot_of  # deterministic baseline
     second = solve([first])
     shared = sum(1 for key, slot in first.slot_of.items() if second.slot_of[key] == slot)
-    assert shared <= int(len(first.slot_of) * problem.settings.slot_reuse_share), (shared, len(first.slot_of))
+    assert shared <= int(len(first.slot_of) * problem.settings.slot_reuse_share), (
+        shared,
+        len(first.slot_of),
+    )

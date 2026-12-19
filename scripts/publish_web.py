@@ -34,7 +34,9 @@ def _positive_int(value: str) -> int:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("--season", default="2026")
     parser.add_argument(
         "--solver",
@@ -52,7 +54,9 @@ def main() -> int:
         help="fixed work per solver instead of pacing to --time-budget, so the same --seed gives the "
         "same page on any runner (the time budget is then ignored)",
     )
-    parser.add_argument("--scenarios", type=int, default=200, help="cup/UEFA outcomes for the robustness section")
+    parser.add_argument(
+        "--scenarios", type=int, default=200, help="cup/UEFA outcomes for the robustness section"
+    )
     args = parser.parse_args()
     try:
         solvers = parse_solver_names(args.solver)

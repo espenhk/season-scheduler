@@ -164,7 +164,9 @@ class SeasonFrame:
     def playoff_dates(self, competition_id: str) -> frozenset[date]:
         """Dates a regular-season round of `competition_id` must not use."""
         return frozenset(
-            w.date for w in self.playoff_weeks if w.competition_id == competition_id and w.reserves_league
+            w.date
+            for w in self.playoff_weeks
+            if w.competition_id == competition_id and w.reserves_league
         )
 
     def cup_weekend_dates(self, *, gender: Gender | None = None) -> frozenset[date]:
@@ -177,7 +179,9 @@ class SeasonFrame:
         `SeasonCalendar.without` takes."""
         blocks: dict[date, str] = {}
         for day in self._hard_cup_weekends(gender):
-            blocks[day.date] = f"{blocks[day.date]}; {day.label}" if day.date in blocks else day.label
+            blocks[day.date] = (
+                f"{blocks[day.date]}; {day.label}" if day.date in blocks else day.label
+            )
         return blocks
 
 
@@ -296,7 +300,9 @@ def build_season_frame(
         commitments = commitments_from_trees(trees.values(), threshold)
         warnings = [*warnings, *(w for tree in trees.values() for w in tree.warnings)]
         frame = SeasonFrame(
-            uefa_weeks=build_uefa_weeks(commitments), commitments=commitments, uefa_trees=trees,
+            uefa_weeks=build_uefa_weeks(commitments),
+            commitments=commitments,
+            uefa_trees=trees,
             playoff_weeks=frame.playoff_weeks,
         )
     if season.cup_competitions:
@@ -313,7 +319,9 @@ def build_season_frame(
             frame.cup_schedules, {c.id: c.gender for c in cups}, frame.commitments
         )
         warnings = [
-            *warnings, *cup_warnings, *(w for tree in frame.cup_trees.values() for w in tree.warnings)
+            *warnings,
+            *cup_warnings,
+            *(w for tree in frame.cup_trees.values() for w in tree.warnings),
         ]
     check_outcomes([frame.uefa_trees, frame.cup_trees], outcomes)
     return frame, warnings

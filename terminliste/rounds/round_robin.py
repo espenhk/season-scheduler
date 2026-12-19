@@ -67,9 +67,7 @@ def circle_method_rounds(teams: list[str]) -> list[list[tuple[str, str]]]:
     return rounds
 
 
-def random_round_robin_rounds(
-    teams: list[str], rng: random.Random
-) -> list[list[tuple[str, str]]]:
+def random_round_robin_rounds(teams: list[str], rng: random.Random) -> list[list[tuple[str, str]]]:
     """Single round-robin pairings drawn at random, not from the circle pattern.
 
     Same guarantees as `circle_method_rounds`. The circle method on 2n teams
@@ -201,7 +199,9 @@ def generate_fixtures(
         return []
 
     base = assign_home_away(
-        circle_method_rounds(teams) if draw_rng is None else random_round_robin_rounds(teams, draw_rng)
+        circle_method_rounds(teams)
+        if draw_rng is None
+        else random_round_robin_rounds(teams, draw_rng)
     )
     rounds_per_leg = len(base)
 

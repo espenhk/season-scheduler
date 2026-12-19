@@ -186,9 +186,7 @@ def test_season_shorter_than_required_rounds_is_caught():
     clubs = [f.club(f"c{i}", [teams[i]]) for i in range(8)]
     comp = f.competition("comp", [t.id for t in teams], min_rest_days=7, rounds_per_pairing=2)
     bad_world = f.world(clubs, [v], [comp])
-    tiny_season = f.season(
-        competitions=["comp"], start=date(2026, 1, 1), end=date(2026, 1, 31)
-    )
+    tiny_season = f.season(competitions=["comp"], start=date(2026, 1, 1), end=date(2026, 1, 31))
     errors = _validate_calendar_capacity(bad_world, tiny_season)
     assert errors
 
@@ -588,9 +586,7 @@ def test_european_entrant_not_in_the_competitions_teams_is_caught():
         "euro",
         ["t1"],
         format="european",
-        european_rounds=[
-            f.european_round("q1", entrants=["ghost"], forced_date=date(2026, 8, 1))
-        ],
+        european_rounds=[f.european_round("q1", entrants=["ghost"], forced_date=date(2026, 8, 1))],
     )
     bad_world = f.world(clubs, [v], [comp])
     errors = validate_world(bad_world)
@@ -629,8 +625,11 @@ def test_european_cascade_into_a_self_is_caught():
         format="european",
         european_rounds=[
             f.european_round(
-                "q1", entrants=["t1"], forced_date=date(2026, 8, 1),
-                drop_to_competition="euro", drop_to_round="q1",
+                "q1",
+                entrants=["t1"],
+                forced_date=date(2026, 8, 1),
+                drop_to_competition="euro",
+                drop_to_round="q1",
             )
         ],
     )
@@ -651,8 +650,11 @@ def test_european_cascade_into_an_unknown_competition_is_caught():
         format="european",
         european_rounds=[
             f.european_round(
-                "q1", entrants=["t1"], forced_date=date(2026, 8, 1),
-                drop_to_competition="ghost_competition", drop_to_round="q1",
+                "q1",
+                entrants=["t1"],
+                forced_date=date(2026, 8, 1),
+                drop_to_competition="ghost_competition",
+                drop_to_round="q1",
             )
         ],
     )
@@ -673,8 +675,11 @@ def test_european_cascade_into_an_unknown_round_is_caught():
         format="european",
         european_rounds=[
             f.european_round(
-                "q1", entrants=["t1"], forced_date=date(2026, 8, 1),
-                drop_to_competition="uecl", drop_to_round="ghost_round",
+                "q1",
+                entrants=["t1"],
+                forced_date=date(2026, 8, 1),
+                drop_to_competition="uecl",
+                drop_to_round="ghost_round",
             )
         ],
     )
@@ -885,8 +890,13 @@ def test_competition_color_rejects_non_hex_values():
 
     with pytest.raises(ValueError, match="hex code"):
         Competition(
-            id="comp", name="comp", season=2026, gender="men",
-            team_count=1, teams=["t1"], color="orange",
+            id="comp",
+            name="comp",
+            season=2026,
+            gender="men",
+            team_count=1,
+            teams=["t1"],
+            color="orange",
         )
 
 
@@ -894,8 +904,13 @@ def test_competition_color_is_lowercased():
     from terminliste.model.schema import Competition
 
     comp = Competition(
-        id="comp", name="comp", season=2026, gender="men",
-        team_count=1, teams=["t1"], color="#ABCDEF",
+        id="comp",
+        name="comp",
+        season=2026,
+        gender="men",
+        team_count=1,
+        teams=["t1"],
+        color="#ABCDEF",
     )
     assert comp.color == "#abcdef"
 
@@ -993,9 +1008,7 @@ def test_capacity_check_counts_extra_round_slots():
     v = f.venue("v1")
     teams = [f.team(f"t{i}", f"c{i}", "v1") for i in range(6)]
     clubs = [f.club(f"c{i}", [teams[i]]) for i in range(6)]
-    comp = f.competition(
-        "comp", [t.id for t in teams], rounds_per_pairing=1, min_rest_days=1
-    )
+    comp = f.competition("comp", [t.id for t in teams], rounds_per_pairing=1, min_rest_days=1)
     world = f.world(clubs, [v], [comp])
     # Four weekends (Jan 2026: 2-5, 9-12, 16-19, 23-26) for 5 rounds.
     short = f.season(competitions=["comp"], start=date(2026, 1, 2), end=date(2026, 1, 28))

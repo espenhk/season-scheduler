@@ -32,13 +32,22 @@ def _world():
 def _planner(commitments, *, season_args=None, world=None):
     world_, league = world or _world()
     season = f.season(competitions=["league"], **(season_args or {}))
-    return ContingencyPlanner(world_, season, [league], f.commitment_set(*commitments)), season, world_
+    return (
+        ContingencyPlanner(world_, season, [league], f.commitment_set(*commitments)),
+        season,
+        world_,
+    )
 
 
 def _maybe(team, day, node, p=0.5, exclusive=frozenset()):
     return f.commitment(
-        team, day, hard=False, probability=p, min_rest_days=3,
-        node_id=f"{team}/uecl/{node}", exclusive_with=exclusive,
+        team,
+        day,
+        hard=False,
+        probability=p,
+        min_rest_days=3,
+        node_id=f"{team}/uecl/{node}",
+        exclusive_with=exclusive,
     )
 
 
@@ -74,9 +83,7 @@ def test_an_exposed_match_shifts_within_its_weekend_first():
     # Fri and Sat are still within three days of the Thursday; Monday clears it.
     assert (fallback.date, fallback.kind) == (MON, "same_slot")
     assert fallback.trigger_node_ids == ("t1/uecl/a",)
-    result = _evaluate(
-        planner, season, world, [match], [ContingencyCoverage, ContingencyCollision]
-    )
+    result = _evaluate(planner, season, world, [match], [ContingencyCoverage, ContingencyCollision])
     assert result.hard_violations == 0
 
 
@@ -124,17 +131,21 @@ def test_a_cup_round_counts_half_its_teams_against_reserve_capacity():
     reserve = date(2026, 9, 2)
     cup = [
         f.commitment(
-            f"t{i}", THU, hard=False, probability=0.5, min_rest_days=3, source="cup",
-            competition_id="cup", node_id=f"t{i}/cup/qf",
+            f"t{i}",
+            THU,
+            hard=False,
+            probability=0.5,
+            min_rest_days=3,
+            source="cup",
+            competition_id="cup",
+            node_id=f"t{i}/cup/qf",
         )
         for i in range(1, 5)
     ]
     planner, _, _ = _planner(
         cup,
         season_args={
-            "venue_blackouts": [
-                VenueBlackout(venue=f"v{i}", date=MON, reason="x") for i in (1, 3)
-            ],
+            "venue_blackouts": [VenueBlackout(venue=f"v{i}", date=MON, reason="x") for i in (1, 3)],
             "reserve_dates": [ReserveDate(date=reserve, capacity=2)],
             "contingency_policy": ContingencyPolicy(fallback_kinds=["reserve_date"]),
         },
@@ -178,9 +189,7 @@ def test_a_fallback_must_leave_rest_against_the_teams_other_matches():
 
 def test_a_fallback_must_clear_the_commitments_that_come_with_its_trigger():
     # Reaching "a" can lead to "b" on the Thursday after, which Monday is too close to.
-    planner, _, _ = _planner(
-        [_maybe("t1", THU, "a"), _maybe("t1", date(2026, 8, 27), "b")]
-    )
+    planner, _, _ = _planner([_maybe("t1", THU, "a"), _maybe("t1", date(2026, 8, 27), "b")])
     match = f.match("league", "t1", "t2", SUN, "v1")
 
     fallback = _analyse(planner, [match]).plan.fallbacks[match.key]
@@ -206,9 +215,7 @@ def test_a_fallback_never_lands_on_a_day_a_club_sibling_is_at_home():
     clubs = [f.club("c", [men, women]), f.club("o1", [opp_m]), f.club("o2", [opp_w])]
     league = f.competition("league", ["m", "om"], min_rest_days=3)
     women_league = f.competition("topp", ["w", "ow"], gender="women", min_rest_days=3)
-    world = f.world(
-        clubs, [f.venue(f"v{i}") for i in range(1, 5)], [league, women_league]
-    )
+    world = f.world(clubs, [f.venue(f"v{i}") for i in range(1, 5)], [league, women_league])
     season = f.season(competitions=["league", "topp"])
     planner = ContingencyPlanner(
         world, season, [league, women_league], f.commitment_set(_maybe("m", THU, "a"))
@@ -232,7 +239,12 @@ def test_the_final_round_gets_no_fallback():
 
 
 def _two_matches_for_one_team(*, exclusive: bool):
-    a = _maybe("t1", date(2026, 8, 13), "a", exclusive=frozenset({"t1/uecl/b"}) if exclusive else frozenset())
+    a = _maybe(
+        "t1",
+        date(2026, 8, 13),
+        "a",
+        exclusive=frozenset({"t1/uecl/b"}) if exclusive else frozenset(),
+    )
     b = _maybe("t1", THU, "b", exclusive=frozenset({"t1/uecl/a"}) if exclusive else frozenset())
     planner, _, _ = _planner(
         [a, b],

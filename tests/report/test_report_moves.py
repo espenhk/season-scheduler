@@ -30,8 +30,15 @@ NODE = "a_m/uefa/q3"
 
 def _commitments():
     return f.commitment_set(
-        f.commitment("a_m", THU, hard=False, probability=0.5, source="uefa",
-                     label="UEFA Champions League: Matchday 1", node_id=NODE),
+        f.commitment(
+            "a_m",
+            THU,
+            hard=False,
+            probability=0.5,
+            source="uefa",
+            label="UEFA Champions League: Matchday 1",
+            node_id=NODE,
+        ),
     )
 
 
@@ -43,7 +50,9 @@ def _matches():
 
 
 def _plan_for(world, season, matches, commitments):
-    planner = ContingencyPlanner(world, season, [world.competition("elite"), world.competition("topp")], commitments)
+    planner = ContingencyPlanner(
+        world, season, [world.competition("elite"), world.competition("topp")], commitments
+    )
     return planner, planner.analyse(ScheduleIndex(matches)).plan
 
 
@@ -51,9 +60,15 @@ def _plan_for(world, season, matches, commitments):
 
 
 def test_trigger_wording_and_shift_text():
-    assert reach_phrase("UEFA Champions League: Matchday 3") == "the UEFA Champions League league phase"
+    assert (
+        reach_phrase("UEFA Champions League: Matchday 3")
+        == "the UEFA Champions League league phase"
+    )
     assert reach_phrase("NM Cupen 2026/27 (menn): Round 3") == "round 3 of NM Cupen 2026/27 (menn)"
-    assert reach_phrase("NM Cupen 2025/26 (menn): Quarter-final") == "the quarter-final of NM Cupen 2025/26 (menn)"
+    assert (
+        reach_phrase("NM Cupen 2025/26 (menn): Quarter-final")
+        == "the quarter-final of NM Cupen 2025/26 (menn)"
+    )
     assert reach_phrase("UEFA Conference League: Third qualifying round (first leg)") == (
         "the third qualifying round of UEFA Conference League"
     )
@@ -73,9 +88,14 @@ def test_a_match_gets_one_row_per_destination_with_its_triggers_as_chips():
     assert view["moves"] == 1
     (row,) = view["rows"]
     assert (row["from"], row["to"], row["shift"], row["kind"]) == (
-        "Sat 6 Jun", "Fri 5 Jun", "−1 day", "same round, another day"
+        "Sat 6 Jun",
+        "Fri 5 Jun",
+        "−1 day",
+        "same round, another day",
     )
-    assert row["triggers"] == [{"team": world.team_label("a_m"), "round": "UEFA Champions League league phase", "pct": 50}]
+    assert row["triggers"] == [
+        {"team": world.team_label("a_m"), "round": "UEFA Champions League league phase", "pct": 50}
+    ]
     assert row["key"] == "elite-2026-06-06-a_m-opp_m"
 
 
@@ -83,8 +103,24 @@ def test_triggers_leading_to_the_same_day_combine_into_one_destination_with_the_
     world, season = _world()
     other = "a_m/uefa/q4"
     commitments = f.commitment_set(
-        f.commitment("a_m", THU, hard=False, probability=0.5, source="uefa", label="UEFA Europa League: Matchday 1", node_id=NODE),
-        f.commitment("a_m", date(2026, 6, 8), hard=False, probability=0.25, source="uefa", label="UEFA Conference League: Matchday 1", node_id=other),
+        f.commitment(
+            "a_m",
+            THU,
+            hard=False,
+            probability=0.5,
+            source="uefa",
+            label="UEFA Europa League: Matchday 1",
+            node_id=NODE,
+        ),
+        f.commitment(
+            "a_m",
+            date(2026, 6, 8),
+            hard=False,
+            probability=0.25,
+            source="uefa",
+            label="UEFA Conference League: Matchday 1",
+            node_id=other,
+        ),
     )
     match = f.match("elite", "a_m", "opp_m", SAT, "va")
     plan = ContingencyPlan(
@@ -108,8 +144,24 @@ def test_different_destinations_under_different_triggers_are_separate_rows_and_w
     world, season = _world()
     other = "a_m/uefa/q4"
     commitments = f.commitment_set(
-        f.commitment("a_m", THU, hard=False, probability=0.5, source="uefa", label="UEFA Europa League: Matchday 1", node_id=NODE),
-        f.commitment("a_m", date(2026, 6, 8), hard=False, probability=0.25, source="uefa", label="UEFA Conference League: Matchday 1", node_id=other),
+        f.commitment(
+            "a_m",
+            THU,
+            hard=False,
+            probability=0.5,
+            source="uefa",
+            label="UEFA Europa League: Matchday 1",
+            node_id=NODE,
+        ),
+        f.commitment(
+            "a_m",
+            date(2026, 6, 8),
+            hard=False,
+            probability=0.25,
+            source="uefa",
+            label="UEFA Conference League: Matchday 1",
+            node_id=other,
+        ),
     )
     match = f.match("elite", "a_m", "opp_m", SAT, "va", kickoff_time="18:00")
 
@@ -122,7 +174,9 @@ def test_different_destinations_under_different_triggers_are_separate_rows_and_w
                 ContingencyMove(match.key, other, SAT, date(2026, 6, 9), "next_free_slot"),
             ]
 
-    plan = Split(fallbacks={match.key: Fallback(date(2026, 6, 5), "vc", "20:00", (NODE, other), "same_slot")})
+    plan = Split(
+        fallbacks={match.key: Fallback(date(2026, 6, 5), "vc", "20:00", (NODE, other), "same_slot")}
+    )
 
     view = contingency_view(world, plan, [match], commitments)
     _, wire = moves_wire(MoveIndex(world, plan, [match], commitments))
@@ -133,7 +187,8 @@ def test_different_destinations_under_different_triggers_are_separate_rows_and_w
     ]
     assert view["moves"] == 1
     assert [(d["d"], d["k"], d["p"]) for d in wire[match.key]["g"]] == [
-        ("2026-06-05", 0, 50), ("2026-06-09", 2, 25)
+        ("2026-06-05", 0, 50),
+        ("2026-06-09", 2, 25),
     ]
     # Kickoff and ground are sent only because they differ from the match's own.
     assert wire[match.key]["g"][0]["h"] == "20:00" and wire[match.key]["g"][0]["v"] == "vc"
@@ -181,8 +236,11 @@ def moves_url(tmp_path_factory):
     score = evaluate(matches, [ExpectedDisruption(planner=planner)], ctx)
     candidate = Candidate(matches=matches, score=score, label="Option 1", contingency_plan=plan)
     path = render_report(
-        world, season, SolverResult(candidates=[candidate], solver="test"),
-        tmp_path_factory.mktemp("moves") / "report.html", commitments=commitments,
+        world,
+        season,
+        SolverResult(candidates=[candidate], solver="test"),
+        tmp_path_factory.mktemp("moves") / "report.html",
+        commitments=commitments,
     )
     return path.as_uri(), plan.fallbacks[matches[0].key].date, comps
 
@@ -222,13 +280,17 @@ def test_the_badge_tooltip_is_a_from_to_card_with_its_trigger_and_chance(page):
     assert "same round, another day" in text
     assert "If " in text and "reach the UEFA Champions League league phase" in text
     assert "plays Thu 4 Jun" in text
-    assert "50% chance · −1.5 pts expected" in text or re.search(r"50% chance · −\d\.\d pts expected", text)
+    assert "50% chance · −1.5 pts expected" in text or re.search(
+        r"50% chance · −\d\.\d pts expected", text
+    )
     assert "highlight this match" in text
 
 
 def test_a_ghost_stands_on_the_destination_day_and_is_not_counted(page, moves_url):
     dest = moves_url[1].isoformat()
-    block = page.locator("#panel-1 .view-pane[data-view='by-competition'] .round", has=page.locator(".fx-ghost"))
+    block = page.locator(
+        "#panel-1 .view-pane[data-view='by-competition'] .round", has=page.locator(".fx-ghost")
+    )
     ghost = block.locator(".fx-ghost")
     assert ghost.count() == 1 and ghost.get_attribute("data-uid") is None
     assert "may move here from Sat 6 Jun" in ghost.inner_text()
@@ -270,7 +332,9 @@ def test_the_month_calendar_marks_the_destination_day_and_lists_the_ghost(page, 
     assert body.locator(f'.cal-day[data-date="{SAT.isoformat()}"] .cal-move').count() == 0
     cell.click()
     assert body.locator(".day-detail .fx-ghost").count() == 1
-    assert body.locator(".day-detail [data-uid]").count() == len(body.locator(".day-detail .day-row").all())
+    assert body.locator(".day-detail [data-uid]").count() == len(
+        body.locator(".day-detail .day-row").all()
+    )
 
 
 def test_the_contingency_table_links_to_the_match_in_the_calendar(page, moves_url):
@@ -289,14 +353,19 @@ def test_the_contingency_table_links_to_the_match_in_the_calendar(page, moves_ur
 def uncovered_url(tmp_path_factory):
     world, season = _world()
     commitments = _commitments()
-    final = f.match("elite", "a_m", "opp_m", SAT, "va", round_index=world.competition("elite").rounds - 1)
+    final = f.match(
+        "elite", "a_m", "opp_m", SAT, "va", round_index=world.competition("elite").rounds - 1
+    )
     planner, plan = _plan_for(world, season, [final], commitments)
     ctx = EvalContext(world=world, season=season, travel=_FixedTravel(), detail=True)
     score = evaluate([final], [ExpectedDisruption(planner=planner)], ctx)
     candidate = Candidate(matches=[final], score=score, label="Option 1", contingency_plan=plan)
     path = render_report(
-        world, season, SolverResult(candidates=[candidate], solver="test"),
-        tmp_path_factory.mktemp("uncovered") / "report.html", commitments=commitments,
+        world,
+        season,
+        SolverResult(candidates=[candidate], solver="test"),
+        tmp_path_factory.mktemp("uncovered") / "report.html",
+        commitments=commitments,
     )
     return path.as_uri()
 
@@ -317,10 +386,20 @@ def test_a_match_with_no_fallback_says_so_on_its_badge_and_in_its_tooltip(browse
 def test_percentages_round_halves_up_in_the_table_and_the_wire_alike():
     world, season = _world()
     commitments = f.commitment_set(
-        f.commitment("a_m", THU, hard=False, probability=0.125, source="uefa", label="UEFA Europa League: Matchday 1", node_id=NODE),
+        f.commitment(
+            "a_m",
+            THU,
+            hard=False,
+            probability=0.125,
+            source="uefa",
+            label="UEFA Europa League: Matchday 1",
+            node_id=NODE,
+        ),
     )
     match = f.match("elite", "a_m", "opp_m", SAT, "va")
-    plan = ContingencyPlan(fallbacks={match.key: Fallback(date(2026, 6, 5), "va", None, (NODE,), "same_slot")})
+    plan = ContingencyPlan(
+        fallbacks={match.key: Fallback(date(2026, 6, 5), "va", None, (NODE,), "same_slot")}
+    )
     index = MoveIndex(world, plan, [match], commitments)
 
     row = contingency_view(world, plan, [match], commitments, index)["rows"][0]
@@ -332,11 +411,20 @@ def test_percentages_round_halves_up_in_the_table_and_the_wire_alike():
 def test_a_fallback_without_a_kickoff_is_told_apart_from_one_that_keeps_it():
     world, season = _world()
     match = f.match("elite", "a_m", "opp_m", SAT, "va", kickoff_time="18:00")
-    unset = ContingencyPlan(fallbacks={match.key: Fallback(date(2026, 6, 5), "va", None, (NODE,), "same_slot")})
-    kept = ContingencyPlan(fallbacks={match.key: Fallback(date(2026, 6, 5), "va", "18:00", (NODE,), "same_slot")})
+    unset = ContingencyPlan(
+        fallbacks={match.key: Fallback(date(2026, 6, 5), "va", None, (NODE,), "same_slot")}
+    )
+    kept = ContingencyPlan(
+        fallbacks={match.key: Fallback(date(2026, 6, 5), "va", "18:00", (NODE,), "same_slot")}
+    )
 
-    assert moves_wire(MoveIndex(world, unset, [match], _commitments()))[1][match.key]["g"][0]["h"] == ""
-    assert "h" not in moves_wire(MoveIndex(world, kept, [match], _commitments()))[1][match.key]["g"][0]
+    assert (
+        moves_wire(MoveIndex(world, unset, [match], _commitments()))[1][match.key]["g"][0]["h"]
+        == ""
+    )
+    assert (
+        "h" not in moves_wire(MoveIndex(world, kept, [match], _commitments()))[1][match.key]["g"][0]
+    )
 
 
 @pytest.fixture(scope="module")
@@ -345,13 +433,20 @@ def next_week_url(tmp_path_factory):
     world, season = _world()
     matches = _matches()
     plan = ContingencyPlan(
-        fallbacks={matches[0].key: Fallback(date(2026, 6, 8), "va", None, (NODE,), "next_free_slot")}
+        fallbacks={
+            matches[0].key: Fallback(date(2026, 6, 8), "va", None, (NODE,), "next_free_slot")
+        }
     )
     ctx = EvalContext(world=world, season=season, travel=_FixedTravel(), detail=True)
-    candidate = Candidate(matches=matches, score=evaluate(matches, [], ctx), label="Option 1", contingency_plan=plan)
+    candidate = Candidate(
+        matches=matches, score=evaluate(matches, [], ctx), label="Option 1", contingency_plan=plan
+    )
     path = render_report(
-        world, season, SolverResult(candidates=[candidate], solver="test"),
-        tmp_path_factory.mktemp("nextweek") / "report.html", commitments=_commitments(),
+        world,
+        season,
+        SolverResult(candidates=[candidate], solver="test"),
+        tmp_path_factory.mktemp("nextweek") / "report.html",
+        commitments=_commitments(),
     )
     return path.as_uri()
 

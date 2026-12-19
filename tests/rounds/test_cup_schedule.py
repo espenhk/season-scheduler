@@ -268,9 +268,7 @@ def test_uefa_clash_warning_uses_team_labels_and_short_dates():
     _, warnings = schedule_cup(
         cup, blackouts=set(), european_commitments=commitments, team_label=str.upper
     )
-    assert warnings == [
-        f"{cup.name}: Round 1 is forced to Sat 22 Aug, inside a UEFA week for T1"
-    ]
+    assert warnings == [f"{cup.name}: Round 1 is forced to Sat 22 Aug, inside a UEFA week for T1"]
 
 
 def test_short_date_adds_the_year_only_when_it_differs_from_the_season():
@@ -289,9 +287,7 @@ def test_cup_warning_for_a_date_in_the_next_year_names_the_year():
         cup_rounds=[f.cup_round("r1", forced_date=date(2027, 5, 15), name="Final")],
     )
     commitments = f.commitment_set(_uefa("t1", date(2027, 5, 15)))
-    _, warnings = schedule_cup(
-        cup, blackouts=set(), european_commitments=commitments, year=2026
-    )
+    _, warnings = schedule_cup(cup, blackouts=set(), european_commitments=commitments, year=2026)
     assert "Sat 15 May 2027" in warnings[0]
 
 
@@ -314,7 +310,9 @@ def test_team_override_moves_only_that_team():
         format="cup",
         cup_rounds=[
             f.cup_round(
-                "r1", forced_date=date(2026, 8, 22), name="Round 1",
+                "r1",
+                forced_date=date(2026, 8, 22),
+                name="Round 1",
                 team_overrides={"t2": date(2026, 9, 2)},
             )
         ],
@@ -330,7 +328,9 @@ def test_team_override_on_a_blackout_date_warns():
         format="cup",
         cup_rounds=[
             f.cup_round(
-                "r1", forced_date=date(2026, 8, 22), name="Round 1",
+                "r1",
+                forced_date=date(2026, 8, 22),
+                name="Round 1",
                 team_overrides={"t2": date(2026, 9, 2)},
             )
         ],
@@ -548,7 +548,10 @@ def test_schedule_cups_avoids_a_global_blackout_range():
         format="cup",
         cup_rounds=[
             f.cup_round(
-                "r1", window_start=date(2026, 9, 1), window_end=date(2026, 9, 10), name="Round 1",
+                "r1",
+                window_start=date(2026, 9, 1),
+                window_end=date(2026, 9, 10),
+                name="Round 1",
                 preferred_weekday="friday",
             )
         ],
@@ -576,7 +579,10 @@ def test_schedule_cups_ignores_venue_blackout_ranges():
         format="cup",
         cup_rounds=[
             f.cup_round(
-                "r1", window_start=date(2026, 9, 1), window_end=date(2026, 9, 10), name="Round 1",
+                "r1",
+                window_start=date(2026, 9, 1),
+                window_end=date(2026, 9, 10),
+                name="Round 1",
                 preferred_weekday="tuesday",
             )
         ],

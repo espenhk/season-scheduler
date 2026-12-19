@@ -52,9 +52,7 @@ def test_fetch_teams_parses_the_documented_fields(monkeypatch):
             }
         ]
     )
-    monkeypatch.setattr(
-        "urllib.request.urlopen", lambda url, timeout=None: _FakeResponse(payload)
-    )
+    monkeypatch.setattr("urllib.request.urlopen", lambda url, timeout=None: _FakeResponse(payload))
 
     records = fetch_teams("Norwegian Eliteserien")
     assert records == [
@@ -69,9 +67,7 @@ def test_fetch_teams_parses_the_documented_fields(monkeypatch):
 
 def test_fetch_teams_tolerates_missing_optional_fields(monkeypatch):
     payload = _fake_teams_payload([{"idTeam": "1", "strTeam": "Some Club"}])
-    monkeypatch.setattr(
-        "urllib.request.urlopen", lambda url, timeout=None: _FakeResponse(payload)
-    )
+    monkeypatch.setattr("urllib.request.urlopen", lambda url, timeout=None: _FakeResponse(payload))
     records = fetch_teams("Norwegian Eliteserien")
     assert records == [
         TeamRecord(api_team_id="1", name="Some Club", stadium_name=None, stadium_capacity=None)
@@ -85,9 +81,7 @@ def test_fetch_teams_treats_explicit_nulls_as_empty_strings_not_none(monkeypatch
     or it leaks a `None` into `TeamRecord.name`/`.api_team_id` — which later
     breaks `_normalize()`'s `.casefold()` call in refresh.py."""
     payload = _fake_teams_payload([{"idTeam": None, "strTeam": None}])
-    monkeypatch.setattr(
-        "urllib.request.urlopen", lambda url, timeout=None: _FakeResponse(payload)
-    )
+    monkeypatch.setattr("urllib.request.urlopen", lambda url, timeout=None: _FakeResponse(payload))
     records = fetch_teams("Norwegian Eliteserien")
     assert records == [
         TeamRecord(api_team_id="", name="", stadium_name=None, stadium_capacity=None)
@@ -162,18 +156,26 @@ def small_world():
     return f.world(clubs, [v1, v2], [comp])
 
 
-def test_refresh_uses_the_api_and_writes_the_cache_when_none_exists(monkeypatch, tmp_path, small_world):
+def test_refresh_uses_the_api_and_writes_the_cache_when_none_exists(
+    monkeypatch, tmp_path, small_world
+):
     payload = _fake_teams_payload(
         [
-            {"idTeam": "1", "strTeam": "Rosenborg BK", "strStadium": "Lerkendal Stadion",
-             "intStadiumCapacity": "21166"},
-            {"idTeam": "2", "strTeam": "SK Brann", "strStadium": "Brann Stadion",
-             "intStadiumCapacity": "17317"},
+            {
+                "idTeam": "1",
+                "strTeam": "Rosenborg BK",
+                "strStadium": "Lerkendal Stadion",
+                "intStadiumCapacity": "21166",
+            },
+            {
+                "idTeam": "2",
+                "strTeam": "SK Brann",
+                "strStadium": "Brann Stadion",
+                "intStadiumCapacity": "17317",
+            },
         ]
     )
-    monkeypatch.setattr(
-        "urllib.request.urlopen", lambda url, timeout=None: _FakeResponse(payload)
-    )
+    monkeypatch.setattr("urllib.request.urlopen", lambda url, timeout=None: _FakeResponse(payload))
 
     report = refresh_competition(
         small_world, "eliteserien_2026", "Norwegian Eliteserien", cache_dir=tmp_path
@@ -186,15 +188,21 @@ def test_refresh_uses_the_api_and_writes_the_cache_when_none_exists(monkeypatch,
 def test_refresh_flags_a_capacity_beyond_tolerance(monkeypatch, tmp_path, small_world):
     payload = _fake_teams_payload(
         [
-            {"idTeam": "1", "strTeam": "Rosenborg BK", "strStadium": "Lerkendal Stadion",
-             "intStadiumCapacity": "21405"},  # 239 above the 21166 on file
-            {"idTeam": "2", "strTeam": "SK Brann", "strStadium": "Brann Stadion",
-             "intStadiumCapacity": "17317"},
+            {
+                "idTeam": "1",
+                "strTeam": "Rosenborg BK",
+                "strStadium": "Lerkendal Stadion",
+                "intStadiumCapacity": "21405",
+            },  # 239 above the 21166 on file
+            {
+                "idTeam": "2",
+                "strTeam": "SK Brann",
+                "strStadium": "Brann Stadion",
+                "intStadiumCapacity": "17317",
+            },
         ]
     )
-    monkeypatch.setattr(
-        "urllib.request.urlopen", lambda url, timeout=None: _FakeResponse(payload)
-    )
+    monkeypatch.setattr("urllib.request.urlopen", lambda url, timeout=None: _FakeResponse(payload))
 
     report = refresh_competition(
         small_world, "eliteserien_2026", "Norwegian Eliteserien", cache_dir=tmp_path
@@ -205,15 +213,21 @@ def test_refresh_flags_a_capacity_beyond_tolerance(monkeypatch, tmp_path, small_
 def test_refresh_ignores_a_capacity_within_tolerance(monkeypatch, tmp_path, small_world):
     payload = _fake_teams_payload(
         [
-            {"idTeam": "1", "strTeam": "Rosenborg BK", "strStadium": "Lerkendal Stadion",
-             "intStadiumCapacity": "21170"},  # 4 above — within tolerance
-            {"idTeam": "2", "strTeam": "SK Brann", "strStadium": "Brann Stadion",
-             "intStadiumCapacity": "17317"},
+            {
+                "idTeam": "1",
+                "strTeam": "Rosenborg BK",
+                "strStadium": "Lerkendal Stadion",
+                "intStadiumCapacity": "21170",
+            },  # 4 above — within tolerance
+            {
+                "idTeam": "2",
+                "strTeam": "SK Brann",
+                "strStadium": "Brann Stadion",
+                "intStadiumCapacity": "17317",
+            },
         ]
     )
-    monkeypatch.setattr(
-        "urllib.request.urlopen", lambda url, timeout=None: _FakeResponse(payload)
-    )
+    monkeypatch.setattr("urllib.request.urlopen", lambda url, timeout=None: _FakeResponse(payload))
     report = refresh_competition(
         small_world, "eliteserien_2026", "Norwegian Eliteserien", cache_dir=tmp_path
     )
@@ -223,15 +237,21 @@ def test_refresh_ignores_a_capacity_within_tolerance(monkeypatch, tmp_path, smal
 def test_refresh_reports_unmatched_teams_on_both_sides(monkeypatch, tmp_path, small_world):
     payload = _fake_teams_payload(
         [
-            {"idTeam": "1", "strTeam": "Rosenborg BK", "strStadium": "Lerkendal Stadion",
-             "intStadiumCapacity": "21166"},
-            {"idTeam": "9", "strTeam": "Some Other Club", "strStadium": "Somewhere",
-             "intStadiumCapacity": "1000"},
+            {
+                "idTeam": "1",
+                "strTeam": "Rosenborg BK",
+                "strStadium": "Lerkendal Stadion",
+                "intStadiumCapacity": "21166",
+            },
+            {
+                "idTeam": "9",
+                "strTeam": "Some Other Club",
+                "strStadium": "Somewhere",
+                "intStadiumCapacity": "1000",
+            },
         ]
     )
-    monkeypatch.setattr(
-        "urllib.request.urlopen", lambda url, timeout=None: _FakeResponse(payload)
-    )
+    monkeypatch.setattr("urllib.request.urlopen", lambda url, timeout=None: _FakeResponse(payload))
     report = refresh_competition(
         small_world, "eliteserien_2026", "Norwegian Eliteserien", cache_dir=tmp_path
     )
@@ -239,15 +259,25 @@ def test_refresh_reports_unmatched_teams_on_both_sides(monkeypatch, tmp_path, sm
     assert report.unmatched_api_teams == ["Some Other Club"]
 
 
-def test_refresh_falls_back_to_a_fresh_cache_without_calling_the_api(monkeypatch, tmp_path, small_world):
+def test_refresh_falls_back_to_a_fresh_cache_without_calling_the_api(
+    monkeypatch, tmp_path, small_world
+):
     cache_path = tmp_path / "eliteserien_2026.json"
     cache.write(
         cache_path,
         [
-            {"api_team_id": "1", "name": "Rosenborg BK", "stadium_name": "Lerkendal Stadion",
-             "stadium_capacity": 21166},
-            {"api_team_id": "2", "name": "SK Brann", "stadium_name": "Brann Stadion",
-             "stadium_capacity": 17317},
+            {
+                "api_team_id": "1",
+                "name": "Rosenborg BK",
+                "stadium_name": "Lerkendal Stadion",
+                "stadium_capacity": 21166,
+            },
+            {
+                "api_team_id": "2",
+                "name": "SK Brann",
+                "stadium_name": "Brann Stadion",
+                "stadium_capacity": 17317,
+            },
         ],
     )
 
@@ -268,8 +298,14 @@ def test_refresh_falls_back_to_stale_cache_on_fetch_failure(monkeypatch, tmp_pat
     cache_path = tmp_path / "eliteserien_2026.json"
     cache.write(
         cache_path,
-        [{"api_team_id": "1", "name": "Rosenborg BK", "stadium_name": "Lerkendal Stadion",
-          "stadium_capacity": 21166}],
+        [
+            {
+                "api_team_id": "1",
+                "name": "Rosenborg BK",
+                "stadium_name": "Lerkendal Stadion",
+                "stadium_capacity": 21166,
+            }
+        ],
     )
     # Force it stale.
     stale = json.loads(cache_path.read_text())
@@ -297,14 +333,22 @@ def test_refresh_falls_back_to_the_api_when_the_fresh_cache_is_malformed(
     cache.write(cache_path, {"this": "is not a list of team records"})
 
     payload = _fake_teams_payload(
-        [{"idTeam": "1", "strTeam": "Rosenborg BK", "strStadium": "Lerkendal Stadion",
-          "intStadiumCapacity": "21166"},
-         {"idTeam": "2", "strTeam": "SK Brann", "strStadium": "Brann Stadion",
-          "intStadiumCapacity": "17317"}]
+        [
+            {
+                "idTeam": "1",
+                "strTeam": "Rosenborg BK",
+                "strStadium": "Lerkendal Stadion",
+                "intStadiumCapacity": "21166",
+            },
+            {
+                "idTeam": "2",
+                "strTeam": "SK Brann",
+                "strStadium": "Brann Stadion",
+                "intStadiumCapacity": "17317",
+            },
+        ]
     )
-    monkeypatch.setattr(
-        "urllib.request.urlopen", lambda url, timeout=None: _FakeResponse(payload)
-    )
+    monkeypatch.setattr("urllib.request.urlopen", lambda url, timeout=None: _FakeResponse(payload))
     report = refresh_competition(
         small_world, "eliteserien_2026", "Norwegian Eliteserien", cache_dir=tmp_path
     )
@@ -334,7 +378,9 @@ def test_refresh_reports_unavailable_when_the_stale_cache_is_malformed(
     assert report.diffs == []
 
 
-def test_refresh_reports_unavailable_with_no_cache_and_no_network(monkeypatch, tmp_path, small_world):
+def test_refresh_reports_unavailable_with_no_cache_and_no_network(
+    monkeypatch, tmp_path, small_world
+):
     import urllib.error
 
     def _raise(url, timeout=None):
@@ -351,14 +397,33 @@ def test_refresh_reports_unavailable_with_no_cache_and_no_network(monkeypatch, t
 
 def test_refresh_force_ignores_a_fresh_cache(monkeypatch, tmp_path, small_world):
     cache_path = tmp_path / "eliteserien_2026.json"
-    cache.write(cache_path, [{"api_team_id": "1", "name": "Rosenborg BK",
-                               "stadium_name": "Lerkendal Stadion", "stadium_capacity": 21166}])
+    cache.write(
+        cache_path,
+        [
+            {
+                "api_team_id": "1",
+                "name": "Rosenborg BK",
+                "stadium_name": "Lerkendal Stadion",
+                "stadium_capacity": 21166,
+            }
+        ],
+    )
 
     payload = _fake_teams_payload(
-        [{"idTeam": "1", "strTeam": "Rosenborg BK", "strStadium": "Lerkendal Stadion",
-          "intStadiumCapacity": "21166"},
-         {"idTeam": "2", "strTeam": "SK Brann", "strStadium": "Brann Stadion",
-          "intStadiumCapacity": "17317"}]
+        [
+            {
+                "idTeam": "1",
+                "strTeam": "Rosenborg BK",
+                "strStadium": "Lerkendal Stadion",
+                "intStadiumCapacity": "21166",
+            },
+            {
+                "idTeam": "2",
+                "strTeam": "SK Brann",
+                "strStadium": "Brann Stadion",
+                "intStadiumCapacity": "17317",
+            },
+        ]
     )
     calls = []
 
@@ -519,9 +584,7 @@ def test_any_listing_shorter_than_the_local_roster_is_flagged_as_incomplete():
     assert report.possibly_truncated
 
 
-def test_a_record_assigned_by_id_is_never_matched_to_another_team_by_name(
-    monkeypatch, tmp_path
-):
+def test_a_record_assigned_by_id_is_never_matched_to_another_team_by_name(monkeypatch, tmp_path):
     club = f.club("brann", [f.team("brann_w", "brann", "brann_stadion", gender="women")])
     club.name = "SK Brann"
     comp = f.competition("toppserien_2026", ["brann_w"])
@@ -533,7 +596,9 @@ def test_a_record_assigned_by_id_is_never_matched_to_another_team_by_name(
     )
     _serve(monkeypatch, {"search_all_teams": payload})
 
-    report = refresh_competition(world, "toppserien_2026", "Norwegian Toppserien", cache_dir=tmp_path)
+    report = refresh_competition(
+        world, "toppserien_2026", "Norwegian Toppserien", cache_dir=tmp_path
+    )
 
     assert report.unmatched_local_teams == ["brann_w"]
     assert report.diffs == []

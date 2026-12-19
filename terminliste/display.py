@@ -7,7 +7,7 @@ from datetime import date
 
 
 def short_date(day: date, season_year: int | None = None) -> str:
-    """"Sat 22 Aug"; the year is added when it differs from `season_year`, as
+    """ "Sat 22 Aug"; the year is added when it differs from `season_year`, as
     for a cup round that runs into the next calendar year."""
     text = f"{day.strftime('%a')} {day.day} {day.strftime('%b')}"
     if season_year is not None and day.year != season_year:

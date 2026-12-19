@@ -221,7 +221,11 @@ def test_delta_matches_full_evaluation_after_partial_round_and_team_moves(drawn_
     working = _copy(working)
     scorer = DeltaScorer(working, request.constraints, request.ctx)
     moves = ls._MoveSet(
-        working, pinned, request, calendars, live=scorer.live,
+        working,
+        pinned,
+        request,
+        calendars,
+        live=scorer.live,
         base_weights=(0.1, 0.0, 0.0, 0.0, 0.45, 0.45),
     )
     rng = random.Random(seed)
@@ -261,12 +265,20 @@ def test_delta_scores_soft_fixed_requirements_as_soft(state, seed):
     preferred = FixedDateRequirement(
         requirements=[
             FixedRequirement(
-                id="held", date=held.date, home_team=held.home_team,
-                competition=held.competition_id, hard=False, weight=7.0,
+                id="held",
+                date=held.date,
+                home_team=held.home_team,
+                competition=held.competition_id,
+                hard=False,
+                weight=7.0,
             ),
             FixedRequirement(
-                id="missed", date=other.date, home_team=other.away_team,
-                competition=other.competition_id, hard=False, weight=40.0,
+                id="missed",
+                date=other.date,
+                home_team=other.away_team,
+                competition=other.competition_id,
+                hard=False,
+                weight=40.0,
             ),
         ],
         id="fixed_requirement_preferred",
@@ -316,7 +328,12 @@ def _as_replan(state):
         frozen=spec.frozen_keys,
         earliest=spec.freeze_before,
     )
-    return replace(request, constraints=constraints, replan=spec), working, set(spec.frozen_keys), calendars
+    return (
+        replace(request, constraints=constraints, replan=spec),
+        working,
+        set(spec.frozen_keys),
+        calendars,
+    )
 
 
 @pytest.mark.parametrize("seed", [21, 22])
@@ -341,9 +358,12 @@ def test_delta_matches_full_evaluation_in_a_replan(state, seed):
         full = ls._cost(working, request.constraints, request.ctx)
         assert broken == full.hard_ids
         assert cost == pytest.approx(full.cost)
-        displaced += scorer._count[
-            next(i for i, c in enumerate(request.constraints) if c.id == "schedule_stability")
-        ] > 0
+        displaced += (
+            scorer._count[
+                next(i for i, c in enumerate(request.constraints) if c.id == "schedule_stability")
+            ]
+            > 0
+        )
         if rng.random() < 0.5:
             scorer.accept()
         else:
@@ -477,7 +497,9 @@ def _crowded_state():
     venues = sorted({t.home_venue for t in teams})
     leagues = [
         f.competition("men", men, min_rest_days=3),
-        f.competition("women", women, gender="women", preferred_weekday="saturday", min_rest_days=3),
+        f.competition(
+            "women", women, gender="women", preferred_weekday="saturday", min_rest_days=3
+        ),
     ]
     world = f.world(
         [f.club(cid, members) for cid, members in clubs.items()],
@@ -499,7 +521,11 @@ def _crowded_state():
             moved = day + timedelta(days=7 * ((k + n) % 4))
             commitments.append(
                 f.commitment(
-                    team, moved, hard=False, probability=0.3 + 0.1 * (k % 4), min_rest_days=3,
+                    team,
+                    moved,
+                    hard=False,
+                    probability=0.3 + 0.1 * (k % 4),
+                    min_rest_days=3,
                     node_id=f"{team}/uecl/{n}",
                 )
             )
@@ -508,14 +534,21 @@ def _crowded_state():
     constraints = build_constraints(world, season, leagues, commitment_set)
 
     working = []
-    for comp, league_teams, first_day in (("men", men, date(2026, 3, 8)), ("women", women, date(2026, 3, 7))):
+    for comp, league_teams, first_day in (
+        ("men", men, date(2026, 3, 8)),
+        ("women", women, date(2026, 3, 7)),
+    ):
         for r, pairs in enumerate(_round_robin(league_teams)):
             for home, away in pairs:
                 working.append(
                     ls.WorkingMatch(
-                        competition_id=comp, home_team=home, away_team=away,
-                        leg=1 if r < len(league_teams) - 1 else 2, round_index=r,
-                        date=first_day + timedelta(days=14 * r), venue=world.team(home).home_venue,
+                        competition_id=comp,
+                        home_team=home,
+                        away_team=away,
+                        leg=1 if r < len(league_teams) - 1 else 2,
+                        round_index=r,
+                        date=first_day + timedelta(days=14 * r),
+                        venue=world.team(home).home_venue,
                     )
                 )
     return constraints, EvalContext(world=world, season=season, travel=_Hours()), working

@@ -68,7 +68,9 @@ def _active_view(page, panel="#panel-1"):
 
 
 def _selected_tab(page):
-    return page.evaluate("[...document.querySelectorAll('.tab')].findIndex(t => t.getAttribute('aria-selected') === 'true') + 1")
+    return page.evaluate(
+        "[...document.querySelectorAll('.tab')].findIndex(t => t.getAttribute('aria-selected') === 'true') + 1"
+    )
 
 
 def _focused_fixture(page):
@@ -111,14 +113,19 @@ def test_the_hash_carries_the_lens_the_competitions_shown_and_the_list_filter(op
 
     state = dict(pair.split("=") for pair in _hash(page)[1:].split("&"))
     assert state == {
-        "option": "1", "view": "combined-list", "rule": "rest_comfort", "only": "1",
-        "show": "league,cup", "q": "Union",
+        "option": "1",
+        "view": "combined-list",
+        "rule": "rest_comfort",
+        "only": "1",
+        "show": "league,cup",
+        "q": "Union",
     }
 
 
 def test_a_hash_restores_the_state_on_load(open_page, rules_url):
     page = open_page(
-        rules_url + "#option=2&view=combined-list&club=club_a&rule=consecutive_home_days&show=league,cup&q=club"
+        rules_url
+        + "#option=2&view=combined-list&club=club_a&rule=consecutive_home_days&show=league,cup&q=club"
     )
     assert _selected_tab(page) == 2
     assert page.locator("#panel-2").is_visible() and page.locator("#panel-1").is_hidden()
@@ -126,8 +133,13 @@ def test_a_hash_restores_the_state_on_load(open_page, rules_url):
     assert page.locator("#panel-2 .club-select").input_value() == "club_a"
     assert page.locator("#panel-2 .lens-select").input_value() == "consecutive_home_days"
     assert page.locator("#panel-2 .list-filter").input_value() == "club"
-    assert page.locator('#panel-2 .kind-btn[data-kind="cup"]').get_attribute("aria-pressed") == "true"
-    assert page.locator('#panel-2 .kind-btn[data-kind="european"]').get_attribute("aria-pressed") == "false"
+    assert (
+        page.locator('#panel-2 .kind-btn[data-kind="cup"]').get_attribute("aria-pressed") == "true"
+    )
+    assert (
+        page.locator('#panel-2 .kind-btn[data-kind="european"]').get_attribute("aria-pressed")
+        == "false"
+    )
 
 
 def test_a_picked_day_is_restored_with_its_games_open(open_page, report_url):
@@ -135,7 +147,10 @@ def test_a_picked_day_is_restored_with_its_games_open(open_page, report_url):
     detail = page.locator("#panel-1 #cal-day-detail")
     assert "Club A" in detail.inner_text() or "A M" in detail.inner_text()
     assert detail.locator("[data-uid]").count() == 1
-    assert page.locator('#panel-1 button[data-date="2026-06-06"]').get_attribute("aria-expanded") == "true"
+    assert (
+        page.locator('#panel-1 button[data-date="2026-06-06"]').get_attribute("aria-expanded")
+        == "true"
+    )
 
 
 def test_values_that_name_nothing_are_dropped_and_the_hash_cleaned(open_page, report_url):
@@ -149,7 +164,9 @@ def test_values_that_name_nothing_are_dropped_and_the_hash_cleaned(open_page, re
     assert _hash(page) == "#option=1&view=by-competition"
 
 
-def test_the_timeline_needs_a_club_so_a_link_to_it_without_one_lands_on_the_default_view(open_page, report_url):
+def test_the_timeline_needs_a_club_so_a_link_to_it_without_one_lands_on_the_default_view(
+    open_page, report_url
+):
     page = open_page(report_url + "#view=club-timeline")
     assert _active_view(page) == "by-competition"
     page = open_page(report_url + "#view=club-timeline&club=club_a")
@@ -220,20 +237,30 @@ def test_every_round_and_fixture_has_one_id_in_every_view(open_page, rules_url):
     page = open_page(rules_url)
     page.click('#panel-1 .kind-btn[data-kind="cup"]')
     page.click('#panel-1 .kind-btn[data-kind="european"]')
-    for view in ("by-competition", "combined-calendar", "combined-list", "month-calendar", "club-timeline"):
+    for view in (
+        "by-competition",
+        "combined-calendar",
+        "combined-list",
+        "month-calendar",
+        "club-timeline",
+    ):
         if view == "club-timeline":
             page.select_option("#panel-1 .club-select", "club_a")
         _view(page, view)
         if view == "month-calendar":
             page.click('#panel-1 button[data-date="2026-06-06"]')
-        ids = page.evaluate("[...document.querySelectorAll('[id^=\"fx-\"], [id^=\"rd-\"]')].map(n => n.id)")
+        ids = page.evaluate(
+            '[...document.querySelectorAll(\'[id^="fx-"], [id^="rd-"]\')].map(n => n.id)'
+        )
         assert len(ids) == len(set(ids)), view
         drawn = page.evaluate("document.querySelectorAll('.panel:not([hidden]) [data-uid]').length")
         assert len([i for i in ids if i.startswith("fx-")]) == drawn, view
     assert all(re.fullmatch(r"(fx|rd)-[A-Za-z0-9_-]+", i) for i in ids)
 
 
-def test_a_fixture_link_scrolls_to_it_focuses_it_and_keeps_the_roving_tab_stop(open_page, report_url):
+def test_a_fixture_link_scrolls_to_it_focuses_it_and_keeps_the_roving_tab_stop(
+    open_page, report_url
+):
     page = open_page(report_url + f"#view=by-competition&target={LATE_FIXTURE}")
     assert _focused_fixture(page) == LATE_FIXTURE
     box = page.locator(f"#{LATE_FIXTURE}").bounding_box()
@@ -279,12 +306,17 @@ def test_a_link_to_a_fixture_lifts_the_filter_that_hides_it(open_page, report_ur
 
 def test_a_link_to_a_fixture_in_the_month_view_opens_its_day(open_page, report_url):
     page = open_page(report_url + f"#view=month-calendar&target={LATE_FIXTURE}")
-    assert page.locator('#panel-1 button[data-date="2026-06-13"]').get_attribute("aria-expanded") == "true"
+    assert (
+        page.locator('#panel-1 button[data-date="2026-06-13"]').get_attribute("aria-expanded")
+        == "true"
+    )
     assert _focused_fixture(page) == LATE_FIXTURE
     assert "date=2026-06-13" in _hash(page)
 
 
-def test_opening_a_card_puts_it_in_the_hash_and_changing_anything_else_drops_it(open_page, report_url):
+def test_opening_a_card_puts_it_in_the_hash_and_changing_anything_else_drops_it(
+    open_page, report_url
+):
     page = open_page(report_url)
     page.click(f"#{LATE_FIXTURE} .fx-main")
     assert _hash(page).endswith(f"&target={LATE_FIXTURE}")
@@ -326,9 +358,14 @@ def test_the_export_panel_opens_closes_and_says_what_it_holds(open_page, report_
     assert toggle.get_attribute("aria-expanded") == "false" and panel.is_hidden()
     toggle.click()
     assert toggle.get_attribute("aria-expanded") == "true" and panel.is_visible()
-    assert "Option 1: 3 league fixtures in the CSV, 3 fixtures in the calendar." in panel.locator(".export-scope").inner_text()
+    assert (
+        "Option 1: 3 league fixtures in the CSV, 3 fixtures in the calendar."
+        in panel.locator(".export-scope").inner_text()
+    )
     page.keyboard.press("Escape")
-    assert panel.is_hidden() and page.evaluate("document.activeElement.classList.contains('export-toggle')")
+    assert panel.is_hidden() and page.evaluate(
+        "document.activeElement.classList.contains('export-toggle')"
+    )
 
     page.select_option("#panel-1 .club-select", "club_a")
     toggle.click()
@@ -341,7 +378,9 @@ def test_the_csv_reads_back_through_external_schedule(open_page, report_url, tmp
     name, path = _download(page, ".export-csv", tmp_path)
     assert name == "test-option-1.csv"
     text = path.read_bytes().decode("utf-8")
-    assert text.startswith("competition,date,home_team,away_team,venue\r\n") and text.endswith("\r\n")
+    assert text.startswith("competition,date,home_team,away_team,venue\r\n") and text.endswith(
+        "\r\n"
+    )
 
     world = _world()[0]
     loaded, warnings = load_external_schedule(path, world)
@@ -355,11 +394,17 @@ def test_the_csv_follows_the_club_filter_and_is_named_for_it(open_page, report_u
     name, path = _download(page, ".export-csv", tmp_path)
     assert name == "test-option-1-club_a.csv"
     loaded, _ = load_external_schedule(path, _world()[0])
-    expected = [m for m in _base_matches() if "a_m" in (m.home_team, m.away_team) or "a_w" in (m.home_team, m.away_team)]
+    expected = [
+        m
+        for m in _base_matches()
+        if "a_m" in (m.home_team, m.away_team) or "a_w" in (m.home_team, m.away_team)
+    ]
     assert _rows(loaded) == _rows(expected) and len(loaded) == 2
 
 
-def test_the_csv_holds_league_fixtures_whatever_competitions_are_shown(open_page, report_url, tmp_path):
+def test_the_csv_holds_league_fixtures_whatever_competitions_are_shown(
+    open_page, report_url, tmp_path
+):
     page = open_page(report_url)
     page.click('#panel-1 .kind-btn[data-kind="cup"]')
     page.click('#panel-1 .kind-btn[data-kind="european"]')
@@ -401,7 +446,9 @@ def test_the_calendar_is_a_well_formed_icalendar_with_crlf_lines(open_page, repo
     page = open_page(report_url)
     name, text = _calendar(page, tmp_path)
     assert name == "test-option-1.ics"
-    assert text.startswith("BEGIN:VCALENDAR\r\nVERSION:2.0\r\n") and text.endswith("END:VCALENDAR\r\n")
+    assert text.startswith("BEGIN:VCALENDAR\r\nVERSION:2.0\r\n") and text.endswith(
+        "END:VCALENDAR\r\n"
+    )
     assert "\n" not in text.replace("\r\n", "")
     assert text.count("BEGIN:VEVENT") == text.count("END:VEVENT") == 3
     assert all(len(line.encode("utf-8")) <= 75 for line in text.split("\r\n"))
@@ -413,7 +460,9 @@ def test_the_calendar_is_a_well_formed_icalendar_with_crlf_lines(open_page, repo
     assert re.search(r"^DTSTAMP:\d{8}T\d{6}Z$", _lf(text), re.M)
 
 
-def test_kickoffs_are_oslo_times_written_in_utc_and_a_game_without_one_is_a_whole_day(open_page, report_url, tmp_path):
+def test_kickoffs_are_oslo_times_written_in_utc_and_a_game_without_one_is_a_whole_day(
+    open_page, report_url, tmp_path
+):
     page = open_page(report_url)
     _, text = _calendar(page, tmp_path)
     by_summary = {next(ln for ln in e if ln.startswith("SUMMARY:")): e for e in _events(text)}
@@ -436,20 +485,37 @@ def test_the_calendar_follows_the_club_and_the_competitions_shown(open_page, rep
     assert all("Club B" not in s for s in summaries)
 
 
-def test_winter_and_summer_kickoffs_convert_to_utc_across_the_clock_change(tmp_path_factory, open_page, tmp_path):
+def test_winter_and_summer_kickoffs_convert_to_utc_across_the_clock_change(
+    tmp_path_factory, open_page, tmp_path
+):
     matches = [
-        f.match("elite", "a_m", "opp_m", date(2026, 3, 28), "va", kickoff_time="18:00"),  # before: UTC+1
-        f.match("elite", "b_m", "opp_m", date(2026, 3, 29), "vb", kickoff_time="18:00", round_index=1),  # after: UTC+2
-        f.match("elite", "a_m", "opp_m", date(2026, 10, 24), "va", kickoff_time="18:00", round_index=2),  # summer
-        f.match("elite", "b_m", "opp_m", date(2026, 10, 25), "vb", kickoff_time="18:00", round_index=3),  # winter
+        f.match(
+            "elite", "a_m", "opp_m", date(2026, 3, 28), "va", kickoff_time="18:00"
+        ),  # before: UTC+1
+        f.match(
+            "elite", "b_m", "opp_m", date(2026, 3, 29), "vb", kickoff_time="18:00", round_index=1
+        ),  # after: UTC+2
+        f.match(
+            "elite", "a_m", "opp_m", date(2026, 10, 24), "va", kickoff_time="18:00", round_index=2
+        ),  # summer
+        f.match(
+            "elite", "b_m", "opp_m", date(2026, 10, 25), "vb", kickoff_time="18:00", round_index=3
+        ),  # winter
     ]
     page = open_page(_report_url(tmp_path_factory, matches))
     _, text = _calendar(page, tmp_path)
     starts = re.findall(r"^DTSTART:(\d{8}T\d{6}Z)$", _lf(text), re.M)
-    assert starts == ["20260328T170000Z", "20260329T160000Z", "20261024T160000Z", "20261025T170000Z"]
+    assert starts == [
+        "20260328T170000Z",
+        "20260329T160000Z",
+        "20261024T160000Z",
+        "20261025T170000Z",
+    ]
 
 
-OPPONENT_NEEDING_ESCAPES = "Ålesund; Tromsø, Bodø\\Glimt – the very long-named opponents of the evening FK Æøå"
+OPPONENT_NEEDING_ESCAPES = (
+    "Ålesund; Tromsø, Bodø\\Glimt – the very long-named opponents of the evening FK Æøå"
+)
 
 
 class _Hour:
@@ -464,10 +530,14 @@ def _european_report(tmp_path_factory, opponent=OPPONENT_NEEDING_ESCAPES, json_n
     comps = [world.competition("elite"), world.competition("topp")]
     matches = _base_matches()
     candidate = Candidate(
-        matches=matches, score=evaluate(matches, [ConsecutiveHomeDays(competitions=comps)], ctx), label="Option 1"
+        matches=matches,
+        score=evaluate(matches, [ConsecutiveHomeDays(competitions=comps)], ctx),
+        label="Option 1",
     )
     round_ = f.european_round(
-        "q3", forced_date=date(2026, 6, 20), ties=[f.european_tie("a_m", opponent=opponent, home_leg="first")]
+        "q3",
+        forced_date=date(2026, 6, 20),
+        ties=[f.european_tie("a_m", opponent=opponent, home_leg="first")],
     )
     europe = f.competition("cl", ["a_m"], format="european", european_rounds=[round_])
     path = render_report(
@@ -482,7 +552,9 @@ def _european_report(tmp_path_factory, opponent=OPPONENT_NEEDING_ESCAPES, json_n
     return path.as_uri()
 
 
-def test_calendar_text_is_escaped_and_long_lines_fold_inside_the_75_octet_limit(tmp_path_factory, open_page, tmp_path):
+def test_calendar_text_is_escaped_and_long_lines_fold_inside_the_75_octet_limit(
+    tmp_path_factory, open_page, tmp_path
+):
     page = open_page(_european_report(tmp_path_factory))
     page.click('#panel-1 .kind-btn[data-kind="european"]')
     _, text = _calendar(page, tmp_path)
@@ -511,7 +583,9 @@ def test_the_raw_json_is_linked_when_the_report_has_one(tmp_path_factory, open_p
     page = open_page(_european_report(tmp_path_factory, json_name="season.json"))
     page.click("#panel-1 .export-toggle")
     link = page.locator("#panel-1 .export-panel a")
-    assert link.get_attribute("href") == "season.json" and link.get_attribute("download") is not None
+    assert (
+        link.get_attribute("href") == "season.json" and link.get_attribute("download") is not None
+    )
 
 
 # -- the fairness section is drawn when opened ---------------------------------------

@@ -135,7 +135,9 @@ def small_world():
     return f.world(clubs, [v1, v2, v3], [comp])
 
 
-def test_refresh_writes_a_deterministic_sorted_file_from_one_request(recorded, tmp_path, small_world):
+def test_refresh_writes_a_deterministic_sorted_file_from_one_request(
+    recorded, tmp_path, small_world
+):
     out = tmp_path / "travel_times.yml"
     report = refresh_travel_times(small_world, cache_path=tmp_path / "c.json", output_path=out)
 
@@ -154,7 +156,10 @@ def test_refresh_writes_a_deterministic_sorted_file_from_one_request(recorded, t
     # Mean of the two directions (28071.5 s and 28092.7 s), in hours.
     assert data["pairs"][0]["hours"] == 7.8
     assert data["pairs"][0]["km"] == pytest.approx(
-        (json.loads(FIXTURE.read_text())["distances"][0][1] + json.loads(FIXTURE.read_text())["distances"][1][0])
+        (
+            json.loads(FIXTURE.read_text())["distances"][0][1]
+            + json.loads(FIXTURE.read_text())["distances"][1][0]
+        )
         / 2000,
         abs=0.05,
     )
@@ -172,7 +177,9 @@ def test_the_written_file_is_what_the_travel_model_reads(recorded, tmp_path, sma
     assert model.estimate("brann_stadion", "intility_arena").ground_hours == 7.8
 
 
-def test_refresh_reuses_a_fresh_cache_without_calling_the_api(monkeypatch, recorded, tmp_path, small_world):
+def test_refresh_reuses_a_fresh_cache_without_calling_the_api(
+    monkeypatch, recorded, tmp_path, small_world
+):
     cache_path = tmp_path / "c.json"
     refresh_travel_times(small_world, cache_path=cache_path, output_path=tmp_path / "a.yml")
 
@@ -180,7 +187,9 @@ def test_refresh_reuses_a_fresh_cache_without_calling_the_api(monkeypatch, recor
         raise AssertionError("should not hit the network when the cache is fresh")
 
     monkeypatch.setattr("urllib.request.urlopen", _fail)
-    report = refresh_travel_times(small_world, cache_path=cache_path, output_path=tmp_path / "b.yml")
+    report = refresh_travel_times(
+        small_world, cache_path=cache_path, output_path=tmp_path / "b.yml"
+    )
 
     assert report.requests_made == 0
     assert (tmp_path / "b.yml").read_text() == (tmp_path / "a.yml").read_text()
@@ -193,7 +202,9 @@ def test_refresh_refetches_once_the_cache_is_stale(recorded, tmp_path, small_wor
     stale["fetched_at"] = time.time() - 40 * 24 * 60 * 60  # past the 30-day TTL
     cache_path.write_text(json.dumps(stale))
 
-    report = refresh_travel_times(small_world, cache_path=cache_path, output_path=tmp_path / "a.yml")
+    report = refresh_travel_times(
+        small_world, cache_path=cache_path, output_path=tmp_path / "a.yml"
+    )
     assert report.requests_made == 1
 
 
@@ -202,7 +213,9 @@ def test_refresh_refetches_when_a_venue_has_moved(recorded, tmp_path, small_worl
     refresh_travel_times(small_world, cache_path=cache_path, output_path=tmp_path / "a.yml")
     small_world.venue("brann_stadion").lat += 0.01
 
-    report = refresh_travel_times(small_world, cache_path=cache_path, output_path=tmp_path / "a.yml")
+    report = refresh_travel_times(
+        small_world, cache_path=cache_path, output_path=tmp_path / "a.yml"
+    )
     assert report.requests_made == 1
 
 
@@ -215,7 +228,9 @@ def test_refresh_force_ignores_a_fresh_cache(recorded, tmp_path, small_world):
     assert report.requests_made == 1
 
 
-def test_refresh_leaves_the_existing_file_alone_when_the_api_is_unreachable(monkeypatch, tmp_path, small_world):
+def test_refresh_leaves_the_existing_file_alone_when_the_api_is_unreachable(
+    monkeypatch, tmp_path, small_world
+):
     def _raise(request, timeout=None):
         raise urllib.error.URLError("down")
 
@@ -249,5 +264,7 @@ def test_refresh_omits_and_reports_a_pair_with_no_route(monkeypatch, tmp_path, s
 def test_refresh_ignores_a_malformed_cache(recorded, tmp_path, small_world):
     cache_path = tmp_path / "c.json"
     cache.write(cache_path, {"brann_stadion|intility_arena": {"duration_hours": 7.5}})
-    report = refresh_travel_times(small_world, cache_path=cache_path, output_path=tmp_path / "a.yml")
+    report = refresh_travel_times(
+        small_world, cache_path=cache_path, output_path=tmp_path / "a.yml"
+    )
     assert report.requests_made == 1

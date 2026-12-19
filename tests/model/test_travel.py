@@ -72,9 +72,7 @@ def test_uncovered_distant_pair_gets_a_sensible_flight_estimate(world, tmp_path)
 
 def test_road_time_from_file_wins_when_faster_than_flying(world, tmp_path):
     path = tmp_path / "travel_times.yml"
-    path.write_text(
-        "pairs:\n  - {a: kfum_arena, b: intility_arena, hours: 0.3, km: 12.0}\n"
-    )
+    path.write_text("pairs:\n  - {a: kfum_arena, b: intility_arena, hours: 0.3, km: 12.0}\n")
     travel = ApiTravelModel(world, ground_times_path=path)
     assert travel.hours("kfum_arena", "intility_arena") == 0.3
     assert travel.hours("intility_arena", "kfum_arena") == 0.3

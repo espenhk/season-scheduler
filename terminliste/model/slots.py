@@ -119,7 +119,9 @@ def _default_day(days: tuple[date, ...], preferred_weekday: str, pinned: frozens
 def slots_compatible(earlier: RoundSlot, later: RoundSlot, min_gap_days: int) -> bool:
     """Whether one league can play a round in each: the spans do not overlap
     and the default days are at least `min_gap_days` apart."""
-    return later.start > earlier.end and (later.default_day - earlier.default_day).days >= min_gap_days
+    return (
+        later.start > earlier.end and (later.default_day - earlier.default_day).days >= min_gap_days
+    )
 
 
 def max_compatible_slots(slots: list[RoundSlot], min_gap_days: int) -> int:
