@@ -902,7 +902,7 @@ def test_the_strip_follows_the_club_filter(page):
     assert cells.first.get_attribute("aria-label") == "Round 1: no fixtures shown"
 
 
-def test_clicking_a_strip_cell_brings_its_round_below_the_sticky_bar(short_page):
+def test_clicking_a_strip_cell_brings_its_round_below_the_sticky_bar_and_competition_header(short_page):
     page = short_page
     _view(page, "by-competition")
     page.evaluate("window.scrollTo(0, 0)")
@@ -911,9 +911,11 @@ def test_clicking_a_strip_cell_brings_its_round_below_the_sticky_bar(short_page)
     page.locator("#panel-1 .strip-cell").first.click()
 
     page.wait_for_function(
-        "() => { const b = document.querySelector('#panel-1 .controls').getBoundingClientRect(),"
-        " r = document.querySelector('#panel-1 .view-pane:not([hidden]) .round').getBoundingClientRect();"
-        " return r.top >= b.bottom - 1 && r.top < b.bottom + 40; }"
+        "() => { const bar = document.querySelector('#panel-1 .controls').getBoundingClientRect(),"
+        " round = document.querySelector('#panel-1 .view-pane:not([hidden]) .round'),"
+        " head = round.closest('.comp').querySelector(':scope > summary').getBoundingClientRect(),"
+        " r = round.getBoundingClientRect();"
+        " return head.bottom > bar.bottom && r.top >= head.bottom - 1 && r.top < head.bottom + 40; }"
     )
 
 
