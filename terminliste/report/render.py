@@ -322,6 +322,8 @@ def _run_facts(result: SolverResult) -> dict:
     seeds = sorted({c.seed for c in result.candidates})
     return {
         "solver": result.solver,
+        "base_seed": result.base_seed,
+        "requested_iterations": result.requested_iterations,
         "seeds": seeds if seeds != [0] else [],
         # Iterations mean different things to each backend; a multi-solver run
         # shows them per solver instead (#81).
@@ -1943,6 +1945,8 @@ def write_json(
     stats = result.search_stats
     payload = {
         "solver": result.solver,
+        "base_seed": result.base_seed,
+        "requested_iterations": result.requested_iterations,
         **({} if result.runs else {"iterations": result.iterations}),
         "elapsed_s": round(result.elapsed_s, 2),
         "notes": [{"text": str(n), "severity": severity_of(n)} for n in result.notes],

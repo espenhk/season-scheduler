@@ -1847,6 +1847,8 @@
   <div class="item-body">
     <div class="desc">
       Solver <b>{{ run_facts.solver }}</b>
+      {%- if run_facts.base_seed is not none %} · seed {{ run_facts.base_seed }}{% endif %}
+      {%- if run_facts.requested_iterations %} · {{ '{:,}'.format(run_facts.requested_iterations) }} iterations requested (reproducible){% elif run_facts.base_seed is not none %} · time-paced (not reproducible){% endif %}
       {%- if run_facts.seeds %} · option seeds {{ run_facts.seeds|join(', ') }}{% endif %}
       {%- if run_facts.iterations and not solver_groups %} · {{ '{:,}'.format(run_facts.iterations) }} iterations{% endif %}
       · {{ run_facts.elapsed }}

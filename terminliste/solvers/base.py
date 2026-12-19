@@ -211,6 +211,10 @@ class SolverResult:
     slot_plans_solver: str = ""
     # One entry per requested solver; empty for a single-solver run.
     runs: list[SolverRun] = field(default_factory=list)
+    # The inputs that reproduce this run: the base `--seed` and the requested
+    # `--iterations` (None when the run was paced to a time budget). Set by the caller.
+    base_seed: int | None = None
+    requested_iterations: int | None = None
 
     @property
     def best(self) -> Candidate | None:
