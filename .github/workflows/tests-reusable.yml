@@ -1,4 +1,4 @@
-name: football-scheduler test suite
+name: test suite
 
 permissions:
   contents: read
@@ -37,9 +37,9 @@ jobs:
       # The browser stack is only needed by the report suite (and the full run).
       NEEDS_BROWSER: ${{ inputs.suites == '.' || contains(format(' {0} ', inputs.suites), ' report ') }}
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         id: python
         with:
           python-version: ${{ inputs.python-version }}
@@ -50,17 +50,17 @@ jobs:
           virtualenvs-in-project: true
 
       - name: Cache virtualenv
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .venv
           key: venv-fs-${{ inputs.with-cpsat && 'cpsat-' || '' }}${{ env.NEEDS_BROWSER == 'true' && 'browser-' || '' }}${{ runner.os }}-py${{ steps.python.outputs.python-version }}-${{ hashFiles('poetry.lock') }}
 
       - name: Install dependencies
         env:
-          GROUPS_BASE: football-scheduler,football-scheduler-test${{ inputs.with-cpsat && ',football-scheduler-cpsat' || '' }}
+          GROUPS_BASE: main,test${{ inputs.with-cpsat && ',cpsat' || '' }}
         run: |
           groups="$GROUPS_BASE"
-          if [ "$NEEDS_BROWSER" = "true" ]; then groups="$groups,football-scheduler-browser"; fi
+          if [ "$NEEDS_BROWSER" = "true" ]; then groups="$groups,browser"; fi
           poetry install --only "$groups"
 
       # Only the report suite drives a browser (tests/report/test_report_page.py,
