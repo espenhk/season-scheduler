@@ -48,9 +48,9 @@ jobs:
         env:
           SOLVERS: ${{ inputs.solvers || 'local' }}
         run: |
-          groups=football-scheduler
+          groups=main
           # Every solver but plain local search needs OR-Tools.
-          if [ "$SOLVERS" != "local" ]; then groups="$groups,football-scheduler-cpsat"; fi
+          if [ "$SOLVERS" != "local" ]; then groups="$groups,cpsat"; fi
           poetry install --only "$groups"
 
       - name: Build season schedule report

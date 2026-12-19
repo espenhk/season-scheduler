@@ -147,7 +147,7 @@ def test_tests_ok_always_runs_after_every_other_job():
 
 def test_each_selected_suite_runs_through_the_reusable_workflow():
     job = _workflow()["jobs"]["test"]
-    assert job["uses"] == "./.github/workflows/football-scheduler-tests-reusable.yml"
+    assert job["uses"] == "./.github/workflows/tests-reusable.yml"
     assert job["with"] == {
         "suites": "${{ matrix.suite }}",
         "with-cpsat": "${{ matrix.cpsat }}",

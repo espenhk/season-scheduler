@@ -1,4 +1,4 @@
-name: football-scheduler test suite
+name: test suite
 
 permissions:
   contents: read
@@ -57,10 +57,10 @@ jobs:
 
       - name: Install dependencies
         env:
-          GROUPS_BASE: football-scheduler,football-scheduler-test${{ inputs.with-cpsat && ',football-scheduler-cpsat' || '' }}
+          GROUPS_BASE: main,test${{ inputs.with-cpsat && ',cpsat' || '' }}
         run: |
           groups="$GROUPS_BASE"
-          if [ "$NEEDS_BROWSER" = "true" ]; then groups="$groups,football-scheduler-browser"; fi
+          if [ "$NEEDS_BROWSER" = "true" ]; then groups="$groups,browser"; fi
           poetry install --only "$groups"
 
       # Only the report suite drives a browser (tests/report/test_report_page.py,
