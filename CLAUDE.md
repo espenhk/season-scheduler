@@ -103,7 +103,13 @@ poetry install --with test   # add cpsat for OR-Tools, browser for the report br
 poetry run python cli.py validate
 poetry run python -m pytest tests/
 poetry run python scripts/refresh_baselines.py --check
+poetry install --with dev        # pinned ruff + mypy
+poetry run ruff check . && poetry run ruff format --check .
+poetry run mypy                  # terminliste/model and terminliste/scoring only
+git config blame.ignoreRevsFile .git-blame-ignore-revs   # hide the format-only commit in blame
 ```
+
+The `dev` group pins ruff exactly; CI's `ruff-action` reads that pin from `pyproject.toml`, so do not set an explicit `version` there. mypy (pydantic plugin, non-strict) has its existing errors baselined per module and error code under `[[tool.mypy.overrides]]`; fix errors and delete the matching entries rather than adding `# type: ignore`. The `mypy` job in `pr-checks.yml` is deliberately outside `tests-ok`.
 
 CI (`.github/workflows/tests.yml`) runs only the test folders a PR touches, each once — the
 path -> suites mapping is `scripts/select_test_suites.py`, mirrored in `tests/README.md`. The

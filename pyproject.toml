@@ -17,6 +17,11 @@ package-mode = false
 pytest = ">=8.0"
 pytest-xdist = ">=3.5"
 
+[tool.poetry.group.dev.dependencies]
+# Exact pins: CI's ruff-action reads the ruff version from here, so CI and local runs agree.
+ruff = "==0.17.8"
+mypy = "==2.5.0"
+
 [tool.poetry.group.browser.dependencies]
 playwright = ">=1.66.0"
 axe-playwright-python = ">=0.1.10"
@@ -34,10 +39,38 @@ target-version = "py311"
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B"]  # pycodestyle, pyflakes, isort, pyupgrade, bugbear
 ignore = [
-    "E501",  # line-too-long: no formatter yet; not worth a wholesale reformat
+    "E501",  # line-too-long: ruff format does not wrap long strings or comments
     "B017",  # assert-raises-exception: tests assert bare Exception on purpose
 ]
 
+
+[tool.mypy]
+python_version = "3.11"
+plugins = ["pydantic.mypy"]
+files = ["terminliste/model", "terminliste/scoring"]
+ignore_missing_imports = true
+follow_imports = "silent"
+
+# Existing errors, baselined per module and error code (#163). Remove an entry as its errors are fixed.
+[[tool.mypy.overrides]]
+module = "terminliste.model.loader"
+disable_error_code = ["assignment"]
+
+[[tool.mypy.overrides]]
+module = "terminliste.model.schema"
+disable_error_code = ["arg-type", "operator", "return-value"]
+
+[[tool.mypy.overrides]]
+module = "terminliste.scoring.hard"
+disable_error_code = ["arg-type", "index"]
+
+[[tool.mypy.overrides]]
+module = "terminliste.scoring.incremental"
+disable_error_code = ["arg-type", "has-type", "no-redef"]
+
+[[tool.mypy.overrides]]
+module = "terminliste.scoring.registry"
+disable_error_code = ["arg-type", "list-item"]
 
 [build-system]
 requires = ["poetry-core"]
