@@ -152,6 +152,14 @@ def _report_url(
     return path.as_uri()
 
 
+def control_label(locator) -> str | None:
+    """A control's label: its aria-label, or the visually hidden description that names it by content."""
+    label = locator.get_attribute("aria-label")
+    if label is not None:
+        return label
+    return locator.locator(".day-desc, .strip-desc").first.text_content()
+
+
 def _browser_executable() -> str | None:
     explicit = os.environ.get("PLAYWRIGHT_CHROMIUM_EXECUTABLE")
     if explicit:

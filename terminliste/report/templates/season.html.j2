@@ -1385,9 +1385,8 @@
   {% for option in options %}
   <button class="tab" role="tab" id="tab-{{ loop.index }}" data-panel="panel-{{ loop.index }}"
           aria-controls="panel-{{ loop.index }}" tabindex="{{ 0 if loop.first else -1 }}"
-          aria-label="{{ option.label }}{% if option.seed %}, seed {{ option.seed }}{% endif %}{% if option.tag %}, {{ option.tag }}{% endif %}, score {{ option.points_text }}"
           aria-selected="{{ 'true' if loop.first else 'false' }}">
-    {{ option.label }}{% if option.seed %}<span class="tab-seed">seed {{ option.seed }}</span>{% endif %}{% if option.tag %}<span class="tab-tag">{{ option.tag }}</span>{% endif %}<span class="score">{{ option.points_text }}</span>
+    {{ option.label }}{% if option.seed %}<span class="sr-only">, </span><span class="tab-seed">seed {{ option.seed }}</span>{% endif %}{% if option.tag %}<span class="sr-only">, </span><span class="tab-tag">{{ option.tag }}</span>{% endif %}<span class="sr-only">, score </span><span class="score">{{ option.points_text }}</span>
   </button>
   {% endfor %}
 </div>

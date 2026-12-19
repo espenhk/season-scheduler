@@ -14,7 +14,7 @@ import pytest
 sync_api = pytest.importorskip("playwright.sync_api")
 axe_api = pytest.importorskip("axe_playwright_python.sync_playwright")
 
-from report_support import DAY  # noqa: E402
+from report_support import DAY, control_label  # noqa: E402
 
 VIEWS = ("by-competition", "month-calendar", "combined-calendar", "combined-list", "club-timeline")
 VIEWPORTS = {"desktop": {"width": 1280, "height": 900}, "phone": {"width": 390, "height": 844}}
@@ -207,6 +207,56 @@ def test_a_rules_description_is_in_the_page_for_assistive_technology_not_only_a_
     assert rows.first.inner_text().strip() and clip != "auto"  # drawn off-screen, still in the tree
 
 
+# -- label in name (WCAG 2.5.3) -------------------------------------------------
+
+
+def _accessible_name(locator):
+    """The accessible name Chromium computes for the control, read from its ARIA snapshot."""
+    return re.search(r'"(.*)"', locator.aria_snapshot()).group(1).replace('\\"', '"')
+
+
+def _squash(text):
+    return re.sub(r"[\W_]+", "", text).lower()
+
+
+def _assert_name_holds_visible_text(locator):
+    """Every word drawn in a matched control is in its name, so a voice user can say what they see."""
+    assert locator.count() > 0
+    for control in locator.all():
+        name = _squash(_accessible_name(control))
+        for word in control.inner_text().split():
+            assert _squash(word) in name, (word, name)
+
+
+def test_option_tabs_name_holds_their_visible_text(kb):
+    _assert_name_holds_visible_text(kb.locator(".tab"))
+
+
+def test_season_strip_cells_name_holds_their_visible_text(kb):
+    _view(kb, "by-competition")
+    _assert_name_holds_visible_text(kb.locator("#panel-1 .strip-cell"))
+
+
+@pytest.mark.parametrize("viewport", ["desktop", "phone"])
+def test_calendar_days_and_month_jumps_name_hold_their_visible_text(browser, rules_url, viewport):
+    page = _open(browser, rules_url, viewport=viewport)
+    body = _view(page, "month-calendar")
+    _assert_name_holds_visible_text(body.locator(".cal-day[data-date]"))
+    _assert_name_holds_visible_text(body.locator(".month-jump button"))
+    page.context_ref.close()
+
+
+def test_the_competitions_reset_chip_name_holds_its_visible_text(browser, rules_url):
+    page = _open(browser, rules_url, viewport="phone")
+    _open_filters(page, "#panel-1")
+    page.locator('#panel-1 .kind-btn[data-kind="cup"]').click()
+    page.locator("#panel-1 .filters-toggle").click()  # the chip shows once the filters fold away
+    chip = page.locator("#panel-1 .kind-clear")
+    assert chip.is_visible()
+    _assert_name_holds_visible_text(chip)
+    page.context_ref.close()
+
+
 # -- option tabs --------------------------------------------------------------
 
 
@@ -218,8 +268,7 @@ def test_option_tabs_follow_the_aria_tabs_pattern(kb):
         assert kb.get_attribute(f"#panel-{number}", "aria-labelledby") == f"tab-{number}"
         assert kb.get_attribute(f"#panel-{number}", "role") == "tabpanel"
     assert [t.get_attribute("tabindex") for t in tabs.all()] == ["0", "-1"]
-    # The visible pieces run together without spaces, so the name spells them out.
-    assert re.fullmatch(r"Option 1, score [\d.]+", tabs.first.get_attribute("aria-label"))
+    assert re.fullmatch(r"Option 1 ?, score [\d.]+", _accessible_name(tabs.first))
 
 
 def test_arrow_keys_move_between_option_tabs_and_enter_opens_one(kb):
@@ -384,7 +433,7 @@ def test_the_calendar_is_one_tab_stop_with_readable_day_names(kb):
     body = _view(kb, "month-calendar")
     days = body.locator(".cal-day[data-date]")
     assert days.evaluate_all("els => els.filter(e => e.tabIndex === 0).length") == 1
-    label = body.locator(f'.cal-day[data-date="{DAY}"]').get_attribute("aria-label")
+    label = control_label(body.locator(f'.cal-day[data-date="{DAY}"]'))
     assert label.startswith("Saturday 6 June 2026: ") and "2026-06-06" not in label
 
 
