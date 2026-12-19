@@ -212,7 +212,7 @@ def test_a_rules_description_is_in_the_page_for_assistive_technology_not_only_a_
 
 def _accessible_name(locator):
     """The accessible name Chromium computes for the control, read from its ARIA snapshot."""
-    return re.search(r'"(.*)"', locator.aria_snapshot()).group(1).replace('\\"', '"')
+    return re.search(r'"(.*?)"(?=\'?(?::|$|\s\[))', locator.aria_snapshot().splitlines()[0]).group(1).replace('\\"', '"')
 
 
 def _squash(text):
@@ -246,6 +246,38 @@ def test_calendar_days_and_month_jumps_name_hold_their_visible_text(browser, rul
     page.context_ref.close()
 
 
+def test_names_read_in_order_with_separators(browser, rules_url, other_months_url):
+    """Pins what is announced: the description, a full stop, then the drawn pieces."""
+    desktop = _open(browser, rules_url)
+    assert _accessible_name(desktop.locator("#tab-2")) == "Option 2, top score, score 84"
+    body = _view(desktop, "month-calendar")
+    day = body.locator(f'.cal-day[data-date="{DAY}"]')
+    assert _accessible_name(day) == "Saturday 6 June 2026: elite 2; 2 games; net +10.5 pts. 6 ELI 2"
+    assert _accessible_name(body.locator(".month-jump button").first) == "Jun 2026"
+    _view(desktop, "by-competition")
+    strip = desktop.locator("#panel-1 .strip-cell")
+    assert _accessible_name(strip.nth(0)) == "Round 1: +11.5 pts · 1 game · 1 hard break. 1 +12"
+    assert _accessible_name(strip.nth(1)) == "Round 2: 0 pts · 1 game. 2 0"
+    desktop.context_ref.close()
+
+    phone = _open(browser, rules_url, viewport="phone")
+    body = _view(phone, "month-calendar")
+    assert _accessible_name(body.locator(f'.cal-day[data-date="{DAY}"]')) == (
+        "Saturday 6 June 2026: elite 2; 2 games; net +10.5 pts. 6 2"
+    )
+    phone.context_ref.close()
+
+    apart = _open(browser, other_months_url)
+    body = _view(apart, "month-calendar")
+    assert [_accessible_name(b) for b in body.locator(".month-jump button").all()] == [
+        "Jun 2026",
+        "Jul 2026",
+        "Sep 2026",
+    ]
+    assert _accessible_name(body.locator(".other-date").first) == "Wed 8 July 2026"
+    apart.context_ref.close()
+
+
 def test_the_competitions_reset_chip_name_holds_its_visible_text(browser, rules_url):
     page = _open(browser, rules_url, viewport="phone")
     _open_filters(page, "#panel-1")
@@ -254,6 +286,7 @@ def test_the_competitions_reset_chip_name_holds_its_visible_text(browser, rules_
     chip = page.locator("#panel-1 .kind-clear")
     assert chip.is_visible()
     _assert_name_holds_visible_text(chip)
+    assert _accessible_name(chip) == "Shown: Leagues + Cups, reset competitions shown to Leagues"
     page.context_ref.close()
 
 
@@ -268,7 +301,7 @@ def test_option_tabs_follow_the_aria_tabs_pattern(kb):
         assert kb.get_attribute(f"#panel-{number}", "aria-labelledby") == f"tab-{number}"
         assert kb.get_attribute(f"#panel-{number}", "role") == "tabpanel"
     assert [t.get_attribute("tabindex") for t in tabs.all()] == ["0", "-1"]
-    assert re.fullmatch(r"Option 1 ?, score [\d.]+", _accessible_name(tabs.first))
+    assert re.fullmatch(r"Option 1, score [\d.]+", _accessible_name(tabs.first))
 
 
 def test_arrow_keys_move_between_option_tabs_and_enter_opens_one(kb):

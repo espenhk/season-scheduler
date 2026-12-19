@@ -157,7 +157,7 @@ def control_label(locator) -> str | None:
     label = locator.get_attribute("aria-label")
     if label is not None:
         return label
-    return locator.locator(".day-desc, .strip-desc").first.text_content()
+    return locator.locator(".day-desc, .strip-desc").first.text_content().removesuffix(". ")
 
 
 def _browser_executable() -> str | None:

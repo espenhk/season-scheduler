@@ -1265,7 +1265,7 @@
       // A day with codes or figures drawn is named by its content, the label first, so the
       // name always holds the visible text (WCAG 2.5.3); a bare day number is inside the label (the other-dates chips draw a short date besides).
       var decorated = !withNumber || comps.length || sum || maybes[iso] || ghosts.length;
-      if (decorated) button.appendChild(el('span', 'sr-only day-desc', label));
+      if (decorated) button.appendChild(el('span', 'sr-only day-desc', withNumber ? label + '. ' : label.replace(/^\S+ \d+ /, '')));
       else button.setAttribute('aria-label', label);
       if (withNumber) append(button, el('span', 'cal-daynum', String(+iso.slice(8))));
       var box = el('span', 'cal-comps');
@@ -1329,6 +1329,9 @@
       });
       if (!dated) return;
       var jumpButton = el('button', '', shortLabel(month, index === 0));
+      // The name spells the month out and always carries the year, whatever the drawn short form shows.
+      var spelled = MONTHS[+month.key.slice(5) - 1];
+      if (shortLabel(month, index === 0).length <= 3) jumpButton.appendChild(el('span', 'sr-only', spelled.slice(3) + ' ' + month.key.slice(0, 4)));
       jumpButton.type = 'button';
       jumpButton.setAttribute('data-jump', month.key);
       jump.appendChild(jumpButton);
@@ -1370,6 +1373,7 @@
           week.forEach(function (iso) {
             if (!iso || !days[iso]) return;
             var chip = dayButton(iso, 'cal-day other-date', false);
+            // The short date comes first and the hidden label carries on from it ("Wed 8 July 2026: ...").
             chip.insertBefore(el('span', 'other-day', weekday(iso).slice(0, 3) + ' ' + String(+iso.slice(8))), chip.firstChild);
             chips.appendChild(chip);
             placed++;
@@ -2373,7 +2377,7 @@
       }
       var label = button.dataset.label + (n ? ': ' + plural(n, 'fixture', 'fixtures') + ' with ' + name : '');
       var desc = button.querySelector('.day-desc');
-      if (desc) desc.textContent = label;
+      if (desc) desc.textContent = desc.closest('.other-date') ? label.replace(/^\S+ \d+ /, '') : label + '. ';
       else button.setAttribute('aria-label', label);
     });
   };
@@ -2565,9 +2569,10 @@
       button.appendChild(hard);
     }
     var label = round.title + ': ' + summaryText(sum);
+    // The tooltip sits on the drawn pieces: a title on the button would be announced again as its description.
+    Array.prototype.forEach.call(button.children, function (piece) { piece.title = label; });
     // Named by content, the label first, so the name holds the round and net drawn (WCAG 2.5.3).
-    button.insertBefore(el('span', 'sr-only strip-desc', label), button.firstChild);
-    button.title = label;
+    button.insertBefore(el('span', 'sr-only strip-desc', label + '. '), button.firstChild);
     button.addEventListener('click', function () { opt.jumpTo(round.ids); });
     return button;
   }
