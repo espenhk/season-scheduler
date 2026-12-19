@@ -289,7 +289,7 @@ def test_the_strip_tooltip_covers_the_whole_cell_without_adding_a_description(kb
     assert "description" not in cell.aria_snapshot()  # nothing is announced a second time
     jumped = kb.evaluate("() => window.scrollY")
     cell.click(position={"x": 3, "y": 3})  # the corner of the overlay still reaches the button's handler
-    assert kb.evaluate("() => window.scrollY") != jumped or cell.evaluate("n => n === document.activeElement")
+    kb.wait_for_function("y => window.scrollY > y", arg=jumped, timeout=3000)
 
 
 def test_the_competitions_reset_chip_name_holds_its_visible_text(browser, rules_url):
