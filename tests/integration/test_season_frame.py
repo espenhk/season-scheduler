@@ -32,7 +32,10 @@ def test_frame_lists_uefa_weeks_with_their_participants(world, season):
     by_label = {(w.competition_id, w.label): w for w in frame.uefa_weeks}
 
     q2 = by_label[
-        ("conference_league_2026", "UEFA Conference League qualifying: Second qualifying round (first leg)")
+        (
+            "conference_league_2026",
+            "UEFA Conference League qualifying: Second qualifying round (first leg)",
+        )
     ]
     # Brann's Q2 first leg is the Thursday of its Tue-Thu window, not the Tuesday.
     assert q2.date == date(2026, 7, 23)
@@ -62,8 +65,12 @@ def test_build_uefa_weeks_groups_one_entry_per_leg_in_date_order():
     )
     assert [w.date for w in weeks] == [date(2026, 8, 4), date(2026, 9, 8)]
     assert weeks[1] == UefaWeek(
-        competition_id="cl", label="cl: md1", date=date(2026, 9, 8), min_rest_days=2,
-        teams=("a", "b"), hard_teams=("a",),
+        competition_id="cl",
+        label="cl: md1",
+        date=date(2026, 9, 8),
+        min_rest_days=2,
+        teams=("a", "b"),
+        hard_teams=("a",),
     )
     assert weeks[1].weekday == WEEKDAYS[1]  # tuesday
     assert weeks[1].iso_week == (2026, 37)

@@ -256,9 +256,7 @@ class NoteTable:
         return self._index[text]
 
 
-def _flag_wire(
-    flag: dict, rule_index: dict[str, int], notes: NoteTable, groups: NoteTable
-) -> list:
+def _flag_wire(flag: dict, rule_index: dict[str, int], notes: NoteTable, groups: NoteTable) -> list:
     wire: list[Any] = [rule_index[flag["rule_id"]], round(flag["delta"], 2)]
     group = groups.index(flag.get("group", ""))
     if flag["detail"] or flag["shared_by"] > 1 or group:
@@ -323,7 +321,9 @@ def by_competition_wire(views: list[dict]) -> list[dict]:
                         "title": round_["title"],
                         "text": round_["text"],
                         **({"note": round_["note"]} if round_.get("note") else {}),
-                        "ids": _uids(round_["fixtures"] if "fixtures" in round_ else round_["matches"]),
+                        "ids": _uids(
+                            round_["fixtures"] if "fixtures" in round_ else round_["matches"]
+                        ),
                     }
                     for round_ in view["rounds"]
                 ],
@@ -359,7 +359,12 @@ def option_wire(
     notes = NoteTable()
     groups = NoteTable()
     matches = [league_entry_wire(entry, teams, rule_index, notes, groups) for entry in entries]
-    drawn = {rule_index[flag["rule_id"]] for entry in entries for flag in entry["flags"] if not flag["quiet"]}
+    drawn = {
+        rule_index[flag["rule_id"]]
+        for entry in entries
+        for flag in entry["flags"]
+        if not flag["quiet"]
+    }
     return {
         "matches": matches,
         "notes": notes.notes,

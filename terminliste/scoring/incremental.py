@@ -408,9 +408,8 @@ class ContingencyTracker:
             days = team_days.get(away)
             if days is not None and day in days:
                 return True
-        return (
-            not keys.isdisjoint(footprint.keys)
-            or not moved_edges.isdisjoint(footprint.leg_edges)
+        return not keys.isdisjoint(footprint.keys) or not moved_edges.isdisjoint(
+            footprint.leg_edges
         )
 
     def accept(self) -> None:
@@ -445,9 +444,7 @@ class DeltaScorer:
     either `accept()`, or restore the matches and `reject()`.
     """
 
-    def __init__(
-        self, matches: Sequence, constraints: list[Constraint], ctx: EvalContext
-    ) -> None:
+    def __init__(self, matches: Sequence, constraints: list[Constraint], ctx: EvalContext) -> None:
         self.matches = matches
         self.constraints = constraints
         self.ctx = ctx
@@ -606,7 +603,11 @@ class DeltaScorer:
             return view, ctx
         if scope == "venue_date":
             return (
-                _View(by_venue_date={u: live.by_venue_date[u] for u in units if u in live.by_venue_date}),
+                _View(
+                    by_venue_date={
+                        u: live.by_venue_date[u] for u in units if u in live.by_venue_date
+                    }
+                ),
                 self.ctx,
             )
         if scope == "match":
@@ -657,9 +658,7 @@ class DeltaScorer:
             self._order_only[ci],
         )
 
-    def propose(
-        self, changed: Sequence[int], prune: bool = False
-    ) -> tuple[float, tuple[str, ...]]:
+    def propose(self, changed: Sequence[int], prune: bool = False) -> tuple[float, tuple[str, ...]]:
         """Score the matches' current state; returns (cost, ids of hard rules
         broken). Call `accept` to keep it or `reject` after restoring.
 
@@ -748,8 +747,14 @@ class DeltaScorer:
                 for i in changed:
                     m = matches[i]
                     fields = (
-                        m.competition_id, m.leg, m.round_index, m.home_team, m.away_team,
-                        m.venue, m.date, m.kickoff_time,
+                        m.competition_id,
+                        m.leg,
+                        m.round_index,
+                        m.home_team,
+                        m.away_team,
+                        m.venue,
+                        m.date,
+                        m.kickoff_time,
                     )
                     value = pure.get(fields)
                     if value is None:
@@ -783,7 +788,9 @@ class DeltaScorer:
                 delta += (totals[ci] - total_before) * sign
         return delta
 
-    def _teams_reordered(self, changed: Sequence[int], old_fields: list[_Fields]) -> dict[str, None]:
+    def _teams_reordered(
+        self, changed: Sequence[int], old_fields: list[_Fields]
+    ) -> dict[str, None]:
         """Teams whose home/away sequence may differ from before the move: a
         different match order or membership, or a match flipped. A date shift
         inside a slot leaves it alone."""
@@ -799,7 +806,9 @@ class DeltaScorer:
                 continue
             after = live.by_team.get(team, ())
             before = () if before is _MISSING else before
-            if len(before) != len(after) or any(a is not b for a, b in zip(before, after, strict=True)):
+            if len(before) != len(after) or any(
+                a is not b for a, b in zip(before, after, strict=True)
+            ):
                 moved[team] = None
         return moved
 

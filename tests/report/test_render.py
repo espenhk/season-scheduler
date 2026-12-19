@@ -94,7 +94,9 @@ def _render(world, season, candidates, **kwargs) -> str:
 
 def _report_data(rendered: str) -> dict:
     """The fixture payload the page's script draws from, parsed back out."""
-    match = re.search(r'<script type="application/json" id="report-data">(.*?)</script>', rendered, re.S)
+    match = re.search(
+        r'<script type="application/json" id="report-data">(.*?)</script>', rendered, re.S
+    )
     assert match, "report-data script missing"
     return json.loads(match.group(1))
 
@@ -119,7 +121,9 @@ def test_fairness_flags_a_club_that_never_gets_the_back_to_back_home_reward():
         f.match("elite", "b_m", "opp_m", date(2026, 6, 6), "vb"),
         f.match("topp", "b_w", "opp_w", date(2026, 6, 20), "vb", round_index=1),
     ]
-    candidate = _candidate(world, season, matches, [ConsecutiveHomeDays(competitions=[comp_m, comp_w])])
+    candidate = _candidate(
+        world, season, matches, [ConsecutiveHomeDays(competitions=[comp_m, comp_w])]
+    )
 
     rows = _fairness_rows(world, candidate)
     row = next(r for r in rows if r["id"] == "consecutive_home_days")
@@ -138,7 +142,9 @@ def test_fairness_does_not_flag_a_roughly_even_split():
         f.match("elite", "b_m", "opp_m", date(2026, 6, 6), "vb"),
         f.match("topp", "b_w", "opp_w", date(2026, 6, 7), "vb"),
     ]
-    candidate = _candidate(world, season, matches, [ConsecutiveHomeDays(competitions=[comp_m, comp_w])])
+    candidate = _candidate(
+        world, season, matches, [ConsecutiveHomeDays(competitions=[comp_m, comp_w])]
+    )
 
     rows = _fairness_rows(world, candidate)
     row = next(r for r in rows if r["id"] == "consecutive_home_days")
@@ -155,7 +161,9 @@ def test_fairness_rows_omit_rules_that_were_not_evaluated():
     than rendered as an all-zero table."""
     world, season, comp_m, comp_w = _two_dual_clubs_world()
     matches = [f.match("elite", "a_m", "opp_m", date(2026, 6, 6), "va")]
-    candidate = _candidate(world, season, matches, [ConsecutiveHomeDays(competitions=[comp_m, comp_w])])
+    candidate = _candidate(
+        world, season, matches, [ConsecutiveHomeDays(competitions=[comp_m, comp_w])]
+    )
 
     rows = _fairness_rows(world, candidate)
     assert all(r["id"] != "home_away_balance" for r in rows)
@@ -279,7 +287,9 @@ def test_club_headlines_restate_matches_weekday_pct_and_pairing_counts_per_club(
         f.match("elite", "b_m", "opp_m", date(2026, 6, 6), "vb"),  # Sat
         f.match("topp", "b_w", "opp_w", date(2026, 6, 20), "vb", round_index=1),  # Sat
     ]
-    candidate = _candidate(world, season, matches, [ConsecutiveHomeDays(competitions=[comp_m, comp_w])])
+    candidate = _candidate(
+        world, season, matches, [ConsecutiveHomeDays(competitions=[comp_m, comp_w])]
+    )
     dual_club_ids = {"club_a", "club_b"}
 
     headlines = _club_headlines(world, candidate, dual_club_ids)
@@ -303,7 +313,9 @@ def test_club_headlines_omit_pairing_rows_for_a_non_dual_club():
     that make sense for it — pairing stats are dual-club-only concepts."""
     world, season, comp_m, comp_w = _two_dual_clubs_world()
     matches = [f.match("elite", "a_m", "opp_m", date(2026, 6, 6), "va")]
-    candidate = _candidate(world, season, matches, [ConsecutiveHomeDays(competitions=[comp_m, comp_w])])
+    candidate = _candidate(
+        world, season, matches, [ConsecutiveHomeDays(competitions=[comp_m, comp_w])]
+    )
 
     headlines = _club_headlines(world, candidate, dual_club_ids={"club_a"})
 
@@ -331,7 +343,9 @@ def test_json_for_script_cannot_close_or_open_markup_inside_a_script_element():
 
 def test_render_report_embeds_hostile_names_without_breaking_out_of_the_data_script():
     world, season, comp_m, comp_w = _two_dual_clubs_world()
-    candidate = _candidate(world, season, [f.match("elite", "a_m", "opp_m", date(2026, 6, 6), "va")], [])
+    candidate = _candidate(
+        world, season, [f.match("elite", "a_m", "opp_m", date(2026, 6, 6), "va")], []
+    )
     hostile = '</script><script>alert(1)</script><!-- "quoted" & more'
     schedule = f.cup_schedule(
         "cup1",
@@ -530,7 +544,9 @@ def test_main_tournament_renders_via_the_display_adapter():
                 first_leg=f.european_leg(forced_date=date(2027, 3, 10)),
                 second_leg=f.european_leg(forced_date=date(2027, 3, 17)),
             ),
-            f.main_tournament_round("final", forced_date=date(2027, 6, 5), venue_name="Wembley Stadium"),
+            f.main_tournament_round(
+                "final", forced_date=date(2027, 6, 5), venue_name="Wembley Stadium"
+            ),
         ],
     )
 
@@ -621,7 +637,9 @@ def test_every_payload_fixture_resolves_to_a_club_for_the_club_filter():
     """The page's club filter reads a fixture's clubs off its team ids: both
     sides of a league match, the one entered team of a cup or European entry."""
     world, season, comp_m, comp_w = _two_dual_clubs_world()
-    candidate = _candidate(world, season, [f.match("elite", "a_m", "opp_m", date(2026, 6, 6), "va")], [])
+    candidate = _candidate(
+        world, season, [f.match("elite", "a_m", "opp_m", date(2026, 6, 6), "va")], []
+    )
     schedule = f.cup_schedule(
         "cup1", [f.cup_placement("r1", {"b_m": date(2026, 6, 6)}, venue_type="home")]
     )
@@ -681,10 +699,26 @@ def test_month_calendar_view_builds_a_full_month_grid_and_day_details():
 
 def test_month_calendar_view_spans_multiple_months_and_pads_out_month_days():
     entries = [
-        {"date": date(2026, 3, 31), "competition_id": "elite", "competition_name": "Eliteserien",
-         "comp_fg": "#ca6f1e", "home": "A", "away": "B", "home_club": "club_a", "away_club": "club_b"},
-        {"date": date(2026, 4, 1), "competition_id": "topp", "competition_name": "Toppserien",
-         "comp_fg": "#8e44ad", "home": "C", "away": "D", "home_club": "club_c", "away_club": "club_d"},
+        {
+            "date": date(2026, 3, 31),
+            "competition_id": "elite",
+            "competition_name": "Eliteserien",
+            "comp_fg": "#ca6f1e",
+            "home": "A",
+            "away": "B",
+            "home_club": "club_a",
+            "away_club": "club_b",
+        },
+        {
+            "date": date(2026, 4, 1),
+            "competition_id": "topp",
+            "competition_name": "Toppserien",
+            "comp_fg": "#8e44ad",
+            "home": "C",
+            "away": "D",
+            "home_club": "club_c",
+            "away_club": "club_d",
+        },
     ]
     months, day_details = _month_calendar_view(entries)
 
@@ -710,18 +744,34 @@ def test_month_calendar_view_sorts_a_day_detail_by_kickoff_time():
     not yet assigned one) sorts after every timed entry."""
     entries = [
         {
-            "date": date(2026, 3, 1), "competition_id": "topp", "competition_name": "Toppserien",
-            "comp_fg": "#8e44ad", "home": "C", "away": "D", "home_club": "club_c", "away_club": "club_d",
+            "date": date(2026, 3, 1),
+            "competition_id": "topp",
+            "competition_name": "Toppserien",
+            "comp_fg": "#8e44ad",
+            "home": "C",
+            "away": "D",
+            "home_club": "club_c",
+            "away_club": "club_d",
             "kickoff_time": "18:00",
         },
         {
-            "date": date(2026, 3, 1), "competition_id": "elite", "competition_name": "Eliteserien",
-            "comp_fg": "#ca6f1e", "home": "A", "away": "B", "home_club": "club_a", "away_club": "club_b",
+            "date": date(2026, 3, 1),
+            "competition_id": "elite",
+            "competition_name": "Eliteserien",
+            "comp_fg": "#ca6f1e",
+            "home": "A",
+            "away": "B",
+            "home_club": "club_a",
+            "away_club": "club_b",
             "kickoff_time": "14:00",
         },
         {
-            "date": date(2026, 3, 1), "competition_id": "cup", "competition_name": "NM Cup",
-            "comp_fg": "#c0392b", "club_id": "club_e", "team": "E",
+            "date": date(2026, 3, 1),
+            "competition_id": "cup",
+            "competition_name": "NM Cup",
+            "comp_fg": "#c0392b",
+            "club_id": "club_e",
+            "team": "E",
         },
     ]
     _, day_details = _month_calendar_view(entries)
@@ -758,9 +808,9 @@ def test_each_options_month_legend_names_only_the_competitions_it_shows():
 
     rendered = _render(world, season, [candidate])
 
-    calendar_pane = rendered.split('class="cal-wrap view-pane" data-view="month-calendar"')[1].split(
-        '<div class="pane-body">'
-    )[0]
+    calendar_pane = rendered.split('class="cal-wrap view-pane" data-view="month-calendar"')[
+        1
+    ].split('<div class="pane-body">')[0]
     assert f"<b>{comp_m.short_name}</b>" in calendar_pane
     assert f"<b>{comp_w.short_name}</b>" not in calendar_pane  # no women's date in this option
 
@@ -775,9 +825,9 @@ def test_render_report_month_calendar_legend_and_colours_come_from_css_classes()
 
     rendered = _render(world, season, [candidate])
 
-    calendar_pane = rendered.split('class="cal-wrap view-pane" data-view="month-calendar"')[1].split(
-        '<div class="pane-body">'
-    )[0]
+    calendar_pane = rendered.split('class="cal-wrap view-pane" data-view="month-calendar"')[
+        1
+    ].split('<div class="pane-body">')[0]
     assert "elite" in calendar_pane
     assert '<span class="cal-dot c-elite"' in calendar_pane
     assert ".k-club_a{--club:#112233}" in rendered
@@ -940,7 +990,11 @@ def test_competition_colours_form_four_families_that_read_apart_in_the_real_data
 def test_each_option_embeds_its_league_matches_once_and_shares_cup_entries():
     world, season, comp_m, comp_w = _two_dual_clubs_world()
     first = _candidate(
-        world, season, [f.match("elite", "a_m", "opp_m", date(2026, 6, 6), "va")], [], label="Option 1"
+        world,
+        season,
+        [f.match("elite", "a_m", "opp_m", date(2026, 6, 6), "va")],
+        [],
+        label="Option 1",
     )
     second = _candidate(
         world,
@@ -991,7 +1045,14 @@ def test_league_match_wire_is_compact_and_omits_the_defaults():
     data = _report_data(_render(world, season, [candidate]))
 
     first, second = data["options"][0]["matches"]
-    assert first == {"d": "2026-06-06", "t": "18:00", "c": "elite", "r": 1, "h": "a_m", "a": "opp_m"}
+    assert first == {
+        "d": "2026-06-06",
+        "t": "18:00",
+        "c": "elite",
+        "r": 1,
+        "h": "a_m",
+        "a": "opp_m",
+    }
     assert second["v"] == "va" and "t" not in second
     assert data["venues"]["va"] == world.venue("va").name
     assert data["teams"]["a_m"]["short"] == world.team_short_label("a_m")
@@ -1038,7 +1099,9 @@ def test_preferred_weekday_badges_the_off_day_minority_and_keeps_the_reward_quie
         f.match("elite", "a_m", "opp_m", sunday, "va"),
         f.match("elite", "b_m", "opp_m", date(2026, 6, 9), "vb", round_index=1),
     ]
-    candidate = _candidate(world, season, matches, [PreferredWeekday(competitions=[comp_m, comp_w])])
+    candidate = _candidate(
+        world, season, matches, [PreferredWeekday(competitions=[comp_m, comp_w])]
+    )
 
     data = _report_data(_render(world, season, [candidate]))
     on_day, off_day = data["options"][0]["matches"]
@@ -1101,7 +1164,11 @@ def test_result_rows_carry_human_names_and_each_soft_rules_share_of_the_movement
     assert gross == 40.0
 
     rows = [_result_row(r, world, {}, gross=gross) for r in results]
-    assert [row["name"] for row in rows] == ["Back-to-back home days", "Comfortable rest", "Minimum rest between matches"]
+    assert [row["name"] for row in rows] == [
+        "Back-to-back home days",
+        "Comfortable rest",
+        "Minimum rest between matches",
+    ]
     assert rows[0]["share"] == pytest.approx(75.0) and rows[1]["share"] == pytest.approx(25.0)
     assert rows[2]["share"] is None  # hard rules are counted, not weighed
     assert sum(row["share"] for row in rows if row["share"] is not None) == pytest.approx(100.0)
@@ -1126,7 +1193,9 @@ def test_the_score_explanation_numbers_come_from_the_same_score_the_page_shows()
     assert Score(hard_violations=0, soft_total=0.0, num_matches=96).points == pytest.approx(60.0)
 
     broken = Score(hard_violations=3, soft_total=500.0, results=[], num_matches=96)
-    assert broken.points == pytest.approx(INFEASIBLE_CEILING * 2.718281828459045 ** (-0.25 * 3), rel=1e-6)
+    assert broken.points == pytest.approx(
+        INFEASIBLE_CEILING * 2.718281828459045 ** (-0.25 * 3), rel=1e-6
+    )
 
 
 def _check_flags_sum_to_rule_totals(world, season, candidate):
@@ -1149,7 +1218,9 @@ def _check_flags_sum_to_rule_totals(world, season, candidate):
     for result in candidate.score.results:
         expected = result.total - unpinned[result.constraint_id]
         tolerance = 0.005 * counts[result.constraint_id] + 1e-6  # deltas are sent to 2 decimals
-        assert sums[result.constraint_id] == pytest.approx(expected, abs=tolerance), result.constraint_id
+        assert sums[result.constraint_id] == pytest.approx(expected, abs=tolerance), (
+            result.constraint_id
+        )
     return unpinned
 
 
@@ -1199,7 +1270,9 @@ def test_flag_deltas_add_up_on_the_real_2026_world(world, season, competitions, 
 
 def test_club_filter_headlines_are_embedded_per_option_for_the_page_to_swap():
     world, season, comp_m, comp_w = _two_dual_clubs_world()
-    candidate = _candidate(world, season, [f.match("elite", "a_m", "opp_m", date(2026, 6, 6), "va")], [])
+    candidate = _candidate(
+        world, season, [f.match("elite", "a_m", "opp_m", date(2026, 6, 6), "va")], []
+    )
 
     option = _report_data(_render(world, season, [candidate]))["options"][0]
 
@@ -1241,8 +1314,12 @@ def test_render_report_shows_search_difficulty_section_when_stats_present():
     world, season, comp_m, comp_w = _two_dual_clubs_world()
     matches = [f.match("elite", "a_m", "opp_m", date(2026, 6, 6), "va")]
     candidate = _candidate(world, season, matches, [])
-    stats = SearchStats(investigated=10, feasible=1, hard_violation_scenarios=9,
-                         hard_violation_counts=Counter({"min_rest_days": 9}))
+    stats = SearchStats(
+        investigated=10,
+        feasible=1,
+        hard_violation_scenarios=9,
+        hard_violation_counts=Counter({"min_rest_days": 9}),
+    )
     result = SolverResult(candidates=[candidate], solver="test", iterations=10, search_stats=stats)
 
     import tempfile
@@ -1410,9 +1487,7 @@ def test_render_report_lists_the_round_slots_and_search_space():
     from terminliste.slot_planner import plan_slots
 
     world, season, comp_m, comp_w = _two_dual_clubs_world()
-    season = f.season(
-        competitions=["elite", "topp"], start=date(2026, 3, 1), end=date(2026, 6, 30)
-    )
+    season = f.season(competitions=["elite", "topp"], start=date(2026, 3, 1), end=date(2026, 6, 30))
     plans = plan_slots(world, season, [comp_m, comp_w], build_calendar(world, season))
     matches = [f.match("elite", "a_m", "opp_m", date(2026, 6, 6), "va")]
     candidate = _candidate(world, season, matches, [])
@@ -1472,8 +1547,11 @@ def test_header_intro_stamp_commit_and_links(monkeypatch):
     world, season, candidate = _top_world()
     result = SolverResult(candidates=[candidate], solver="test")
     rendered = _render_result(
-        world, season, result,
-        json_name="2026.json", generated_at=datetime(2026, 11, 13, 9, 5, tzinfo=UTC),
+        world,
+        season,
+        result,
+        json_name="2026.json",
+        generated_at=datetime(2026, 11, 13, 9, 5, tzinfo=UTC),
     )
     header = rendered.split("<header>")[1].split("</header>")[0]
     assert "back-to-back home weekends" in header
@@ -1544,7 +1622,9 @@ def test_diagnostics_follow_the_option_panels_in_one_collapsed_section():
 
     world, _, comp_m, comp_w = _two_dual_clubs_world()
     season = f.season(
-        competitions=["elite", "topp"], start=date(2026, 3, 1), end=date(2026, 6, 30),
+        competitions=["elite", "topp"],
+        start=date(2026, 3, 1),
+        end=date(2026, 6, 30),
         global_blackouts=[DatedNote(date=date(2026, 5, 17), reason="national day")],
     )
     plans = plan_slots(world, season, [comp_m, comp_w], build_calendar(world, season))
@@ -1558,10 +1638,10 @@ def test_diagnostics_follow_the_option_panels_in_one_collapsed_section():
     body = _body(_render_result(world, season, result))
 
     start = body.index('<details class="generation">')
-    assert "<details class=\"generation\" open" not in body
+    assert '<details class="generation" open' not in body
     assert start > body.rindex('role="tabpanel"')
     assert start < body.index("<footer>")
-    section = body[start:body.index("<footer>")]
+    section = body[start : body.index("<footer>")]
     for heading in ("Season exclusions", "Round slots", "How hard was this to schedule?"):
         assert heading in section
         assert heading not in body[:start]
@@ -1583,14 +1663,20 @@ class _Unpinned:
 
     def evaluate(self, index, ctx):
         return ConstraintResult(
-            "home_away_balance", "soft", -6.0, 1, [Event(delta=-6.0, detail="drifted", team_ids=("a_m",))]
+            "home_away_balance",
+            "soft",
+            -6.0,
+            1,
+            [Event(delta=-6.0, detail="drifted", team_ids=("a_m",))],
         )
 
 
 def _lens_page():
     world, season, comp_m, comp_w = _two_dual_clubs_world()
     matches = [
-        f.match("elite", "a_m", "opp_m", date(2026, 6, 6), "va"),  # Saturday, off the preferred Sunday
+        f.match(
+            "elite", "a_m", "opp_m", date(2026, 6, 6), "va"
+        ),  # Saturday, off the preferred Sunday
         f.match("topp", "a_w", "opp_w", date(2026, 6, 7), "va"),
         f.match("elite", "b_m", "opp_m", date(2026, 6, 14), "vb", round_index=1),  # Sunday, on day
     ]
@@ -1599,7 +1685,11 @@ def _lens_page():
         world,
         season,
         matches,
-        [PreferredWeekday(competitions=comps), ConsecutiveHomeDays(competitions=comps), _Unpinned()],
+        [
+            PreferredWeekday(competitions=comps),
+            ConsecutiveHomeDays(competitions=comps),
+            _Unpinned(),
+        ],
     )
     rendered = _render(world, season, [candidate])
     return rendered, _report_data(rendered)
@@ -1621,7 +1711,9 @@ def test_option_totals_give_each_drawn_rules_full_total_and_mark_the_inverse_rul
     ids = {i: rule["id"] for i, rule in enumerate(data["rules"])}
     totals = {ids[rule]: total for rule, total in data["options"][0]["totals"]}
     assert set(totals) == {"preferred_weekday", "consecutive_home_days"}  # not the unpinned rule
-    assert totals["preferred_weekday"] > 0  # earned by the on-day fixtures, badged on the off-day one
+    assert (
+        totals["preferred_weekday"] > 0
+    )  # earned by the on-day fixtures, badged on the off-day one
     inverse = [r["id"] for r in data["rules"] if r.get("inv")]
     assert inverse == ["preferred_weekday"]
 
@@ -1657,7 +1749,15 @@ def test_each_option_panel_has_one_sticky_bar_with_summary_legend_and_unique_ids
     assert rendered.count('class="controls"') == rendered.count('role="tabpanel"')
     bar = rendered[rendered.index('class="controls"') :]
     bar = bar[: bar.index('class="lens-caption"')]
-    for hook in ("bar-summary", "back-to-score", "legend-toggle", "legend-panel", "filters-toggle", "club-clear", "lens-clear"):
+    for hook in (
+        "bar-summary",
+        "back-to-score",
+        "legend-toggle",
+        "legend-panel",
+        "filters-toggle",
+        "club-clear",
+        "lens-clear",
+    ):
         assert hook in bar
     assert "jump-cal" in rendered
     ids = re.findall(r' id="((?:legend|filters)-\d+)"', rendered)
@@ -1670,7 +1770,10 @@ def test_each_option_panel_has_one_sticky_bar_with_summary_legend_and_unique_ids
 def test_the_payload_names_the_dual_clubs_and_orders_the_breakdown_for_the_club_scorecard():
     world, season, comp_m, comp_w = _two_dual_clubs_world()
     matches = [f.match("elite", "a_m", "opp_m", date(2026, 6, 6), "va")]
-    constraints = [PreferredWeekday(competitions=[comp_m, comp_w]), ConsecutiveHomeDays(competitions=[comp_m, comp_w])]
+    constraints = [
+        PreferredWeekday(competitions=[comp_m, comp_w]),
+        ConsecutiveHomeDays(competitions=[comp_m, comp_w]),
+    ]
     candidate = _candidate(world, season, matches, constraints)
 
     data = _report_data(_render(world, season, [candidate]))
@@ -1719,13 +1822,23 @@ def test_club_ranks_read_each_clubs_place_off_the_fairness_rows_with_ties_sharin
 
     row = _fairness_row(
         "rest_comfort",
-        [("Club A men", 5, "club_a"), ("Club B men", 3, "club_b"), ("Club A women", 3, "club_a"), ("Club C", 1, "club_c")],
+        [
+            ("Club A men", 5, "club_a"),
+            ("Club B men", 3, "club_b"),
+            ("Club A women", 3, "club_a"),
+            ("Club C", 1, "club_c"),
+        ],
         by="team",
     )
     ranks = _club_ranks([row])
 
     assert ranks["club_a"] == [
-        {"id": "rest_comfort", "by": "team", "of": 4, "found": [["Club A men", 5, 1], ["Club A women", 3, 2]]}
+        {
+            "id": "rest_comfort",
+            "by": "team",
+            "of": 4,
+            "found": [["Club A men", 5, 1], ["Club A women", 3, 2]],
+        }
     ]
     assert ranks["club_b"][0]["found"] == [["Club B men", 3, 2]]
     assert ranks["club_c"][0]["found"] == [["Club C", 1, 4]]
@@ -1759,7 +1872,9 @@ def test_render_report_shows_the_playoff_weeks():
 
     world, season, comp_m, comp_w = _two_dual_clubs_world()
     comp_m.playoff_rounds = [
-        PlayoffRound(id="po", label="Relegation play-off", dates=[date(2026, 12, 17), date(2026, 12, 21)])
+        PlayoffRound(
+            id="po", label="Relegation play-off", dates=[date(2026, 12, 17), date(2026, 12, 21)]
+        )
     ]
     candidate = _candidate(
         world, season, [f.match("elite", "a_m", "opp_m", date(2026, 6, 6), "va")], []
@@ -1767,7 +1882,10 @@ def test_render_report_shows_the_playoff_weeks():
 
     with tempfile.TemporaryDirectory() as tmp:
         rendered = render_report(
-            world, season, SolverResult(candidates=[candidate], solver="test"), Path(tmp) / "out.html"
+            world,
+            season,
+            SolverResult(candidates=[candidate], solver="test"),
+            Path(tmp) / "out.html",
         ).read_text(encoding="utf-8")
 
     assert "Play-off weeks" in rendered
@@ -1779,13 +1897,18 @@ def test_render_report_shows_the_playoff_weeks():
 def test_rendered_score_explanation_states_the_scores_own_numbers():
     world, season, comp_m, comp_w = _two_dual_clubs_world()
     matches = [f.match("elite", "a_m", "opp_m", date(2026, 6, 6), "va")]
-    candidate = _candidate(world, season, matches, [PreferredWeekday(competitions=[comp_m, comp_w])])
+    candidate = _candidate(
+        world, season, matches, [PreferredWeekday(competitions=[comp_m, comp_w])]
+    )
     score = candidate.score
 
     rendered = _render(world, season, [candidate])
 
     assert "How is this scored?" in rendered
-    assert f"{score.soft_total:.1f} raw soft points over 1 match, {score.soft_per_match:.2f} per match" in rendered
+    assert (
+        f"{score.soft_total:.1f} raw soft points over 1 match, {score.soft_per_match:.2f} per match"
+        in rendered
+    )
     assert f"the score is {score.points:.1f}, shown as {score.points:.0f}" in rendered
 
 
@@ -1806,7 +1929,9 @@ def _sunday_and_saturday_candidate(world, season, comp_m, comp_w):
 
 def test_rendered_rule_rows_show_achieved_of_possible_under_the_name():
     world, season, comp_m, comp_w = _two_dual_clubs_world()
-    rendered = _render(world, season, [_sunday_and_saturday_candidate(world, season, comp_m, comp_w)])
+    rendered = _render(
+        world, season, [_sunday_and_saturday_candidate(world, season, comp_m, comp_w)]
+    )
 
     # Sunday's match is the one on the preferred day: 1 of the 2 league matches.
     assert "1 of 2 matches (50%)" in rendered
@@ -1824,7 +1949,10 @@ def test_all_soft_rules_are_grouped_as_helping_hurting_and_neutral_with_a_net_li
     rendered = _render(world, season, [candidate])
 
     assert f"Show all {len(soft)} soft rules: helping, hurting, neutral" in rendered
-    assert f'Helped by <b class="gain-text">+{helped:.1f}</b>, hurt by <b class="cost-text">+{hurt:.1f}</b>' in rendered
+    assert (
+        f'Helped by <b class="gain-text">+{helped:.1f}</b>, hurt by <b class="cost-text">+{hurt:.1f}</b>'
+        in rendered
+    )
     assert f"net <b>+{score.soft_total:.1f}</b>." in rendered
     neutral = [r for r in soft if r.total == 0]
     assert "Helping (1)" in rendered and "Hurting (0)" in rendered
@@ -1833,7 +1961,9 @@ def test_all_soft_rules_are_grouped_as_helping_hurting_and_neutral_with_a_net_li
 
 def test_satisfied_hard_rules_collapse_into_one_expandable_line():
     world, season, comp_m, comp_w = _two_dual_clubs_world()
-    rendered = _render(world, season, [_sunday_and_saturday_candidate(world, season, comp_m, comp_w)])
+    rendered = _render(
+        world, season, [_sunday_and_saturday_candidate(world, season, comp_m, comp_w)]
+    )
 
     # Only one hard rule is in play, and it is satisfied.
     assert "1 hard rule satisfied ✓" in rendered
@@ -1841,7 +1971,9 @@ def test_satisfied_hard_rules_collapse_into_one_expandable_line():
 
 def test_score_explanation_gives_worked_examples_from_the_real_curve():
     world, season, comp_m, comp_w = _two_dual_clubs_world()
-    rendered = _render(world, season, [_sunday_and_saturday_candidate(world, season, comp_m, comp_w)])
+    rendered = _render(
+        world, season, [_sunday_and_saturday_candidate(world, season, comp_m, comp_w)]
+    )
 
     assert "Per match, 0 gives 60; about 5.5 gives 89" in rendered
     assert "a red − takes them away" in rendered
@@ -1875,7 +2007,9 @@ def _options_for(world, candidates):
 
 
 def _comparison(world, candidates):
-    return _comparison_view(world, candidates, _options_for(world, candidates), _rule_ids(candidates))
+    return _comparison_view(
+        world, candidates, _options_for(world, candidates), _rule_ids(candidates)
+    )
 
 
 def _section(comparison, title):
@@ -1883,7 +2017,9 @@ def _section(comparison, title):
 
 
 def _row(comparison, label, section_title="Overall"):
-    rows = next(section for section in comparison["sections"] if section["title"] == section_title)["rows"]
+    rows = next(section for section in comparison["sections"] if section["title"] == section_title)[
+        "rows"
+    ]
     return next(row for row in rows if row["label"] == label)
 
 
@@ -1910,26 +2046,44 @@ def test_comparison_rows_show_each_candidates_own_contribution_to_the_score():
     world, season, comp_m, comp_w = _two_dual_clubs_world()
     comps = [comp_m, comp_w]
     matches = [
-        f.match("elite", "a_m", "opp_m", date(2026, 6, 6), "va"),  # Saturday, off the preferred Sunday
+        f.match(
+            "elite", "a_m", "opp_m", date(2026, 6, 6), "va"
+        ),  # Saturday, off the preferred Sunday
         f.match("topp", "a_w", "opp_w", date(2026, 6, 7), "va"),
         f.match("elite", "b_m", "opp_m", date(2026, 6, 14), "vb", round_index=1),
     ]
-    both = _candidate(world, season, matches, [PreferredWeekday(competitions=comps), ConsecutiveHomeDays(competitions=comps)])
+    both = _candidate(
+        world,
+        season,
+        matches,
+        [PreferredWeekday(competitions=comps), ConsecutiveHomeDays(competitions=comps)],
+    )
     home_only = _candidate(world, season, matches, [ConsecutiveHomeDays(competitions=comps)])
     comparison = _comparison(world, [both, home_only])
 
-    weekday = _row(comparison, rule_name("preferred_weekday"), "Soft points by rule, largest movement first")
+    weekday = _row(
+        comparison, rule_name("preferred_weekday"), "Soft points by rule, largest movement first"
+    )
     assert weekday["cells"][0]["text"] == _signed(both.score.result("preferred_weekday").total)
     # The second option never scored this rule: nothing to compare, so nothing is marked.
     assert weekday["cells"][1]["text"] == "—"
     assert weekday["best"] == [False, False]
 
-    home = _row(comparison, rule_name("consecutive_home_days"), "Soft points by rule, largest movement first")
+    home = _row(
+        comparison,
+        rule_name("consecutive_home_days"),
+        "Soft points by rule, largest movement first",
+    )
     assert [cell["text"] for cell in home["cells"]] == [
         _signed(both.score.result("consecutive_home_days").total),
         _signed(home_only.score.result("consecutive_home_days").total),
     ]
-    soft_labels = {row["label"] for section in comparison["sections"] if section["title"].startswith("Soft") for row in section["rows"]}
+    soft_labels = {
+        row["label"]
+        for section in comparison["sections"]
+        if section["title"].startswith("Soft")
+        for row in section["rows"]
+    }
     assert soft_labels == {rule_name("preferred_weekday"), rule_name("consecutive_home_days")}
 
 
@@ -1942,7 +2096,11 @@ def test_the_top_score_is_marked_and_the_option_with_hard_violations_is_weakest_
     ]
     # opp_m also plays club A's men on the same day: a hard break.
     clashing = clean + [f.match("elite", "opp_m", "a_m", date(2026, 6, 14), "vc", round_index=2)]
-    constraints = [PreferredWeekday(competitions=comps), ConsecutiveHomeDays(competitions=comps), OneMatchPerTeamPerDay()]
+    constraints = [
+        PreferredWeekday(competitions=comps),
+        ConsecutiveHomeDays(competitions=comps),
+        OneMatchPerTeamPerDay(),
+    ]
     good = _candidate(world, season, clean, constraints)
     bad = _candidate(world, season, clashing, constraints)
     assert good.score.hard_violations == 0 and bad.score.hard_violations > 0
@@ -1964,11 +2122,17 @@ def test_three_options_get_three_columns_and_a_tie_for_the_top_is_tagged_on_each
     comps = [comp_m, comp_w]
     matches = [f.match("elite", "a_m", "opp_m", date(2026, 6, 14), "va")]
     candidates = [
-        _candidate(world, season, matches, [ConsecutiveHomeDays(competitions=comps)], label=f"Option {n}")
+        _candidate(
+            world, season, matches, [ConsecutiveHomeDays(competitions=comps)], label=f"Option {n}"
+        )
         for n in (1, 2, 3)
     ]
     comparison = _comparison(world, candidates)
-    assert [column["label"] for column in comparison["columns"]] == ["Option 1", "Option 2", "Option 3"]
+    assert [column["label"] for column in comparison["columns"]] == [
+        "Option 1",
+        "Option 2",
+        "Option 3",
+    ]
     assert [column["tag"] for column in comparison["columns"]] == ["tied top score"] * 3
     assert not any(cell["best"] for cell in _row(comparison, "Score out of 100")["cells"])
 
@@ -1983,8 +2147,12 @@ def test_fixture_differences_count_moved_swapped_and_retimed_fixtures_against_th
     other = [
         f.match("elite", "a_m", "opp_m", date(2026, 6, 13), "va"),  # a week later
         f.match("topp", "opp_w", "a_w", date(2026, 6, 7), "vc"),  # the same pair, sides swapped
-        f.match("elite", "b_m", "opp_m", date(2026, 6, 14), "vb", round_index=1, kickoff_time="18:00"),
-        f.match("elite", "a_m", "b_m", date(2026, 6, 20), "va", round_index=2),  # a pairing the baseline lacks
+        f.match(
+            "elite", "b_m", "opp_m", date(2026, 6, 14), "vb", round_index=1, kickoff_time="18:00"
+        ),
+        f.match(
+            "elite", "a_m", "b_m", date(2026, 6, 20), "va", round_index=2
+        ),  # a pairing the baseline lacks
     ]
     first = _candidate(world, season, base, [])
     second = _candidate(world, season, other, [])
@@ -2017,7 +2185,9 @@ def test_the_page_shows_the_comparison_above_the_tabs_for_several_options():
     comps = [comp_m, comp_w]
     matches = [f.match("elite", "a_m", "opp_m", date(2026, 6, 14), "va")]
     candidates = [
-        _candidate(world, season, matches, [ConsecutiveHomeDays(competitions=comps)], label="Option 1"),
+        _candidate(
+            world, season, matches, [ConsecutiveHomeDays(competitions=comps)], label="Option 1"
+        ),
         _candidate(world, season, matches, [], label="Option 2"),
     ]
     rendered = _render(world, season, candidates)
@@ -2060,7 +2230,12 @@ def test_rules_with_no_effect_in_any_option_are_listed_once_not_as_rows():
     candidates = [_candidate(world, season, matches, [ConsecutiveHomeDays(competitions=comps)])] * 2
     comparison = _comparison(world, candidates)
     assert comparison["quiet"] == [rule_name("consecutive_home_days")]
-    soft_labels = [row["label"] for section in comparison["sections"] if section["title"].startswith("Soft") for row in section["rows"]]
+    soft_labels = [
+        row["label"]
+        for section in comparison["sections"]
+        if section["title"].startswith("Soft")
+        for row in section["rows"]
+    ]
     assert rule_name("consecutive_home_days") not in soft_labels
 
 
@@ -2071,8 +2246,16 @@ def test_headline_rows_carry_no_sub_line_and_the_rule_each_headline_names():
         f.match("elite", "a_m", "opp_m", date(2026, 6, 14), "va"),
         f.match("topp", "a_w", "opp_w", date(2026, 6, 14), "va"),
     ]
-    candidate = _candidate(world, season, matches, [PreferredWeekday(competitions=comps), ConsecutiveHomeDays(competitions=comps)])
-    assert {h["rule"] for h in _headlines(world, candidate)} == {"preferred_weekday", "consecutive_home_days"}
+    candidate = _candidate(
+        world,
+        season,
+        matches,
+        [PreferredWeekday(competitions=comps), ConsecutiveHomeDays(competitions=comps)],
+    )
+    assert {h["rule"] for h in _headlines(world, candidate)} == {
+        "preferred_weekday",
+        "consecutive_home_days",
+    }
     comparison = _comparison(world, [candidate, candidate])
     for headline in _section(comparison, "Headline numbers"):
         assert all(cell["sub"] == "" for cell in headline["cells"])
@@ -2083,9 +2266,15 @@ def test_league_rounds_list_their_fixtures_by_date_then_kickoff_then_home_team()
     same-slot matches of a day sit together (#37)."""
     world, season, comp_m, comp_w = _two_dual_clubs_world()
     matches = [
-        f.match("elite", "b_m", "opp_m", date(2026, 6, 6), "vb", kickoff_time="20:00", round_index=0),
-        f.match("elite", "a_m", "opp_m", date(2026, 6, 6), "va", kickoff_time="14:00", round_index=0),
-        f.match("elite", "a_m", "opp_m", date(2026, 6, 13), "va", kickoff_time="12:00", round_index=0),
+        f.match(
+            "elite", "b_m", "opp_m", date(2026, 6, 6), "vb", kickoff_time="20:00", round_index=0
+        ),
+        f.match(
+            "elite", "a_m", "opp_m", date(2026, 6, 6), "va", kickoff_time="14:00", round_index=0
+        ),
+        f.match(
+            "elite", "a_m", "opp_m", date(2026, 6, 13), "va", kickoff_time="12:00", round_index=0
+        ),
     ]
     candidate = _candidate(world, season, matches, [])
 
@@ -2294,8 +2483,9 @@ def test_the_legend_button_has_a_short_phone_label_and_the_month_dots_sit_in_the
     panel = rendered[rendered.index('class="legend-panel"') :]
     panel = panel[: panel.index("</section>")]
     assert 'class="legend-dots"' in panel and "cal-dot" in panel
-    assert 'class="legend month-legend"' in rendered  # the desktop keeps the list beside the calendar
-
+    assert (
+        'class="legend month-legend"' in rendered
+    )  # the desktop keeps the list beside the calendar
 
 
 # -- accessibility (#41) -------------------------------------------------------
@@ -2332,7 +2522,10 @@ def test_the_view_switcher_is_a_labelled_radio_group():
     assert body.count('role="radiogroup" aria-label="View"') == 2  # one per option
     buttons = re.findall(r'<button[^>]*class="view-btn"[^>]*>', body)
     assert len(buttons) == 10
-    assert all('role="radio"' in b and "aria-pressed" not in b and 'aria-checked="false"' in b for b in buttons)
+    assert all(
+        'role="radio"' in b and "aria-pressed" not in b and 'aria-checked="false"' in b
+        for b in buttons
+    )
 
 
 def test_every_option_panel_has_headings_for_its_score_and_its_fixtures():
@@ -2353,13 +2546,23 @@ def test_dates_share_one_format_with_the_year_only_where_a_date_stands_alone():
     rendered = _top_render()
     body = _body(rendered)
     season_line = re.search(r'<div class="sub">(.*?)</div>', body, re.S).group(1)
-    assert re.search(r"[A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2} \d{4} – [A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2} \d{4}", season_line)
+    assert re.search(
+        r"[A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2} \d{4} – [A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2} \d{4}",
+        season_line,
+    )
     assert not re.search(r"\b0\d [A-Z][a-z]{2}\b", body)  # no zero before the day
 
 
 def _tokens(css: str) -> tuple[dict[str, str], dict[str, str]]:
-    light = dict(re.findall(r"--([a-z0-9-]+):\s*(#[0-9a-f]{6})", re.search(r":root \{(.*?)\n  \}", css, re.S).group(1)))
-    dark_block = re.search(r"prefers-color-scheme: dark\) \{\s*:root \{(.*?)\n    \}", css, re.S).group(1)
+    light = dict(
+        re.findall(
+            r"--([a-z0-9-]+):\s*(#[0-9a-f]{6})",
+            re.search(r":root \{(.*?)\n  \}", css, re.S).group(1),
+        )
+    )
+    dark_block = re.search(
+        r"prefers-color-scheme: dark\) \{\s*:root \{(.*?)\n    \}", css, re.S
+    ).group(1)
     return light, {**light, **dict(re.findall(r"--([a-z0-9-]+):\s*(#[0-9a-f]{6})", dark_block))}
 
 
@@ -2377,7 +2580,17 @@ def _ratio(a: str, b: str) -> float:
     return (high + 0.05) / (low + 0.05)
 
 
-SURFACES = ("bg", "panel", "surface", "surface-2", "tint-neutral", "tint-accent", "tint-good", "tint-warn", "tint-bad")
+SURFACES = (
+    "bg",
+    "panel",
+    "surface",
+    "surface-2",
+    "tint-neutral",
+    "tint-accent",
+    "tint-good",
+    "tint-warn",
+    "tint-bad",
+)
 # Each text colour with the fills it is set on and the ratio it must reach: 4.5 is AA, and the small
 # muted text is held to 5.5.
 TEXT_ON = [
@@ -2440,10 +2653,14 @@ def _dual_club_candidates():
         f.match("elite", "b_m", "opp_m", date(2026, 6, 13), "vb", round_index=1),
     ]
     constraints = [ConsecutiveHomeDays(competitions=[comp_m, comp_w])]
-    return world, season, [
-        _candidate(world, season, matches, constraints),
-        _candidate(world, season, matches, constraints, label="Option 2"),
-    ]
+    return (
+        world,
+        season,
+        [
+            _candidate(world, season, matches, constraints),
+            _candidate(world, season, matches, constraints, label="Option 2"),
+        ],
+    )
 
 
 def test_the_fairness_rows_are_data_the_page_draws_when_the_section_opens():
@@ -2451,7 +2668,10 @@ def test_the_fairness_rows_are_data_the_page_draws_when_the_section_opens():
     rendered = _render(world, season, candidates)
     body = _body(rendered)
     assert body.count('<details class="fairness">') == 2
-    assert 'class="fairness-row' not in body.replace('class="fairness-rows"', "") and 'class="fairness-bar"' not in body
+    assert (
+        'class="fairness-row' not in body.replace('class="fairness-rows"', "")
+        and 'class="fairness-bar"' not in body
+    )
     data = _report_data(rendered)
     rule_ids = [rule["id"] for rule in data["rules"]]
     for option in data["options"]:
@@ -2466,9 +2686,14 @@ def test_each_option_has_an_export_panel_that_the_bar_button_controls():
     world, season, candidates = _dual_club_candidates()
     body = _body(_render(world, season, candidates, json_name="2026.json"))
     for number in (1, 2):
-        button = re.search(rf'<button[^>]*class="bar-btn export-toggle"[^>]*aria-controls="export-{number}"[^>]*>', body)
+        button = re.search(
+            rf'<button[^>]*class="bar-btn export-toggle"[^>]*aria-controls="export-{number}"[^>]*>',
+            body,
+        )
         assert button and 'aria-expanded="false"' in button.group(0)
-        panel = re.search(rf'<div class="export-panel" id="export-{number}" hidden>.*?</div>\s*</div>', body, re.S).group(0)
+        panel = re.search(
+            rf'<div class="export-panel" id="export-{number}" hidden>.*?</div>\s*</div>', body, re.S
+        ).group(0)
         assert 'class="bar-btn export-csv"' in panel and 'class="bar-btn export-ics"' in panel
         assert '<a class="bar-btn" href="2026.json" download>' in panel
         assert 'role="status"' in panel
@@ -2476,7 +2701,7 @@ def test_each_option_has_an_export_panel_that_the_bar_button_controls():
 
 def test_the_export_panel_links_no_json_when_the_report_has_none():
     world, season, candidates = _dual_club_candidates()
-    assert 'download>JSON' not in _body(_render(world, season, candidates))
+    assert "download>JSON" not in _body(_render(world, season, candidates))
 
 
 def test_the_page_names_the_season_for_the_files_it_builds():
@@ -2487,12 +2712,18 @@ def test_the_page_names_the_season_for_the_files_it_builds():
 def test_the_markup_carries_no_template_indentation_but_the_script_is_left_as_written():
     world, season, candidates = _dual_club_candidates()
     rendered = _render(world, season, candidates)
-    assert not re.search(r"\n[ \t]+<(div|span|details|section)", _body(rendered).split("</style>")[1])
-    assert "\n  // ------" in rendered.split("<script>")[1], "script bodies keep their own indentation"
+    assert not re.search(
+        r"\n[ \t]+<(div|span|details|section)", _body(rendered).split("</style>")[1]
+    )
+    assert "\n  // ------" in rendered.split("<script>")[1], (
+        "script bodies keep their own indentation"
+    )
 
 
 def test_a_rule_row_takes_no_namespace_argument():
-    template = (Path(__file__).parents[2] / "terminliste/report/templates/season.html.j2").read_text(encoding="utf-8")
+    template = (
+        Path(__file__).parents[2] / "terminliste/report/templates/season.html.j2"
+    ).read_text(encoding="utf-8")
     assert "{% macro rule_row(row, kind, compact=false) %}" in template
     assert not re.search(r"rule_row\([^)]*\bns\b", template)
 
@@ -2525,14 +2756,29 @@ def test_the_report_lists_each_contingency_move_with_its_triggers_and_the_robust
         fallbacks={match.key: Fallback(date(2026, 9, 2), "va", None, (node,), "reserve_date")}
     )
     commitments = f.commitment_set(
-        f.commitment("a_m", date(2026, 8, 20), hard=False, probability=0.5, source="cup",
-                     label="NM Cup: Round 2", node_id=node)
+        f.commitment(
+            "a_m",
+            date(2026, 8, 20),
+            hard=False,
+            probability=0.5,
+            source="cup",
+            label="NM Cup: Round 2",
+            node_id=node,
+        )
     )
     candidate = _candidate(world, season, [match], [], label="Option 1")
     candidate.contingency_plan = plan
     candidate.robustness = RobustnessReport(
-        seed=1, requested=10, exhaustive=False, outcomes=10, feasible_share=0.8, expected_moves=1.5,
-        max_moves=3, mean_points=70.0, min_points=20.0, base_points=80.0,
+        seed=1,
+        requested=10,
+        exhaustive=False,
+        outcomes=10,
+        feasible_share=0.8,
+        expected_moves=1.5,
+        max_moves=3,
+        mean_points=70.0,
+        min_points=20.0,
+        base_points=80.0,
         top_failing=[("min_rest_days", 0.2, 1.0)],
         worst_case=ScenarioResult(3, 1, 20.0, (("min_rest_days", 1),)),
     )
@@ -2540,7 +2786,12 @@ def test_the_report_lists_each_contingency_move_with_its_triggers_and_the_robust
     html = _render(world, season, [candidate], commitments=commitments)
 
     assert f"{world.team_label('a_m')}: NM Cup: Round 2 <b>50%</b>" in html
-    assert "Sun 23 Aug" in html and "Wed 2 Sep" in html and "+10 days" in html and "reserve date" in html
+    assert (
+        "Sun 23 Aug" in html
+        and "Wed 2 Sep" in html
+        and "+10 days" in html
+        and "reserve date" in html
+    )
     assert "80% of outcomes feasible" in html
     assert "min_rest_days" in html and "at most 3" in html
     assert _report_data(html)["maybe"] == {

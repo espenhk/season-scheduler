@@ -21,8 +21,11 @@ def _signature(result):
 
 def test_local_search_defaults_are_the_values_it_shipped_with():
     assert LocalSearchSettings() == LocalSearchSettings(
-        restarts=4, start_temperature=0.5, end_temperature=0.05,
-        polish_fraction=0.25, polish_end_temperature=0.01,
+        restarts=4,
+        start_temperature=0.5,
+        end_temperature=0.05,
+        polish_fraction=0.25,
+        polish_end_temperature=0.01,
     )
 
 
@@ -39,8 +42,11 @@ def test_a_default_settings_run_gives_the_schedule_the_explicit_old_defaults_gav
     request = _request(iterations=400, time_budget_s=5.0)
     default = LocalSearchScheduler().solve(request)
     spelled_out = LocalSearchScheduler(
-        restarts=4, start_temperature=0.5, end_temperature=0.05,
-        polish_fraction=0.25, polish_end_temperature=0.01,
+        restarts=4,
+        start_temperature=0.5,
+        end_temperature=0.05,
+        polish_fraction=0.25,
+        polish_end_temperature=0.01,
     ).solve(request)
     via_settings = get_scheduler("local").solve(request)
 
@@ -165,7 +171,11 @@ def test_operator_base_weights_are_a_setting_that_reaches_the_move_picker():
     [
         (
             ["--restarts", "2", "--workers", "3"],
-            {"local": {"restarts": 2, "workers": 3}, "cpsat": {"workers": 3}, "alns": {"restarts": 2, "workers": 3}},
+            {
+                "local": {"restarts": 2, "workers": 3},
+                "cpsat": {"workers": 3},
+                "alns": {"restarts": 2, "workers": 3},
+            },
         ),
         ([], {"local": {}, "cpsat": {}, "alns": {}}),
     ],
@@ -192,13 +202,30 @@ def test_generate_sends_each_flag_to_the_solvers_it_tunes(monkeypatch, tmp_path,
         return _NoOptions()
 
     monkeypatch.setattr(cli, "get_scheduler", recorder)
-    cli.main(["generate", "--solver", "local,cpsat,alns", "--iterations", "10", "--out", str(tmp_path), *argv])
+    cli.main(
+        [
+            "generate",
+            "--solver",
+            "local,cpsat,alns",
+            "--iterations",
+            "10",
+            "--out",
+            str(tmp_path),
+            *argv,
+        ]
+    )
 
     assert seen == expected
 
 
 @pytest.mark.parametrize(
-    "weights", [(1, 1, 1, 1, 1, 1), (0.44, 0.16, 0.12, 0.08, 0.12, 0.2), (0.5, 0.5, 0.0), (1.5, -0.5, 0, 0, 0, 0)]
+    "weights",
+    [
+        (1, 1, 1, 1, 1, 1),
+        (0.44, 0.16, 0.12, 0.08, 0.12, 0.2),
+        (0.5, 0.5, 0.0),
+        (1.5, -0.5, 0, 0, 0, 0),
+    ],
 )
 def test_operator_base_weights_that_are_not_a_distribution_over_six_operators_are_rejected(weights):
     with pytest.raises(ValueError, match="operator_base_weights"):
@@ -206,9 +233,13 @@ def test_operator_base_weights_that_are_not_a_distribution_over_six_operators_ar
 
 
 def test_operator_base_weights_given_as_a_list_become_a_hashable_tuple():
-    settings = LocalSearchSettings.from_overrides({"operator_base_weights": [0.2, 0.2, 0.2, 0.1, 0.1, 0.2]})
+    settings = LocalSearchSettings.from_overrides(
+        {"operator_base_weights": [0.2, 0.2, 0.2, 0.1, 0.1, 0.2]}
+    )
     assert settings.operator_base_weights == (0.2, 0.2, 0.2, 0.1, 0.1, 0.2)
     hash(settings)
+
+
 def test_weights_that_leave_a_replan_no_operator_are_rejected():
     with pytest.raises(ValueError, match="shift or the flip"):
         LocalSearchSettings.from_overrides({"operator_base_weights": (0, 0.4, 0, 0.2, 0.2, 0.2)})

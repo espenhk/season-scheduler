@@ -32,9 +32,24 @@ MAX_NODES = 10_000
 def season_page(tmp_path_factory):
     out = tmp_path_factory.mktemp("season")
     subprocess.run(
-        [sys.executable, "cli.py", "generate", "--season", "2026", "--solver", "local", "--seed", "42",
-         "--time-budget", "1", "--out", str(out)],
-        cwd=ROOT, check=True, capture_output=True,
+        [
+            sys.executable,
+            "cli.py",
+            "generate",
+            "--season",
+            "2026",
+            "--solver",
+            "local",
+            "--seed",
+            "42",
+            "--time-budget",
+            "1",
+            "--out",
+            str(out),
+        ],
+        cwd=ROOT,
+        check=True,
+        capture_output=True,
     )
     return out / "2026.html"
 
@@ -47,7 +62,9 @@ def test_the_page_compresses_to_under_the_limit(season_page):
     assert len(gzip.compress(season_page.read_bytes())) < MAX_GZIP_BYTES
 
 
-@pytest.mark.parametrize("viewport", [{"width": 1280, "height": 900}, {"width": 390, "height": 844}])
+@pytest.mark.parametrize(
+    "viewport", [{"width": 1280, "height": 900}, {"width": 390, "height": 844}]
+)
 def test_the_default_view_draws_fewer_than_ten_thousand_nodes(browser, season_page, viewport):
     page = browser.new_page(viewport=viewport)
     page.goto(season_page.as_uri())

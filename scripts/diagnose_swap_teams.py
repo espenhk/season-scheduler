@@ -30,7 +30,9 @@ SWAP_TEAMS = 3
 
 
 def main(argv: list[str] | None = None) -> int:
-    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     p.add_argument("--world", default="2026", choices=sorted(WORLDS))
     p.add_argument("--seeds", default="1,2")
     p.add_argument("--iterations", type=int, default=3000)
@@ -52,7 +54,8 @@ def main(argv: list[str] | None = None) -> int:
         rng.setstate(state)  # the operator makes the same draws
         pair = {team_a, team_b}
         involved = [
-            i for i in self._indexes_by_competition[competition_id]
+            i
+            for i in self._indexes_by_competition[competition_id]
             if pair & {self._matches[i].home_team, self._matches[i].away_team}
         ]
         touches_pinned += any(i in self._pinned_indexes for i in involved)
@@ -89,22 +92,40 @@ def main(argv: list[str] | None = None) -> int:
             for share in (0.0, 0.5):
                 scheduler = LocalSearchScheduler(
                     LocalSearchSettings.from_overrides(
-                        {"operator_base_weights": MIX, "random_draw_share": share, "restarts": args.restarts, "workers": 1}
+                        {
+                            "operator_base_weights": MIX,
+                            "random_draw_share": share,
+                            "restarts": args.restarts,
+                            "workers": 1,
+                        }
                     )
                 )
-                run_cell(request, "x", world=args.world, seed=seed, scheduler=scheduler,
-                         iterations=args.iterations, time_budget_s=None)
+                run_cell(
+                    request,
+                    "x",
+                    world=args.world,
+                    seed=seed,
+                    scheduler=scheduler,
+                    iterations=args.iterations,
+                    time_budget_s=None,
+                )
     finally:
         local_search._MoveSet._swap_teams = original
         local_search._MoveSet.apply, DeltaScorer.accept = apply, accept
 
     total = sum(reasons.values())
-    print(f"{args.world}, seeds {args.seeds}, {args.restarts} restarts, {args.iterations} iterations, mix {MIX}\n")
+    print(
+        f"{args.world}, seeds {args.seeds}, {args.restarts} restarts, {args.iterations} iterations, mix {MIX}\n"
+    )
     print("| Draw of swap_teams | Count | Share |\n|---|---|---|")
     for reason, count in reasons.most_common():
         print(f"| {reason} | {count} | {100 * count / total:.1f}% |")
-    print(f"\nDraws whose pair touches a pinned match (refused before #148): {touches_pinned} of {total}")
-    print(f"Operator draws {outcome['draws']}, proposals {outcome['proposed']}, accepted {outcome['accepted']}")
+    print(
+        f"\nDraws whose pair touches a pinned match (refused before #148): {touches_pinned} of {total}"
+    )
+    print(
+        f"Operator draws {outcome['draws']}, proposals {outcome['proposed']}, accepted {outcome['accepted']}"
+    )
     return 0
 
 

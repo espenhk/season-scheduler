@@ -103,7 +103,8 @@ def test_blackout_dates_fires_only_on_the_blacked_out_date():
     world = f.world(clubs, [v], [comp])
     blackout_day = date(2026, 5, 17)
     season = f.season(
-        competitions=["comp"], global_blackouts=[DatedNote(date=blackout_day, reason="national day")]
+        competitions=["comp"],
+        global_blackouts=[DatedNote(date=blackout_day, reason="national day")],
     )
 
     on_blackout = [f.match("comp", "t1", "t2", blackout_day, "v1")]
@@ -245,7 +246,9 @@ def test_club_home_clash_does_not_double_count_a_shared_venue_case():
     season = f.season(competitions=["elite", "topp"])
 
     matches = [
-        f.match("elite", "t1", "t1", date(2026, 6, 1), "v1"),  # nonsense pairing, venue only matters
+        f.match(
+            "elite", "t1", "t1", date(2026, 6, 1), "v1"
+        ),  # nonsense pairing, venue only matters
     ]
     result = evaluate(matches, [ClubHomeClash()], _ctx(world, season))
     assert result.hard_violations == 0
@@ -555,8 +558,26 @@ def test_final_round_same_slot_is_silent_when_the_round_shares_date_and_kickoff(
     constraint = FinalRoundSameSlot(competitions=[comp])
     final_round = comp.rounds - 1
     matches = [
-        f.match("comp", "t1", "t2", date(2026, 12, 6), "v1", leg=2, round_index=final_round, kickoff_time="18:00"),
-        f.match("comp", "t3", "t4", date(2026, 12, 6), "v3", leg=2, round_index=final_round, kickoff_time="18:00"),
+        f.match(
+            "comp",
+            "t1",
+            "t2",
+            date(2026, 12, 6),
+            "v1",
+            leg=2,
+            round_index=final_round,
+            kickoff_time="18:00",
+        ),
+        f.match(
+            "comp",
+            "t3",
+            "t4",
+            date(2026, 12, 6),
+            "v3",
+            leg=2,
+            round_index=final_round,
+            kickoff_time="18:00",
+        ),
     ]
     assert evaluate(matches, [constraint], _ctx(world, season)).hard_violations == 0
 
@@ -567,8 +588,26 @@ def test_final_round_same_slot_fires_on_a_split_date():
 
     final_round = comp.rounds - 1
     split = [
-        f.match("comp", "t1", "t2", date(2026, 12, 6), "v1", leg=2, round_index=final_round, kickoff_time="18:00"),
-        f.match("comp", "t3", "t4", date(2026, 12, 7), "v3", leg=2, round_index=final_round, kickoff_time="18:00"),
+        f.match(
+            "comp",
+            "t1",
+            "t2",
+            date(2026, 12, 6),
+            "v1",
+            leg=2,
+            round_index=final_round,
+            kickoff_time="18:00",
+        ),
+        f.match(
+            "comp",
+            "t3",
+            "t4",
+            date(2026, 12, 7),
+            "v3",
+            leg=2,
+            round_index=final_round,
+            kickoff_time="18:00",
+        ),
     ]
     assert evaluate(split, [constraint], _ctx(world, season)).hard_violations == 1
 
@@ -579,8 +618,26 @@ def test_final_round_same_slot_fires_on_a_split_kickoff_time():
 
     final_round = comp.rounds - 1
     split_kickoff = [
-        f.match("comp", "t1", "t2", date(2026, 12, 6), "v1", leg=2, round_index=final_round, kickoff_time="18:00"),
-        f.match("comp", "t3", "t4", date(2026, 12, 6), "v3", leg=2, round_index=final_round, kickoff_time="20:00"),
+        f.match(
+            "comp",
+            "t1",
+            "t2",
+            date(2026, 12, 6),
+            "v1",
+            leg=2,
+            round_index=final_round,
+            kickoff_time="18:00",
+        ),
+        f.match(
+            "comp",
+            "t3",
+            "t4",
+            date(2026, 12, 6),
+            "v3",
+            leg=2,
+            round_index=final_round,
+            kickoff_time="20:00",
+        ),
     ]
     assert evaluate(split_kickoff, [constraint], _ctx(world, season)).hard_violations == 1
 

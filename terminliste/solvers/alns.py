@@ -113,8 +113,13 @@ class _Option:
         self.start_key = candidate.score.sort_key
         self.working = [
             WorkingMatch(
-                competition_id=m.competition_id, home_team=m.home_team, away_team=m.away_team,
-                leg=m.leg, round_index=m.round_index, date=m.date, venue=m.venue,
+                competition_id=m.competition_id,
+                home_team=m.home_team,
+                away_team=m.away_team,
+                leg=m.leg,
+                round_index=m.round_index,
+                date=m.date,
+                venue=m.venue,
                 slot=candidate.round_slots.get((m.competition_id, m.round_index)),
             )
             for m in candidate.matches
@@ -168,9 +173,11 @@ class AlnsScheduler:
             time_budget_s=request.time_budget_s * settings.anneal_share,
             relax_min_rest=False,
         )
-        local = LocalSearchScheduler(LocalSearchSettings.from_overrides(
+        local = LocalSearchScheduler(
+            LocalSearchSettings.from_overrides(
                 {"restarts": settings.restarts, "workers": settings.workers}
-            ))
+            )
+        )
         phase_one = local.solve(anneal_request)
         notes = [n for n in phase_one.notes]
         if request.relax_min_rest:
@@ -191,9 +198,7 @@ class AlnsScheduler:
         slot_plans = resolve_slot_plans(request, calendar)
         phase_two = replace(
             request,
-            iterations=(
-                max(1, request.iterations - anneal_iterations) if deterministic else None
-            ),
+            iterations=(max(1, request.iterations - anneal_iterations) if deterministic else None),
             time_budget_s=max(0.0, request.time_budget_s - (time.perf_counter() - started)),
             slot_plans=slot_plans,
         )
@@ -223,7 +228,9 @@ class AlnsScheduler:
 
         for option in options:
             self._finish(option, request, audit)
-            option.candidate.contingency_plan = plan_for(option.candidate.matches, request.constraints)
+            option.candidate.contingency_plan = plan_for(
+                option.candidate.matches, request.constraints
+            )
         result.candidates.sort(key=lambda c: c.score.sort_key)
         for position, candidate in enumerate(result.candidates, start=1):
             candidate.label = f"Option {position}"
@@ -252,7 +259,8 @@ class AlnsScheduler:
     @staticmethod
     def _notes(audit: AlnsAudit, meter: _Meter, apart: dict, after: list[Candidate]):
         per_type = ", ".join(
-            f"{name} {kept}/{tried}" for name, (tried, kept) in sorted(audit.by_neighbourhood.items())
+            f"{name} {kept}/{tried}"
+            for name, (tried, kept) in sorted(audit.by_neighbourhood.items())
         )
         lines = [
             info(
@@ -265,7 +273,8 @@ class AlnsScheduler:
                 + (
                     f"; {audit.fallbacks} ran from a partial hint because the option breaks a rule "
                     "the day model enforces"
-                    if audit.fallbacks else ""
+                    if audit.fallbacks
+                    else ""
                 )
             )
         ]
@@ -277,7 +286,7 @@ class AlnsScheduler:
                 )
             )
         for i, a in enumerate(after):
-            for j, b in enumerate(after[i + 1:], start=i + 1):
+            for j, b in enumerate(after[i + 1 :], start=i + 1):
                 if apart.get((id(a), id(b)), 0.0) >= DIVERSITY_THRESHOLD > divergence(a, b):
                     lines.append(
                         Note(
@@ -301,7 +310,7 @@ def _divergences(candidates: list[Candidate]) -> dict[tuple[int, int], float]:
     return {
         (id(a), id(b)): divergence(a, b)
         for i, a in enumerate(candidates)
-        for b in candidates[i + 1:]
+        for b in candidates[i + 1 :]
     }
 
 
@@ -309,8 +318,15 @@ class _SubSolver:
     """Phase 2: the loop over options and neighbourhoods."""
 
     def __init__(
-        self, scheduler: AlnsScheduler, cp_model, problem: _Problem, meter: _Meter,
-        request: SolveRequest, options: list[_Option], stats: SearchStats, audit: AlnsAudit,
+        self,
+        scheduler: AlnsScheduler,
+        cp_model,
+        problem: _Problem,
+        meter: _Meter,
+        request: SolveRequest,
+        options: list[_Option],
+        stats: SearchStats,
+        audit: AlnsAudit,
     ) -> None:
         self.settings = scheduler.settings
         self.cp_model = cp_model
@@ -321,7 +337,9 @@ class _SubSolver:
         self.stats = stats
         self.audit = audit
         self.rng = random.Random(request.seed * 1_000_003 + 101)
-        self.size = {name: self.settings.neighbourhood_share for name in self.settings.neighbourhoods}
+        self.size = {
+            name: self.settings.neighbourhood_share for name in self.settings.neighbourhoods
+        }
         replan = request.replan
         self.earliest = replan.freeze_before if replan else None
         self.total = len(options[0].working)
@@ -360,7 +378,12 @@ class _SubSolver:
         placed, owner, flips = self._place(option, freed)
         hint = {m.key: m.date for m in option.working}
         built = _build_level_two(
-            cp_model, self.problem, placed, [], relax=False, hint=hint,
+            cp_model,
+            self.problem,
+            placed,
+            [],
+            relax=False,
+            hint=hint,
             extra=self._orientation_terms(option, flips),
         )
         # The incumbent is a feasible point of this model: hint all of it and bound the objective
@@ -387,7 +410,9 @@ class _SubSolver:
         changed: list[int] = []
         for item in built.placed:
             i, orientation = owner[item.index]
-            chosen = next((d for d, var in built.days[item.index].items() if solver.Value(var)), None)
+            chosen = next(
+                (d for d, var in built.days[item.index].items() if solver.Value(var)), None
+            )
             if chosen is None or i not in freed:
                 continue
             match = working[i]
@@ -446,7 +471,9 @@ class _SubSolver:
         objective by its value, with cpsat's `_complete_hint`; returns that value, or None when
         the current schedule is not a point of the model (an option that breaks a hard rule), in
         which case the sub-solve runs from the partial hint and is counted as a fallback."""
-        if not _complete_hint(self.cp_model, self.problem, built.model, self.request.seed + 31 * step):
+        if not _complete_hint(
+            self.cp_model, self.problem, built.model, self.request.seed + 31 * step
+        ):
             self.audit.fallbacks += 1
             return None
         proto = built.model.Proto()
@@ -464,7 +491,8 @@ class _SubSolver:
         for result in option.score.results:
             for event in result.events:
                 indexes = [
-                    option.by_key[k] for k in event.match_keys
+                    option.by_key[k]
+                    for k in event.match_keys
                     if k in option.by_key and option.by_key[k] not in pinned
                 ]
                 if not indexes:
@@ -500,7 +528,8 @@ class _SubSolver:
                 for j in option.by_team[team]:
                     other = option.working[j]
                     if (
-                        j not in freed and j not in option.pinned
+                        j not in freed
+                        and j not in option.pinned
                         and abs((other.date - match.date).days) <= _RELATED_DAYS
                     ):
                         near[j] = None
@@ -512,9 +541,7 @@ class _SubSolver:
         """Both legs of random pairings of one dual club's teams."""
         world = self.problem.world
         teams_in_play = set(option.by_team)
-        clubs = [
-            [t.id for t in club.teams if t.id in teams_in_play] for club in world.dual_clubs()
-        ]
+        clubs = [[t.id for t in club.teams if t.id in teams_in_play] for club in world.dual_clubs()]
         clubs = [teams for teams in clubs if len(teams) > 1]
         if not clubs:
             return set()
@@ -528,9 +555,7 @@ class _SubSolver:
             key=lambda key: (key[0], sorted(key[1])),
         )
         chosen = self.rng.sample(groups, min(len(groups), max(1, count // 2)))
-        freed = {
-            i for key in chosen for i in option.by_pairing[key] if i not in option.pinned
-        }
+        freed = {i for key in chosen for i in option.by_pairing[key] if i not in option.pinned}
         return freed
 
     # -- the model's inputs --------------------------------------------------------
@@ -548,19 +573,29 @@ class _SubSolver:
             fixture = _fixture(match, match.home_team, match.away_team)
             if i not in freed:
                 owner[len(placed)] = (i, 0)
-                placed.append(_Placed(len(placed), fixture, lg, match.venue, match.slot, [match.date]))
+                placed.append(
+                    _Placed(len(placed), fixture, lg, match.venue, match.slot, [match.date])
+                )
                 continue
             days = self._days(lg, fixture, match.slot)
             if not days:
                 owner[len(placed)] = (i, 0)
-                placed.append(_Placed(len(placed), fixture, lg, match.venue, match.slot, [match.date]))
+                placed.append(
+                    _Placed(len(placed), fixture, lg, match.venue, match.slot, [match.date])
+                )
                 continue
             group = flexible.get(i)
             owner[len(placed)] = (i, 0)
             placed.append(
                 _Placed(
-                    len(placed), fixture, lg, match.venue, match.slot, days,
-                    flip_group=group, orientation=0,
+                    len(placed),
+                    fixture,
+                    lg,
+                    match.venue,
+                    match.slot,
+                    days,
+                    flip_group=group,
+                    orientation=0,
                 )
             )
             if group is not None:
@@ -568,9 +603,14 @@ class _SubSolver:
                 owner[len(placed)] = (i, 1)
                 placed.append(
                     _Placed(
-                        len(placed), flipped, lg,
-                        problem.world.team(flipped.home_team).home_venue, match.slot,
-                        self._days(lg, flipped, match.slot), flip_group=group, orientation=1,
+                        len(placed),
+                        flipped,
+                        lg,
+                        problem.world.team(flipped.home_team).home_venue,
+                        match.slot,
+                        self._days(lg, flipped, match.slot),
+                        flip_group=group,
+                        orientation=1,
                     )
                 )
         return placed, owner, flexible
@@ -591,9 +631,7 @@ class _SubSolver:
             lg = problem.by_id[a.competition_id]
             if any(m.round_index == lg.rounds - 1 for m in (a, b)):
                 continue
-            if all(
-                self._days(lg, _fixture(m, m.away_team, m.home_team), m.slot) for m in (a, b)
-            ):
+            if all(self._days(lg, _fixture(m, m.away_team, m.home_team), m.slot) for m in (a, b)):
                 flexible.update(dict.fromkeys(indexes, key))
         return flexible
 
@@ -616,18 +654,24 @@ class _SubSolver:
                     return int(home)
                 return flips[group].Not() if home else flips[group]
 
-            touched = sorted({t for i in flexible for t in (option.working[i].home_team, option.working[i].away_team)})
+            touched = sorted(
+                {
+                    t
+                    for i in flexible
+                    for t in (option.working[i].home_team, option.working[i].away_team)
+                }
+            )
             for team in touched:
                 order = sorted(option.by_team[team], key=lambda i: (option.working[i].date, i))
                 host = [hosting(i, team) for i in order]
                 is_open = [i in flexible for i in order]
                 breaks = prices.team("home_away_breaks", team)
                 for k in range(len(order) - 2 if breaks else 0):
-                    if not any(is_open[k:k + 3]):
+                    if not any(is_open[k : k + 3]):
                         continue
                     broken = model.NewBoolVar(f"alns_break_{team}_{k}")
-                    model.Add(sum(host[k:k + 3]) <= 2 + broken)
-                    model.Add(sum(host[k:k + 3]) >= 1 - broken)
+                    model.Add(sum(host[k : k + 3]) <= 2 + broken)
+                    model.Add(sum(host[k : k + 3]) >= 1 - broken)
                     found.append((-_scaled(breaks), broken))
                 balance = prices.team("home_away_balance", team)
                 midpoint = len(order) // 2
@@ -647,7 +691,9 @@ class _SubSolver:
                 for flipped, away in ((False, match.away_team), (True, match.home_team)):
                     weight = prices.team("grass_away_round_one", away)
                     if weight and problem.world.home_venue_of(away).surface == "grass":
-                        found.append((_scaled(weight), flips[group] if flipped else flips[group].Not()))
+                        found.append(
+                            (_scaled(weight), flips[group] if flipped else flips[group].Not())
+                        )
             return found
 
         return terms
@@ -704,11 +750,13 @@ class _SubSolver:
 
 def _fixture(match: WorkingMatch, home: str, away: str) -> Fixture:
     return Fixture(
-        competition_id=match.competition_id, home_team=home, away_team=away,
-        leg=match.leg, round_index=match.round_index,
+        competition_id=match.competition_id,
+        home_team=home,
+        away_team=away,
+        leg=match.leg,
+        round_index=match.round_index,
     )
 
 
 def _pairing_of(match: WorkingMatch) -> tuple[str, frozenset[str]]:
     return (match.competition_id, frozenset((match.home_team, match.away_team)))
-

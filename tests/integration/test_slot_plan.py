@@ -36,9 +36,7 @@ def test_every_round_has_exactly_one_distinct_slot(plans, competitions):
         assert all(s.default_day in s.days for s in plan.chosen)
 
 
-def test_no_round_anchor_clashes_with_a_hard_cup_or_uefa_commitment(
-    plans, competitions, frame
-):
+def test_no_round_anchor_clashes_with_a_hard_cup_or_uefa_commitment(plans, competitions, frame):
     """Checked from the raw commitments, not the planner's own flags."""
     for competition in competitions:
         for round_index, anchor in plans[competition.id].anchors.items():
@@ -54,9 +52,7 @@ def test_no_round_anchor_clashes_with_a_hard_cup_or_uefa_commitment(
                     )
 
 
-def test_no_league_round_shares_a_weekend_with_a_cup_day_of_its_gender(
-    plans, competitions, frame
-):
+def test_no_league_round_shares_a_weekend_with_a_cup_day_of_its_gender(plans, competitions, frame):
     """Closes the cup-weekend criterion deferred from #5."""
     for competition in competitions:
         blocked = frame.cup_weekend_dates(gender=competition.gender)
@@ -208,11 +204,13 @@ def test_trimming_a_default_day_recomputes_its_clashes():
         f.commitment("t1", date(2026, 3, 8), hard=False, min_rest_days=1),
     )
     frame = SeasonFrame.from_resolved(world, [], commitments)
-    reference = {league.id: {0: (date(2026, 3, 1),), 1: (date(2026, 3, 9),), 2: (date(2026, 3, 15),)}}
+    reference = {
+        league.id: {0: (date(2026, 3, 1),), 1: (date(2026, 3, 9),), 2: (date(2026, 3, 15),)}
+    }
 
-    plan = plan_slots(
-        world, season, [league], build_calendar(world, season), frame, reference
-    )["league"]
+    plan = plan_slots(world, season, [league], build_calendar(world, season), frame, reference)[
+        "league"
+    ]
 
     slot = plan.chosen[1]
     assert slot.default_day == date(2026, 3, 7)

@@ -40,12 +40,18 @@ SOLVERS = ("local", "cpsat", "local+cpsat")
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
-    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     p.add_argument("--world", choices=sorted(WORLDS), default="small")
     p.add_argument("--seeds", default="1,2,3,4,5,6,7,8")
     budget = p.add_mutually_exclusive_group()
-    budget.add_argument("--seconds", type=float, help="total wall-clock budget of every solver (default 10)")
-    budget.add_argument("--iterations", type=int, help="total iteration budget of every solver (reproducible)")
+    budget.add_argument(
+        "--seconds", type=float, help="total wall-clock budget of every solver (default 10)"
+    )
+    budget.add_argument(
+        "--iterations", type=int, help="total iteration budget of every solver (reproducible)"
+    )
     p.add_argument("--anneal-share", type=float, default=HybridSettings().anneal_share)
     p.add_argument("--top-n", type=int, default=3)
     return p.parse_args(argv)
@@ -87,8 +93,14 @@ def main(argv: list[str] | None = None) -> int:
                 if name == "local+cpsat"
                 else get_scheduler(name)
             )
-            budget = {"iterations": args.iterations} if args.iterations else {"time_budget_s": args.seconds or 10.0}
-            record = run_cell(base, name, world=args.world, seed=seed, scheduler=scheduler, **budget)
+            budget = (
+                {"iterations": args.iterations}
+                if args.iterations
+                else {"time_budget_s": args.seconds or 10.0}
+            )
+            record = run_cell(
+                base, name, world=args.world, seed=seed, scheduler=scheduler, **budget
+            )
             cells[name][seed] = record
             if name == "local+cpsat":
                 outcomes.extend(scheduler.start_outcomes)
@@ -99,7 +111,9 @@ def main(argv: list[str] | None = None) -> int:
             )
     records = [r for name in SOLVERS for r in cells[name].values()]
     print(summary_to_markdown(summarize(records)))
-    print("\n| Paired per seed | Mean ± SE | Range | Wins / ties / losses | At 2 SE |\n|---|---|---|---|---|")
+    print(
+        "\n| Paired per seed | Mean ± SE | Range | Wins / ties / losses | At 2 SE |\n|---|---|---|---|---|"
+    )
     print(paired(cells, "local+cpsat", "local"))
     print(paired(cells, "local+cpsat", "cpsat"))
     print(paired(cells, "local", "cpsat"))
@@ -114,7 +128,8 @@ def main(argv: list[str] | None = None) -> int:
         f"{len(outcomes) - len(ran)} starts got no CP-SAT schedule; "
         f"{sum(o.fallbacks for o in outcomes)} of {sum(o.solves for o in outcomes)} hinted solves "
         "fell back to a partial hint (the hint could not be completed)."
-        if total else "\nNo hybrid starts were solved."
+        if total
+        else "\nNo hybrid starts were solved."
     )
     return 0
 

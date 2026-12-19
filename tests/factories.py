@@ -59,7 +59,9 @@ def venue(
     )
 
 
-def team(id: str, club_id: str, home_venue: str, gender: str = "men", level: str = "senior") -> Team:
+def team(
+    id: str, club_id: str, home_venue: str, gender: str = "men", level: str = "senior"
+) -> Team:
     t = Team(id=id, gender=gender, level=level, home_venue=home_venue)
     t.club_id = club_id
     return t
@@ -360,7 +362,7 @@ def season(
         fixed_requirements=fixed_requirements or [],
         full_round_requirements=full_round_requirements or [],
         rivalry_fixtures=rivalry_fixtures or [],
-        **({'contingency_policy': contingency_policy} if contingency_policy is not None else {}),
+        **({"contingency_policy": contingency_policy} if contingency_policy is not None else {}),
         discouraged_dates=discouraged_dates or [],
         extra_round_slots=extra_round_slots or [],
         reserve_dates=reserve_dates or [],

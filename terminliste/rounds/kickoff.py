@@ -42,9 +42,7 @@ def _tv_time_spread_assignments(
     early or late comes from a stable hash of its key, the same determinism
     `_slot_for` gives ordinary slots.
     """
-    spread_by_competition = {
-        c.id: c for c in competitions if c.tv_time_spread is not None
-    }
+    spread_by_competition = {c.id: c for c in competitions if c.tv_time_spread is not None}
     if not spread_by_competition:
         return {}
 
@@ -107,7 +105,9 @@ def assign_kickoff_times(
                 kickoff = tv_spread[m.key]
             elif competition.kickoff_slots:
                 kickoff = _slot_for(m, competition.kickoff_slots)
-        result.append(m if kickoff == m.kickoff_time else m.model_copy(update={"kickoff_time": kickoff}))
+        result.append(
+            m if kickoff == m.kickoff_time else m.model_copy(update={"kickoff_time": kickoff})
+        )
     return result
 
 

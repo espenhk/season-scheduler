@@ -65,10 +65,23 @@ def _generate(out: Path, hash_seed: str | None, launcher: list[str], *flags: str
     out.mkdir(parents=True)
     subprocess.run(
         [
-            sys.executable, *launcher, "generate", "--seed", "3", "--top-n", "1",
-            "--scenarios", "0", "--out", str(out), *flags,
+            sys.executable,
+            *launcher,
+            "generate",
+            "--seed",
+            "3",
+            "--top-n",
+            "1",
+            "--scenarios",
+            "0",
+            "--out",
+            str(out),
+            *flags,
         ],
-        cwd=ROOT, env=env, check=True, capture_output=True,
+        cwd=ROOT,
+        env=env,
+        check=True,
+        capture_output=True,
     )
     data = json.loads((out / "2026.json").read_text())
     data.pop("elapsed_s", None)
@@ -88,7 +101,9 @@ def test_fixed_iterations_give_the_same_schedule_and_costs_under_different_hash_
 
 
 def test_spawned_workers_with_their_own_hash_seeds_match_a_single_process(tmp_path):
-    single = _generate(tmp_path / "single", "1", ["cli.py"], "--iterations", "12000", "--workers", "1")
+    single = _generate(
+        tmp_path / "single", "1", ["cli.py"], "--iterations", "12000", "--workers", "1"
+    )
     spawned = _generate(
         tmp_path / "spawned", None, ["-c", _SPAWN_CLI], "--iterations", "12000", "--workers", "4"
     )

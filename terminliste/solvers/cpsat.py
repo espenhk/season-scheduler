@@ -85,8 +85,7 @@ class _Failure(Enum):
     )
     # A spent retry budget, not a proof: other slot choices may exist.
     LEVEL_TWO_EXHAUSTED = (
-        "level 2 rejected every one of the {retries} slot choices tried with "
-        "the other slots"
+        "level 2 rejected every one of the {retries} slot choices tried with the other slots"
     )
     OTHER = "other"
 
@@ -159,7 +158,9 @@ class _Meter:
 
     @property
     def minimum_iterations(self) -> int:
-        return math.ceil(self.settings.min_pass_budget_s / self.settings.deterministic_seconds_per_iteration)
+        return math.ceil(
+            self.settings.min_pass_budget_s / self.settings.deterministic_seconds_per_iteration
+        )
 
     def budget_text(self) -> str:
         if not self.deterministic:
@@ -220,7 +221,10 @@ class _Problem:
     """Everything both levels read, resolved once per solve."""
 
     def __init__(
-        self, request: SolveRequest, calendar: SeasonCalendar, slot_plans,
+        self,
+        request: SolveRequest,
+        calendar: SeasonCalendar,
+        slot_plans,
         unfiltered: frozenset[str] = frozenset(),
         team_order: dict[str, list[str]] | None = None,
         settings: CpSatSettings | None = None,
@@ -244,12 +248,16 @@ class _Problem:
         by_competition = calendars_by_competition(calendar, request.competitions)
         replan = request.replan
         planned = plan_competitions(
-            request.world, request.season, request.competitions, calendar,
+            request.world,
+            request.season,
+            request.competitions,
+            calendar,
             slot_plans=slot_plans,
             team_order=team_order,
             fixtures=(
                 {c.id: replan.fixtures(c.id) for c in request.competitions if c.format == "league"}
-                if replan else fixtures
+                if replan
+                else fixtures
             ),
         )
         self.planned = planned
@@ -279,13 +287,17 @@ class _Problem:
         for commitment in self.commitments.hard_for(team_id):
             if commitment.clashes(day):
                 found.append(
-                    (_CONFLICT_RULES[commitment.source],
-                     f"{commitment.label} on {commitment.date} "
-                     f"(needs {commitment.min_rest_days} rest days)")
+                    (
+                        _CONFLICT_RULES[commitment.source],
+                        f"{commitment.label} on {commitment.date} "
+                        f"(needs {commitment.min_rest_days} rest days)",
+                    )
                 )
         return found
 
-    def fixture_days(self, league: _League, home: str, away: str, slot: RoundSlot) -> tuple[date, ...]:
+    def fixture_days(
+        self, league: _League, home: str, away: str, slot: RoundSlot
+    ) -> tuple[date, ...]:
         """Days of `slot` on which `home` can host `away`."""
         key = (league.id, home, away, slot)
         if key not in self._days:
@@ -301,7 +313,9 @@ class _Problem:
 
     # -- leagues ------------------------------------------------------------
 
-    def _league(self, plan: PlannedCompetition, slot_plan: SlotPlan, calendar: SeasonCalendar) -> _League:
+    def _league(
+        self, plan: PlannedCompetition, slot_plan: SlotPlan, calendar: SeasonCalendar
+    ) -> _League:
         competition = plan.competition
         closed: dict[RoundSlot, list[str]] = {}
         slots: list[RoundSlot] = []
@@ -327,8 +341,16 @@ class _Problem:
                 seen.add(pair)
                 pairs.append((fixture.home_team, fixture.away_team))
         return _League(
-            plan, slot_plan, calendar, slots, pairs, team_fixture, dict(round_fixtures), closed,
-            over_allowance, dropped,
+            plan,
+            slot_plan,
+            calendar,
+            slots,
+            pairs,
+            team_fixture,
+            dict(round_fixtures),
+            closed,
+            over_allowance,
+            dropped,
         )
 
     def _within_contingent_allowance(self, competition, slots: list[RoundSlot]):
@@ -340,13 +362,20 @@ class _Problem:
         if not over or self.request.replan is not None or competition.id in self.unfiltered:
             return slots, 0, []
         needed = {
-            q.date for q in self.season.full_round_requirements if q.hard and q.competition == competition.id
+            q.date
+            for q in self.season.full_round_requirements
+            if q.hard and q.competition == competition.id
         }
-        needed |= {q.date for q in self.season.fixed_requirements if q.hard and q.competition == competition.id}
+        needed |= {
+            q.date
+            for q in self.season.fixed_requirements
+            if q.hard and q.competition == competition.id
+        }
         needed |= {f.date for f in competition.fixed_round_dates}
         # A kept slot stays open to every round; the one it is needed for is forced into it anyway.
         kept = [
-            s for s in slots
+            s
+            for s in slots
             if s.contingent_clashes <= CONTINGENT_FREE_TEAMS or any(d in s.days for d in needed)
         ]
         if max_compatible_slots(kept, competition.min_gap_days) >= competition.rounds:
@@ -360,7 +389,11 @@ class _Problem:
             if any(self.clear(team_id, d) for d in slot.days):
                 continue
             entries = sorted(
-                {f"{family}: {entry}" for d in slot.days for family, entry in self.blockers(team_id, d)}
+                {
+                    f"{family}: {entry}"
+                    for d in slot.days
+                    for family, entry in self.blockers(team_id, d)
+                }
             )
             reasons.append(f"{self.world.team_label(team_id)} blocked by " + "; ".join(entries))
         return reasons
@@ -438,7 +471,9 @@ class _Placed:
 class CpSatScheduler:
     name = "cpsat"
 
-    def __init__(self, settings: CpSatSettings | None = None, pattern_start: bool | None = None) -> None:
+    def __init__(
+        self, settings: CpSatSettings | None = None, pattern_start: bool | None = None
+    ) -> None:
         self.settings = settings or CpSatSettings()
         # Level 1 starts from the first draw of `assign_placeholders` (#122).
         self.pattern_start = self.settings.pattern_start if pattern_start is None else pattern_start
@@ -461,11 +496,18 @@ class CpSatScheduler:
         # Taken before the draw so its time comes out of the passes' budget (#122).
         season_deadline = meter.deadline(started)
         if request.starts and request.replan is None:
-            return self._solve_from_starts(cp_model, request, calendar, slot_plans, meter, started, season_deadline)
+            return self._solve_from_starts(
+                cp_model, request, calendar, slot_plans, meter, started, season_deadline
+            )
         draws = assign_placeholders(request, slot_plans, 1, meter) if self.pattern_start else []
         team_order = draws[0] if draws else None
         problem = _Problem(
-            request, calendar, slot_plans, settings=self.settings, meter=meter, team_order=team_order
+            request,
+            calendar,
+            slot_plans,
+            settings=self.settings,
+            meter=meter,
+            team_order=team_order,
         )
 
         notes: list[str] = list(meter.mode_notes(request))
@@ -484,8 +526,12 @@ class CpSatScheduler:
             notes.extend(shortage)
             stats.hard_violation_counts.update(["round_slot_capacity"])
             return SolverResult(
-                candidates=[], solver=self.name, elapsed_s=time.perf_counter() - started,
-                notes=notes, search_stats=stats, slot_plans=slot_plans,
+                candidates=[],
+                solver=self.name,
+                elapsed_s=time.perf_counter() - started,
+                notes=notes,
+                search_stats=stats,
+                slot_plans=slot_plans,
             )
 
         notes.extend(_over_allowance_notes(problem))
@@ -501,7 +547,9 @@ class CpSatScheduler:
         for pass_index in range(request.top_n):
             now = problem.meter.now()
             left = season_deadline - now
-            affordable = int(left / problem.settings.min_pass_budget_s + problem.settings.pass_count_slack)
+            affordable = int(
+                left / problem.settings.min_pass_budget_s + problem.settings.pass_count_slack
+            )
             if pass_index and affordable < 1:
                 short_of_budget = True
                 break
@@ -512,15 +560,30 @@ class CpSatScheduler:
             retryable = bool(problem.filtered) and not restored and not candidates
             if retryable:
                 if _pass_divisor(request.top_n - pass_index, affordable) == 1:
-                    reserve = max(problem.settings.restore_reserve_share * meter.budget_s, problem.settings.min_pass_budget_s)
-                    deadline = min(deadline, max(season_deadline - reserve, now + problem.settings.min_pass_budget_s))
+                    reserve = max(
+                        problem.settings.restore_reserve_share * meter.budget_s,
+                        problem.settings.min_pass_budget_s,
+                    )
+                    deadline = min(
+                        deadline,
+                        max(season_deadline - reserve, now + problem.settings.min_pass_budget_s),
+                    )
                 stats_mark = copy.deepcopy(stats)
                 notes_mark = len(notes)
             draw_mark = (
-                (copy.deepcopy(stats), len(notes)) if team_order is not None and not candidates else None
+                (copy.deepcopy(stats), len(notes))
+                if team_order is not None and not candidates
+                else None
             )
             outcome = _run_pass(
-                cp_model, problem, previous, previous_dates, pass_index, deadline, stats, notes,
+                cp_model,
+                problem,
+                previous,
+                previous_dates,
+                pass_index,
+                deadline,
+                stats,
+                notes,
                 learned,
             )
             if isinstance(outcome, _Failure) and outcome is not _Failure.OTHER and retryable:
@@ -530,16 +593,18 @@ class CpSatScheduler:
                 restored = True
                 names = [problem.world.competition(lg.id).name for lg in problem.filtered]
                 problem = _Problem(
-                    request, calendar, slot_plans,
+                    request,
+                    calendar,
+                    slot_plans,
                     frozenset(lg.id for lg in problem.filtered),
-                    settings=self.settings, meter=meter, team_order=team_order,
+                    settings=self.settings,
+                    meter=meter,
+                    team_order=team_order,
                 )
                 learned.clear()
                 known_conflicts = 0
                 attempt_notes = notes[notes_mark:]
-                notes[:] = [
-                    n for n in notes[:notes_mark] if not any(n is d for d in dropped_notes)
-                ]
+                notes[:] = [n for n in notes[:notes_mark] if not any(n is d for d in dropped_notes)]
                 stats.__dict__.update(stats_mark.__dict__)
                 notes.extend(
                     Note(
@@ -557,21 +622,34 @@ class CpSatScheduler:
                 )
                 now = problem.meter.now()
                 left = season_deadline - now
-                affordable = int(left / problem.settings.min_pass_budget_s + problem.settings.pass_count_slack)
+                affordable = int(
+                    left / problem.settings.min_pass_budget_s + problem.settings.pass_count_slack
+                )
                 deadline = now + left / _pass_divisor(request.top_n - pass_index, affordable)
                 if draw_mark is not None:
                     # The retry below undoes only the restored attempt's notes and counts.
                     draw_mark = (copy.deepcopy(stats), len(notes))
                 outcome = _run_pass(
-                    cp_model, problem, previous, previous_dates, pass_index, deadline, stats,
-                    notes, learned,
+                    cp_model,
+                    problem,
+                    previous,
+                    previous_dates,
+                    pass_index,
+                    deadline,
+                    stats,
+                    notes,
+                    learned,
                 )
-            if (outcome is None or isinstance(outcome, _Failure)) and draw_mark and team_order is not None:
+            if (
+                (outcome is None or isinstance(outcome, _Failure))
+                and draw_mark
+                and team_order is not None
+            ):
                 # The draw's team order left no match-day assignment: go back to the data
                 # order for the rest of the budget, as the restore above does for slots (#122).
                 team_order = None
                 stats.__dict__.update(draw_mark[0].__dict__)
-                del notes[draw_mark[1]:]
+                del notes[draw_mark[1] :]
                 notes.append(
                     info(
                         "the joint starting draw's team order left no match-day assignment; "
@@ -579,21 +657,35 @@ class CpSatScheduler:
                     )
                 )
                 problem = _Problem(
-                    request, calendar, slot_plans, problem.unfiltered,
-                    settings=self.settings, meter=meter, team_order=None,
+                    request,
+                    calendar,
+                    slot_plans,
+                    problem.unfiltered,
+                    settings=self.settings,
+                    meter=meter,
+                    team_order=None,
                 )
                 learned.clear()
                 known_conflicts = 0
                 now = problem.meter.now()
                 left = season_deadline - now
-                affordable = int(left / problem.settings.min_pass_budget_s + problem.settings.pass_count_slack)
+                affordable = int(
+                    left / problem.settings.min_pass_budget_s + problem.settings.pass_count_slack
+                )
                 # The retry may take one minimum pass past the budget: a small budget must
                 # still yield a schedule (#91).
                 left = max(left, problem.settings.min_pass_budget_s)
                 deadline = now + left / _pass_divisor(request.top_n - pass_index, affordable)
                 outcome = _run_pass(
-                    cp_model, problem, previous, previous_dates, pass_index, deadline, stats,
-                    notes, learned,
+                    cp_model,
+                    problem,
+                    previous,
+                    previous_dates,
+                    pass_index,
+                    deadline,
+                    stats,
+                    notes,
+                    learned,
                 )
             if outcome is None or isinstance(outcome, _Failure):
                 _report_progress(problem, pass_index, stats)
@@ -648,16 +740,15 @@ class CpSatScheduler:
                     Note(
                         f"{candidate.label}: fallbacks are planned after solving, not by the "
                         f"model, and {len(plan.uncovered)} exposed match(es) have none "
-                        f"(contingency_coverage): " + ", ".join(plan.uncovered[:5])
+                        f"(contingency_coverage): "
+                        + ", ".join(plan.uncovered[:5])
                         + (" ..." if len(plan.uncovered) > 5 else ""),
                         "warning",
                     )
                 )
         if chosen and not any(c.score.feasible for c in chosen):
             notes.append(
-                error(
-                    "No fully feasible schedule found — see the hard-rule rows in the breakdown."
-                )
+                error("No fully feasible schedule found — see the hard-rule rows in the breakdown.")
             )
 
         best_plans = plans_by_candidate.get(id(chosen[0])) if chosen else None
@@ -671,9 +762,14 @@ class CpSatScheduler:
             slot_plans=best_plans or slot_plans,
         )
 
-
     def _solve_from_starts(
-        self, cp_model, request: SolveRequest, calendar, slot_plans, meter: _Meter, started: float,
+        self,
+        cp_model,
+        request: SolveRequest,
+        calendar,
+        slot_plans,
+        meter: _Meter,
+        started: float,
         season_deadline: float,
     ) -> SolverResult:
         """Re-solve each start schedule on its own pairings, hinted with where its matches sit.
@@ -690,18 +786,27 @@ class CpSatScheduler:
         plans_of: dict[int, dict[str, SlotPlan]] = {}
         starts = request.starts
         for position, start in enumerate(starts):
-            outcome = StartOutcome(label=start.label or f"start {position + 1}", start_points=start.score.points)
+            outcome = StartOutcome(
+                label=start.label or f"start {position + 1}", start_points=start.score.points
+            )
             self.start_outcomes.append(outcome)
             kept = replace(start)
             results.append(kept)
             fixtures, reason = start_fixtures(start, request.competitions)
             if fixtures is None:
-                notes.append(info(f"{outcome.label}: kept as it was, not representable as hints — {reason}"))
+                notes.append(
+                    info(f"{outcome.label}: kept as it was, not representable as hints — {reason}")
+                )
                 continue
             # Every slot stays open: the start may sit in one the allowance filter would drop.
             problem = _Problem(
-                request, calendar, slot_plans, frozenset(c.id for c in request.competitions),
-                settings=self.settings, meter=meter, fixtures=fixtures,
+                request,
+                calendar,
+                slot_plans,
+                frozenset(c.id for c in request.competitions),
+                settings=self.settings,
+                meter=meter,
+                fixtures=fixtures,
             )
             hints = hints_for(problem, start)
             outcome.hinted, outcome.total = hints.hinted, hints.total
@@ -714,9 +819,13 @@ class CpSatScheduler:
                 )
             now = meter.now()
             left = season_deadline - now
-            affordable = int(left / self.settings.min_pass_budget_s + self.settings.pass_count_slack)
+            affordable = int(
+                left / self.settings.min_pass_budget_s + self.settings.pass_count_slack
+            )
             if affordable < 1:
-                notes.append(info(f"{outcome.label}: kept as it was, the budget left no time for CP-SAT"))
+                notes.append(
+                    info(f"{outcome.label}: kept as it was, the budget left no time for CP-SAT")
+                )
                 continue
             deadline = now + left / _pass_divisor(len(starts) - position, affordable)
             found = _run_pass(
@@ -736,20 +845,29 @@ class CpSatScheduler:
                 continue
             _, matches, plans = found
             matches.sort(key=lambda m: (m.date, m.competition_id, m.home_team))
-            matches = assign_kickoff_times(matches, request.competitions, request.season.fixed_requirements)
+            matches = assign_kickoff_times(
+                matches, request.competitions, request.season.fixed_requirements
+            )
             score = evaluate(matches, request.constraints, _with_detail(request.ctx))
             stats.investigated += 1
             if score.feasible:
                 stats.feasible += 1
             else:
                 stats.hard_violation_scenarios += 1
-                stats.hard_violation_counts.update(r.constraint_id for r in score.hard_results() if r.count)
+                stats.hard_violation_counts.update(
+                    r.constraint_id for r in score.hard_results() if r.count
+                )
             outcome.cpsat_points = score.points
             if score.sort_key < start.score.sort_key:
                 outcome.kept = "cpsat"
                 results[-1] = Candidate(
-                    matches=matches, score=score, label=start.label, seed=request.seed + position,
-                    round_slots={(c, r): plans[c].chosen[r] for c in plans for r in range(plans[c].rounds)},
+                    matches=matches,
+                    score=score,
+                    label=start.label,
+                    seed=request.seed + position,
+                    round_slots={
+                        (c, r): plans[c].chosen[r] for c in plans for r in range(plans[c].rounds)
+                    },
                     contingency_plan=plan_for(matches, request.constraints),
                 )
                 plans_of[id(results[-1])] = plans
@@ -771,6 +889,7 @@ class CpSatScheduler:
 
 # -- re-plan ------------------------------------------------------------------
 
+
 def _solve_replan(cp_model, problem: _Problem, started: float, slot_plans) -> SolverResult:
     """Revise a schedule: rounds, orientation and frozen dates are fixed, so
     only Level 2 (match days) is solved, rewarding each open match for staying
@@ -784,8 +903,11 @@ def _solve_replan(cp_model, problem: _Problem, started: float, slot_plans) -> So
     if problem_note:
         stats.hard_violation_counts.update(["no_day_for_fixture"])
         return SolverResult(
-            solver="cpsat", elapsed_s=time.perf_counter() - started, notes=[error(problem_note)],
-            search_stats=stats, slot_plans=slot_plans,
+            solver="cpsat",
+            elapsed_s=time.perf_counter() - started,
+            notes=[error(problem_note)],
+            search_stats=stats,
+            slot_plans=slot_plans,
         )
 
     deadline = problem.meter.deadline(started)
@@ -794,7 +916,9 @@ def _solve_replan(cp_model, problem: _Problem, started: float, slot_plans) -> So
     status = problem.meter.solve(solver, built.model)
     if status == cp_model.INFEASIBLE and request.relax_min_rest:
         built = _build_level_two(cp_model, problem, placed, [], relax=True)
-        solver = problem.meter.solver(cp_model, max(1.0, deadline - problem.meter.now()), request.seed)
+        solver = problem.meter.solver(
+            cp_model, max(1.0, deadline - problem.meter.now()), request.seed
+        )
         status = problem.meter.solve(solver, built.model)
         if status in (cp_model.OPTIMAL, cp_model.FEASIBLE):
             notes.append(
@@ -817,8 +941,11 @@ def _solve_replan(cp_model, problem: _Problem, started: float, slot_plans) -> So
             )
         )
         return SolverResult(
-            solver="cpsat", elapsed_s=time.perf_counter() - started, notes=notes,
-            search_stats=stats, slot_plans=slot_plans,
+            solver="cpsat",
+            elapsed_s=time.perf_counter() - started,
+            notes=notes,
+            search_stats=stats,
+            slot_plans=slot_plans,
         )
 
     matches = _extract(solver, built.placed, built.days)
@@ -843,12 +970,18 @@ def _solve_replan(cp_model, problem: _Problem, started: float, slot_plans) -> So
         score=score,
         label="Option 1",
         seed=request.seed,
-        round_slots={(c, r): slot_plans[c].chosen[r] for c in slot_plans for r in range(slot_plans[c].rounds)},
+        round_slots={
+            (c, r): slot_plans[c].chosen[r] for c in slot_plans for r in range(slot_plans[c].rounds)
+        },
         contingency_plan=plan_for(matches, request.constraints),
     )
     return SolverResult(
-        candidates=[candidate], solver="cpsat", elapsed_s=time.perf_counter() - started,
-        notes=notes, search_stats=stats, slot_plans=slot_plans,
+        candidates=[candidate],
+        solver="cpsat",
+        elapsed_s=time.perf_counter() - started,
+        notes=notes,
+        search_stats=stats,
+        slot_plans=slot_plans,
     )
 
 
@@ -874,19 +1007,23 @@ def _place_replan(problem: _Problem, notes: list[str] | None = None):
                 ]
                 forced = _forced_day(problem, lg, fixture, slot)
                 # A required date already behind the freeze can no longer be met.
-                if forced is not None and forced in slot.days and (
-                    spec.freeze_before is None or forced >= spec.freeze_before
+                if (
+                    forced is not None
+                    and forced in slot.days
+                    and (spec.freeze_before is None or forced >= spec.freeze_before)
                 ):
                     if forced in days:
                         days = [forced]
                     elif days and notes is not None:
                         # A usable revision beats none; the scorer reports the broken rule.
-                        notes.append(Note(
-                            f"{fixture.home_team} v {fixture.away_team} in {lg.id} round "
-                            f"{fixture.round_index + 1} cannot take its required date {forced} "
-                            "(blackout or hard commitment); it is placed on another day and "
-                            "the rule that fixes the date shows as violated"
-                        ))
+                        notes.append(
+                            Note(
+                                f"{fixture.home_team} v {fixture.away_team} in {lg.id} round "
+                                f"{fixture.round_index + 1} cannot take its required date {forced} "
+                                "(blackout or hard commitment); it is placed on another day and "
+                                "the rule that fixes the date shows as violated"
+                            )
+                        )
             if not days:
                 return [], (
                     f"no day for {fixture.home_team} v {fixture.away_team} in {lg.id} round "
@@ -911,14 +1048,27 @@ def _report_progress(problem: _Problem, pass_index: int, stats: SearchStats) -> 
     total, so `total_iterations` is 0 and `iterations` counts search branches so far."""
     progress = problem.request.progress
     if progress is not None:
-        progress(ProgressUpdate(
-            restart=pass_index, total_restarts=problem.request.top_n,
-            iterations=problem.meter.branches, total_iterations=0, stats=stats.copy(),
-        ))
+        progress(
+            ProgressUpdate(
+                restart=pass_index,
+                total_restarts=problem.request.top_n,
+                iterations=problem.meter.branches,
+                total_iterations=0,
+                stats=stats.copy(),
+            )
+        )
 
 
 def _run_pass(
-    cp_model, problem, previous, previous_dates, pass_index, deadline, stats, notes, learned,
+    cp_model,
+    problem,
+    previous,
+    previous_dates,
+    pass_index,
+    deadline,
+    stats,
+    notes,
+    learned,
     start: StartHints | None = None,
 ):
     """Level 1, then Level 2, re-solving Level 1 when Level 2 is proven infeasible.
@@ -970,11 +1120,17 @@ def _run_pass(
         complete = False
         if start is not None:
             _hint_level_one(level_one, start)
-            complete = _complete_hint(cp_model, problem, level_one.model, request.seed + pass_index + attempt)
+            complete = _complete_hint(
+                cp_model, problem, level_one.model, request.seed + pass_index + attempt
+            )
             start.solves += 1
             start.fallbacks += not complete
             remaining = deadline - problem.meter.now()
-        solver = problem.meter.solver(cp_model, max(1.0, remaining * problem.settings.level_one_budget_share), request.seed + pass_index + attempt)
+        solver = problem.meter.solver(
+            cp_model,
+            max(1.0, remaining * problem.settings.level_one_budget_share),
+            request.seed + pass_index + attempt,
+        )
         if start is not None:
             solver.parameters.repair_hint = not complete
         status = problem.meter.solve(solver, level_one.model)
@@ -1019,18 +1175,26 @@ def _run_pass(
             continue
 
         built = _build_level_two(
-            cp_model, problem, placed, previous_dates, relax=False,
+            cp_model,
+            problem,
+            placed,
+            previous_dates,
+            relax=False,
             hint=start.dates if start is not None else None,
         )
         complete = False
         if start is not None:
-            complete = _complete_hint(cp_model, problem, built.model, request.seed + pass_index + attempt)
+            complete = _complete_hint(
+                cp_model, problem, built.model, request.seed + pass_index + attempt
+            )
             start.solves += 1
             start.fallbacks += not complete
             remaining = deadline - problem.meter.now()
         # Leave the repairs time: Level 2 otherwise optimises until the deadline.
         share = problem.settings.first_solve_share if repairable else 1.0
-        two = problem.meter.solver(cp_model, max(1.0, remaining * share), request.seed + pass_index + attempt)
+        two = problem.meter.solver(
+            cp_model, max(1.0, remaining * share), request.seed + pass_index + attempt
+        )
         if start is not None:
             two.parameters.repair_hint = not complete
         status2 = problem.meter.solve(two, built.model)
@@ -1045,7 +1209,11 @@ def _run_pass(
         if status2 == cp_model.INFEASIBLE and request.relax_min_rest:
             relaxed_model = True
             relaxed = _build_level_two(cp_model, problem, placed, previous_dates, relax=True)
-            two = problem.meter.solver(cp_model, max(1.0, deadline - problem.meter.now()), request.seed + pass_index + attempt)
+            two = problem.meter.solver(
+                cp_model,
+                max(1.0, deadline - problem.meter.now()),
+                request.seed + pass_index + attempt,
+            )
             relaxed_status = problem.meter.solve(two, relaxed.model)
             # Failure analysis below must describe the model that was last tried.
             status2, built = relaxed_status, relaxed
@@ -1058,8 +1226,14 @@ def _run_pass(
         if status2 in (cp_model.OPTIMAL, cp_model.FEASIBLE):
             matches = _extract(two, built.placed, built.days)
             matches, uncovered = _repair_coverage(
-                cp_model, problem, placed, previous_dates, matches, deadline,
-                request.seed + pass_index + attempt, relaxed_model,
+                cp_model,
+                problem,
+                placed,
+                previous_dates,
+                matches,
+                deadline,
+                request.seed + pass_index + attempt,
+                relaxed_model,
             )
             if uncovered and attempt + 1 < problem.settings.max_level_two_retries:
                 # Repairs left these matches uncovered, so Level 1 must not repeat
@@ -1089,12 +1263,12 @@ def _run_pass(
         culprits = _culprits(two, status2, built.assumptions, cp_model)
         if _DIVERSITY in culprits:
             # The solver's core need not be minimal, so ask whether the cap alone closes it.
-            free = _build_level_two(
-                cp_model, problem, placed, [], relax=request.relax_min_rest
+            free = _build_level_two(cp_model, problem, placed, [], relax=request.relax_min_rest)
+            two = problem.meter.solver(
+                cp_model,
+                max(1.0, problem.settings.shrink_budget_share * (deadline - problem.meter.now())),
+                request.seed + pass_index + attempt,
             )
-            two = problem.meter.solver(cp_model, max(
-                1.0, problem.settings.shrink_budget_share * (deadline - problem.meter.now())
-            ), request.seed + pass_index + attempt)
             status2 = problem.meter.solve(two, free.model)
             # A timeout also stays pass-local rather than be learned as a possible non-conflict.
             if status2 != cp_model.INFEASIBLE:
@@ -1161,10 +1335,17 @@ def _repair_coverage(
         by_key = {m.key: m for m in current}
         banned |= {(key, by_key[key].date) for key in uncovered}
         built = _build_level_two(
-            cp_model, problem, placed, previous_dates, relax=relax,
-            banned=banned, hint={m.key: m.date for m in current},
+            cp_model,
+            problem,
+            placed,
+            previous_dates,
+            relax=relax,
+            banned=banned,
+            hint={m.key: m.date for m in current},
         )
-        solver = problem.meter.solver(cp_model, max(1.0, remaining * problem.settings.repair_budget_share), seed)
+        solver = problem.meter.solver(
+            cp_model, max(1.0, remaining * problem.settings.repair_budget_share), seed
+        )
         if problem.meter.solve(solver, built.model) not in (cp_model.OPTIMAL, cp_model.FEASIBLE):
             break
         current = _extract(solver, built.placed, built.days)
@@ -1205,9 +1386,7 @@ def _build_level_one(cp_model, problem: _Problem, cuts, tried) -> _LevelOne:
             pos[(lg.id, r)] = model.NewIntVar(
                 domain[(lg.id, r)].start, domain[(lg.id, r)].stop - 1, f"pos_{lg.id}_{r}"
             )
-            model.Add(
-                pos[(lg.id, r)] == sum(s * x[(lg.id, r, s)] for s in domain[(lg.id, r)])
-            )
+            model.Add(pos[(lg.id, r)] == sum(s * x[(lg.id, r, s)] for s in domain[(lg.id, r)]))
         for r in range(rounds - 1):
             model.Add(pos[(lg.id, r + 1)] >= pos[(lg.id, r)] + 1)
         for s in range(count):
@@ -1245,7 +1424,9 @@ def _build_level_one(cp_model, problem: _Problem, cuts, tried) -> _LevelOne:
         fixed = _fixed_round_dates(lg)
         venue_of = {t: problem.world.team(t).home_venue for t in lg.teams}
         sharing = [
-            (a, b) for i, a in enumerate(lg.teams) for b in lg.teams[i + 1:]
+            (a, b)
+            for i, a in enumerate(lg.teams)
+            for b in lg.teams[i + 1 :]
             if venue_of[a] == venue_of[b]
         ]
         for r in range(lg.rounds):
@@ -1268,8 +1449,11 @@ def _build_level_one(cp_model, problem: _Problem, cuts, tried) -> _LevelOne:
                 for fixture in lg.round_fixtures[r]:
                     keep = orient[(lg.id, frozenset((fixture.home_team, fixture.away_team)))]
                     for kept in (True, False):
-                        h, a = (fixture.home_team, fixture.away_team) if kept else (
-                            fixture.away_team, fixture.home_team)
+                        h, a = (
+                            (fixture.home_team, fixture.away_team)
+                            if kept
+                            else (fixture.away_team, fixture.home_team)
+                        )
                         days = problem.fixture_days(lg, h, a, slot)
                         if day_pin is not None:
                             days = tuple(d for d in days if d == day_pin)
@@ -1278,9 +1462,7 @@ def _build_level_one(cp_model, problem: _Problem, cuts, tried) -> _LevelOne:
                         model.AddBoolOr(
                             [var.Not(), (keep.Not() if kept else keep).Not()]
                         ).OnlyEnforceIf(
-                            _blocker_literals(
-                                problem, assume, lg, h, a, slot, pin_ids.get(day_pin)
-                            )
+                            _blocker_literals(problem, assume, lg, h, a, slot, pin_ids.get(day_pin))
                         )
 
     # -- hard full-round requirements -----------------------------------------
@@ -1350,7 +1532,8 @@ def _build_level_one(cp_model, problem: _Problem, cuts, tried) -> _LevelOne:
                     continue
                 fixture = lg.team_fixture[(requirement.home_team, r)]
                 opponent = (
-                    fixture.away_team if fixture.home_team == requirement.home_team
+                    fixture.away_team
+                    if fixture.home_team == requirement.home_team
                     else fixture.home_team
                 )
                 if requirement.date not in problem.fixture_days(
@@ -1364,7 +1547,7 @@ def _build_level_one(cp_model, problem: _Problem, cuts, tried) -> _LevelOne:
     for club in problem.world.dual_clubs():
         senior = [t.id for t in club.teams if t.level == "senior"]
         for i, team_a in enumerate(senior):
-            for team_b in senior[i + 1:]:
+            for team_b in senior[i + 1 :]:
                 lg_a, lg_b = _league_of(problem, team_a), _league_of(problem, team_b)
                 if lg_a is None or lg_b is None:
                     continue
@@ -1372,16 +1555,20 @@ def _build_level_one(cp_model, problem: _Problem, cuts, tried) -> _LevelOne:
                     for sb, slot_b in enumerate(lg_b.slots):
                         if len(set(slot_a.days) | set(slot_b.days)) != 1:
                             continue
-                        model.AddBoolOr([
-                            home_at(lg_a, team_a, sa, exact=True).Not(),
-                            home_at(lg_b, team_b, sb, exact=True).Not(),
-                        ]).OnlyEnforceIf(club_lit)
+                        model.AddBoolOr(
+                            [
+                                home_at(lg_a, team_a, sa, exact=True).Not(),
+                                home_at(lg_b, team_b, sb, exact=True).Not(),
+                            ]
+                        ).OnlyEnforceIf(club_lit)
 
     # -- nor can two leagues' teams that share a venue ---------------------------
     for i, lg_a in enumerate(problem.leagues):
-        for lg_b in problem.leagues[i + 1:]:
+        for lg_b in problem.leagues[i + 1 :]:
             sharing = [
-                (a, b) for a in lg_a.teams for b in lg_b.teams
+                (a, b)
+                for a in lg_a.teams
+                for b in lg_b.teams
                 if problem.world.team(a).home_venue == problem.world.team(b).home_venue
             ]
             for sa, slot_a in enumerate(lg_a.slots):
@@ -1389,10 +1576,12 @@ def _build_level_one(cp_model, problem: _Problem, cuts, tried) -> _LevelOne:
                     if len(set(slot_a.days) | set(slot_b.days)) != 1:
                         continue
                     for team_a, team_b in sharing:
-                        model.AddBoolOr([
-                            home_at(lg_a, team_a, sa, exact=True).Not(),
-                            home_at(lg_b, team_b, sb, exact=True).Not(),
-                        ]).OnlyEnforceIf(venue_lit)
+                        model.AddBoolOr(
+                            [
+                                home_at(lg_a, team_a, sa, exact=True).Not(),
+                                home_at(lg_b, team_b, sb, exact=True).Not(),
+                            ]
+                        ).OnlyEnforceIf(venue_lit)
 
     # -- objective ---------------------------------------------------------------
     terms: list[tuple[int, object]] = []
@@ -1416,7 +1605,9 @@ def _build_level_one(cp_model, problem: _Problem, cuts, tried) -> _LevelOne:
                     for fx in lg.round_fixtures[r]
                 )
                 if crowded or stuck:
-                    terms.append((-_scaled(crowded + settings.no_escape_price * stuck), x[(lg.id, r, s)]))
+                    terms.append(
+                        (-_scaled(crowded + settings.no_escape_price * stuck), x[(lg.id, r, s)])
+                    )
             if planned_slot is not None:
                 drift = model.NewIntVar(0, len(lg.slots), f"drift_{lg.id}_{r}")
                 model.Add(drift >= pos[(lg.id, r)] - planned_slot)
@@ -1452,7 +1643,7 @@ def _build_level_one(cp_model, problem: _Problem, cuts, tried) -> _LevelOne:
     for club in problem.world.dual_clubs():
         senior = [t.id for t in club.teams if t.level == "senior"]
         for i, team_a in enumerate(senior):
-            for team_b in senior[i + 1:]:
+            for team_b in senior[i + 1 :]:
                 lg_a, lg_b = _league_of(problem, team_a), _league_of(problem, team_b)
                 if lg_a is None or lg_b is None:
                     continue
@@ -1467,7 +1658,9 @@ def _build_level_one(cp_model, problem: _Problem, cuts, tried) -> _LevelOne:
                         terms.append((_scaled(weight), both))
 
     # Rules that depend on which side hosts a round or which slot it sits in (#90).
-    def host_on_date(lg: _League, home_team: str, away_team: str | None, day: date, weight: float, label: str):
+    def host_on_date(
+        lg: _League, home_team: str, away_team: str | None, day: date, weight: float, label: str
+    ):
         """Reward `home_team` hosting `away_team` (anyone when None) on `day`."""
         hits = []
         for r in range(lg.rounds):
@@ -1477,7 +1670,9 @@ def _build_level_one(cp_model, problem: _Problem, cuts, tried) -> _LevelOne:
                 continue
             for s in domain[(lg.id, r)]:
                 slot = lg.slots[s]
-                if day not in slot.days or day not in problem.fixture_days(lg, home_team, opponent, slot):
+                if day not in slot.days or day not in problem.fixture_days(
+                    lg, home_team, opponent, slot
+                ):
                     continue
                 hit = model.NewBoolVar(f"{label}_{r}_{s}")
                 model.AddImplication(hit, x[(lg.id, r, s)])
@@ -1490,14 +1685,23 @@ def _build_level_one(cp_model, problem: _Problem, cuts, tried) -> _LevelOne:
     for requirement in preferred.requirements if preferred else ():
         lg = problem.by_id.get(requirement.competition)
         if lg is not None and requirement.home_team in lg.teams:
-            host_on_date(lg, requirement.home_team, None, requirement.date, requirement.weight, f"pref_{requirement.id}")
+            host_on_date(
+                lg,
+                requirement.home_team,
+                None,
+                requirement.date,
+                requirement.weight,
+                f"pref_{requirement.id}",
+            )
 
     rivalry = prices.rule("rivalry_fixture_on_date")
     for fixture in rivalry.fixtures if rivalry else ():
         lg = problem.by_id.get(fixture.competition)
         home_team, away_team = rivalry.sides(fixture)
         if lg is not None and home_team in lg.teams and away_team in lg.teams:
-            host_on_date(lg, home_team, away_team, fixture.date, fixture.weight, f"rival_{fixture.id}")
+            host_on_date(
+                lg, home_team, away_team, fixture.date, fixture.weight, f"rival_{fixture.id}"
+            )
 
     edge = prices.rule("grass_season_edge")
     for lg in problem.leagues:
@@ -1513,14 +1717,14 @@ def _build_level_one(cp_model, problem: _Problem, cuts, tried) -> _LevelOne:
                 # The slot's kindest day: an optimistic price, Level 2 prices the day.
                 outside = min(edge.days_outside_window(d, venue.lat) for d in slot.days)
                 if outside:
-                    terms.append((-_scaled(edge_weight * outside / 7), home_at(lg, team, s, exact=True)))
+                    terms.append(
+                        (-_scaled(edge_weight * outside / 7), home_at(lg, team, s, exact=True))
+                    )
 
     # -- diversity ---------------------------------------------------------------
     total_rounds = sum(lg.rounds for lg in problem.leagues)
     for earlier in cuts:
-        same = [
-            x[(c, r, s)] for (c, r), s in earlier.slot_of.items() if (c, r, s) in x
-        ]
+        same = [x[(c, r, s)] for (c, r), s in earlier.slot_of.items() if (c, r, s) in x]
         model.Add(sum(same) <= int(total_rounds * problem.settings.slot_reuse_share))
     for failed, rounds in tried:
         if rounds is None:
@@ -1597,7 +1801,9 @@ def _conflicting_rounds(cp_model, problem: _Problem, placed, deadline, relax: bo
         if not subset:
             continue
         built = _build_level_two(cp_model, problem, subset, [], relax=relax)
-        solver = problem.meter.solver(cp_model, min(0.5, max(0.05, deadline - problem.meter.now())), problem.request.seed)
+        solver = problem.meter.solver(
+            cp_model, min(0.5, max(0.05, deadline - problem.meter.now())), problem.request.seed
+        )
         if problem.meter.solve(solver, built.model) == cp_model.INFEASIBLE:
             keep = trial
     return keep
@@ -1643,9 +1849,7 @@ def _complete_hint(cp_model, problem: _Problem, model, seed: int) -> bool:
 
 
 def _read_level_one(solver, level_one: _LevelOne, problem: _Problem) -> _LevelOneSolution:
-    slot_of = {
-        (c, r): s for (c, r, s), var in level_one.x.items() if solver.Value(var)
-    }
+    slot_of = {(c, r): s for (c, r, s), var in level_one.x.items() if solver.Value(var)}
     flipped = {key: not solver.Value(var) for key, var in level_one.orient.items()}
     return _LevelOneSolution(slot_of, flipped)
 
@@ -1694,8 +1898,12 @@ def _place(problem: _Problem, solution: _LevelOneSolution):
                 )
             placed.append(
                 _Placed(
-                    len(placed), oriented, lg, problem.world.team(oriented.home_team).home_venue,
-                    slot, days,
+                    len(placed),
+                    oriented,
+                    lg,
+                    problem.world.team(oriented.home_team).home_venue,
+                    slot,
+                    days,
                 )
             )
     return placed, None
@@ -1751,8 +1959,13 @@ class _LevelTwo:
 
 
 def _build_level_two(
-    cp_model, problem: _Problem, placed: list[_Placed], previous_dates, relax: bool,
-    banned: set[tuple[str, date]] | None = None, hint: dict[str, date] | None = None,
+    cp_model,
+    problem: _Problem,
+    placed: list[_Placed],
+    previous_dates,
+    relax: bool,
+    banned: set[tuple[str, date]] | None = None,
+    hint: dict[str, date] | None = None,
     extra=None,
 ):
     """`extra(model, flips, placed, days)` returns more objective terms, given each flip group's
@@ -1838,7 +2051,8 @@ def _build_level_two(
         minimum = minimum_by_team.get(team_id, 1)
         for start in sorted(set(team_days)):
             window = [
-                v for offset in range(minimum)
+                v
+                for offset in range(minimum)
                 for v in team_on_date.get((team_id, start + timedelta(days=offset)), [])
             ]
             if len({owner[id(v)] for v in window}) <= 1:
@@ -1917,7 +2131,7 @@ def _build_level_two(
         seniors = [t.id for t in club.teams if t.level == "senior"]
         weight = prices.teams_max("consecutive_home_days", seniors)
         for i, team_a in enumerate(seniors if weight else ()):
-            for team_b in seniors[i + 1:]:
+            for team_b in seniors[i + 1 :]:
                 for (team_id, d), vars_a in list(home_on_date.items()):
                     if team_id != team_a:
                         continue
@@ -1943,7 +2157,8 @@ def _build_level_two(
         for length in range(minimum + 1, comfortable + 1):
             for start in sorted(set(team_days)):
                 window = [
-                    v for offset in range(length)
+                    v
+                    for offset in range(length)
                     for v in team_on_date.get((team_id, start + timedelta(days=offset)), [])
                 ]
                 if len({owner[id(v)] for v in window}) <= 1:
@@ -1973,7 +2188,10 @@ def _build_level_two(
     preferred = prices.rule("fixed_requirement_preferred")
     for requirement in preferred.requirements if preferred else ():
         for item in placed:
-            if (item.fixture.home_team, item.fixture.competition_id) == (requirement.home_team, requirement.competition):
+            if (item.fixture.home_team, item.fixture.competition_id) == (
+                requirement.home_team,
+                requirement.competition,
+            ):
                 if requirement.date in days[item.index]:
                     terms.append((_scaled(requirement.weight), days[item.index][requirement.date]))
 
@@ -1981,7 +2199,10 @@ def _build_level_two(
     for fixture in rivalry.fixtures if rivalry else ():
         sides = rivalry.sides(fixture)
         for item in placed:
-            if (item.fixture.competition_id, item.fixture.home_team, item.fixture.away_team) == (fixture.competition, *sides):
+            if (item.fixture.competition_id, item.fixture.home_team, item.fixture.away_team) == (
+                fixture.competition,
+                *sides,
+            ):
                 if fixture.date in days[item.index]:
                     terms.append((_scaled(fixture.weight), days[item.index][fixture.date]))
 
@@ -1992,7 +2213,9 @@ def _build_level_two(
             if item.key in earlier and earlier[item.key] in days[item.index]
         ]
         if same:
-            model.Add(sum(same) <= int(len(same) * problem.settings.slot_reuse_share)).OnlyEnforceIf(assume(_DIVERSITY))
+            model.Add(
+                sum(same) <= int(len(same) * problem.settings.slot_reuse_share)
+            ).OnlyEnforceIf(assume(_DIVERSITY))
 
     if extra is not None:
         terms.extend(extra(model, flips, placed, days))
@@ -2002,7 +2225,11 @@ def _build_level_two(
 
     proto = model.Proto()
     return _LevelTwo(
-        model, placed, days, assumptions, counts=(len(proto.variables), len(proto.constraints)),
+        model,
+        placed,
+        days,
+        assumptions,
+        counts=(len(proto.variables), len(proto.constraints)),
         terms=terms + relax_terms,
     )
 

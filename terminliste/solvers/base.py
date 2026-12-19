@@ -40,9 +40,7 @@ _DIFFICULTY_HARD = 0.05
 _DIFFICULTY_EASY = 0.50
 
 
-def round_for_date(
-    slots: dict[int, RoundSlot], anchors: dict[int, date], day: date
-) -> int:
+def round_for_date(slots: dict[int, RoundSlot], anchors: dict[int, date], day: date) -> int:
     """The round whose slot holds `day`, else the one whose anchor is nearest."""
     for round_index, slot in slots.items():
         if slot.contains(day):
@@ -145,7 +143,9 @@ class Candidate:
         """Fixture -> date, the fingerprint used for diversity checks. A fixture is
         its league, leg and pairing, not its round: a partial move renumbers
         rounds without changing who meets whom (#99)."""
-        return {f"{m.competition_id}:{m.leg}:{m.home_team}-{m.away_team}": m.date for m in self.matches}
+        return {
+            f"{m.competition_id}:{m.leg}:{m.home_team}-{m.away_team}": m.date for m in self.matches
+        }
 
 
 class Note(str):

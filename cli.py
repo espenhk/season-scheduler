@@ -378,8 +378,16 @@ def cmd_generate(args: argparse.Namespace) -> int:
         for candidate in result.candidates:
             if candidate.contingency_plan is not None:
                 candidate.robustness = evaluate_robustness(
-                    world, season, competitions, planning_frame, candidate.matches,
-                    candidate.contingency_plan, candidate.score, ctx, args.scenarios, args.seed,
+                    world,
+                    season,
+                    competitions,
+                    planning_frame,
+                    candidate.matches,
+                    candidate.contingency_plan,
+                    candidate.score,
+                    ctx,
+                    args.scenarios,
+                    args.seed,
                 )
 
     out_dir = Path(args.out)
@@ -509,7 +517,9 @@ def cmd_score(args: argparse.Namespace) -> int:
         candidates=[Candidate(matches=matches, score=score, label="Imported schedule")],
         solver="external",
     )
-    out_path = Path(args.out) if args.out else SCHEDULES_ROOT / f"{Path(args.schedule).stem}_scored.html"
+    out_path = (
+        Path(args.out) if args.out else SCHEDULES_ROOT / f"{Path(args.schedule).stem}_scored.html"
+    )
     european_competitions, resolved_legs = _european_report_data(world, season, frame)
     render_report(
         world,
@@ -556,13 +566,19 @@ def cmd_explain(args: argparse.Namespace) -> int:
         print(f"  points:          {option.get('points', '?')} / 100")
         print(f"  hard violations: {option['hard_violations']}")
         print(f"  soft total:      {option['soft_total']}")
-        for row in sorted(option["breakdown"], key=lambda r: (r["kind"] != "hard", -abs(r["total"]))):
+        for row in sorted(
+            option["breakdown"], key=lambda r: (r["kind"] != "hard", -abs(r["total"]))
+        ):
             if not row["count"]:
                 continue
-            print(f"    {row['constraint']:<28} {row['total']:>9.1f}  (kind={row['kind']}, n={row['count']})")
+            print(
+                f"    {row['constraint']:<28} {row['total']:>9.1f}  (kind={row['kind']}, n={row['count']})"
+            )
         if scenarios is not None:
             print(f"  robustness over {args.scenarios} outcomes (seed {args.seed}):")
-            for line in _robustness_from_json(option, *scenarios, count=args.scenarios, seed=args.seed).summary_lines():
+            for line in _robustness_from_json(
+                option, *scenarios, count=args.scenarios, seed=args.seed
+            ).summary_lines():
                 print(f"    {line}")
         print()
     return 0
@@ -588,7 +604,9 @@ def _robustness_from_json(option, world, season, competitions, frame, ctx, *, co
     if plan is None:
         raise SystemExit("FAIL: this season has no contingent commitments to evaluate.")
     base = evaluate(matches, constraints, ctx)
-    return evaluate_robustness(world, season, competitions, frame, matches, plan, base, ctx, count, seed)
+    return evaluate_robustness(
+        world, season, competitions, frame, matches, plan, base, ctx, count, seed
+    )
 
 
 def cmd_refresh_reference_data(args: argparse.Namespace) -> int:
@@ -610,7 +628,9 @@ def cmd_refresh_reference_data(args: argparse.Namespace) -> int:
             print("  no data to compare — using whatever is already in data/*.yml")
             continue
 
-        print(f"  API returned {report.api_team_count} team(s); the league has {report.local_team_count}")
+        print(
+            f"  API returned {report.api_team_count} team(s); the league has {report.local_team_count}"
+        )
         if report.possibly_truncated:
             cap_note = (
                 f" — TheSportsDB's free key caps a league listing at {FREE_TIER_TEAM_CAP} teams"
@@ -626,13 +646,21 @@ def cmd_refresh_reference_data(args: argparse.Namespace) -> int:
             print("  no differences found")
         for diff in report.diffs:
             any_diffs = True
-            print(f"  {diff.team_id}: {diff.field} — file has {diff.current!r}, API has {diff.fetched!r}")
+            print(
+                f"  {diff.team_id}: {diff.field} — file has {diff.current!r}, API has {diff.fetched!r}"
+            )
         if report.unmatched_api_teams:
             any_diffs = True
-            print(f"  API teams not matched to a local team: {', '.join(report.unmatched_api_teams)}")
+            print(
+                f"  API teams not matched to a local team: {', '.join(report.unmatched_api_teams)}"
+            )
         if report.unmatched_local_teams:
             any_diffs = True
-            label = "not in the API listing" if report.possibly_truncated else "not matched to an API team"
+            label = (
+                "not in the API listing"
+                if report.possibly_truncated
+                else "not matched to an API team"
+            )
             print(f"  local teams {label}: {', '.join(report.unmatched_local_teams)}")
 
     print(
@@ -652,7 +680,9 @@ def cmd_refresh_travel_times(args: argparse.Namespace) -> int:
         f"{len(report.failed)} failed"
     )
     if report.output_path is not None:
-        print(f"  wrote {report.output_path}; largest coordinate-to-road snap {report.max_snap_m:.0f} m")
+        print(
+            f"  wrote {report.output_path}; largest coordinate-to-road snap {report.max_snap_m:.0f} m"
+        )
     for error in report.failed:
         print(f"  ⚠ {error}")
     if report.failed:
@@ -714,8 +744,10 @@ def _print_summary(result: SolverResult) -> None:
     if result.runs:
         print(f"\n{len(result.candidates)} option(s), best first; {result.elapsed_s:.1f}s combined")
     else:
-        print(f"\n{len(result.candidates)} option(s), {result.iterations} iterations, "
-              f"{result.elapsed_s:.1f}s elapsed")
+        print(
+            f"\n{len(result.candidates)} option(s), {result.iterations} iterations, "
+            f"{result.elapsed_s:.1f}s elapsed"
+        )
         _print_search_stats(result.search_stats)
     for note in result.notes:
         print(f"  note: {note}")
@@ -728,7 +760,11 @@ def _print_summary(result: SolverResult) -> None:
         print(f"  {run.solver}: {run.options} option(s), {iterations}{run.elapsed_s:.1f}s")
         _print_search_stats(run.search_stats)
     for candidate in result.candidates:
-        badge = "feasible" if candidate.score.feasible else f"{candidate.score.hard_violations} HARD VIOLATIONS"
+        badge = (
+            "feasible"
+            if candidate.score.feasible
+            else f"{candidate.score.hard_violations} HARD VIOLATIONS"
+        )
         print(f"  {candidate.label}: {candidate.score.points:.0f}/100 ({badge})")
         if candidate.robustness is not None:
             for line in candidate.robustness.summary_lines():
@@ -820,7 +856,9 @@ def _positive_int(text: str) -> int:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     sub = parser.add_subparsers(dest="command", required=True)
 
     p_validate = sub.add_parser("validate", help="check data files for referential integrity")
@@ -942,7 +980,9 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p_generate.set_defaults(func=cmd_generate)
 
-    p_score = sub.add_parser("score", help="score a real or proposed schedule (CSV/JSON) against the rules")
+    p_score = sub.add_parser(
+        "score", help="score a real or proposed schedule (CSV/JSON) against the rules"
+    )
     p_score.add_argument("schedule", help="path to a .csv or .json schedule file")
     p_score.add_argument("--season", default="2026")
     p_score.add_argument("--out", default=None, help="HTML report path")
@@ -950,7 +990,11 @@ def build_parser() -> argparse.ArgumentParser:
 
     p_explain = sub.add_parser("explain", help="print a generated schedule's score breakdown")
     p_explain.add_argument("schedule_json")
-    p_explain.add_argument("--option", default=None, help="only this option's label: 'Option 1', or 'cpsat 1' from a multi-solver run")
+    p_explain.add_argument(
+        "--option",
+        default=None,
+        help="only this option's label: 'Option 1', or 'cpsat 1' from a multi-solver run",
+    )
     p_explain.add_argument(
         "--scenarios",
         type=int,
@@ -958,8 +1002,12 @@ def build_parser() -> argparse.ArgumentParser:
         metavar="N",
         help="re-score the schedule over N sampled cup/UEFA outcomes (all of them when fewer exist)",
     )
-    p_explain.add_argument("--season", default="2026", help="season the schedule was generated for (with --scenarios)")
-    p_explain.add_argument("--seed", type=int, default=42, help="outcome sampling seed (with --scenarios)")
+    p_explain.add_argument(
+        "--season", default="2026", help="season the schedule was generated for (with --scenarios)"
+    )
+    p_explain.add_argument(
+        "--seed", type=int, default=42, help="outcome sampling seed (with --scenarios)"
+    )
     p_explain.set_defaults(func=cmd_explain)
 
     p_refresh = sub.add_parser(

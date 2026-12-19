@@ -25,13 +25,25 @@ from terminliste.solvers import get_scheduler  # noqa: E402
 from terminliste.solvers.bench import WORLDS, run_cell  # noqa: E402
 
 AUDIT_FIELDS = (
-    "sub_solves", "improved", "model_only", "neutral", "unchanged", "infeasible",
-    "timed_out", "at_limit", "worse", "fallbacks", "skipped_empty", "reverted_options",
+    "sub_solves",
+    "improved",
+    "model_only",
+    "neutral",
+    "unchanged",
+    "infeasible",
+    "timed_out",
+    "at_limit",
+    "worse",
+    "fallbacks",
+    "skipped_empty",
+    "reverted_options",
 )
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
-    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     p.add_argument("--world", choices=sorted(WORLDS), default="small")
     p.add_argument("--seeds", default="1,2,3")
     budget = p.add_mutually_exclusive_group(required=True)
@@ -51,10 +63,15 @@ def run(args: argparse.Namespace) -> dict:
     for seed in seeds:
         for solver in ("local", "alns"):
             scheduler = get_scheduler(solver)
-            cells[solver][seed] = run_cell(base, solver, world=args.world, seed=seed, scheduler=scheduler, **budget)
+            cells[solver][seed] = run_cell(
+                base, solver, world=args.world, seed=seed, scheduler=scheduler, **budget
+            )
             if solver == "alns":
                 audits.append(scheduler.last_audit)
-            print(f"{args.world} {solver} seed {seed}: {cells[solver][seed].best_points}", file=sys.stderr)
+            print(
+                f"{args.world} {solver} seed {seed}: {cells[solver][seed].best_points}",
+                file=sys.stderr,
+            )
     return {"cells": cells, "audits": audits}
 
 
@@ -80,7 +97,10 @@ def report(result: dict) -> str:
             f"{sum(d > 0 for d in diffs)}/{len(diffs)} seeds"
         )
     totals = {f: sum(getattr(a, f) for a in audits) for f in AUDIT_FIELDS}
-    lines.append("\nalns sub-solves, summed over the seeds: " + ", ".join(f"{k} {v}" for k, v in totals.items()))
+    lines.append(
+        "\nalns sub-solves, summed over the seeds: "
+        + ", ".join(f"{k} {v}" for k, v in totals.items())
+    )
     return "\n".join(lines)
 
 

@@ -154,7 +154,12 @@ def test_the_new_moves_do_not_break_the_worker_count_guarantee():
 
 @pytest.mark.parametrize(
     ("restarts", "share", "expected"),
-    [(4, 0.5, [False, True, False, True]), (4, 0.0, [False] * 4), (4, 1.0, [True] * 4), (1, 0.5, [False])],
+    [
+        (4, 0.5, [False, True, False, True]),
+        (4, 0.0, [False] * 4),
+        (4, 1.0, [True] * 4),
+        (1, 0.5, [False]),
+    ],
 )
 def test_the_random_draw_goes_to_a_share_of_the_restarts_spread_evenly(restarts, share, expected):
     assert [ls._random_draw_restart(r, share) for r in range(restarts)] == expected
@@ -179,7 +184,6 @@ def test_settings_validate_the_six_weights_and_the_draw_share():
             get_scheduler("local", {"random_draw_share": bad})
 
 
-
 # -- swap_teams on pinned rounds (#148) ----------------------------------------
 
 
@@ -198,8 +202,13 @@ def _small_moves(**request_changes):
     )
     working = [
         ls.WorkingMatch(
-            competition_id=m.competition_id, home_team=m.home_team, away_team=m.away_team,
-            leg=m.leg, round_index=m.round_index, date=m.date, venue=m.venue,
+            competition_id=m.competition_id,
+            home_team=m.home_team,
+            away_team=m.away_team,
+            leg=m.leg,
+            round_index=m.round_index,
+            date=m.date,
+            venue=m.venue,
         )
         for m in initial
     ]
@@ -244,7 +253,8 @@ def test_swap_teams_leaves_a_hard_fixed_requirement_match_alone():
         undo = moves.apply(rng)
         if undo is not None:
             assert {working[index].home_team, working[index].away_team} == {
-                held.home_team, held.away_team
+                held.home_team,
+                held.away_team,
             } and working[index].home_team == held.home_team
             ls._restore(working, undo)
 
@@ -260,8 +270,14 @@ def test_a_restart_hands_the_polish_phase_the_keys_its_pinned_matches_have_after
     calendar = build_calendar(request.world, request.season)
     request = replace(request, slot_plans=resolve_slot_plans(request, calendar))
     job = ls._RestartJob(
-        restart=0, restarts=1, seed=3, budget_s=5.0, iterations=1_500,
-        start_temperature=0.5, end_temperature=0.05, base_weights=(0, 0, 0, 1.0, 0, 0),
+        restart=0,
+        restarts=1,
+        seed=3,
+        budget_s=5.0,
+        iterations=1_500,
+        start_temperature=0.5,
+        end_temperature=0.05,
+        base_weights=(0, 0, 0, 1.0, 0, 0),
     )
     outcome = ls._run_restart(
         request, calendar, calendars_by_competition(calendar, request.competitions), job
@@ -273,7 +289,8 @@ def test_a_restart_hands_the_polish_phase_the_keys_its_pinned_matches_have_after
 
 def test_the_swap_diagnosis_script_counts_proposals_on_the_small_world(capsys):
     spec = importlib.util.spec_from_file_location(
-        "diagnose_swap_teams", Path(__file__).resolve().parents[2] / "scripts" / "diagnose_swap_teams.py"
+        "diagnose_swap_teams",
+        Path(__file__).resolve().parents[2] / "scripts" / "diagnose_swap_teams.py",
     )
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)

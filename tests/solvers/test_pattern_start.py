@@ -48,8 +48,14 @@ def make_request(world, season, competitions, constraints, travel, slot_plans):
 
     def make(**overrides) -> SolveRequest:
         fields = dict(
-            world=world, season=season, competitions=competitions, constraints=constraints,
-            ctx=ctx, seed=3, iterations=1000, slot_plans=slot_plans,
+            world=world,
+            season=season,
+            competitions=competitions,
+            constraints=constraints,
+            ctx=ctx,
+            seed=3,
+            iterations=1000,
+            slot_plans=slot_plans,
         )
         return SolveRequest(**{**fields, **overrides})
 
@@ -75,10 +81,14 @@ def test_returns_distinct_permutations_of_each_league(make_request, slot_plans, 
 
 def test_same_seed_gives_the_same_assignments(make_request, slot_plans):
     request = make_request()
-    assert assign_placeholders(request, slot_plans, 2) == assign_placeholders(request, slot_plans, 2)
+    assert assign_placeholders(request, slot_plans, 2) == assign_placeholders(
+        request, slot_plans, 2
+    )
 
 
-def test_heuristic_fallback_is_seeded_and_beats_a_random_draw(make_request, slot_plans, competitions, constraints, world, season):
+def test_heuristic_fallback_is_seeded_and_beats_a_random_draw(
+    make_request, slot_plans, competitions, constraints, world, season
+):
     request = make_request()
     objective = _build_objective(request, slot_plans, list(competitions))
 
@@ -108,8 +118,13 @@ def test_starting_draws_match_the_alignment_heuristic_on_back_to_back_home_days(
         order = assign_placeholders(make_request(seed=seed), slot_plans, 1)[0]
         for team_order, bucket in ((None, "aligned"), (order, "drawn")):
             matches, _, _ = build_initial_schedule(
-                world, season, competitions, seed=seed, calendar=calendar,
-                slot_plans=slot_plans, team_order=team_order,
+                world,
+                season,
+                competitions,
+                seed=seed,
+                calendar=calendar,
+                slot_plans=slot_plans,
+                team_order=team_order,
             )
             count = _b2b(world, season, competitions, constraints, travel, matches)
             if bucket == "aligned":
@@ -119,9 +134,13 @@ def test_starting_draws_match_the_alignment_heuristic_on_back_to_back_home_days(
     assert drawn >= aligned
 
 
-def test_weights_come_from_the_constraint_objects(make_request, slot_plans, competitions, constraints):
+def test_weights_come_from_the_constraint_objects(
+    make_request, slot_plans, competitions, constraints
+):
     def strongest(rules):
-        objective = _build_objective(make_request(constraints=rules), slot_plans, list(competitions))
+        objective = _build_objective(
+            make_request(constraints=rules), slot_plans, list(competitions)
+        )
         return max(v for row in objective.pair.values() for v in row.values())
 
     def doubled(rule):
@@ -170,7 +189,9 @@ def test_replan_and_zero_count_get_no_orders(make_request, slot_plans):
     assert assign_placeholders(make_request(replan=object()), slot_plans, 2) == []
 
 
-def test_plan_competitions_takes_an_explicit_team_order(world, season, competitions, calendar, slot_plans):
+def test_plan_competitions_takes_an_explicit_team_order(
+    world, season, competitions, calendar, slot_plans
+):
     men = competitions[0]
     order = list(reversed(men.teams))
     planned = plan_competitions(
@@ -180,9 +201,10 @@ def test_plan_competitions_takes_an_explicit_team_order(world, season, competiti
         world, season, [men], calendar, slot_plans=slot_plans, team_order={men.id: order}
     )
     assert planned[0].fixtures == again[0].fixtures
-    assert planned[0].fixtures != plan_competitions(
-        world, season, [men], calendar, slot_plans=slot_plans
-    )[0].fixtures
+    assert (
+        planned[0].fixtures
+        != plan_competitions(world, season, [men], calendar, slot_plans=slot_plans)[0].fixtures
+    )
 
 
 def test_explicit_team_order_replaces_the_shuffle_only_for_named_competitions(
@@ -203,7 +225,11 @@ def test_team_order_must_be_a_permutation(world, season, competitions, calendar,
     men = competitions[0]
     with pytest.raises(ValueError, match="exactly once"):
         plan_competitions(
-            world, season, [men], calendar, slot_plans=slot_plans,
+            world,
+            season,
+            [men],
+            calendar,
+            slot_plans=slot_plans,
             team_order={men.id: list(men.teams)[:-1]},
         )
 
@@ -239,14 +265,22 @@ def test_circle_restarts_take_the_assignments_in_order_and_random_draw_restarts_
     assert seen == [(False, None), (False, None)]
 
 
-def test_a_team_order_cannot_be_combined_with_a_random_draw(world, season, competitions, calendar, slot_plans):
+def test_a_team_order_cannot_be_combined_with_a_random_draw(
+    world, season, competitions, calendar, slot_plans
+):
     import random
 
     men = competitions[0]
     with pytest.raises(ValueError, match="random_draw"):
         plan_competitions(
-            world, season, [men], calendar, random.Random(1), slot_plans=slot_plans,
-            random_draw=True, team_order={men.id: list(men.teams)},
+            world,
+            season,
+            [men],
+            calendar,
+            random.Random(1),
+            slot_plans=slot_plans,
+            random_draw=True,
+            team_order={men.id: list(men.teams)},
         )
 
 
@@ -265,16 +299,23 @@ def test_both_features_on_give_valid_schedules_identical_at_one_and_two_workers(
         return scheduler.solve(request)
 
     one, two, again = run(1), run(2), run(1)
-    keys = [[sorted((m.key, str(m.date)) for m in c.matches) for c in r.candidates] for r in (one, two, again)]
+    keys = [
+        [sorted((m.key, str(m.date)) for m in c.matches) for c in r.candidates]
+        for r in (one, two, again)
+    ]
     assert keys[0] == keys[1] == keys[2]
     for candidate in one.candidates:
         assert candidate.score.feasible
         for competition in request.competitions:
             matches = [m for m in candidate.matches if m.competition_id == competition.id]
             assert len(matches) == competition.total_matches
-            per_round = Counter((m.round_index, t) for m in matches for t in (m.home_team, m.away_team))
+            per_round = Counter(
+                (m.round_index, t) for m in matches for t in (m.home_team, m.away_team)
+            )
             assert set(per_round.values()) == {1}
-            assert set(Counter(frozenset((m.home_team, m.away_team)) for m in matches).values()) == {2}
+            assert set(
+                Counter(frozenset((m.home_team, m.away_team)) for m in matches).values()
+            ) == {2}
 
 
 @pytest.mark.skipif(not HAS_ORTOOLS, reason="needs ortools")
@@ -338,7 +379,12 @@ def test_deterministic_flag_with_the_draw_gives_identical_schedules_across_hash_
     for hash_seed in ("1", "1", "2"):
         env = {**os.environ, "PYTHONHASHSEED": hash_seed}
         done = subprocess.run(
-            [sys.executable, "-c", script], env=env, cwd=repo, capture_output=True, text=True, check=True
+            [sys.executable, "-c", script],
+            env=env,
+            cwd=repo,
+            capture_output=True,
+            text=True,
+            check=True,
         )
         prints.append(done.stdout.strip().splitlines()[-1])
     assert len(set(prints)) == 1, prints
@@ -379,12 +425,17 @@ def test_two_teams_on_one_ground_are_not_both_home_in_the_pinned_final_round():
     request = _request(seed=3, iterations=400)
     plans = resolve_slot_plans(request, build_calendar(request.world, request.season))
     league = next(c for c in request.competitions if "m0" in c.teams)
-    orders = _solve_heuristic(_build_objective(request, plans, list(request.competitions)), 1, seed=1)[0]
+    orders = _solve_heuristic(
+        _build_objective(request, plans, list(request.competitions)), 1, seed=1
+    )[0]
     pattern = _pattern(league)
     final = league.rounds - 1
-    at_home = [t for t in ("m0", "m7") if orders[league.id].index(t) in {
-        p for p, rounds in enumerate(pattern.home) if final in rounds
-    }]
+    at_home = [
+        t
+        for t in ("m0", "m7")
+        if orders[league.id].index(t)
+        in {p for p, rounds in enumerate(pattern.home) if final in rounds}
+    ]
     assert len(at_home) < 2
 
 
@@ -402,8 +453,13 @@ def _small_request_with(**competition_changes):
 
     ctx = EvalContext(world=world, season=season, travel=ApiTravelModel(world))
     return SolveRequest(
-        world=world, season=season, competitions=competitions, constraints=constraints,
-        ctx=ctx, seed=3, iterations=400,
+        world=world,
+        season=season,
+        competitions=competitions,
+        constraints=constraints,
+        ctx=ctx,
+        seed=3,
+        iterations=400,
     ), date
 
 
@@ -441,11 +497,17 @@ def test_two_teams_on_one_ground_are_not_both_home_in_a_full_round_date():
 
     request, _ = _small_request_with()
     request.season.full_round_requirements.append(
-        FullRoundRequirement(id="fr", date=date(2026, 3, 15), competition=request.competitions[0].id)
+        FullRoundRequirement(
+            id="fr", date=date(2026, 3, 15), competition=request.competitions[0].id
+        )
     )
     request.constraints[:] = build_constraints(request.world, request.season, request.competitions)
     plans = resolve_slot_plans(request, build_calendar(request.world, request.season))
-    pinned = [r for r in range(len(plans["men"].chosen)) if plans["men"].slot_of(r).contains(date(2026, 3, 15))]
+    pinned = [
+        r
+        for r in range(len(plans["men"].chosen))
+        if plans["men"].slot_of(r).contains(date(2026, 3, 15))
+    ]
     assert pinned and len(_both_home_in(request, plans, pinned[0])) < 2
 
 
@@ -456,7 +518,9 @@ def test_when_cpsat_finds_nothing_the_hill_climbs_answer_stands(monkeypatch):
     plans = request[1]
     request = request[0]
     monkeypatch.setattr(pattern_start, "_solve_exact", lambda *args, **kwargs: [])
-    objective = _build_objective(request, plans, [c for c in request.competitions if c.format == "league"])
+    objective = _build_objective(
+        request, plans, [c for c in request.competitions if c.format == "league"]
+    )
     expected = _solve_heuristic(objective, 2, request.seed)
     first = assign_placeholders(request, plans, 2)
     assert first == expected == assign_placeholders(request, plans, 2)
@@ -560,7 +624,8 @@ def test_the_draw_retry_after_a_slot_restore_keeps_the_restore_warning(monkeypat
 
     monkeypatch.setattr(cpsat, "_run_pass", run_pass)
     monkeypatch.setattr(
-        cpsat._Problem, "filtered",
+        cpsat._Problem,
+        "filtered",
         property(lambda self: [] if self.unfiltered else [SimpleNamespace(id="men", dropped=[])]),
     )
     request = replace(_cpsat_request(top_n=1), seed=7, iterations=1000)

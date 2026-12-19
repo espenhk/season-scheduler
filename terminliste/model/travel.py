@@ -44,7 +44,9 @@ UNTRAVELABLE_THRESHOLD_HOURS = 8.0
 # Returned for pairs with no reasonable connection at all.
 UNREACHABLE = math.inf
 
-DEFAULT_GROUND_TIMES_PATH = Path(__file__).resolve().parent.parent.parent / "data" / "travel_times.yml"
+DEFAULT_GROUND_TIMES_PATH = (
+    Path(__file__).resolve().parent.parent.parent / "data" / "travel_times.yml"
+)
 
 
 class TravelModel(Protocol):

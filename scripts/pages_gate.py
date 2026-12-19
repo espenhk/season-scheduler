@@ -72,12 +72,16 @@ def _compare(repo: str, live: str | None, sha: str) -> tuple[str | None, list[st
     # The API lists at most 300 files; a rename counts under both its names.
     if len(files) >= 300 or cmp.get("total_commits", 0) > 250:
         return cmp["status"], None
-    names = [f["filename"] for f in files] + [f["previous_filename"] for f in files if "previous_filename" in f]
+    names = [f["filename"] for f in files] + [
+        f["previous_filename"] for f in files if "previous_filename" in f
+    ]
     return cmp["status"], names
 
 
 def _tests_passed(repo: str, sha: str) -> bool:
-    runs = _gh(f"repos/{repo}/actions/workflows/tests.yml/runs?head_sha={sha}&event=push&status=success&per_page=1")
+    runs = _gh(
+        f"repos/{repo}/actions/workflows/tests.yml/runs?head_sha={sha}&event=push&status=success&per_page=1"
+    )
     return bool(runs["workflow_runs"])
 
 

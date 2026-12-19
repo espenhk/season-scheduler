@@ -45,8 +45,18 @@ def _dual_club_world(venue_a="v1", venue_b="v2"):
     opp_m = f.team("opp_m", "opp1", venue_a, gender="men")
     opp_w = f.team("opp_w", "opp2", venue_b, gender="women")
     clubs = [f.club("dual", [men, women]), f.club("opp1", [opp_m]), f.club("opp2", [opp_w])]
-    comp_m = f.competition("elite", ["dual_m", "opp_m"], gender="men", weights={"consecutive_home_days": 25.0, "consecutive_away_days": 15.0})
-    comp_w = f.competition("topp", ["dual_w", "opp_w"], gender="women", weights={"consecutive_home_days": 25.0, "consecutive_away_days": 15.0})
+    comp_m = f.competition(
+        "elite",
+        ["dual_m", "opp_m"],
+        gender="men",
+        weights={"consecutive_home_days": 25.0, "consecutive_away_days": 15.0},
+    )
+    comp_w = f.competition(
+        "topp",
+        ["dual_w", "opp_w"],
+        gender="women",
+        weights={"consecutive_home_days": 25.0, "consecutive_away_days": 15.0},
+    )
     world = f.world(clubs, [va, vb], [comp_m, comp_w])
     season = f.season(competitions=["elite", "topp"])
     return world, season, comp_m, comp_w
@@ -59,7 +69,9 @@ def test_preferred_weekday_rewards_matches_on_the_configured_day():
     v = f.venue("v1")
     t1, t2 = f.team("t1", "c1", "v1"), f.team("t2", "c2", "v1")
     clubs = [f.club("c1", [t1]), f.club("c2", [t2])]
-    comp = f.competition("comp", ["t1", "t2"], preferred_weekday="sunday", weights={"preferred_weekday": 4.0})
+    comp = f.competition(
+        "comp", ["t1", "t2"], preferred_weekday="sunday", weights={"preferred_weekday": 4.0}
+    )
     world = f.world(clubs, [v], [comp])
     season = f.season(competitions=["comp"])
 
@@ -209,7 +221,11 @@ def test_rest_comfort_penalises_gaps_between_minimum_and_comfortable():
     t1, t2 = f.team("t1", "c1", "v1"), f.team("t2", "c2", "v1")
     clubs = [f.club("c1", [t1]), f.club("c2", [t2])]
     comp = f.competition(
-        "comp", ["t1", "t2"], min_rest_days=3, comfortable_rest_days=6, weights={"rest_comfort": 3.0}
+        "comp",
+        ["t1", "t2"],
+        min_rest_days=3,
+        comfortable_rest_days=6,
+        weights={"rest_comfort": 3.0},
     )
     world = f.world(clubs, [v], [comp])
     season = f.season(competitions=["comp"])
@@ -264,7 +280,10 @@ def test_soft_venue_preference_penalises_discouraged_dates_only():
 
 
 def test_grass_away_round_one_rewards_a_grass_club_playing_away_in_round_one():
-    v_grass, v_artificial = f.venue("v_grass", surface="grass"), f.venue("v_artificial", surface="artificial")
+    v_grass, v_artificial = (
+        f.venue("v_grass", surface="grass"),
+        f.venue("v_artificial", surface="artificial"),
+    )
     t_grass = f.team("t_grass", "c1", "v_grass")
     t_artificial = f.team("t_artificial", "c2", "v_artificial")
     clubs = [f.club("c1", [t_grass]), f.club("c2", [t_artificial])]
@@ -273,17 +292,24 @@ def test_grass_away_round_one_rewards_a_grass_club_playing_away_in_round_one():
     season = f.season(competitions=["comp"])
     constraint = GrassAwayRoundOne(competitions=[comp])
 
-    grass_away = [f.match("comp", "t_artificial", "t_grass", date(2026, 3, 15), "v_artificial", round_index=0)]
+    grass_away = [
+        f.match("comp", "t_artificial", "t_grass", date(2026, 3, 15), "v_artificial", round_index=0)
+    ]
     result = evaluate(grass_away, [constraint], _ctx(world, season))
     assert result.result("grass_away_round_one").total == 4.0
 
-    grass_home = [f.match("comp", "t_grass", "t_artificial", date(2026, 3, 15), "v_grass", round_index=0)]
+    grass_home = [
+        f.match("comp", "t_grass", "t_artificial", date(2026, 3, 15), "v_grass", round_index=0)
+    ]
     result = evaluate(grass_home, [constraint], _ctx(world, season))
     assert result.result("grass_away_round_one").total == 0.0
 
 
 def test_grass_away_round_one_is_silent_outside_round_one():
-    v_grass, v_artificial = f.venue("v_grass", surface="grass"), f.venue("v_artificial", surface="artificial")
+    v_grass, v_artificial = (
+        f.venue("v_grass", surface="grass"),
+        f.venue("v_artificial", surface="artificial"),
+    )
     t_grass = f.team("t_grass", "c1", "v_grass")
     t_artificial = f.team("t_artificial", "c2", "v_artificial")
     clubs = [f.club("c1", [t_grass]), f.club("c2", [t_artificial])]
@@ -292,7 +318,9 @@ def test_grass_away_round_one_is_silent_outside_round_one():
     season = f.season(competitions=["comp"])
     constraint = GrassAwayRoundOne(competitions=[comp])
 
-    later_round = [f.match("comp", "t_artificial", "t_grass", date(2026, 3, 22), "v_artificial", round_index=1)]
+    later_round = [
+        f.match("comp", "t_artificial", "t_grass", date(2026, 3, 22), "v_artificial", round_index=1)
+    ]
     result = evaluate(later_round, [constraint], _ctx(world, season))
     assert result.result("grass_away_round_one").total == 0.0
 
@@ -421,18 +449,36 @@ def test_rivalry_fixture_on_date_rewards_the_right_pairing_and_home_side():
     constraint = RivalryFixtureOnDate(fixtures=[rivalry], season_year=2026)
 
     t1_home = [f.match("comp", "t1", "t2", date(2026, 5, 16), "v1")]
-    assert evaluate(t1_home, [constraint], _ctx(world, even_season)).result("rivalry_fixture_on_date").total == 20.0
+    assert (
+        evaluate(t1_home, [constraint], _ctx(world, even_season))
+        .result("rivalry_fixture_on_date")
+        .total
+        == 20.0
+    )
 
     # Same pairing, wrong home side for an even year: no reward.
     t2_home = [f.match("comp", "t2", "t1", date(2026, 5, 16), "v2")]
-    assert evaluate(t2_home, [constraint], _ctx(world, even_season)).result("rivalry_fixture_on_date").total == 0.0
+    assert (
+        evaluate(t2_home, [constraint], _ctx(world, even_season))
+        .result("rivalry_fixture_on_date")
+        .total
+        == 0.0
+    )
 
     # An odd-year constraint wants t2 at home instead.
     odd_constraint = RivalryFixtureOnDate(fixtures=[rivalry], season_year=2027)
-    assert evaluate(t2_home, [odd_constraint], _ctx(world, odd_season)).result("rivalry_fixture_on_date").total == 20.0
+    assert (
+        evaluate(t2_home, [odd_constraint], _ctx(world, odd_season))
+        .result("rivalry_fixture_on_date")
+        .total
+        == 20.0
+    )
 
     # No match at all on the date: no reward.
-    assert evaluate([], [constraint], _ctx(world, even_season)).result("rivalry_fixture_on_date").total == 0.0
+    assert (
+        evaluate([], [constraint], _ctx(world, even_season)).result("rivalry_fixture_on_date").total
+        == 0.0
+    )
 
 
 # -- tv_time_spread (issue espenhk/espenhk-hobby-projects#76) ----------------------------------------------
@@ -446,8 +492,11 @@ def _tv_spread_world():
         primary_kickoff_time="17:00", early_kickoff_time="14:30", late_kickoff_time="19:15"
     )
     comp = f.competition(
-        "comp", [t.id for t in teams], preferred_weekday="sunday",
-        tv_time_spread=spread, weights={"tv_time_spread": 3.0},
+        "comp",
+        [t.id for t in teams],
+        preferred_weekday="sunday",
+        tv_time_spread=spread,
+        weights={"tv_time_spread": 3.0},
     )
     world = f.world(clubs, [v], [comp])
     season = f.season(competitions=["comp"])
@@ -533,7 +582,9 @@ def test_tv_time_spread_penalises_a_collision_with_another_competition():
     clubs = [f.club("c1", [t1]), f.club("c2", [t2]), f.club("c3", [t3]), f.club("c4", [t4])]
     spread = TvTimeSpreadConfig(primary_kickoff_time="17:00")
     elite = f.competition(
-        "elite", ["t1", "t2"], preferred_weekday="sunday",
+        "elite",
+        ["t1", "t2"],
+        preferred_weekday="sunday",
         tv_time_spread=spread,
         # Zero out the shape reward so this test isolates the collision
         # penalty — elite's lone match is otherwise correctly shaped
@@ -575,10 +626,20 @@ def test_a_missed_soft_fixed_requirement_costs_its_own_weight_and_stays_feasible
     comp = f.competition("comp", ["t1", "t2"])
     world = f.world(clubs, [v1, v2], [comp])
     cheap = FixedRequirement(
-        id="cheap", date=date(2026, 5, 16), home_team="t1", competition="comp", hard=False, weight=7.0
+        id="cheap",
+        date=date(2026, 5, 16),
+        home_team="t1",
+        competition="comp",
+        hard=False,
+        weight=7.0,
     )
     dear = FixedRequirement(
-        id="dear", date=date(2026, 6, 20), home_team="t2", competition="comp", hard=False, weight=40.0
+        id="dear",
+        date=date(2026, 6, 20),
+        home_team="t2",
+        competition="comp",
+        hard=False,
+        weight=40.0,
     )
     season = f.season(competitions=["comp"], fixed_requirements=[cheap, dear])
     constraints = build_constraints(world, season, [comp])

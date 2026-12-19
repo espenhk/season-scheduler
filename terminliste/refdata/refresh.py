@@ -255,9 +255,7 @@ def _diff(
                     )
                 )
 
-    unmatched_api = [
-        r.name for r in records if _normalize(r.name) not in matched_record_names
-    ]
+    unmatched_api = [r.name for r in records if _normalize(r.name) not in matched_record_names]
     return diffs, unmatched_api, unmatched_local
 
 

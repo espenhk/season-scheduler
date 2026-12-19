@@ -44,7 +44,11 @@ def test_a_cell_measures_a_local_run(request_):
 def test_fixed_iterations_give_the_same_scores_on_every_run(request_):
     a = run_cell(request_, "local", seed=2, iterations=500)
     b = run_cell(request_, "local", seed=2, iterations=500)
-    assert (a.best_points, a.mean_points, a.divergence_mean) == (b.best_points, b.mean_points, b.divergence_mean)
+    assert (a.best_points, a.mean_points, a.divergence_mean) == (
+        b.best_points,
+        b.mean_points,
+        b.divergence_mean,
+    )
 
 
 def test_wall_clock_budget_is_recorded_as_seconds(request_):
@@ -75,7 +79,9 @@ def test_a_prebuilt_scheduler_and_a_factory_both_plug_in(request_):
             return get_scheduler("local").solve(request)
 
     by_instance = run_cell(request_, "tuned", seed=4, iterations=300, scheduler=Tuned())
-    by_factory = run_cell(request_, "tuned", seed=5, iterations=300, scheduler_factory=lambda name: Tuned())
+    by_factory = run_cell(
+        request_, "tuned", seed=5, iterations=300, scheduler_factory=lambda name: Tuned()
+    )
     assert (by_instance.status, by_factory.status) == ("ok", "ok")
     assert built == [4, 5]
 
@@ -108,8 +114,24 @@ def _record(**kw):
 
 def test_summary_groups_by_world_solver_and_budget():
     records = [
-        _record(seed=1, best_points=80.0, mean_points=70.0, feasible=True, first_feasible_s=2.0, iterations=100, elapsed_s=1.0),
-        _record(seed=2, best_points=90.0, mean_points=80.0, feasible=True, first_feasible_s=4.0, iterations=100, elapsed_s=3.0),
+        _record(
+            seed=1,
+            best_points=80.0,
+            mean_points=70.0,
+            feasible=True,
+            first_feasible_s=2.0,
+            iterations=100,
+            elapsed_s=1.0,
+        ),
+        _record(
+            seed=2,
+            best_points=90.0,
+            mean_points=80.0,
+            feasible=True,
+            first_feasible_s=4.0,
+            iterations=100,
+            elapsed_s=3.0,
+        ),
         _record(seed=3, best_points=10.0, mean_points=10.0, feasible=False, elapsed_s=0.0),
         _record(solver="t", best_points=50.0, mean_points=50.0, feasible=True),
         _record(budget=200.0, best_points=95.0, mean_points=90.0, feasible=True),
@@ -126,7 +148,10 @@ def test_summary_groups_by_world_solver_and_budget():
 
 
 def test_csv_and_markdown_render_every_record():
-    records = [_record(best_points=80.0, feasible=True), _record(seed=2, status="failed", message="x")]
+    records = [
+        _record(best_points=80.0, feasible=True),
+        _record(seed=2, status="failed", message="x"),
+    ]
     rows = list(csv.DictReader(io.StringIO(records_to_csv(records))))
     assert [r["seed"] for r in rows] == ["1", "2"]
     assert rows[0]["best_points"] == "80.0" and rows[1]["best_points"] == ""
@@ -139,11 +164,23 @@ def test_script_smoke_run_on_the_small_world(tmp_path):
     out = tmp_path / "bench"
     done = subprocess.run(
         [
-            sys.executable, str(ROOT / "scripts" / "bench_solvers.py"),
-            "--world", "small", "--solver", "local", "--seeds", "1,2",
-            "--iterations", "400", "--out", str(out),
+            sys.executable,
+            str(ROOT / "scripts" / "bench_solvers.py"),
+            "--world",
+            "small",
+            "--solver",
+            "local",
+            "--seeds",
+            "1,2",
+            "--iterations",
+            "400",
+            "--out",
+            str(out),
         ],
-        capture_output=True, text=True, cwd=ROOT, timeout=300,
+        capture_output=True,
+        text=True,
+        cwd=ROOT,
+        timeout=300,
     )
     assert done.returncode == 0, done.stderr
     assert "| small | local | 400 iter | 2/2 |" in done.stdout
@@ -156,7 +193,9 @@ def test_script_smoke_run_on_the_small_world(tmp_path):
 def test_a_non_local_solver_runs_once_per_seed_across_iteration_budgets(monkeypatch):
     import importlib.util
 
-    spec = importlib.util.spec_from_file_location("bench_solvers", ROOT / "scripts" / "bench_solvers.py")
+    spec = importlib.util.spec_from_file_location(
+        "bench_solvers", ROOT / "scripts" / "bench_solvers.py"
+    )
     script = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(script)
 
@@ -174,17 +213,23 @@ def test_a_non_local_solver_runs_once_per_seed_across_iteration_budgets(monkeypa
     records = script.run(args, scheduler_factory=factory)
 
     assert sorted((r.seed, r.budget) for r in records if r.solver == "local") == [
-        (1, 100.0), (1, 200.0), (2, 100.0), (2, 200.0),
+        (1, 100.0),
+        (1, 200.0),
+        (2, 100.0),
+        (2, 200.0),
     ]
     assert [(r.seed, r.budget_kind, r.budget) for r in records if r.solver == "stub"] == [
-        (1, "seconds", 1.0), (2, "seconds", 1.0),
+        (1, "seconds", 1.0),
+        (2, "seconds", 1.0),
     ]
 
 
 def test_every_solver_gets_the_iteration_budget_unless_cpsat_seconds_is_given(monkeypatch):
     import importlib.util
 
-    spec = importlib.util.spec_from_file_location("bench_solvers", ROOT / "scripts" / "bench_solvers.py")
+    spec = importlib.util.spec_from_file_location(
+        "bench_solvers", ROOT / "scripts" / "bench_solvers.py"
+    )
     script = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(script)
 
@@ -198,4 +243,7 @@ def test_every_solver_gets_the_iteration_budget_unless_cpsat_seconds_is_given(mo
     args = script.parse_args(["--seeds", "1", "--iterations", "100,200"])
     records = script.run(args, scheduler_factory=lambda name: Stub())
 
-    assert [(r.budget_kind, r.budget) for r in records] == [("iterations", 100.0), ("iterations", 200.0)]
+    assert [(r.budget_kind, r.budget) for r in records] == [
+        ("iterations", 100.0),
+        ("iterations", 200.0),
+    ]

@@ -73,10 +73,16 @@ def test_a_cpsat_result_that_scores_worse_is_discarded(monkeypatch):
 
     request, annealed = _annealed(iterations=3000, top_n=1)
     good = annealed[0]
-    poor = LocalSearchScheduler().solve(dataclasses.replace(request, seed=9, iterations=40)).candidates[0]
+    poor = (
+        LocalSearchScheduler()
+        .solve(dataclasses.replace(request, seed=9, iterations=40))
+        .candidates[0]
+    )
     assert poor.score.sort_key > good.score.sort_key
     monkeypatch.setattr(
-        cpsat, "_run_pass", lambda *a, **k: (None, [m.model_copy() for m in poor.matches], request.slot_plans)
+        cpsat,
+        "_run_pass",
+        lambda *a, **k: (None, [m.model_copy() for m in poor.matches], request.slot_plans),
     )
     scheduler, result = _refine(request, [good])
 
@@ -91,7 +97,9 @@ def test_a_schedule_whose_rounds_are_not_slot_ordered_legs_cannot_be_read_back()
     fixtures, reason = start_fixtures(start, request.competitions)
     assert fixtures is not None and not reason
 
-    broken = dataclasses.replace(start, round_slots={k: v for k, v in start.round_slots.items() if k[1] != 0})
+    broken = dataclasses.replace(
+        start, round_slots={k: v for k, v in start.round_slots.items() if k[1] != 0}
+    )
     fixtures, reason = start_fixtures(broken, request.competitions)
     assert fixtures is None and "no slot" in reason
 
@@ -112,9 +120,9 @@ def test_the_hybrid_is_reproducible_for_a_fixed_seed_and_iteration_count():
 @needs_ortools
 def test_the_hybrid_never_returns_an_option_below_the_annealed_one():
     request = dataclasses.replace(_cpsat_request(top_n=1), seed=2, iterations=1000)
-    annealed = LocalSearchScheduler().solve(
-        dataclasses.replace(request, iterations=500)
-    ).candidates[0]
+    annealed = (
+        LocalSearchScheduler().solve(dataclasses.replace(request, iterations=500)).candidates[0]
+    )
     hybrid = get_scheduler("local+cpsat").solve(request)
 
     assert hybrid.best.score.sort_key <= annealed.score.sort_key
@@ -153,7 +161,10 @@ def test_the_hybrid_benchmark_script_prints_the_paired_report(capsys):
     script = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(script)
 
-    assert script.main(["--world", "small", "--seeds", "1", "--iterations", "400", "--top-n", "1"]) == 0
+    assert (
+        script.main(["--world", "small", "--seeds", "1", "--iterations", "400", "--top-n", "1"])
+        == 0
+    )
     out = capsys.readouterr().out
 
     assert "local+cpsat − local" in out and "matches hinted" in out
@@ -233,7 +244,9 @@ def test_the_hybrid_keeps_the_severity_of_the_notes_it_prefixes():
 
     polish = [n for n in result.notes if "polish phase" in n]
     assert polish and all(severity_of(n) == "info" and n.startswith("local: ") for n in polish)
-    assert all(severity_of(n) == "info" for n in result.notes if n.startswith("cpsat deterministic mode"))
+    assert all(
+        severity_of(n) == "info" for n in result.notes if n.startswith("cpsat deterministic mode")
+    )
 
 
 def test_hybrid_settings_reach_the_phases_and_the_grid_rig_knows_them():
@@ -242,7 +255,10 @@ def test_hybrid_settings_reach_the_phases_and_the_grid_rig_knows_them():
     assert HybridSettings.from_overrides({"restarts": 2}).restarts == 2
     with pytest.raises(ValueError, match="restarts"):
         HybridSettings(restarts=0)
-    assert grid.resolve("local+cpsat", {"anneal_share": 0.3}) == {"anneal_share": 0.3, "restarts": None}
+    assert grid.resolve("local+cpsat", {"anneal_share": 0.3}) == {
+        "anneal_share": 0.3,
+        "restarts": None,
+    }
 
 
 @needs_ortools
@@ -253,10 +269,28 @@ def test_the_grid_script_runs_the_hybrid(tmp_path):
 
     root = Path(__file__).resolve().parents[2]
     done = subprocess.run(
-        [sys.executable, str(root / "scripts" / "grid_search.py"), "--solver", "local+cpsat", "--world", "small",
-         "--seeds", "1", "--iterations", "400", "--param", "anneal_share=0.3", "--jobs", "1",
-         "--out", str(tmp_path)],
-        capture_output=True, text=True, cwd=root, timeout=600,
+        [
+            sys.executable,
+            str(root / "scripts" / "grid_search.py"),
+            "--solver",
+            "local+cpsat",
+            "--world",
+            "small",
+            "--seeds",
+            "1",
+            "--iterations",
+            "400",
+            "--param",
+            "anneal_share=0.3",
+            "--jobs",
+            "1",
+            "--out",
+            str(tmp_path),
+        ],
+        capture_output=True,
+        text=True,
+        cwd=root,
+        timeout=600,
     )
     assert done.returncode == 0, done.stderr
     assert "anneal_share" in done.stdout

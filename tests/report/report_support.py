@@ -120,7 +120,9 @@ def _report_url(
     constraints = [PreferredWeekday(competitions=comps), ConsecutiveHomeDays(competitions=comps)]
     if rest:
         constraints += [RestComfort(competitions=comps), OneMatchPerTeamPerDay()]
-    candidate = Candidate(matches=matches, score=evaluate(matches, constraints, ctx), label="Option 1")
+    candidate = Candidate(
+        matches=matches, score=evaluate(matches, constraints, ctx), label="Option 1"
+    )
     # A second option with a rule set of its own, for the per-option lens state.
     other = Candidate(
         matches=matches,
@@ -129,7 +131,11 @@ def _report_url(
     )
     cup = f.cup_schedule(
         "cup1",
-        [f.cup_placement("r1", cup_dates or {"a_m": cup_on}, round_name="Round 1", venue_type=cup_venue)],
+        [
+            f.cup_placement(
+                "r1", cup_dates or {"a_m": cup_on}, round_name="Round 1", venue_type=cup_venue
+            )
+        ],
         competition_name="NM Cup",
         competition_short_name="NM",
     )
@@ -204,4 +210,3 @@ def _launch_chromium(playwright):
         return playwright.chromium.launch(executable_path=executable), ""
     except sync_api.Error as exc:
         return None, f"Chromium could not be launched: {exc}"
-

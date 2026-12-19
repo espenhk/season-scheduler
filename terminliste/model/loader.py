@@ -121,9 +121,7 @@ class World:
     def dual_clubs(self) -> list[Club]:
         """Clubs fielding more than one senior team — the coupled ones."""
         return [
-            c
-            for c in self.clubs.values()
-            if len([t for t in c.teams if t.level == "senior"]) > 1
+            c for c in self.clubs.values() if len([t for t in c.teams if t.level == "senior"]) > 1
         ]
 
 
@@ -353,9 +351,7 @@ def validate_world(world: World) -> list[str]:
                 )
         for blackout in season.venue_blackouts:
             if blackout.venue not in world.venues:
-                errors.append(
-                    f"season {season.id!r} blacks out unknown venue {blackout.venue!r}"
-                )
+                errors.append(f"season {season.id!r} blacks out unknown venue {blackout.venue!r}")
         for blackout_range in season.venue_blackout_ranges:
             if blackout_range.venue not in world.venues:
                 errors.append(
@@ -482,8 +478,7 @@ def _validate_european_rounds(competition: Competition) -> list[str]:
                 )
             if tie.team in seen_teams:
                 errors.append(
-                    f"competition {competition.id!r} round {round_.id!r} lists {tie.team!r} "
-                    f"twice"
+                    f"competition {competition.id!r} round {round_.id!r} lists {tie.team!r} twice"
                 )
             seen_teams.add(tie.team)
         if previous_round is not None and round_.latest < previous_round.earliest:
@@ -825,9 +820,7 @@ def _validate_rivalry_fixtures(world: World, season: Season) -> list[str]:
     seen: set[str] = set()
     for fixture in season.rivalry_fixtures:
         if fixture.id in seen:
-            errors.append(
-                f"season {season.id!r} has duplicate rivalry fixture id {fixture.id!r}"
-            )
+            errors.append(f"season {season.id!r} has duplicate rivalry fixture id {fixture.id!r}")
         seen.add(fixture.id)
         competition = world.competitions.get(fixture.competition)
         if competition is None:

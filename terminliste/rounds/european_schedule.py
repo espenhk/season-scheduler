@@ -163,7 +163,9 @@ def resolve_team_tree(
     def _main(main_id: str) -> Competition:
         main = competitions_by_id.get(main_id)
         if main is None:
-            raise EuropeanCascadeError(f"{team_id!r} is routed into unknown competition {main_id!r}")
+            raise EuropeanCascadeError(
+                f"{team_id!r} is routed into unknown competition {main_id!r}"
+            )
         return main
 
     def _stages(main: Competition) -> list[MainStage]:
@@ -500,7 +502,9 @@ def resolve_european_commitments(
     """Every European commitment of every entrant, hard or contingent
     according to the season's `contingency_policy`."""
     trees, warnings = resolve_european_trees(competitions, season)
-    return commitments_from_trees(trees.values(), season.contingency_policy.hard_threshold), warnings
+    return commitments_from_trees(
+        trees.values(), season.contingency_policy.hard_threshold
+    ), warnings
 
 
 def teams_reaching(trees: Iterable[OutcomeTree], competition_id: str) -> list[str]:

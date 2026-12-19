@@ -158,8 +158,13 @@ class ConsecutiveHomeDays:
                             )
 
         return ConstraintResult(
-            self.id, "soft", total, count, events,
-            achieved=len(paired_home), opportunities=opportunities,
+            self.id,
+            "soft",
+            total,
+            count,
+            events,
+            achieved=len(paired_home),
+            opportunities=opportunities,
         )
 
 
@@ -261,9 +266,7 @@ class HomeAwayBreaks:
     _weight_by_team: dict[str, float] = field(default_factory=dict, init=False)
 
     def __post_init__(self) -> None:
-        self._weight_by_team = _weights_by_team(
-            self.competitions, "home_away_breaks", self.weight
-        )
+        self._weight_by_team = _weights_by_team(self.competitions, "home_away_breaks", self.weight)
 
     def evaluate(self, index: ScheduleIndex, ctx: EvalContext) -> ConstraintResult:
         total = 0.0
@@ -287,7 +290,9 @@ class HomeAwayBreaks:
                     )
                     run_is_home, run = is_home, [match]
 
-            total, count = self._close_run(run, run_is_home, weight, team_id, ctx, events, total, count)
+            total, count = self._close_run(
+                run, run_is_home, weight, team_id, ctx, events, total, count
+            )
 
         return ConstraintResult(self.id, "soft", total, count, events)
 
@@ -345,9 +350,7 @@ class HomeAwayBalance:
     _weight_by_team: dict[str, float] = field(default_factory=dict, init=False)
 
     def __post_init__(self) -> None:
-        self._weight_by_team = _weights_by_team(
-            self.competitions, "home_away_balance", self.weight
-        )
+        self._weight_by_team = _weights_by_team(self.competitions, "home_away_balance", self.weight)
 
     def evaluate(self, index: ScheduleIndex, ctx: EvalContext) -> ConstraintResult:
         total = 0.0
@@ -451,8 +454,13 @@ class RestComfort:
                     )
 
         return ConstraintResult(
-            self.id, "soft", total, count, events,
-            achieved=comfortable_gaps, opportunities=opportunities,
+            self.id,
+            "soft",
+            total,
+            count,
+            events,
+            achieved=comfortable_gaps,
+            opportunities=opportunities,
         )
 
 
@@ -518,7 +526,9 @@ class GrassAwayRoundOne:
     _weight_by_team: dict[str, float] = field(default_factory=dict, init=False)
 
     def __post_init__(self) -> None:
-        self._weight_by_team = _weights_by_team(self.competitions, "grass_away_round_one", self.weight)
+        self._weight_by_team = _weights_by_team(
+            self.competitions, "grass_away_round_one", self.weight
+        )
 
     def evaluate(self, index: ScheduleIndex, ctx: EvalContext) -> ConstraintResult:
         total = 0.0
@@ -800,7 +810,9 @@ class TvTimeSpread:
             has_late = any(m.kickoff_time == spread.late_kickoff_time for m in on_day)
             primary_count = sum(1 for m in on_day if m.kickoff_time == spread.primary_kickoff_time)
             expected_primary = len(on_day) if len(on_day) < 2 else len(on_day) - 2
-            shaped = primary_count == expected_primary and (len(on_day) < 2 or (has_early and has_late))
+            shaped = primary_count == expected_primary and (
+                len(on_day) < 2 or (has_early and has_late)
+            )
             if not shaped:
                 continue
 
@@ -832,7 +844,9 @@ class TvTimeSpread:
                 if len(competitions_in_slot) < 2:
                     continue
                 configured = [
-                    cid for cid in competitions_in_slot if cid in self._collision_weight_by_competition
+                    cid
+                    for cid in competitions_in_slot
+                    if cid in self._collision_weight_by_competition
                 ]
                 if not configured:
                     continue
@@ -861,9 +875,7 @@ def _team_pairs(club) -> list[tuple[str, str]]:
     return [(a, b) for i, a in enumerate(seniors) for b in seniors[i + 1 :]]
 
 
-def _weights_by_team(
-    competitions: list[Competition], key: str, default: float
-) -> dict[str, float]:
+def _weights_by_team(competitions: list[Competition], key: str, default: float) -> dict[str, float]:
     weights: dict[str, float] = {}
     for competition in competitions:
         weight = competition.weights.get(key, default)
@@ -901,7 +913,9 @@ class ExpectedDisruption:
             total += delta
             count += 1
             if ctx.detail:
-                move = f"moves to {fallback.date} ({fallback.kind})" if fallback else "has no fallback"
+                move = (
+                    f"moves to {fallback.date} ({fallback.kind})" if fallback else "has no fallback"
+                )
                 events.append(
                     Event(
                         delta=delta,
@@ -960,7 +974,7 @@ class ScheduleStability:
 __all__ = [
     "ConsecutiveAwayDays",
     "ConsecutiveHomeDays",
-        "ExpectedDisruption",
+    "ExpectedDisruption",
     "GrassAwayRoundOne",
     "GrassSeasonEdge",
     "HomeAwayBalance",

@@ -19,7 +19,9 @@ from ..model.loader import World
 from . import cache
 from .travel_client import FetchError, fetch_route_matrix
 
-DEFAULT_CACHE_PATH = Path(__file__).resolve().parent.parent.parent / "data" / ".refdata_cache" / "travel.json"
+DEFAULT_CACHE_PATH = (
+    Path(__file__).resolve().parent.parent.parent / "data" / ".refdata_cache" / "travel.json"
+)
 DEFAULT_OUTPUT_PATH = Path(__file__).resolve().parent.parent.parent / "data" / "travel_times.yml"
 
 # Road networks don't change week to week.
@@ -143,6 +145,7 @@ def _pair_rows(venue_ids: list[str], matrix: dict) -> tuple[list[dict], list[str
 def _write_output(path: Path, rows: list[dict], retrieved: str) -> None:
     lines = [HEADER.rstrip("\n"), f"retrieved: {retrieved}", f'source: "{SOURCE}"', "pairs:"]
     for row in rows:
-        lines.append(f"  - {{a: {row['a']}, b: {row['b']}, hours: {row['hours']}, km: {row['km']}}}")
+        lines.append(
+            f"  - {{a: {row['a']}, b: {row['b']}, hours: {row['hours']}, km: {row['km']}}}"
+        )
     path.write_text("\n".join(lines) + "\n")
-

@@ -103,7 +103,9 @@ class RobustnessReport:
         if worst is not None:
             verdict = "feasible" if worst.feasible else f"{worst.hard_violations} hard violation(s)"
             lines.append(f"worst case ({worst.moves} moves): {verdict}, {worst.points:.0f}/100")
-        lines.extend(f"fails {rule} in {share:.0%} of outcomes" for rule, share, _ in self.top_failing)
+        lines.extend(
+            f"fails {rule} in {share:.0%} of outcomes" for rule, share, _ in self.top_failing
+        )
         return lines
 
 
@@ -144,7 +146,11 @@ class ScenarioEvaluator:
             nodes, _ = max(
                 paths,
                 key=lambda item: (
-                    sum(1 for f in plan.fallbacks.values() if item[0].intersection(f.trigger_node_ids)),
+                    sum(
+                        1
+                        for f in plan.fallbacks.values()
+                        if item[0].intersection(f.trigger_node_ids)
+                    ),
                     len(item[0]),
                     item[1],
                     sorted(item[0]),

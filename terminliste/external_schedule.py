@@ -207,7 +207,9 @@ def _parse_json(path: Path, option: str | None = None) -> list[RawEntry]:
                     venue=(str(row["venue"]).strip() if row.get("venue") else None),
                     round_number=_optional_int(row.get("round"), path, i, "round"),
                     leg=_optional_int(row.get("leg"), path, i, "leg"),
-                    kickoff_time=(str(row["kickoff_time"]).strip() if row.get("kickoff_time") else None),
+                    kickoff_time=(
+                        str(row["kickoff_time"]).strip() if row.get("kickoff_time") else None
+                    ),
                     locked=_parse_locked(row.get("locked")),
                 )
             )
@@ -234,7 +236,9 @@ def _optional_int(raw: object, path: Path, where: object, name: str) -> int | No
     try:
         return int(str(raw).strip())
     except ValueError:
-        raise ExternalScheduleError(f"{path}, entry {where}: {name} {raw!r} is not a number") from None
+        raise ExternalScheduleError(
+            f"{path}, entry {where}: {name} {raw!r} is not a number"
+        ) from None
 
 
 def _parse_locked(raw: object) -> bool:
@@ -399,7 +403,9 @@ def _invalid_given_rounds(entries: list[RawEntry], indexes: list[int], limit: in
     return None
 
 
-def _matchdays(entries: list[RawEntry], indexes: list[int], team_count: int) -> dict[int, int] | None:
+def _matchdays(
+    entries: list[RawEntry], indexes: list[int], team_count: int
+) -> dict[int, int] | None:
     """Consecutive dates grouped into rounds in which every team plays exactly
     once, or None when the dates do not divide that way — a postponed match
     or an incomplete round leaves no way to tell rounds apart."""

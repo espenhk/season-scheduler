@@ -35,11 +35,15 @@ def _small_league(n_teams=4, **competition_kwargs):
 
 
 def test_preferred_weekday_pins_only_the_rewarded_matches():
-    world, season, comp = _small_league(preferred_weekday="sunday", weights={"preferred_weekday": 4.0})
+    world, season, comp = _small_league(
+        preferred_weekday="sunday", weights={"preferred_weekday": 4.0}
+    )
     on_day = f.match("comp", "t0", "t1", date(2026, 6, 7), "v1")
     off_day = f.match("comp", "t2", "t3", date(2026, 6, 8), "v1")
 
-    score = evaluate([on_day, off_day], [PreferredWeekday(competitions=[comp])], _ctx(world, season))
+    score = evaluate(
+        [on_day, off_day], [PreferredWeekday(competitions=[comp])], _ctx(world, season)
+    )
 
     (event,) = _events(score, "preferred_weekday")
     assert event.match_keys == (on_day.key,)
@@ -52,7 +56,9 @@ def test_home_and_away_pairs_pin_both_matches_of_the_pair():
         f.match("elite", "dual_m", "opp_m", date(2026, 6, 6), "v1"),
         f.match("topp", "dual_w", "opp_w", date(2026, 6, 7), "v2"),
     ]
-    score = evaluate(home, [ConsecutiveHomeDays(competitions=[comp_m, comp_w])], _ctx(world, season))
+    score = evaluate(
+        home, [ConsecutiveHomeDays(competitions=[comp_m, comp_w])], _ctx(world, season)
+    )
     (event,) = _events(score, "consecutive_home_days")
     assert set(event.match_keys) == {m.key for m in home}
 

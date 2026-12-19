@@ -140,7 +140,9 @@ def test_axe_finds_no_violations_in_the_months_listed_apart(browser, other_month
 
 @pytest.mark.parametrize("viewport", ["desktop", "phone"])
 @pytest.mark.parametrize("scheme", ["light", "dark"])
-def test_axe_finds_no_violations_with_the_export_panel_open_and_a_link_applied(browser, rules_url, scheme, viewport):
+def test_axe_finds_no_violations_with_the_export_panel_open_and_a_link_applied(
+    browser, rules_url, scheme, viewport
+):
     page = _open(browser, rules_url, scheme, viewport)
     page.goto(rules_url + "#option=2&view=combined-list&club=club_a")
     page.click("#panel-2 .export-toggle")
@@ -212,7 +214,11 @@ def test_a_rules_description_is_in_the_page_for_assistive_technology_not_only_a_
 
 def _accessible_name(locator):
     """The accessible name Chromium computes for the control, read from its ARIA snapshot."""
-    return re.search(r'"(.*?)"(?=\'?(?::|$|\s\[))', locator.aria_snapshot().splitlines()[0]).group(1).replace('\\"', '"')
+    return (
+        re.search(r'"(.*?)"(?=\'?(?::|$|\s\[))', locator.aria_snapshot().splitlines()[0])
+        .group(1)
+        .replace('\\"', '"')
+    )
 
 
 def _squash(text):
@@ -284,11 +290,15 @@ def test_the_strip_tooltip_covers_the_whole_cell_without_adding_a_description(kb
     tip = cell.locator(".strip-tip")
     assert tip.get_attribute("title") == "Round 1: +11.5 pts · 1 game · 1 hard break"
     assert tip.get_attribute("aria-hidden") == "true"
-    assert tip.bounding_box() == cell.bounding_box()  # the tooltip shows wherever the pointer is on the cell
+    assert (
+        tip.bounding_box() == cell.bounding_box()
+    )  # the tooltip shows wherever the pointer is on the cell
     assert cell.get_attribute("title") is None
     assert "description" not in cell.aria_snapshot()  # nothing is announced a second time
     jumped = kb.evaluate("() => window.scrollY")
-    cell.click(position={"x": 3, "y": 3})  # the corner of the overlay still reaches the button's handler
+    cell.click(
+        position={"x": 3, "y": 3}
+    )  # the corner of the overlay still reaches the button's handler
     kb.wait_for_function("y => window.scrollY > y", arg=jumped, timeout=3000)
 
 

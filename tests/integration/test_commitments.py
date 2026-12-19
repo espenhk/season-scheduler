@@ -27,7 +27,9 @@ def _blocked_days(frame, days, team_id, source=None):
         1
         for day in days
         if any(
-            c.clashes(day) for c in frame.commitments.hard_for(team_id) if source in (None, c.source)
+            c.clashes(day)
+            for c in frame.commitments.hard_for(team_id)
+            if source in (None, c.source)
         )
     )
 
@@ -61,7 +63,9 @@ def test_blocked_days_per_team_with_only_entry_rounds_hard(world, season, frame)
 
 
 def test_a_lower_threshold_blocks_more_days(world, season):
-    relaxed = season.model_copy(update={"contingency_policy": ContingencyPolicy(hard_threshold=0.5)})
+    relaxed = season.model_copy(
+        update={"contingency_policy": ContingencyPolicy(hard_threshold=0.5)}
+    )
     frame, _ = build_season_frame(world, relaxed)
     days = _window(world, season)
     assert _blocked_days(frame, days, "brann_m") > EXPECTED_BLOCKED_DAYS["brann_m"]
@@ -89,7 +93,9 @@ def test_only_entry_rounds_are_hard_by_default(frame):
 
 
 def test_lillestrom_europa_and_conference_league_phases_are_mutually_exclusive(frame):
-    commitments = [c for c in frame.commitments if c.team_id == "lillestrom_m" and c.source == "uefa"]
+    commitments = [
+        c for c in frame.commitments if c.team_id == "lillestrom_m" and c.source == "uefa"
+    ]
     europa = [c for c in commitments if c.competition_id == "europa_league_main_2026"]
     conference = [c for c in commitments if c.competition_id == "conference_league_main_2026"]
     assert europa and conference
@@ -110,7 +116,9 @@ def test_a_champions_league_loss_drops_into_the_europa_league(frame):
     assert probabilities["bodo_glimt_m/europa_league_main_2026/league"] == 0.75
     assert probabilities["bodo_glimt_m/champions_league_main_2026/league"] == 0.25
     # Viking enter at the play-off; a loss there is the Europa League.
-    assert frame.uefa_trees["viking_m"].probabilities["viking_m/europa_league_main_2026/league"] == 0.5
+    assert (
+        frame.uefa_trees["viking_m"].probabilities["viking_m/europa_league_main_2026/league"] == 0.5
+    )
 
 
 def test_tromso_europa_and_conference_play_offs_are_exclusive(frame):
@@ -180,12 +188,15 @@ def test_womens_uefa_weeks_never_touch_the_mens_clubs(frame):
 
 
 def test_a_low_threshold_never_makes_lillestroms_exclusive_league_phases_both_hard(world, season):
-    relaxed = season.model_copy(update={"contingency_policy": ContingencyPolicy(hard_threshold=0.5)})
+    relaxed = season.model_copy(
+        update={"contingency_policy": ContingencyPolicy(hard_threshold=0.5)}
+    )
     frame, warnings = build_season_frame(world, relaxed)
 
     def hard_nodes(competition_id):
         return {
-            c.node_id for c in frame.commitments
+            c.node_id
+            for c in frame.commitments
             if c.team_id == "lillestrom_m" and c.hard and c.competition_id == competition_id
         }
 

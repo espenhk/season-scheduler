@@ -64,14 +64,15 @@ def test_tv_time_spread_shapes_a_round_early_late_and_primary():
         primary_kickoff_time="17:00", early_kickoff_time="14:30", late_kickoff_time="19:15"
     )
     comp = f.competition(
-        "comp", ["t1", "t2", "t3", "t4", "t5", "t6", "t7", "t8"],
-        preferred_weekday="sunday", tv_time_spread=spread,
+        "comp",
+        ["t1", "t2", "t3", "t4", "t5", "t6", "t7", "t8"],
+        preferred_weekday="sunday",
+        tv_time_spread=spread,
     )
     sunday = date(2026, 6, 7)
     assert sunday.weekday() == 6
     matches = [
-        f.match("comp", f"t{i}", f"t{i + 1}", sunday, f"v{i}", round_index=0)
-        for i in (1, 3, 5, 7)
+        f.match("comp", f"t{i}", f"t{i + 1}", sunday, f"v{i}", round_index=0) for i in (1, 3, 5, 7)
     ]
     result = assign_kickoff_times(matches, [comp])
     times = [m.kickoff_time for m in result]
@@ -108,7 +109,10 @@ def test_tv_time_spread_single_match_round_gets_the_primary_time():
 def test_tv_time_spread_leaves_off_weekday_matches_to_kickoff_slots():
     spread = TvTimeSpread()
     comp = f.competition(
-        "comp", ["t1", "t2"], preferred_weekday="sunday", tv_time_spread=spread,
+        "comp",
+        ["t1", "t2"],
+        preferred_weekday="sunday",
+        tv_time_spread=spread,
         kickoff_slots=["11:00"],
     )
     monday = date(2026, 6, 8)
@@ -120,7 +124,10 @@ def test_tv_time_spread_leaves_off_weekday_matches_to_kickoff_slots():
 def test_tv_time_spread_does_not_override_the_final_round_slot():
     spread = TvTimeSpread(primary_kickoff_time="17:00")
     comp = f.competition(
-        "comp", ["t1", "t2", "t3", "t4"], preferred_weekday="sunday", tv_time_spread=spread,
+        "comp",
+        ["t1", "t2", "t3", "t4"],
+        preferred_weekday="sunday",
+        tv_time_spread=spread,
         final_round_kickoff_time="18:00",
     )
     final_round = final_round_index(comp)
