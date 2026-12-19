@@ -227,8 +227,14 @@ def test_pages_write_permissions_are_on_the_deploy_job_only():
         assert not {"pages", "id-token"} & set(doc["jobs"][name].get("permissions", {}))
 
 
-def test_pages_runs_are_serialised_and_never_cancelled_mid_deploy():
-    assert _publish()["concurrency"] == {"group": "pages", "cancel-in-progress": False}
+def test_pages_queues_are_on_build_and_deploy_only_and_never_cancel_a_running_job():
+    # A workflow-level group would let a run whose gate skips everything replace an older pending
+    # run that still has code to build.
+    doc = _publish()
+    assert "concurrency" not in doc
+    assert "concurrency" not in doc["jobs"]["gate"]
+    assert doc["jobs"]["build"]["concurrency"] == {"group": "pages-build", "cancel-in-progress": False}
+    assert doc["jobs"]["deploy"]["concurrency"] == {"group": "pages-deploy", "cancel-in-progress": False}
 
 
 def test_gate_skips_prose_only_pushes_and_only_those():
@@ -240,6 +246,13 @@ def test_gate_skips_prose_only_pushes_and_only_those():
 def _run(event, **kw):
     args = {"changed": ["terminliste/x.py"], "ref_is_main": True, "tests_passed": True, "live_relation": "ahead"}
     return gate.decide(event, **{**args, **kw})[:2]
+
+
+def test_gate_builds_when_the_diff_since_live_is_unknown():
+    assert _run("workflow_run", changed=None, live_relation=None) == (True, True)
+    assert _run("workflow_run", changed=None) == (True, True)
+    # An earlier undeployed code commit makes a docs-only head build: the diff is live..head.
+    assert _run("workflow_run", changed=["terminliste/x.py", "README.md"]) == (True, True)
 
 
 def test_gate_decisions_for_a_push_that_passed_its_tests():

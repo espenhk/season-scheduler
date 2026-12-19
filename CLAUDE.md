@@ -77,11 +77,13 @@ The deploy waits for the tests: the workflow is triggered by `workflow_run` when
 `tests` completes, and its `gate` job proceeds only for a successful *push* run on
 `main` of this repo (a failed or cancelled run leaves every job skipped, not red). It
 builds `workflow_run.head_sha`, the commit that was tested. `scripts/pages_gate.py`
-then skips a commit that only touches `**.md` or `docs/**` (the `tests` run still
-happens; `workflow_run` has no `paths-ignore`, so the filter is the script's) and
-refuses to deploy a commit older than the one already live (a re-run of an old
-`tests` run). Runs queue in the `pages` concurrency group and are never cancelled
-mid-deploy. Only the `deploy` job has `pages: write` / `id-token: write`.
+then skips a commit only when everything between the live deployment and it touches
+just `**.md` or `docs/**` (the `tests` run still happens; `workflow_run` has no
+`paths-ignore`, so the filter is the script's). It builds when nothing is live yet or the
+diff is too large to list, and refuses to deploy a commit older than the live one (a re-run
+of an old `tests` run). Queues (`pages-build`, `pages-deploy`) are on those two jobs, not
+the workflow, so a run whose gate skips everything never displaces a pending run; none
+cancels a running job. Only the `deploy` job has `pages: write` / `id-token: write`.
 
 A push builds with `local` and a fixed 150000 iterations, so the same seed gives the
 same page on any runner (a time budget adapts to machine speed and does not). Running

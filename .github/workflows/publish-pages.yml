@@ -26,10 +26,6 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: pages
-  cancel-in-progress: false
-
 env:
   # The commit the tests ran on; github.sha would be main's tip, which can be newer.
   SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
@@ -66,6 +62,11 @@ jobs:
   build:
     needs: gate
     if: needs.gate.outputs.build == 'true'
+    # On the jobs, not the workflow: a run whose gate skips everything must not take the
+    # queue slot of (and cancel) an older pending run that still has code to build.
+    concurrency:
+      group: pages-build
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     # A fixed iteration count has no wall-clock bound of its own, so the job is the cap.
     timeout-minutes: 30
@@ -118,6 +119,9 @@ jobs:
     # Re-checked here so a manual run on another ref can never deploy, whatever the gate printed.
     if: needs.gate.outputs.deploy == 'true' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    concurrency:
+      group: pages-deploy
+      cancel-in-progress: false
     permissions:
       pages: write
       id-token: write
