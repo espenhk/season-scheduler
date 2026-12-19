@@ -1329,7 +1329,7 @@
       });
       if (!dated) return;
       var jumpButton = el('button', '', shortLabel(month, index === 0));
-      // The name spells the month out and always carries the year, whatever the drawn short form shows.
+      // A short month with no year drawn gets the rest of the month name and the year as hidden text.
       var spelled = MONTHS[+month.key.slice(5) - 1];
       if (shortLabel(month, index === 0).length <= 3) jumpButton.appendChild(el('span', 'sr-only', spelled.slice(3) + ' ' + month.key.slice(0, 4)));
       jumpButton.type = 'button';
@@ -2569,8 +2569,11 @@
       button.appendChild(hard);
     }
     var label = round.title + ': ' + summaryText(sum);
-    // The tooltip sits on the drawn pieces: a title on the button would be announced again as its description.
-    Array.prototype.forEach.call(button.children, function (piece) { piece.title = label; });
+    // The tooltip sits on an aria-hidden overlay covering the cell: a title on the button would be announced again as its description.
+    var tip = el('span', 'strip-tip');
+    tip.setAttribute('aria-hidden', 'true');
+    tip.title = label;
+    button.appendChild(tip);
     // Named by content, the label first, so the name holds the round and net drawn (WCAG 2.5.3).
     button.insertBefore(el('span', 'sr-only strip-desc', label + '. '), button.firstChild);
     button.addEventListener('click', function () { opt.jumpTo(round.ids); });

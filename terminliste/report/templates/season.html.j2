@@ -234,7 +234,7 @@
     clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
   }
   /* Hidden separator text at the end of a tab's pieces: zero-size and inline, so the name reads Option 2, top score, score 84. */
-  .sr-sep { font-size: 0; }
+  .sr-sep { font-size: 0; letter-spacing: 0; word-spacing: 0; }
   .skip-link {
     position: absolute; left: 8px; top: -64px; z-index: 40; padding: 8px 14px; border-radius: 6px;
     background: var(--ink); color: var(--on-ink); font-weight: 600; text-decoration: none;
@@ -838,6 +838,7 @@
     padding: 3px 2px 4px; font: inherit; font-size: 12px; line-height: 1.2; color: var(--ink);
     background: var(--panel); border: 1px solid var(--line); border-left: 3px solid var(--line); border-radius: 5px; cursor: pointer;
   }
+  .strip-tip { position: absolute; inset: -1px -1px -1px -3px; } /* the whole border box, the thicker left edge too */
   .strip-cell:hover { border-color: var(--accent); }
   .strip-cell:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   .strip-cell.sc-good { border-left-color: var(--good); }

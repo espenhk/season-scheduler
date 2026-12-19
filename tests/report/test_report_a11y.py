@@ -278,6 +278,20 @@ def test_names_read_in_order_with_separators(browser, rules_url, other_months_ur
     apart.context_ref.close()
 
 
+def test_the_strip_tooltip_covers_the_whole_cell_without_adding_a_description(kb):
+    _view(kb, "by-competition")
+    cell = kb.locator("#panel-1 .strip-cell").first
+    tip = cell.locator(".strip-tip")
+    assert tip.get_attribute("title") == "Round 1: +11.5 pts · 1 game · 1 hard break"
+    assert tip.get_attribute("aria-hidden") == "true"
+    assert tip.bounding_box() == cell.bounding_box()  # the tooltip shows wherever the pointer is on the cell
+    assert cell.get_attribute("title") is None
+    assert "description" not in cell.aria_snapshot()  # nothing is announced a second time
+    jumped = kb.evaluate("() => window.scrollY")
+    cell.click(position={"x": 3, "y": 3})  # the corner of the overlay still reaches the button's handler
+    assert kb.evaluate("() => window.scrollY") != jumped or cell.evaluate("n => n === document.activeElement")
+
+
 def test_the_competitions_reset_chip_name_holds_its_visible_text(browser, rules_url):
     page = _open(browser, rules_url, viewport="phone")
     _open_filters(page, "#panel-1")
