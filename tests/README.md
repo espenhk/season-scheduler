@@ -61,7 +61,7 @@ tests having run first.
 | `pyproject.toml`, `poetry.lock` | **all** |
 | `.github/workflows/football-scheduler-tests-reusable.yml` | **all** |
 
-`tests/scripts/test_workflow_paths.py` also checks that every external action in `.github/workflows/` is pinned to a commit SHA and that Dependabot and the `main` CodeQL scan are configured.
+`tests/scripts/test_workflow_paths.py` also checks that every external action in `.github/workflows/` is pinned to a commit SHA and that Dependabot and the `main` CodeQL scan are configured. It also checks that `publish-pages.yml` runs only via `workflow_run` of `tests` (plus manual dispatch), gates on a successful push run on `main`, builds the tested SHA, keeps `pages: write` / `id-token: write` on the `deploy` job, and the decisions in `scripts/pages_gate.py` (docs-only skip, older-than-live skip, manual deploy only for tested `main`). The real `workflow_run` and deploy path cannot run from a PR.
 
 A changed `tests/<area>/**` file runs that area, plus whatever else its rule lists.
 A path no rule claims runs **all**; prose (`README.md`, `CLAUDE.md`, `docs/**` outside `docs/grids/`) and the

@@ -1,7 +1,12 @@
 name: publish season report to Pages
 
+# Runs after `tests` finishes on a push to main and deploys only if it passed. A docs-only
+# push is skipped here (workflow_run has no paths-ignore), not left red or waiting.
+# workflow_run always uses this file as it is on main, whatever commit the tests ran on.
 on:
-  push:
+  workflow_run:
+    workflows: [tests]
+    types: [completed]
     branches: [main]
   workflow_dispatch:
     inputs:
@@ -20,20 +25,54 @@ on:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
   group: pages
   cancel-in-progress: false
 
+env:
+  # The commit the tests ran on; github.sha would be main's tip, which can be newer.
+  SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+
 jobs:
+  gate:
+    # Only a successful push run of `tests` on main, from this repo, may lead to a deploy.
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push' &&
+       github.event.workflow_run.head_branch == 'main' &&
+       github.event.workflow_run.head_repository.full_name == github.repository)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+      deployments: read
+    outputs:
+      build: ${{ steps.gate.outputs.build }}
+      deploy: ${{ steps.gate.outputs.deploy }}
+    steps:
+      # The default checkout is main's tip for workflow_run, so the gate script is trusted code.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - id: gate
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          EVENT: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+        run: python3 scripts/pages_gate.py
+
   build:
+    needs: gate
+    if: needs.gate.outputs.build == 'true'
     runs-on: ubuntu-latest
     # A fixed iteration count has no wall-clock bound of its own, so the job is the cap.
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ env.SHA }}
 
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with:
@@ -55,9 +94,9 @@ jobs:
 
       - name: Build season schedule report
         env:
-          # Pushes have no inputs, so they fall back to these defaults. 150000 moves
+          # Runs after a push have no inputs, so they fall back to these defaults. 150000 moves
           # reaches a feasible schedule locally in under a minute (#160).
-          ITERATIONS: ${{ github.event_name == 'push' && 150000 || inputs.iterations }}
+          ITERATIONS: ${{ github.event_name == 'workflow_run' && 150000 || inputs.iterations }}
           TIME_BUDGET_MINUTES: ${{ inputs.time_budget_minutes || 1 }}
           SOLVERS: ${{ inputs.solvers || 'local' }}
         run: |
@@ -75,8 +114,13 @@ jobs:
           path: site/
 
   deploy:
-    needs: build
+    needs: [gate, build]
+    # Re-checked here so a manual run on another ref can never deploy, whatever the gate printed.
+    if: needs.gate.outputs.deploy == 'true' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
