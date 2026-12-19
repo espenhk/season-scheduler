@@ -22,7 +22,8 @@ from dataclasses import replace
 from datetime import UTC, date, datetime
 from pathlib import Path
 
-from jinja2 import Environment, FileSystemLoader, select_autoescape
+from jinja2 import Environment, FileSystemLoader
+from markupsafe import Markup
 
 from ..display import short_date
 from ..frame import build_playoff_weeks
@@ -65,6 +66,7 @@ from .contingency_view import (
 TEMPLATE_DIR = Path(__file__).parent / "templates"
 
 REPO_URL = "https://github.com/espenhk/season-scheduler"
+PAGE_URL = "https://espenhk.github.io/season-scheduler/"
 
 # Fallback for a competition with no declared `color` (espenhk/espenhk-hobby-projects#77). The loader
 # catches this in the shipped data, but a `World` built without it — a test
@@ -115,7 +117,7 @@ def render_report(
     """
     env = Environment(
         loader=FileSystemLoader(TEMPLATE_DIR),
-        autoescape=select_autoescape(["html"]),
+        autoescape=True,
         trim_blocks=True,
         lstrip_blocks=True,
     )
@@ -223,9 +225,11 @@ def render_report(
         band_fair=SCORE_FAIR,
         tint_good=TINT_GOOD,
         tint_cost=-TINT_COST,
-        palette_css=payload.palette_css(club_colors, competitions),
-        report_data_json=payload.json_for_script(report_data),
-        client_js=(TEMPLATE_DIR / "report.js").read_text(encoding="utf-8"),
+        # The only values rendered unescaped: CSS, script-safe JSON (json_for_script) and the
+        # bundled client script, none of which can be HTML-escaped without breaking them.
+        palette_css=Markup(payload.palette_css(club_colors, competitions)),
+        report_data_json=Markup(payload.json_for_script(report_data)),
+        client_js=Markup((TEMPLATE_DIR / "report.js").read_text(encoding="utf-8")),
         playoff_views=_playoff_views(world, season),
     )
     output_path.parent.mkdir(parents=True, exist_ok=True)
@@ -298,6 +302,7 @@ def _header_view(full_diagnostics: bool, generated_at: datetime, json_name: str 
         "generated": stamp,
         "commit": _git_short_commit(),
         "repo_url": REPO_URL,
+        "page_url": PAGE_URL,
         "json_name": json_name,
     }
 
@@ -317,6 +322,8 @@ def _run_facts(result: SolverResult) -> dict:
     seeds = sorted({c.seed for c in result.candidates})
     return {
         "solver": result.solver,
+        "base_seed": result.base_seed,
+        "requested_iterations": result.requested_iterations,
         "seeds": seeds if seeds != [0] else [],
         # Iterations mean different things to each backend; a multi-solver run
         # shows them per solver instead (#81).
@@ -1938,6 +1945,8 @@ def write_json(
     stats = result.search_stats
     payload = {
         "solver": result.solver,
+        "base_seed": result.base_seed,
+        "requested_iterations": result.requested_iterations,
         **({} if result.runs else {"iterations": result.iterations}),
         "elapsed_s": round(result.elapsed_s, 2),
         "notes": [{"text": str(n), "severity": severity_of(n)} for n in result.notes],

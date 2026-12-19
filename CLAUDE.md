@@ -72,9 +72,14 @@ constraint list, and suggested next steps.
 `.github/workflows/publish-pages.yml` runs `scripts/publish_web.py` on every
 push to `main` and deploys `site/` with GitHub Pages (source: GitHub Actions)
 to <https://espenhk.github.io/season-scheduler/>. Nothing generated is ever
-committed. A push builds with `local` for 60 s; running the workflow by hand
-takes `time_budget_minutes` and `solvers` (comma-separated, each given the
-full budget) for a longer, multi-solver build, which the next push replaces.
+committed. A push builds with `local` and a fixed 150000 iterations, so the same
+seed gives the same page on any runner (a time budget adapts to machine speed
+and does not); running the workflow by hand takes `iterations` (0 paces to
+`time_budget_minutes` instead, not reproducible) and `solvers` (comma-separated,
+each given the full amount) for a longer, multi-solver build, which the next push
+replaces. The build job has `timeout-minutes: 30` as the only upper bound, since a fixed
+iteration count ignores the time budget. The report and JSON record the base seed and the
+requested iterations (null when time-paced).
 
 ## Running
 

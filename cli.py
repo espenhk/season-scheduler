@@ -358,6 +358,9 @@ def cmd_generate(args: argparse.Namespace) -> int:
     if live:
         print()  # leave the last progress line intact rather than overwriting it
 
+    result.base_seed = args.seed
+    result.requested_iterations = args.iterations
+
     if not result.candidates:
         print("FAIL: solver produced no candidates.", file=sys.stderr)
         for note in result.notes:

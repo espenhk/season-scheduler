@@ -1258,6 +1258,32 @@ def test_render_report_shows_search_difficulty_section_when_stats_present():
     assert "min_rest_days" not in rendered.split("<script")[0]
 
 
+def test_render_report_escapes_markup_in_names_and_warnings():
+    nasty = 'A<b>&"C'
+    world, season, comp_m, comp_w = _two_dual_clubs_world()
+    escaped = "A&lt;b&gt;&amp;&#34;C"
+    world.clubs["club_a"].name = nasty
+    world.competition("elite").name = nasty
+    matches = [f.match("elite", "a_m", "opp_m", date(2026, 6, 6), "va")]
+    candidate = _candidate(world, season, matches, [])
+
+    rendered = _render(world, season, [candidate], warnings=[nasty], title=nasty)
+
+    body = rendered.split('<script type="application/json"')[0]
+    assert "A<b>" not in body
+    assert escaped in body
+    assert f"<title>{escaped}</title>" in body
+    # An unescaped `"` would end an attribute early, so check each content= value.
+    assert '<meta name="description" content="' in body
+    assert f'<meta property="og:title" content="{escaped}">' in body
+    description = re.search(r'<meta name="description" content="([^"]*)">', body).group(1)
+    assert escaped in description
+    assert f'<meta property="og:description" content="{description}">' in body
+    # The inline JSON stays parseable and carries the original text.
+    assert json_for_script(nasty) in rendered
+    assert _report_data(rendered)["clubNames"]["club_a"] == nasty
+
+
 def test_render_report_omits_search_difficulty_section_when_no_stats():
     world, season, comp_m, comp_w = _two_dual_clubs_world()
     matches = [f.match("elite", "a_m", "opp_m", date(2026, 6, 6), "va")]
@@ -1431,7 +1457,7 @@ def test_default_title_names_the_leagues_from_the_world():
     world, season, candidate = _top_world()
     title = re.search(r"<h1>(.*?)</h1>", _render(world, season, [candidate])).group(1)
     names = [world.competition(c).name for c in season.competitions]
-    assert title == f"{names[0]} & {names[1]} {season.year} — proposed fixture list"
+    assert title == f"{names[0]} &amp; {names[1]} {season.year} — proposed fixture list"
 
 
 def test_an_explicit_title_wins():
@@ -2112,6 +2138,20 @@ def test_write_json_emits_notes_with_their_severity(tmp_path):
         {"text": "careful", "severity": "warning"},
         {"text": "broken", "severity": "error"},
     ]
+
+
+def test_run_facts_and_json_record_the_inputs_that_reproduce_a_run(tmp_path):
+    from terminliste.report.render import _run_facts, write_json
+
+    fixed = SolverResult(solver="local", base_seed=42, requested_iterations=150_000)
+    paced = SolverResult(solver="local", base_seed=42)
+    assert _run_facts(fixed)["base_seed"] == 42
+    assert _run_facts(fixed)["requested_iterations"] == 150_000
+    assert _run_facts(paced)["requested_iterations"] is None
+    data = json.loads(write_json(fixed, tmp_path / "f.json").read_text(encoding="utf-8"))
+    assert (data["base_seed"], data["requested_iterations"]) == (42, 150_000)
+    data = json.loads(write_json(paced, tmp_path / "p.json").read_text(encoding="utf-8"))
+    assert (data["base_seed"], data["requested_iterations"]) == (42, None)
 
 
 # -- polish (#39) ----------------------------------------------------------------

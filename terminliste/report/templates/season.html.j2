@@ -6,6 +6,10 @@
 <title>{{ title }}</title>
 <meta name="description" content="{{ description }}">
 <meta property="og:type" content="website">
+<link rel="canonical" href="{{ header.page_url }}">
+<meta property="og:url" content="{{ header.page_url }}">
+<meta name="theme-color" content="#f7f7f5" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#141413" media="(prefers-color-scheme: dark)">
 <meta property="og:title" content="{{ title }}">
 <meta property="og:description" content="{{ description }}">
 <meta name="twitter:card" content="summary">
@@ -567,8 +571,10 @@
   .comp { margin-top: 14px; }
   .comp > summary {
     position: sticky; top: var(--bar-h); z-index: 2; background: var(--panel); list-style: none; cursor: pointer;
-    padding: 8px 0 6px; border-bottom: 1px solid var(--line);
+    padding: 8px 0 6px; border-bottom: 1px solid var(--line); box-shadow: 0 4px 6px -4px rgba(0, 0, 0, 0.18);
   }
+  /* A round or fixture scrolled to lands below the sticky competition header instead of under it. */
+  .comp .round, .comp .fx { scroll-margin-top: 4.5em; }
   .comp > summary::-webkit-details-marker { display: none; }
   .comp > summary::before { content: "▾"; display: inline-block; width: 1em; color: var(--muted); }
   .comp:not([open]) > summary::before { content: "▸"; }
@@ -748,6 +754,7 @@
   .flag-legend .flag { cursor: default; flex: none; }
   .legend { display: flex; gap: 16px; flex-wrap: wrap; font-size: 13px; color: var(--muted); margin: 14px 0 0; align-items: center; }
   footer { margin-top: 40px; color: var(--muted); font-size: 12.5px; }
+  footer a { color: var(--ink); }
 
   /* -- month calendar (issue espenhk/espenhk-hobby-projects#77) -- */
   .month { margin-top: 26px; }
@@ -986,13 +993,14 @@
     .wrap { max-width: none; padding: 0; }
     .panel { border: 0; padding: 0; }
     /* The bar keeps the option's name and score; everything you press or filter by goes. */
-    .controls { position: static; display: block; margin: 16px 0 12px; padding: 6px 0; box-shadow: none; }
+    .controls { position: static; display: block; margin: 16px 0 12px; padding: 6px 0; box-shadow: none; break-before: page; }
     .bar-actions, .view-toggle, .bar-filters, .tabs, .season-strip, .jump-cal, .kind-hint, .lens-caption,
     .scope-banner, .comp-jump, .list-tools, .day-step, .month-jump, .info-icon { display: none; }
     .cal-wrap, .view-pane { overflow: visible; }
     .comp > summary, .view-pane[data-view="combined-list"] thead th { position: static; }
     .round, .fx, .fx-group, .tl-row, .month, .day-row, .fx-table tr, .day-detail { break-inside: avoid; }
     .day-head, .comp > summary, .date-row { break-after: avoid; }
+    thead { display: table-header-group; }
   }
 
   @media (max-width: 600px) {
@@ -1031,7 +1039,7 @@
       mask-image: linear-gradient(to right, #000 calc(100% - 26px), transparent);
     }
     .strip-cell { flex: 0 0 auto; width: 40px; max-width: none; }
-    .cal-net { font-size: 9.5px; }
+    .cal-net { font-size: 11px; }
     .fx-row td:first-child { border-left: none; }
     .fx-row.lens-hit { background: var(--tint-accent); box-shadow: inset 0 0 0 2px var(--accent); }
     .fx-row.lens-hit td { background: none; box-shadow: none; }
@@ -1051,6 +1059,8 @@
     .bar-summary .badge { text-transform: none; letter-spacing: 0; font-size: 11px; padding: 1px 6px; }
     .bar-actions { gap: 2px; }
     .bar-btn { padding: 3px 6px; font-size: 11.5px; }
+    /* Pills reach 32 px tall for a thumb; the label size stays. */
+    .bar-btn, .view-btn { min-height: 32px; }
     .bar-btn-text, .legend-toggle .caret, .export-toggle .caret { display: none; }
     .controls.filters-open .bar-chips { display: none; }
     .filters-toggle { display: inline-block; }
@@ -1837,6 +1847,8 @@
   <div class="item-body">
     <div class="desc">
       Solver <b>{{ run_facts.solver }}</b>
+      {%- if run_facts.base_seed is not none %} · seed {{ run_facts.base_seed }}{% endif %}
+      {%- if run_facts.requested_iterations %} · {{ '{:,}'.format(run_facts.requested_iterations) }} iterations requested (reproducible){% elif run_facts.base_seed is not none %} · time-paced (not reproducible){% endif %}
       {%- if run_facts.seeds %} · option seeds {{ run_facts.seeds|join(', ') }}{% endif %}
       {%- if run_facts.iterations and not solver_groups %} · {{ '{:,}'.format(run_facts.iterations) }} iterations{% endif %}
       · {{ run_facts.elapsed }}

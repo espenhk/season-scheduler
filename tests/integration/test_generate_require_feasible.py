@@ -111,6 +111,35 @@ def test_publish_web_passes_every_solver_through(monkeypatch, tmp_path):
     assert passed == ["local", "cpsat", "alns"]
 
 
+def test_publish_web_iterations_replace_the_time_budget(monkeypatch, tmp_path):
+    calls = []
+
+    def fake_run(cmd, **kw):
+        calls.append(cmd)
+        (_out_dir(cmd) / "2026.html").write_text("html")
+        (_out_dir(cmd) / "2026.json").write_text("json")
+
+    monkeypatch.setattr(publish_web, "SITE_DIR", tmp_path)
+    monkeypatch.setattr(publish_web.subprocess, "run", fake_run)
+    monkeypatch.setattr(sys, "argv", ["publish_web.py", "--iterations", "1234"])
+    assert publish_web.main() == 0
+    cmd = calls[0]
+    assert cmd[cmd.index("--iterations") + 1] == "1234"
+    assert "--time-budget" not in cmd
+
+    calls.clear()
+    monkeypatch.setattr(sys, "argv", ["publish_web.py"])
+    assert publish_web.main() == 0
+    assert "--time-budget" in calls[0] and "--iterations" not in calls[0]
+
+
+def test_publish_web_rejects_non_positive_iterations(monkeypatch, tmp_path):
+    monkeypatch.setattr(publish_web, "SITE_DIR", tmp_path)
+    monkeypatch.setattr(sys, "argv", ["publish_web.py", "--iterations", "0"])
+    with pytest.raises(SystemExit):
+        publish_web.main()
+
+
 def test_publish_web_rejects_an_unknown_solver(monkeypatch, tmp_path):
     monkeypatch.setattr(publish_web, "SITE_DIR", tmp_path)
     monkeypatch.setattr(sys, "argv", ["publish_web.py", "--solver", "nope"])
