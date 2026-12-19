@@ -53,7 +53,7 @@ season-scheduler/
 Complete and functional first version. `validate`, `generate` (local solver),
 and `score` all run fully offline with no external dependencies beyond
 `pydantic`/`pyyaml`/`jinja2`. `--solver cpsat` needs the optional
-`football-scheduler-cpsat` Poetry group (OR-Tools).
+`cpsat` Poetry group (OR-Tools).
 `scripts/refresh_baselines.py` re-scores the real fixture lists committed
 under `baselines/` and rewrites their reports; run it (and commit the diff)
 after any change that could move a schedule's score, and note that its
@@ -84,7 +84,7 @@ requested iterations (null when time-paced).
 ## Running
 
 ```bash
-poetry install --with football-scheduler-test   # add football-scheduler-cpsat for OR-Tools, football-scheduler-browser for the report browser tests
+poetry install --with test   # add cpsat for OR-Tools, browser for the report browser tests
 poetry run python cli.py validate
 poetry run python -m pytest tests/
 poetry run python scripts/refresh_baselines.py --check

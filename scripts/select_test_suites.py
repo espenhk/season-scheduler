@@ -46,7 +46,7 @@ RULES: list[tuple[list[str], list[str]]] = [
             "pyproject.toml",
             "poetry.lock",
             "scripts/select_test_suites.py",
-            ".github/workflows/football-scheduler-tests-reusable.yml",
+            ".github/workflows/tests-reusable.yml",
             ".github/workflows/tests.yml",
         ],
         [ALL],
