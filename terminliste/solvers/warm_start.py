@@ -82,7 +82,10 @@ def start_fixtures(
                 return None, f"{competition.id}: round {match.round_index + 1} has no slot"
             slot_of_round.setdefault(match.round_index, slot)
         if len(slot_of_round) != competition.rounds:
-            return None, f"{competition.id}: {len(slot_of_round)} rounds, expected {competition.rounds}"
+            return (
+                None,
+                f"{competition.id}: {len(slot_of_round)} rounds, expected {competition.rounds}",
+            )
         if len({s for s in slot_of_round.values()}) != len(slot_of_round):
             return None, f"{competition.id}: two rounds share a slot"
         order = sorted(slot_of_round, key=lambda r: (slot_of_round[r].default_day, r))
@@ -91,8 +94,11 @@ def start_fixtures(
         for match in matches:
             league.append(
                 Fixture(
-                    competition_id=match.competition_id, home_team=match.home_team,
-                    away_team=match.away_team, leg=match.leg, round_index=new_index[match.round_index],
+                    competition_id=match.competition_id,
+                    home_team=match.home_team,
+                    away_team=match.away_team,
+                    leg=match.leg,
+                    round_index=new_index[match.round_index],
                 )
             )
         league.sort(key=lambda f: (f.round_index, f.home_team))
@@ -102,7 +108,8 @@ def start_fixtures(
             legs[fixture.leg].add(fixture.round_index)
         spans = sorted((min(rs), max(rs)) for rs in legs.values())
         if any(a[1] >= b[0] for a, b in zip(spans, spans[1:], strict=False)) or any(
-            len([f for f in league if f.round_index == r]) != per_round for r in range(competition.rounds)
+            len([f for f in league if f.round_index == r]) != per_round
+            for r in range(competition.rounds)
         ):
             return None, f"{competition.id}: rounds are not grouped by leg"
         fixtures[competition.id] = league
@@ -121,7 +128,9 @@ def hints_for(problem, start: Candidate) -> StartHints:
         # Rounds were renumbered in slot order; read each one's slot off its first fixture's match.
         slot_of: dict[int, object] = {}
         for fixture in lg.plan.fixtures:
-            match = date_of[(fixture.competition_id, fixture.home_team, fixture.away_team, fixture.leg)]
+            match = date_of[
+                (fixture.competition_id, fixture.home_team, fixture.away_team, fixture.leg)
+            ]
             slot_of.setdefault(fixture.round_index, start.round_slots[(lg.id, match.round_index)])
         # The schedule's slot may have fewer days than the planner's candidate (a cup day taken
         # out), so a slot is found by where it sits, not by equality.
@@ -131,11 +140,16 @@ def hints_for(problem, start: Candidate) -> StartHints:
                 hints.slot_of[(lg.id, round_index)] = index_of[(slot.kind, slot.start, slot.end)]
         for fixture in lg.plan.fixtures:
             hints.total += 1
-            match = date_of[(fixture.competition_id, fixture.home_team, fixture.away_team, fixture.leg)]
+            match = date_of[
+                (fixture.competition_id, fixture.home_team, fixture.away_team, fixture.leg)
+            ]
             if (lg.id, fixture.round_index) not in hints.slot_of:
                 hints.skipped.append(f"{match.key}: its slot is not among the model's")
             elif match.date not in problem.fixture_days(
-                lg, fixture.home_team, fixture.away_team, lg.slots[hints.slot_of[(lg.id, fixture.round_index)]]
+                lg,
+                fixture.home_team,
+                fixture.away_team,
+                lg.slots[hints.slot_of[(lg.id, fixture.round_index)]],
             ):
                 hints.skipped.append(f"{match.key}: {match.date} is not a day the model offers")
             else:

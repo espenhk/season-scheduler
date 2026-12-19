@@ -135,7 +135,9 @@ def test_a_new_commitment_moves_only_the_match_it_hits(solver_name, base):
 
     diff = diff_schedules(spec, revised)
     assert result.best.score.feasible, result.best.score.hard_results()
-    assert [(m.home_team, m.away_team) for m in diff.moved] == [(victim.home_team, victim.away_team)]
+    assert [(m.home_team, m.away_team) for m in diff.moved] == [
+        (victim.home_team, victim.away_team)
+    ]
     assert diff.moved[0].to_date >= FREEZE
     assert check_frozen(spec, revised) == []
 
@@ -149,7 +151,9 @@ def test_no_open_match_lands_before_the_freeze_date(solver_name, base):
     result = _get_scheduler(solver_name).solve(_request(spec))
 
     assert any(m.key in spec.frozen_keys for m in base if m.date == mid_round)
-    assert all(m.date >= spec.freeze_before for m in result.best.matches if m.key not in spec.frozen_keys)
+    assert all(
+        m.date >= spec.freeze_before for m in result.best.matches if m.key not in spec.frozen_keys
+    )
 
 
 def test_local_search_only_ever_makes_the_moves_a_revision_may(base):
@@ -160,8 +164,13 @@ def test_local_search_only_ever_makes_the_moves_a_revision_may(base):
     slot_plans = resolve_slot_plans(request, calendar)
     working = [
         ls.WorkingMatch(
-            competition_id=m.competition_id, home_team=m.home_team, away_team=m.away_team,
-            leg=m.leg, round_index=m.round_index, date=m.date, venue=m.venue,
+            competition_id=m.competition_id,
+            home_team=m.home_team,
+            away_team=m.away_team,
+            leg=m.leg,
+            round_index=m.round_index,
+            date=m.date,
+            venue=m.venue,
             slot=slot_plans[m.competition_id].slot_of(m.round_index),
         )
         for m in spec.reference
@@ -213,7 +222,9 @@ def test_a_frozen_match_gets_no_fallback():
     match = f.match("league", "t1", "t2", date(2026, 8, 23), "v1")
     matches = [match]
 
-    open_plan = ContingencyPlanner(world, season, [league], commitments).analyse(ScheduleIndex(matches))
+    open_plan = ContingencyPlanner(world, season, [league], commitments).analyse(
+        ScheduleIndex(matches)
+    )
     frozen_plan = ContingencyPlanner(
         world, season, [league], commitments, frozen=frozenset({match.key})
     ).analyse(ScheduleIndex(matches))
@@ -239,7 +250,11 @@ def test_a_fallback_is_never_planned_for_a_day_before_the_freeze():
 
     index = ScheduleIndex([match])
     anytime = ContingencyPlanner(world, season, [league], commitments).analyse(index).plan
-    after = ContingencyPlanner(world, season, [league], commitments, earliest=freeze).analyse(index).plan
+    after = (
+        ContingencyPlanner(world, season, [league], commitments, earliest=freeze)
+        .analyse(index)
+        .plan
+    )
 
     # Monday the 24th clears it, but with the freeze on the 25th it is past.
     assert anytime.fallbacks[match.key].date == date(2026, 8, 24)
@@ -360,7 +375,9 @@ def test_only_matches_of_movable_teams_move(solver_name, base):
     open_matches = [m for m in _open(spec) if m.date >= FREEZE + timedelta(days=20)]
     victim = open_matches[0]
     other = next(
-        m for m in open_matches if {m.home_team, m.away_team}.isdisjoint((victim.home_team, victim.away_team))
+        m
+        for m in open_matches
+        if {m.home_team, m.away_team}.isdisjoint((victim.home_team, victim.away_team))
     )
     clashes = [
         f.commitment(m.home_team, m.date, min_rest_days=1, source="uefa") for m in (victim, other)
@@ -389,9 +406,13 @@ def _pinned_world():
     women = women.model_copy(
         update={"fixed_round_dates": [FixedRoundDate(round=TV_ROUND + 1, date=TV_DAY)]}
     )
-    season = season.model_copy(update={"fixed_requirements": [
-        FixedRequirement(id="pin", date=REQUIRED, home_team="m0", competition="men")
-    ]})
+    season = season.model_copy(
+        update={
+            "fixed_requirements": [
+                FixedRequirement(id="pin", date=REQUIRED, home_team="m0", competition="men")
+            ]
+        }
+    )
     world = f.world(list(world.clubs.values()), list(world.venues.values()), [men, women])
     return world, season, [men, women]
 
@@ -404,8 +425,13 @@ def pinned_base():
 
 
 def _required_match(matches):
-    return next(m for m in matches if m.competition_id == "men" and m.home_team == "m0"
-                and REQUIRED - timedelta(days=1) <= m.date <= REQUIRED + timedelta(days=2))
+    return next(
+        m
+        for m in matches
+        if m.competition_id == "men"
+        and m.home_team == "m0"
+        and REQUIRED - timedelta(days=1) <= m.date <= REQUIRED + timedelta(days=2)
+    )
 
 
 def _tv_round(matches):
@@ -420,13 +446,20 @@ def test_a_tempting_frame_change_leaves_a_tv_fixed_round_on_its_date(solver_name
     spec = _spec(pinned_base)
     tv = _tv_round(pinned_base)
     assert {m.date for m in tv} == {TV_DAY} and _required_match(pinned_base).date == REQUIRED
-    commitments = CommitmentSet([
-        f.commitment(
-            team, TV_DAY + timedelta(days=2), hard=False, probability=0.9, min_rest_days=2,
-            node_id=f"{team}/uecl/a",
-        )
-        for m in tv for team in (m.home_team, m.away_team)
-    ])
+    commitments = CommitmentSet(
+        [
+            f.commitment(
+                team,
+                TV_DAY + timedelta(days=2),
+                hard=False,
+                probability=0.9,
+                min_rest_days=2,
+                node_id=f"{team}/uecl/a",
+            )
+            for m in tv
+            for team in (m.home_team, m.away_team)
+        ]
+    )
     result = _get_scheduler(solver_name).solve(_request(spec, commitments, parts=_pinned_world()))
     by_key = {m.key: m for m in result.best.matches}
 
@@ -468,7 +501,8 @@ def test_cpsat_gives_an_open_pinned_fixture_only_its_required_day(pinned_base):
     assert days[required.key] == [REQUIRED]
     assert all(days[m.key] == [TV_DAY] for m in tv)
     unpinned = next(
-        m for m in pinned_base
+        m
+        for m in pinned_base
         if m.competition_id == "men" and m.round_index == required.round_index and m is not required
     )
     assert len(days[unpinned.key]) > 1
@@ -500,7 +534,9 @@ def test_a_blocked_required_date_still_returns_a_revision_that_shows_the_broken_
     solver_name, pinned_base
 ):
     tv = _tv_round(pinned_base)
-    commitments = CommitmentSet([f.commitment(tv[0].home_team, TV_DAY, min_rest_days=1, source="uefa")])
+    commitments = CommitmentSet(
+        [f.commitment(tv[0].home_team, TV_DAY, min_rest_days=1, source="uefa")]
+    )
     result = _get_scheduler(solver_name).solve(
         _request(_spec(pinned_base), commitments, parts=_pinned_world())
     )
@@ -511,7 +547,8 @@ def test_a_blocked_required_date_still_returns_a_revision_that_shows_the_broken_
     assert hard_broken & {"fixed_round_dates", "european_commitment_conflict"}
     if solver_name == "cpsat":
         assert any(
-            f"{tv[0].home_team} v {tv[0].away_team}" in n and str(TV_DAY) in n
+            f"{tv[0].home_team} v {tv[0].away_team}" in n
+            and str(TV_DAY) in n
             and getattr(n, "severity", "warning") == "warning"
             for n in result.notes
         )
@@ -540,7 +577,9 @@ def test_alns_changes_open_matches_and_never_touches_a_pinned_one(name, base, mo
 
     def reward_other_days(self, option, flexible):
         def terms(model, flips, placed, days):
-            return [(1000, list(days[p.index].values())[-1]) for p in placed if len(days[p.index]) > 1]
+            return [
+                (1000, list(days[p.index].values())[-1]) for p in placed if len(days[p.index]) > 1
+            ]
 
         return terms
 

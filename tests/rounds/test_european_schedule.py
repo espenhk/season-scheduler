@@ -122,7 +122,10 @@ def test_resolve_all_legs_applies_the_competition_matchday():
         matchday_weekdays=["thursday"],
         european_rounds=[
             f.european_round(
-                "q2", entrants=["brann"], window_start=date(2026, 7, 21), window_end=date(2026, 7, 23)
+                "q2",
+                entrants=["brann"],
+                window_start=date(2026, 7, 21),
+                window_end=date(2026, 7, 23),
             )
         ],
     )
@@ -205,13 +208,19 @@ def test_win_progression_scans_past_a_round_the_team_is_not_entrant_of():
             f.european_round("q3_league_path", entrants=["glimt"], forced_date=date(2026, 8, 4)),
             # Champions-Path round, sitting between two League-Path ones —
             # glimt (League Path) is not an entrant of this one.
-            f.european_round("q3_champions_path", entrants=["viking"], forced_date=date(2026, 8, 6)),
-            f.european_round("playoff", entrants=["glimt", "viking"], forced_date=date(2026, 8, 18)),
+            f.european_round(
+                "q3_champions_path", entrants=["viking"], forced_date=date(2026, 8, 6)
+            ),
+            f.european_round(
+                "playoff", entrants=["glimt", "viking"], forced_date=date(2026, 8, 18)
+            ),
         ],
     )
     commitments = resolve_team_cascade("glimt", comp, {"cl": comp}, _legs(comp))
     assert len(commitments) == 4  # q3_league_path's two legs, then playoff's two
-    assert commitments[-1].date == date(2026, 8, 18), "glimt's play-off commitment must not be dropped"
+    assert commitments[-1].date == date(2026, 8, 18), (
+        "glimt's play-off commitment must not be dropped"
+    )
 
 
 def test_chain_ends_when_no_further_round_or_drop_to_applies():
@@ -219,7 +228,9 @@ def test_chain_ends_when_no_further_round_or_drop_to_applies():
         "cl",
         ["glimt"],
         format="european",
-        european_rounds=[f.european_round("playoff", entrants=["glimt"], forced_date=date(2026, 8, 18))],
+        european_rounds=[
+            f.european_round("playoff", entrants=["glimt"], forced_date=date(2026, 8, 18))
+        ],
     )
     commitments = resolve_team_cascade("glimt", comp, {"cl": comp}, _legs(comp))
     assert len(commitments) == 2
@@ -230,7 +241,9 @@ def test_entrant_missing_from_every_round_raises():
         "cl",
         ["glimt"],
         format="european",
-        european_rounds=[f.european_round("q3", entrants=["someone_else"], forced_date=date(2026, 8, 4))],
+        european_rounds=[
+            f.european_round("q3", entrants=["someone_else"], forced_date=date(2026, 8, 4))
+        ],
     )
     with pytest.raises(EuropeanCascadeError, match="not an entrant"):
         resolve_team_cascade("glimt", comp, {"cl": comp}, _legs(comp))
@@ -420,7 +433,9 @@ def test_a_tie_win_probability_weights_the_next_round():
         format="european",
         european_rounds=[
             f.european_round(
-                "q3", ties=[f.european_tie("glimt", win_probability=0.8)], forced_date=date(2026, 8, 4)
+                "q3",
+                ties=[f.european_tie("glimt", win_probability=0.8)],
+                forced_date=date(2026, 8, 4),
             ),
             f.european_round("playoff", entrants=["glimt"], forced_date=date(2026, 8, 18)),
         ],
@@ -438,8 +453,11 @@ def test_min_rest_days_comes_from_each_commitments_own_competition():
         min_rest_days=3,
         european_rounds=[
             f.european_round(
-                "q3", entrants=["tromso"], forced_date=date(2026, 8, 6),
-                drop_to_competition="uecl", drop_to_round="playoff",
+                "q3",
+                entrants=["tromso"],
+                forced_date=date(2026, 8, 6),
+                drop_to_competition="uecl",
+                drop_to_round="playoff",
             ),
             f.european_round("playoff", entrants=["tromso"], forced_date=date(2026, 8, 22)),
         ],
@@ -449,7 +467,9 @@ def test_min_rest_days_comes_from_each_commitments_own_competition():
         ["tromso"],
         format="european",
         min_rest_days=6,
-        european_rounds=[f.european_round("playoff", entrants=["tromso"], forced_date=date(2026, 8, 18))],
+        european_rounds=[
+            f.european_round("playoff", entrants=["tromso"], forced_date=date(2026, 8, 18))
+        ],
     )
     commitments = resolve_team_cascade("tromso", el, {"el": el, "uecl": uecl}, _legs(el, uecl))
     by_label = {c.label: c for c in commitments}
@@ -464,8 +484,11 @@ def test_dangling_drop_to_competition_raises():
         format="european",
         european_rounds=[
             f.european_round(
-                "q3", entrants=["tromso"], forced_date=date(2026, 8, 6),
-                drop_to_competition="ghost", drop_to_round="whatever",
+                "q3",
+                entrants=["tromso"],
+                forced_date=date(2026, 8, 6),
+                drop_to_competition="ghost",
+                drop_to_round="whatever",
             )
         ],
     )
@@ -480,13 +503,18 @@ def test_dangling_drop_to_round_raises():
         format="european",
         european_rounds=[
             f.european_round(
-                "q3", entrants=["tromso"], forced_date=date(2026, 8, 6),
-                drop_to_competition="uecl", drop_to_round="ghost_round",
+                "q3",
+                entrants=["tromso"],
+                forced_date=date(2026, 8, 6),
+                drop_to_competition="uecl",
+                drop_to_round="ghost_round",
             )
         ],
     )
     uecl = f.competition(
-        "uecl", ["brann"], format="european",
+        "uecl",
+        ["brann"],
+        format="european",
         european_rounds=[f.european_round("q2", entrants=["brann"], forced_date=date(2026, 7, 21))],
     )
     with pytest.raises(EuropeanCascadeError, match="does not exist there"):
@@ -503,7 +531,9 @@ def test_resolve_european_commitments_resolves_every_direct_entrant():
         format="european",
         european_rounds=[
             f.european_round("q3", entrants=["glimt"], forced_date=date(2026, 8, 4)),
-            f.european_round("playoff", entrants=["glimt", "viking"], forced_date=date(2026, 8, 18)),
+            f.european_round(
+                "playoff", entrants=["glimt", "viking"], forced_date=date(2026, 8, 18)
+            ),
         ],
     )
     season = f.season(european_competitions=["cl"])
@@ -527,8 +557,11 @@ def test_resolve_european_commitments_does_not_double_resolve_a_cascade_landing_
         format="european",
         european_rounds=[
             f.european_round(
-                "q3", entrants=["tromso"], forced_date=date(2026, 8, 6),
-                drop_to_competition="uecl", drop_to_round="playoff",
+                "q3",
+                entrants=["tromso"],
+                forced_date=date(2026, 8, 6),
+                drop_to_competition="uecl",
+                drop_to_round="playoff",
             )
         ],
     )
@@ -538,7 +571,9 @@ def test_resolve_european_commitments_does_not_double_resolve_a_cascade_landing_
         format="european",
         european_rounds=[
             f.european_round("q2", entrants=["brann"], forced_date=date(2026, 7, 21)),
-            f.european_round("playoff", entrants=["brann", "tromso"], forced_date=date(2026, 8, 20)),
+            f.european_round(
+                "playoff", entrants=["brann", "tromso"], forced_date=date(2026, 8, 20)
+            ),
         ],
     )
     season = f.season(european_competitions=["el", "uecl"])
@@ -561,9 +596,12 @@ def test_a_direct_entrant_is_not_dropped_when_its_own_round_is_also_a_different_
         format="european",
         european_rounds=[
             f.european_round(
-                "q2", entrants=["tromso"], forced_date=date(2026, 7, 23),
+                "q2",
+                entrants=["tromso"],
+                forced_date=date(2026, 7, 23),
                 # Drops into brann's own direct entry round in uecl below.
-                drop_to_competition="uecl", drop_to_round="q2",
+                drop_to_competition="uecl",
+                drop_to_round="q2",
             )
         ],
     )
@@ -576,7 +614,9 @@ def test_a_direct_entrant_is_not_dropped_when_its_own_round_is_also_a_different_
     season = f.season(european_competitions=["el", "uecl"])
     result, _ = resolve_european_commitments([el, uecl], season)
     result = _by_team(result)
-    assert "brann" in result, "brann's direct uecl entry must survive being a tromso drop target too"
+    assert "brann" in result, (
+        "brann's direct uecl entry must survive being a tromso drop target too"
+    )
     assert len(result["brann"]) == 2
     assert len(result["tromso"]) == 4
 
@@ -592,7 +632,9 @@ def test_resolve_european_commitments_avoids_a_blacked_out_leg_and_warns():
             f.european_round(
                 "q3",
                 entrants=["glimt"],
-                first_leg=f.european_leg(window_start=date(2026, 8, 4), window_end=date(2026, 8, 5)),
+                first_leg=f.european_leg(
+                    window_start=date(2026, 8, 4), window_end=date(2026, 8, 5)
+                ),
                 second_leg=f.european_leg(forced_date=date(2026, 8, 11)),
             )
         ],
@@ -625,7 +667,9 @@ def test_resolve_european_commitments_avoids_a_global_blackout_range():
             f.european_round(
                 "q3",
                 entrants=["glimt"],
-                first_leg=f.european_leg(window_start=date(2026, 8, 4), window_end=date(2026, 8, 5)),
+                first_leg=f.european_leg(
+                    window_start=date(2026, 8, 4), window_end=date(2026, 8, 5)
+                ),
                 second_leg=f.european_leg(forced_date=date(2026, 8, 11)),
             )
         ],
@@ -661,7 +705,9 @@ def test_resolve_european_commitments_ignores_venue_blackout_ranges():
             f.european_round(
                 "q3",
                 entrants=["glimt"],
-                first_leg=f.european_leg(window_start=date(2026, 8, 4), window_end=date(2026, 8, 5)),
+                first_leg=f.european_leg(
+                    window_start=date(2026, 8, 4), window_end=date(2026, 8, 5)
+                ),
                 second_leg=f.european_leg(forced_date=date(2026, 8, 11)),
             )
         ],
@@ -697,7 +743,9 @@ def test_cli_report_data_and_frame_commitments_agree_on_excluded_range_dates():
             f.european_round(
                 "q2",
                 entrants=["glimt"],
-                first_leg=f.european_leg(window_start=date(2026, 7, 21), window_end=date(2026, 7, 22)),
+                first_leg=f.european_leg(
+                    window_start=date(2026, 7, 21), window_end=date(2026, 7, 22)
+                ),
                 second_leg=f.european_leg(forced_date=date(2026, 7, 28)),
             )
         ],

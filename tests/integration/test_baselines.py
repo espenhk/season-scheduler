@@ -76,8 +76,10 @@ def test_writes_to_an_out_of_tree_reports_dir_do_not_crash_on_the_display_path(t
     path."""
     result = subprocess.run(
         [
-            sys.executable, str(PROJECT_ROOT / "scripts" / "refresh_baselines.py"),
-            "--reports", str(tmp_path / "out"),
+            sys.executable,
+            str(PROJECT_ROOT / "scripts" / "refresh_baselines.py"),
+            "--reports",
+            str(tmp_path / "out"),
         ],
         capture_output=True,
         text=True,

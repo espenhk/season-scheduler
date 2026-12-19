@@ -165,13 +165,13 @@ def plan_league_slots(
     requirements = sorted(
         r.date
         for r in season.fixed_requirements
-        if r.hard
-        and r.competition == competition.id
-        and window_start <= r.date <= window_end
+        if r.hard and r.competition == competition.id and window_start <= r.date <= window_end
     )
     reference_notes: list[str] = []
     if reference is not None:
-        chosen = _slots_of_reference(candidates, competition, reference, reference_notes, season.year)
+        chosen = _slots_of_reference(
+            candidates, competition, reference, reference_notes, season.year
+        )
     else:
         required_slots = _fixed_round_slots(candidates, competition, fixed_rounds)
         chosen = _choose(
@@ -196,9 +196,7 @@ def plan_league_slots(
     chosen = _refresh_clashes(chosen, untrimmed, competition, frame)
 
     exempt = competition.day_quota_exempt_rounds
-    if not all(
-        _fits_quota(competition, slot) for i, slot in enumerate(chosen) if i not in exempt
-    ):
+    if not all(_fits_quota(competition, slot) for i, slot in enumerate(chosen) if i not in exempt):
         raise SlotPlanningError(
             f"{competition.id}: trimming days for rest left a round slot that cannot hold "
             f"its matches under day_quota"
@@ -280,9 +278,7 @@ def _fixed_round_slots(
                 f"{competition.id}: round {round_index + 1} is fixed on {day}, but the "
                 f"league has {competition.rounds} rounds"
             )
-        slot_index = next(
-            (i for i, slot in enumerate(candidates) if day in slot.days), None
-        )
+        slot_index = next((i for i, slot in enumerate(candidates) if day in slot.days), None)
         if slot_index is None:
             raise SlotPlanningError(
                 f"{competition.id}: round {round_index + 1} is fixed on {day}, which is in "
@@ -348,7 +344,10 @@ def _with_clashes(
 
 
 def _refresh_clashes(
-    trimmed: list[RoundSlot], original: list[RoundSlot], competition: Competition, frame: SeasonFrame
+    trimmed: list[RoundSlot],
+    original: list[RoundSlot],
+    competition: Competition,
+    frame: SeasonFrame,
 ) -> list[RoundSlot]:
     """Clash fields recomputed for slots whose default day the trim moved (#24)."""
     clashing, contingent_clashes = _clash_counters(competition, frame)
@@ -395,8 +394,10 @@ def _trim_unusable_days(
         if len(kept) == len(slot.days):
             result.append(slot)
             continue
-        default = slot.default_day if slot.default_day in kept else min(
-            kept, key=lambda d: (abs((d - slot.default_day).days), d)
+        default = (
+            slot.default_day
+            if slot.default_day in kept
+            else min(kept, key=lambda d: (abs((d - slot.default_day).days), d))
         )
         result.append(replace(slot, days=tuple(kept), default_day=default))
     return result
@@ -480,9 +481,7 @@ def _choose(
     for j in range(n):
         if not allowed(1, j):
             continue
-        best[1][j] = (
-            node[j] + (positions[j] - low) ** 2 + uncovered(None, slots[j].start)
-        )
+        best[1][j] = node[j] + (positions[j] - low) ** 2 + uncovered(None, slots[j].start)
     for c in range(2, k + 1):
         for j in range(n):
             if not allowed(c, j):
@@ -536,7 +535,9 @@ def slot_table_lines(plan: SlotPlan, team_label=lambda team_id: team_id) -> list
     lines = []
     for round_index, slot in enumerate(plan.chosen, start=1):
         span = (
-            f"{slot.start:%d %b}-{slot.end:%d %b}" if slot.start != slot.end else f"{slot.start:%d %b}"
+            f"{slot.start:%d %b}-{slot.end:%d %b}"
+            if slot.start != slot.end
+            else f"{slot.start:%d %b}"
         )
         clash = (
             "  clashes: " + ", ".join(team_label(t) for t in slot.clashing_teams)

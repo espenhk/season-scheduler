@@ -350,8 +350,7 @@ class FixedDateRequirement:
 
         for requirement in self.requirements:
             satisfied = any(
-                m.home_team == requirement.home_team
-                and m.competition_id == requirement.competition
+                m.home_team == requirement.home_team and m.competition_id == requirement.competition
                 for m in index.by_date.get(requirement.date, ())
             )
             if satisfied:
@@ -566,8 +565,7 @@ class ContingencyCoverage:
                     Event(
                         delta=-self.weight,
                         detail=(
-                            f"{key} on {match.date} has no valid fallback if {triggers} "
-                            f"is reached"
+                            f"{key} on {match.date} has no valid fallback if {triggers} is reached"
                         ),
                         match_keys=(key,),
                     )

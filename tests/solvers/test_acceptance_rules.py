@@ -25,7 +25,11 @@ from terminliste.solvers.settings import LocalSearchSettings
 _DEFAULT_DIGEST = "9241d0a58fb94ac1d5a7d5a948a3bd7071d5f0923f82c698f3a896e78c6e881c"
 
 
-_PINNED = {"operator_base_weights": (0.48, 0.17, 0.13, 0.0, 0.13, 0.09), "random_draw_share": 0.5, "pattern_start": False}
+_PINNED = {
+    "operator_base_weights": (0.48, 0.17, 0.13, 0.0, 0.13, 0.09),
+    "random_draw_share": 0.5,
+    "pattern_start": False,
+}
 
 
 def _solve(seed: int = 7, iterations: int = 1_500, **settings):
@@ -33,7 +37,11 @@ def _solve(seed: int = 7, iterations: int = 1_500, **settings):
         LocalSearchSettings.from_overrides({**_PINNED, "restarts": 2, "workers": 1, **settings})
     )
     result = scheduler.solve(_request(seed=seed, iterations=iterations, time_budget_s=1.0))
-    return [c.assignment() for c in result.candidates], result.iterations, [c.score.sort_key for c in result.candidates]
+    return (
+        [c.assignment() for c in result.candidates],
+        result.iterations,
+        [c.score.sort_key for c in result.candidates],
+    )
 
 
 def _rounded(value):

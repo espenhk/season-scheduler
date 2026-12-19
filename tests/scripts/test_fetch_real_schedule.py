@@ -61,7 +61,7 @@ def test_exact_match_handles_ascii_spelling_of_diacritics(script, world):
 
 
 def test_gender_disambiguation_uses_the_competitions_own_roster(script, world):
-    """"Brann" must resolve to the men's team when matched against
+    """ "Brann" must resolve to the men's team when matched against
     Eliteserien's roster and the women's team against Toppserien's — the
     same api_name, disambiguated purely by which competition is being
     converted, never by guessing from the name alone."""
@@ -95,7 +95,7 @@ def test_short_code_does_not_win_a_fuzzy_match(script, world, unrelated_name):
 
 
 def test_near_miss_is_flagged_fuzzy_not_silently_accepted(script, world):
-    """"A long-form club name is a near-miss for "Aalesunds FK", and why fuzzy
+    """ "A long-form club name is a near-miss for "Aalesunds FK", and why fuzzy
     matches default to skipped-and-reported rather than auto-accepted."""
     team_ids = world.competition("toppserien_2026").teams
     team_id, fuzzy = script.resolve_team(world, team_ids, "Aalesunds Fotballklubb")
@@ -148,7 +148,13 @@ def test_convert_fuzzy_gate(script, world):
 def test_parse_thesportsdb_schema(script):
     payload = {
         "events": [
-            {"idEvent": "1", "dateEvent": "2026-03-14", "strHomeTeam": "A", "strAwayTeam": "B", "intRound": "1"},
+            {
+                "idEvent": "1",
+                "dateEvent": "2026-03-14",
+                "strHomeTeam": "A",
+                "strAwayTeam": "B",
+                "intRound": "1",
+            },
             {"idEvent": "2", "dateEvent": "not-a-date", "strHomeTeam": "A", "strAwayTeam": "B"},
             {"idEvent": "3", "strHomeTeam": "A", "strAwayTeam": "B"},
         ]
@@ -177,10 +183,28 @@ def test_thesportsdb_round_and_local_kickoff(script):
     payload = {
         "events": [
             # Winter: Oslo is UTC+1.
-            {"dateEvent": "2026-03-14", "strTime": "17:00:00", "strHomeTeam": "A", "strAwayTeam": "B", "intRound": "1"},
+            {
+                "dateEvent": "2026-03-14",
+                "strTime": "17:00:00",
+                "strHomeTeam": "A",
+                "strAwayTeam": "B",
+                "intRound": "1",
+            },
             # Summer: UTC+2.
-            {"dateEvent": "2026-07-11", "strTime": "20:00:00", "strHomeTeam": "A", "strAwayTeam": "B", "intRound": "14"},
-            {"dateEvent": "2026-08-01", "strTime": "00:00:00", "strHomeTeam": "A", "strAwayTeam": "B", "intRound": "0"},
+            {
+                "dateEvent": "2026-07-11",
+                "strTime": "20:00:00",
+                "strHomeTeam": "A",
+                "strAwayTeam": "B",
+                "intRound": "14",
+            },
+            {
+                "dateEvent": "2026-08-01",
+                "strTime": "00:00:00",
+                "strHomeTeam": "A",
+                "strAwayTeam": "B",
+                "intRound": "0",
+            },
             {"dateEvent": "2026-08-02", "strHomeTeam": "A", "strAwayTeam": "B"},
         ]
     }
@@ -206,7 +230,10 @@ def test_api_football_round_and_local_kickoff(script):
             row("2026-03-14T17:00:00+00:00", "Regular Season - 1"),
             row("2026-07-11T22:00:00+02:00", "Regular Season - 14"),
             row("2026-11-29T16:00:00+00:00", "Relegation Round"),
-            {"fixture": {"date": "2026-05-16T18:00:00+02:00"}, "teams": {"home": {"name": "A"}, "away": {"name": "B"}}},
+            {
+                "fixture": {"date": "2026-05-16T18:00:00+02:00"},
+                "teams": {"home": {"name": "A"}, "away": {"name": "B"}},
+            },
         ]
     }
     fixtures = script._parse_api_football(payload)
@@ -243,8 +270,12 @@ def test_api_football_blanks_a_kickoff_without_a_time(script):
 
 def test_convert_writes_round_and_kickoff(script, world):
     fixtures = [
-        script.RawFixture(_d("2026-03-14"), "Hamarkameratene", "Viking FK", round_number=1, kickoff_time="18:00"),
-        script.RawFixture(_d("2026-12-05"), "Viking FK", "Hamarkameratene", round_number=31, kickoff_time="14:00"),
+        script.RawFixture(
+            _d("2026-03-14"), "Hamarkameratene", "Viking FK", round_number=1, kickoff_time="18:00"
+        ),
+        script.RawFixture(
+            _d("2026-12-05"), "Viking FK", "Hamarkameratene", round_number=31, kickoff_time="14:00"
+        ),
     ]
     rows, problems = script.convert(world, "eliteserien_2026", fixtures, allow_fuzzy=False)
     assert [(r["round"], r["kickoff_time"]) for r in rows] == [("1", "18:00"), ("", "14:00")]
@@ -259,10 +290,20 @@ def test_convert_writes_round_and_kickoff(script, world):
             "thesportsdb",
             {
                 "events": [
-                    {"dateEvent": "2026-03-14", "strTime": "15:00:00", "intRound": "1",
-                     "strHomeTeam": "Hamarkameratene", "strAwayTeam": "Viking FK"},
-                    {"dateEvent": "2026-03-15", "strTime": "17:00:00", "intRound": "1",
-                     "strHomeTeam": "Molde FK", "strAwayTeam": "Rosenborg BK"},
+                    {
+                        "dateEvent": "2026-03-14",
+                        "strTime": "15:00:00",
+                        "intRound": "1",
+                        "strHomeTeam": "Hamarkameratene",
+                        "strAwayTeam": "Viking FK",
+                    },
+                    {
+                        "dateEvent": "2026-03-15",
+                        "strTime": "17:00:00",
+                        "intRound": "1",
+                        "strHomeTeam": "Molde FK",
+                        "strAwayTeam": "Rosenborg BK",
+                    },
                 ]
             },
         ),
@@ -270,10 +311,19 @@ def test_convert_writes_round_and_kickoff(script, world):
             "api-football",
             {
                 "response": [
-                    {"fixture": {"date": "2026-03-14T15:00:00+00:00"}, "league": {"round": "Regular Season - 1"},
-                     "teams": {"home": {"name": "Hamarkameratene"}, "away": {"name": "Viking FK"}}},
-                    {"fixture": {"date": "2026-03-15T17:00:00+00:00"}, "league": {"round": "Regular Season - 1"},
-                     "teams": {"home": {"name": "Molde FK"}, "away": {"name": "Rosenborg BK"}}},
+                    {
+                        "fixture": {"date": "2026-03-14T15:00:00+00:00"},
+                        "league": {"round": "Regular Season - 1"},
+                        "teams": {
+                            "home": {"name": "Hamarkameratene"},
+                            "away": {"name": "Viking FK"},
+                        },
+                    },
+                    {
+                        "fixture": {"date": "2026-03-15T17:00:00+00:00"},
+                        "league": {"round": "Regular Season - 1"},
+                        "teams": {"home": {"name": "Molde FK"}, "away": {"name": "Rosenborg BK"}},
+                    },
                 ]
             },
         ),
@@ -287,11 +337,16 @@ def test_cli_csv_carries_round_and_kickoff_and_loads_as_one_round(tmp_path, worl
     out_path = tmp_path / "out.csv"
     result = subprocess.run(
         [
-            sys.executable, str(SCRIPT_PATH),
-            "--competition", "eliteserien_2026",
-            "--schema", schema,
-            "--from-json", str(in_path),
-            "--out", str(out_path),
+            sys.executable,
+            str(SCRIPT_PATH),
+            "--competition",
+            "eliteserien_2026",
+            "--schema",
+            schema,
+            "--from-json",
+            str(in_path),
+            "--out",
+            str(out_path),
         ],
         capture_output=True,
         text=True,
@@ -312,8 +367,18 @@ def test_cli_csv_carries_round_and_kickoff_and_loads_as_one_round(tmp_path, worl
 def test_cli_end_to_end_via_from_json(tmp_path):
     payload = {
         "events": [
-            {"idEvent": "1", "dateEvent": "2026-03-14", "strHomeTeam": "Hamarkameratene", "strAwayTeam": "Viking FK"},
-            {"idEvent": "2", "dateEvent": "2026-03-14", "strHomeTeam": "Molde FK", "strAwayTeam": "Rosenborg BK"},
+            {
+                "idEvent": "1",
+                "dateEvent": "2026-03-14",
+                "strHomeTeam": "Hamarkameratene",
+                "strAwayTeam": "Viking FK",
+            },
+            {
+                "idEvent": "2",
+                "dateEvent": "2026-03-14",
+                "strHomeTeam": "Molde FK",
+                "strAwayTeam": "Rosenborg BK",
+            },
         ]
     }
     in_path = tmp_path / "raw.json"
@@ -343,17 +408,39 @@ def test_cli_end_to_end_via_from_json(tmp_path):
 
 def test_cli_append_merges_into_existing_file(tmp_path):
     out_path = tmp_path / "combined.csv"
-    first = {"events": [{"idEvent": "1", "dateEvent": "2026-03-14", "strHomeTeam": "Viking FK", "strAwayTeam": "Molde FK"}]}
-    second = {"events": [{"idEvent": "2", "dateEvent": "2026-03-20", "strHomeTeam": "Bodo/Glimt", "strAwayTeam": "Honefoss BK"}]}
+    first = {
+        "events": [
+            {
+                "idEvent": "1",
+                "dateEvent": "2026-03-14",
+                "strHomeTeam": "Viking FK",
+                "strAwayTeam": "Molde FK",
+            }
+        ]
+    }
+    second = {
+        "events": [
+            {
+                "idEvent": "2",
+                "dateEvent": "2026-03-20",
+                "strHomeTeam": "Bodo/Glimt",
+                "strAwayTeam": "Honefoss BK",
+            }
+        ]
+    }
     (tmp_path / "a.json").write_text(json.dumps(first), encoding="utf-8")
     (tmp_path / "b.json").write_text(json.dumps(second), encoding="utf-8")
 
     for competition, name in (("eliteserien_2026", "a.json"), ("toppserien_2026", "b.json")):
         args = [
-            sys.executable, str(SCRIPT_PATH),
-            "--competition", competition,
-            "--from-json", str(tmp_path / name),
-            "--out", str(out_path),
+            sys.executable,
+            str(SCRIPT_PATH),
+            "--competition",
+            competition,
+            "--from-json",
+            str(tmp_path / name),
+            "--out",
+            str(out_path),
         ]
         if competition == "toppserien_2026":
             args.append("--append")
@@ -375,16 +462,29 @@ def test_cli_append_with_incompatible_columns_leaves_original_file_untouched(tmp
     original = "competition,date,home_team,away_team,venue,kickoff\neliteserien_2026,2026-03-14,hamkam_m,viking_m,,16:00\n"
     out_path.write_text(original, encoding="utf-8")
 
-    payload = {"events": [{"idEvent": "1", "dateEvent": "2026-03-20", "strHomeTeam": "Bodo/Glimt", "strAwayTeam": "Honefoss BK"}]}
+    payload = {
+        "events": [
+            {
+                "idEvent": "1",
+                "dateEvent": "2026-03-20",
+                "strHomeTeam": "Bodo/Glimt",
+                "strAwayTeam": "Honefoss BK",
+            }
+        ]
+    }
     in_path = tmp_path / "new.json"
     in_path.write_text(json.dumps(payload), encoding="utf-8")
 
     result = subprocess.run(
         [
-            sys.executable, str(SCRIPT_PATH),
-            "--competition", "toppserien_2026",
-            "--from-json", str(in_path),
-            "--out", str(out_path),
+            sys.executable,
+            str(SCRIPT_PATH),
+            "--competition",
+            "toppserien_2026",
+            "--from-json",
+            str(in_path),
+            "--out",
+            str(out_path),
             "--append",
         ],
         capture_output=True,
@@ -402,10 +502,14 @@ def test_cli_fails_clearly_on_unknown_competition(tmp_path):
     in_path.write_text(json.dumps({"events": []}), encoding="utf-8")
     result = subprocess.run(
         [
-            sys.executable, str(SCRIPT_PATH),
-            "--competition", "not_a_real_competition",
-            "--from-json", str(in_path),
-            "--out", str(tmp_path / "out.csv"),
+            sys.executable,
+            str(SCRIPT_PATH),
+            "--competition",
+            "not_a_real_competition",
+            "--from-json",
+            str(in_path),
+            "--out",
+            str(tmp_path / "out.csv"),
         ],
         capture_output=True,
         text=True,
@@ -417,9 +521,12 @@ def test_cli_fails_clearly_on_unknown_competition(tmp_path):
 def test_cli_requires_league_id_and_season_without_from_json(tmp_path):
     result = subprocess.run(
         [
-            sys.executable, str(SCRIPT_PATH),
-            "--competition", "eliteserien_2026",
-            "--out", str(tmp_path / "out.csv"),
+            sys.executable,
+            str(SCRIPT_PATH),
+            "--competition",
+            "eliteserien_2026",
+            "--out",
+            str(tmp_path / "out.csv"),
         ],
         capture_output=True,
         text=True,
@@ -482,8 +589,24 @@ def test_alias_does_not_cross_leagues(script, world):
 def test_multiple_files_are_merged_before_conversion(tmp_path, script):
     first = tmp_path / "r1.json"
     second = tmp_path / "r2.json"
-    first.write_text(json.dumps({"events": [{"dateEvent": "2026-03-14", "strHomeTeam": "Molde", "strAwayTeam": "Viking"}]}))
-    second.write_text(json.dumps({"events": [{"dateEvent": "2026-03-21", "strHomeTeam": "Viking", "strAwayTeam": "Molde"}]}))
+    first.write_text(
+        json.dumps(
+            {
+                "events": [
+                    {"dateEvent": "2026-03-14", "strHomeTeam": "Molde", "strAwayTeam": "Viking"}
+                ]
+            }
+        )
+    )
+    second.write_text(
+        json.dumps(
+            {
+                "events": [
+                    {"dateEvent": "2026-03-21", "strHomeTeam": "Viking", "strAwayTeam": "Molde"}
+                ]
+            }
+        )
+    )
 
     merged = script._merge_payloads("thesportsdb", [first, second])
 
@@ -495,7 +618,9 @@ def test_live_fetch_goes_round_by_round_with_the_current_key(monkeypatch, script
 
     def fake_fetch(url):
         urls.append(url)
-        return {"events": [{"dateEvent": "2026-03-14", "strHomeTeam": "Molde", "strAwayTeam": "Viking"}]}
+        return {
+            "events": [{"dateEvent": "2026-03-14", "strHomeTeam": "Molde", "strAwayTeam": "Viking"}]
+        }
 
     monkeypatch.setattr(script, "fetch_json", fake_fetch)
     monkeypatch.setattr(script.time, "sleep", lambda _s: None)

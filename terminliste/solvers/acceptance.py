@@ -41,7 +41,12 @@ class AcceptanceRule(Protocol):
         raise NotImplementedError
 
     def accept(
-        self, delta: float, new_cost: float, current_cost: float, temperature: float, rng: random.Random
+        self,
+        delta: float,
+        new_cost: float,
+        current_cost: float,
+        temperature: float,
+        rng: random.Random,
     ) -> bool:
         """Whether to keep the proposed move; `new_cost` is `inf` for a pruned move."""
         raise NotImplementedError
@@ -60,12 +65,18 @@ class AcceptanceSpec:
     kind: str = "annealing"
     history_length: int = 200
 
-    def build(self, start_temperature: float, end_temperature: float, initial_cost: float) -> AcceptanceRule:
+    def build(
+        self, start_temperature: float, end_temperature: float, initial_cost: float
+    ) -> AcceptanceRule:
         """A fresh rule for one `_anneal` run."""
         if self.kind == "late_acceptance":
-            return _LateAcceptance(start_temperature, end_temperature, initial_cost, self.history_length)
+            return _LateAcceptance(
+                start_temperature, end_temperature, initial_cost, self.history_length
+            )
         if self.kind == "step_counting":
-            return _StepCounting(start_temperature, end_temperature, initial_cost, self.history_length)
+            return _StepCounting(
+                start_temperature, end_temperature, initial_cost, self.history_length
+            )
         return _Annealing(start_temperature, end_temperature)
 
 
@@ -83,7 +94,12 @@ class _Annealing:
         return self._start * math.exp(self._decay * progress)
 
     def accept(
-        self, delta: float, new_cost: float, current_cost: float, temperature: float, rng: random.Random
+        self,
+        delta: float,
+        new_cost: float,
+        current_cost: float,
+        temperature: float,
+        rng: random.Random,
     ) -> bool:
         return delta <= 0 or rng.random() < math.exp(-delta / max(temperature, 1e-9))
 
@@ -115,7 +131,12 @@ class _LateAcceptance(_Threshold):
         self._slot = 0
 
     def accept(
-        self, delta: float, new_cost: float, current_cost: float, temperature: float, rng: random.Random
+        self,
+        delta: float,
+        new_cost: float,
+        current_cost: float,
+        temperature: float,
+        rng: random.Random,
     ) -> bool:
         return delta <= 0 or new_cost <= self._history[self._slot]
 
@@ -138,7 +159,12 @@ class _StepCounting(_Threshold):
         self._count = 0
 
     def accept(
-        self, delta: float, new_cost: float, current_cost: float, temperature: float, rng: random.Random
+        self,
+        delta: float,
+        new_cost: float,
+        current_cost: float,
+        temperature: float,
+        rng: random.Random,
     ) -> bool:
         return delta <= 0 or new_cost <= self._bound
 
@@ -205,7 +231,9 @@ class PenaltyWalk:
         return operator in self._operators
 
     def temperature(self, temperature: float, hard_before: int, hard_after: int) -> float:
-        return temperature * self._spec.temperature_scale if hard_before or hard_after else temperature
+        return (
+            temperature * self._spec.temperature_scale if hard_before or hard_after else temperature
+        )
 
     def cost(self, cost: float, hard: int) -> float:
         """`cost` (the scorer's, with each violation at `HARD_PENALTY`) with the walk's

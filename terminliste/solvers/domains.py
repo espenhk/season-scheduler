@@ -40,10 +40,10 @@ class DayDomains:
         cached = self._allowed.get(key)
         if cached is None:
             commitments = self._commitments
-            cached = (self._earliest is None or day >= self._earliest) and self._calendars[
-                competition_id
-            ].is_allowed(day, venue) and not (
-                commitments.blocked(home, day) or commitments.blocked(away, day)
+            cached = (
+                (self._earliest is None or day >= self._earliest)
+                and self._calendars[competition_id].is_allowed(day, venue)
+                and not (commitments.blocked(home, day) or commitments.blocked(away, day))
             )
             self._allowed[key] = cached
         return cached
@@ -55,9 +55,7 @@ class DayDomains:
         if cached is None:
             self._slots[id(slot)] = slot  # keeps the id from being reused
             cached = tuple(
-                day
-                for day in slot.days
-                if self.allows(home, away, venue, slot.competition_id, day)
+                day for day in slot.days if self.allows(home, away, venue, slot.competition_id, day)
             )
             self._days[key] = cached
         return cached

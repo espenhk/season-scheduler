@@ -127,7 +127,9 @@ def plan_competitions(
     if slot_plans is None:
         slot_plans = plan_slots(world, season, competitions, calendar)
     if random_draw and team_order:
-        raise ValueError("team_order describes circle-method positions and cannot be combined with random_draw")
+        raise ValueError(
+            "team_order describes circle-method positions and cannot be combined with random_draw"
+        )
     planned: list[PlannedCompetition] = []
     for competition in competitions:
         if fixtures is not None:
@@ -160,9 +162,7 @@ def plan_competitions(
     return planned
 
 
-def align_dual_clubs(
-    world: World, planned: list[PlannedCompetition], rounds: int = 400
-) -> None:
+def align_dual_clubs(world: World, planned: list[PlannedCompetition], rounds: int = 400) -> None:
     """Relabel teams in the later competitions so dual clubs line up.
 
     A back-to-back home weekend needs a club's two teams at home in rounds
@@ -249,9 +249,7 @@ def _alignment_targets(
     targets: dict[str, set[int]] = {}
     for club in world.dual_clubs():
         team_here = next((t.id for t in club.teams if t.id in plan.competition.teams), None)
-        sibling = next(
-            (t.id for t in club.teams if t.id in anchor_plan.competition.teams), None
-        )
+        sibling = next((t.id for t in club.teams if t.id in anchor_plan.competition.teams), None)
         if team_here is None or sibling is None:
             continue
         wanted: set[int] = set()
@@ -487,9 +485,7 @@ def _relabel(plan: PlannedCompetition, team_a: str, team_b: str) -> None:
         home = _swap_label(fixture.home_team, team_a, team_b)
         away = _swap_label(fixture.away_team, team_a, team_b)
         if home != fixture.home_team or away != fixture.away_team:
-            plan.fixtures[i] = fixture.model_copy(
-                update={"home_team": home, "away_team": away}
-            )
+            plan.fixtures[i] = fixture.model_copy(update={"home_team": home, "away_team": away})
 
 
 def _swap_label(team: str, a: str, b: str) -> str:
@@ -544,8 +540,14 @@ def build_initial_schedule(
         )
         slot_plans = plan_slots(world, season, competitions, calendar, frame)
     planned = plan_competitions(
-        world, season, competitions, calendar, rng, slot_plans,
-        random_draw=random_draw, team_order=team_order,
+        world,
+        season,
+        competitions,
+        calendar,
+        rng,
+        slot_plans,
+        random_draw=random_draw,
+        team_order=team_order,
     )
     if align and team_order is None:
         align_dual_clubs(world, planned)
@@ -574,7 +576,9 @@ def build_initial_schedule(
         )
         if fixture is None:
             continue
-        claimed.add((fixture.competition_id, fixture.round_index, fixture.home_team, fixture.away_team))
+        claimed.add(
+            (fixture.competition_id, fixture.round_index, fixture.home_team, fixture.away_team)
+        )
         if not plan.slots[fixture.round_index].contains(requirement.date):
             pin_warnings.append(
                 f"{plan.competition.name}: fixed requirement {requirement.id} on "
@@ -694,7 +698,15 @@ def _place_fixture(
 
     for day in window:
         cost = _placement_cost(
-            world, calendar, competition, fixture, venue, day, anchor, preferred_weekday, state,
+            world,
+            calendar,
+            competition,
+            fixture,
+            venue,
+            day,
+            anchor,
+            preferred_weekday,
+            state,
             commitments,
         )
         # Noise so different seeds explore different starting points, small

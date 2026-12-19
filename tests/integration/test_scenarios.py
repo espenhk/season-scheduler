@@ -31,8 +31,14 @@ class _Travel:
 
 def _node(node_id, *, on_win=None, offset, win_p=0.5, rest=3):
     return OutcomeNode(
-        node_id=node_id, team_id="t1", competition_id="cup", round_id=node_id, source="cup",
-        min_rest_days=rest, legs=((node_id, THU + timedelta(days=offset)),), on_win=on_win,
+        node_id=node_id,
+        team_id="t1",
+        competition_id="cup",
+        round_id=node_id,
+        source="cup",
+        min_rest_days=rest,
+        legs=((node_id, THU + timedelta(days=offset)),),
+        on_win=on_win,
         win_probability=win_p,
     )
 
@@ -60,7 +66,11 @@ def tiny():
     ]
     ctx = EvalContext(world=world, season=season, travel=_Travel())
     constraints = build_constraints(world, season, [league], commitments)
-    plan = ContingencyPlanner(world, season, [league], commitments).analyse(ScheduleIndex(matches)).plan
+    plan = (
+        ContingencyPlanner(world, season, [league], commitments)
+        .analyse(ScheduleIndex(matches))
+        .plan
+    )
     evaluator = ScenarioEvaluator(world, season, [league], [tree], commitments, ctx)
     return evaluator, matches, plan, evaluate(matches, constraints, ctx)
 
@@ -124,10 +134,17 @@ def solved(world, season, competitions, frame):
 
     ctx = EvalContext(world=world, season=season, travel=ApiTravelModel(world))
     request = SolveRequest(
-        world=world, season=season, competitions=competitions,
+        world=world,
+        season=season,
+        competitions=competitions,
         constraints=build_constraints(world, season, competitions, frame.commitments),
-        ctx=ctx, seed=1, top_n=1, time_budget_s=10.0, cup_schedules=frame.cup_schedules,
-        commitments=frame.commitments, frame=frame,
+        ctx=ctx,
+        seed=1,
+        top_n=1,
+        time_budget_s=10.0,
+        cup_schedules=frame.cup_schedules,
+        commitments=frame.commitments,
+        frame=frame,
     )
     return LocalSearchScheduler().solve(request).candidates[0], ctx
 
@@ -135,8 +152,16 @@ def solved(world, season, competitions, frame):
 def _robustness(world, season, competitions, frame, solved, count, seed=42):
     best, ctx = solved
     return evaluate_robustness(
-        world, season, competitions, frame, best.matches, best.contingency_plan, best.score,
-        ctx, count, seed,
+        world,
+        season,
+        competitions,
+        frame,
+        best.matches,
+        best.contingency_plan,
+        best.score,
+        ctx,
+        count,
+        seed,
     )
 
 
@@ -155,13 +180,19 @@ def test_a_sampled_run_on_the_real_season_is_repeatable_and_bounded(
     assert other.outcomes == 20
 
 
-def test_the_robustness_is_written_to_the_json(world, season, competitions, frame, solved, tmp_path):
+def test_the_robustness_is_written_to_the_json(
+    world, season, competitions, frame, solved, tmp_path
+):
     best, _ = solved
     best.robustness = _robustness(world, season, competitions, frame, solved, 5)
 
     path = write_json(SolverResult(candidates=[best], solver="test"), tmp_path / "out.json")
 
     robustness = json.loads(path.read_text(encoding="utf-8"))["options"][0]["robustness"]
-    assert {"feasible_share", "expected_moves", "max_moves", "top_failing_rules", "worst_case"} <= set(
-        robustness
-    )
+    assert {
+        "feasible_share",
+        "expected_moves",
+        "max_moves",
+        "top_failing_rules",
+        "worst_case",
+    } <= set(robustness)

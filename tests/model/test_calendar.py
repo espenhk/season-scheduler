@@ -33,7 +33,10 @@ def test_venue_blackout_blocks_only_that_venue(world, season):
     assert not calendar.is_allowed(blackout.date, blackout.venue)
     # Some other venue is unaffected by this one's blackout.
     other_venue = next(v for v in world.venues if v != blackout.venue)
-    assert calendar.is_allowed(blackout.date, other_venue) or blackout.date not in calendar.global_allowed
+    assert (
+        calendar.is_allowed(blackout.date, other_venue)
+        or blackout.date not in calendar.global_allowed
+    )
 
 
 def test_window_returns_nearest_dates_first(world, season):

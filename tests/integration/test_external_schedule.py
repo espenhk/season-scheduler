@@ -20,7 +20,9 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
 
 def _write_csv(path: Path, rows: list[dict]) -> None:
     with path.open("w", newline="", encoding="utf-8") as fh:
-        writer = csv.DictWriter(fh, fieldnames=["competition", "date", "home_team", "away_team", "venue"])
+        writer = csv.DictWriter(
+            fh, fieldnames=["competition", "date", "home_team", "away_team", "venue"]
+        )
         writer.writeheader()
         for row in rows:
             writer.writerow(row)
@@ -31,8 +33,20 @@ def test_loads_a_minimal_csv_schedule(tmp_path, world):
     _write_csv(
         path,
         [
-            {"competition": "eliteserien_2026", "date": "2026-04-05", "home_team": "brann_m", "away_team": "viking_m", "venue": ""},
-            {"competition": "eliteserien_2026", "date": "2026-04-12", "home_team": "viking_m", "away_team": "brann_m", "venue": ""},
+            {
+                "competition": "eliteserien_2026",
+                "date": "2026-04-05",
+                "home_team": "brann_m",
+                "away_team": "viking_m",
+                "venue": "",
+            },
+            {
+                "competition": "eliteserien_2026",
+                "date": "2026-04-12",
+                "home_team": "viking_m",
+                "away_team": "brann_m",
+                "venue": "",
+            },
         ],
     )
     matches, warnings = load_external_schedule(path, world)
@@ -45,7 +59,15 @@ def test_unknown_team_raises_a_clear_error(tmp_path, world):
     path = tmp_path / "schedule.csv"
     _write_csv(
         path,
-        [{"competition": "eliteserien_2026", "date": "2026-04-05", "home_team": "not_a_team", "away_team": "viking_m", "venue": ""}],
+        [
+            {
+                "competition": "eliteserien_2026",
+                "date": "2026-04-05",
+                "home_team": "not_a_team",
+                "away_team": "viking_m",
+                "venue": "",
+            }
+        ],
     )
     with pytest.raises(ExternalScheduleError, match="not_a_team"):
         load_external_schedule(path, world)
@@ -56,8 +78,20 @@ def test_a_team_outside_the_rows_competition_raises_a_clear_error(tmp_path, worl
     _write_csv(
         path,
         [
-            {"competition": "toppserien_2026", "date": "2026-04-18", "home_team": "viking_m", "away_team": "brann_w", "venue": ""},
-            {"competition": "toppserien_2026", "date": "2026-04-19", "home_team": "roa_w", "away_team": "brann_m", "venue": ""},
+            {
+                "competition": "toppserien_2026",
+                "date": "2026-04-18",
+                "home_team": "viking_m",
+                "away_team": "brann_w",
+                "venue": "",
+            },
+            {
+                "competition": "toppserien_2026",
+                "date": "2026-04-19",
+                "home_team": "roa_w",
+                "away_team": "brann_m",
+                "venue": "",
+            },
         ],
     )
     with pytest.raises(ExternalScheduleError) as excinfo:
@@ -73,7 +107,9 @@ def test_missing_csv_column_raises_a_clear_error(tmp_path, world):
     with path.open("w", newline="", encoding="utf-8") as fh:
         writer = csv.DictWriter(fh, fieldnames=["competition", "date", "home_team"])
         writer.writeheader()
-        writer.writerow({"competition": "eliteserien_2026", "date": "2026-04-05", "home_team": "brann_m"})
+        writer.writerow(
+            {"competition": "eliteserien_2026", "date": "2026-04-05", "home_team": "brann_m"}
+        )
     with pytest.raises(ExternalScheduleError, match="missing required column"):
         load_external_schedule(path, world)
 
@@ -84,7 +120,12 @@ def test_json_schedule_loads_equivalently(tmp_path, world):
         json.dumps(
             {
                 "matches": [
-                    {"competition": "eliteserien_2026", "date": "2026-04-05", "home_team": "brann_m", "away_team": "viking_m"},
+                    {
+                        "competition": "eliteserien_2026",
+                        "date": "2026-04-05",
+                        "home_team": "brann_m",
+                        "away_team": "viking_m",
+                    },
                 ]
             }
         ),
@@ -103,8 +144,18 @@ def test_json_entry_numbers_in_errors_are_1_based_like_csv(tmp_path, world):
     path.write_text(
         json.dumps(
             [
-                {"competition": "eliteserien_2026", "date": "2026-04-05", "home_team": "brann_m", "away_team": "viking_m"},
-                {"competition": "eliteserien_2026", "date": "not-a-date", "home_team": "brann_m", "away_team": "viking_m"},
+                {
+                    "competition": "eliteserien_2026",
+                    "date": "2026-04-05",
+                    "home_team": "brann_m",
+                    "away_team": "viking_m",
+                },
+                {
+                    "competition": "eliteserien_2026",
+                    "date": "not-a-date",
+                    "home_team": "brann_m",
+                    "away_team": "viking_m",
+                },
             ]
         ),
         encoding="utf-8",
@@ -118,7 +169,15 @@ def test_coverage_warning_flags_a_pair_that_never_meets(tmp_path, world):
     # Only one match from the whole Eliteserien: every other pair is missing.
     _write_csv(
         path,
-        [{"competition": "eliteserien_2026", "date": "2026-04-05", "home_team": "brann_m", "away_team": "viking_m", "venue": ""}],
+        [
+            {
+                "competition": "eliteserien_2026",
+                "date": "2026-04-05",
+                "home_team": "brann_m",
+                "away_team": "viking_m",
+                "venue": "",
+            }
+        ],
     )
     _, warnings = load_external_schedule(path, world)
     assert any("never meet" in w for w in warnings)
@@ -133,7 +192,15 @@ def test_coverage_warning_text_is_stable_across_hash_seeds(tmp_path, world):
     path = tmp_path / "schedule.csv"
     _write_csv(
         path,
-        [{"competition": "eliteserien_2026", "date": "2026-04-05", "home_team": "brann_m", "away_team": "viking_m", "venue": ""}],
+        [
+            {
+                "competition": "eliteserien_2026",
+                "date": "2026-04-05",
+                "home_team": "brann_m",
+                "away_team": "viking_m",
+                "venue": "",
+            }
+        ],
     )
     script = (
         "import sys, json;"
@@ -165,8 +232,20 @@ def test_leg_inferred_from_meeting_order_not_input_order(tmp_path, world):
     _write_csv(
         path,
         [
-            {"competition": "eliteserien_2026", "date": "2026-09-01", "home_team": "viking_m", "away_team": "brann_m", "venue": ""},
-            {"competition": "eliteserien_2026", "date": "2026-04-05", "home_team": "brann_m", "away_team": "viking_m", "venue": ""},
+            {
+                "competition": "eliteserien_2026",
+                "date": "2026-09-01",
+                "home_team": "viking_m",
+                "away_team": "brann_m",
+                "venue": "",
+            },
+            {
+                "competition": "eliteserien_2026",
+                "date": "2026-04-05",
+                "home_team": "brann_m",
+                "away_team": "viking_m",
+                "venue": "",
+            },
         ],
     )
     matches, _ = load_external_schedule(path, world)
@@ -227,20 +306,48 @@ def test_round_leg_kickoff_and_locked_columns_are_read_when_given(tmp_path, worl
     with path.open("w", newline="", encoding="utf-8") as fh:
         writer = csv.DictWriter(
             fh,
-            fieldnames=["competition", "date", "home_team", "away_team", "round", "leg", "kickoff_time", "locked"],
+            fieldnames=[
+                "competition",
+                "date",
+                "home_team",
+                "away_team",
+                "round",
+                "leg",
+                "kickoff_time",
+                "locked",
+            ],
         )
         writer.writeheader()
         writer.writerow(
-            {"competition": "eliteserien_2026", "date": "2026-04-05", "home_team": "brann_m",
-             "away_team": "viking_m", "round": "3", "leg": "1", "kickoff_time": "18:30", "locked": "true"}
+            {
+                "competition": "eliteserien_2026",
+                "date": "2026-04-05",
+                "home_team": "brann_m",
+                "away_team": "viking_m",
+                "round": "3",
+                "leg": "1",
+                "kickoff_time": "18:30",
+                "locked": "true",
+            }
         )
         writer.writerow(
-            {"competition": "eliteserien_2026", "date": "2026-07-12", "home_team": "viking_m",
-             "away_team": "brann_m", "round": "17", "leg": "2", "kickoff_time": "", "locked": ""}
+            {
+                "competition": "eliteserien_2026",
+                "date": "2026-07-12",
+                "home_team": "viking_m",
+                "away_team": "brann_m",
+                "round": "17",
+                "leg": "2",
+                "kickoff_time": "",
+                "locked": "",
+            }
         )
     loaded = load_schedule(path, world)
 
-    assert [(m.round_index, m.leg, m.kickoff_time) for m in loaded.matches] == [(2, 1, "18:30"), (16, 2, None)]
+    assert [(m.round_index, m.leg, m.kickoff_time) for m in loaded.matches] == [
+        (2, 1, "18:30"),
+        (16, 2, None),
+    ]
     assert loaded.locked == {loaded.matches[0].key}
     assert loaded.has_rounds
 
@@ -251,7 +358,15 @@ def test_a_schedule_without_rounds_says_so(tmp_path, world):
     path = tmp_path / "schedule.csv"
     _write_csv(
         path,
-        [{"competition": "eliteserien_2026", "date": "2026-04-05", "home_team": "brann_m", "away_team": "viking_m", "venue": ""}],
+        [
+            {
+                "competition": "eliteserien_2026",
+                "date": "2026-04-05",
+                "home_team": "brann_m",
+                "away_team": "viking_m",
+                "venue": "",
+            }
+        ],
     )
 
     assert not load_schedule(path, world).has_rounds
@@ -261,14 +376,28 @@ def test_a_generate_json_reads_its_chosen_option(tmp_path, world):
     from terminliste.external_schedule import load_schedule
 
     def row(home, away, day):
-        return {"date": day, "competition": "eliteserien_2026", "round": 1, "leg": 1,
-                "home": home, "away": away, "venue": None, "kickoff_time": None}
+        return {
+            "date": day,
+            "competition": "eliteserien_2026",
+            "round": 1,
+            "leg": 1,
+            "home": home,
+            "away": away,
+            "venue": None,
+            "kickoff_time": None,
+        }
 
     path = tmp_path / "2026.json"
-    path.write_text(json.dumps({"options": [
-        {"label": "Option 1", "matches": [row("brann_m", "viking_m", "2026-04-05")]},
-        {"label": "Option 2", "matches": [row("viking_m", "brann_m", "2026-04-06")]},
-    ]}))
+    path.write_text(
+        json.dumps(
+            {
+                "options": [
+                    {"label": "Option 1", "matches": [row("brann_m", "viking_m", "2026-04-05")]},
+                    {"label": "Option 2", "matches": [row("viking_m", "brann_m", "2026-04-06")]},
+                ]
+            }
+        )
+    )
 
     assert load_schedule(path, world).matches[0].home_team == "brann_m"
     assert load_schedule(path, world, "Option 2").matches[0].home_team == "viking_m"
@@ -284,7 +413,15 @@ def test_replan_spec_needs_a_complete_round_numbered_season(tmp_path, world, sea
     path = tmp_path / "schedule.csv"
     _write_csv(
         path,
-        [{"competition": "eliteserien_2026", "date": "2026-04-05", "home_team": "brann_m", "away_team": "viking_m", "venue": ""}],
+        [
+            {
+                "competition": "eliteserien_2026",
+                "date": "2026-04-05",
+                "home_team": "brann_m",
+                "away_team": "viking_m",
+                "venue": "",
+            }
+        ],
     )
     with pytest.raises(ReplanError, match="round number"):
         build_replan_spec(competitions, load_schedule(path, world), None)
@@ -322,7 +459,9 @@ def _baseline_rows() -> list[dict]:
 
 
 def _write_rows(path: Path, rows: list[dict], *, rounds: bool) -> None:
-    fieldnames = ["competition", "date", "home_team", "away_team", "venue"] + (["round"] if rounds else [])
+    fieldnames = ["competition", "date", "home_team", "away_team", "venue"] + (
+        ["round"] if rounds else []
+    )
     with path.open("w", newline="", encoding="utf-8") as fh:
         writer = csv.DictWriter(fh, fieldnames=fieldnames, extrasaction="ignore")
         writer.writeheader()
@@ -368,8 +507,12 @@ def test_consecutive_full_rounds_are_told_apart_without_a_round_column(tmp_path,
 
     first = [r for r in _baseline_rows() if r["competition"] == "toppserien_2026"]
     second = [
-        {**r, "home_team": r["away_team"], "away_team": r["home_team"],
-         "date": "2026-03-28" if i % 2 else "2026-03-29"}
+        {
+            **r,
+            "home_team": r["away_team"],
+            "away_team": r["home_team"],
+            "date": "2026-03-28" if i % 2 else "2026-03-29",
+        }
         for i, r in enumerate(first)
     ]
     path = tmp_path / "schedule.csv"
@@ -400,9 +543,11 @@ def test_rounds_that_cannot_be_inferred_skip_the_round_keyed_rules(tmp_path, wor
     # Eliteserien's round still scores; Toppserien's grass clubs no longer do.
     grass = score.result("grass_away_round_one")
     assert grass is not None
-    assert {m.competition_id for m in schedule.matches if any(m.key in e.match_keys for e in grass.events)} == {
-        "eliteserien_2026"
-    }
+    assert {
+        m.competition_id
+        for m in schedule.matches
+        if any(m.key in e.match_keys for e in grass.events)
+    } == {"eliteserien_2026"}
 
 
 def test_a_round_on_only_some_rows_leaves_the_rounds_unknown(tmp_path, world):
@@ -508,12 +653,20 @@ def test_unknown_rounds_keep_the_tv_time_collision_penalty():
         f.match("a", "t1", "t2", sunday, "v1", kickoff_time="17:00"),
         f.match("b", "t3", "t4", sunday, "v3", kickoff_time="17:00"),
     ]
-    ctx = EvalContext(world=world, season=f.season(competitions=["a", "b"]), travel=_NoTravel(), detail=True)
+    ctx = EvalContext(
+        world=world, season=f.season(competitions=["a", "b"]), travel=_NoTravel(), detail=True
+    )
 
     shaped = evaluate(matches, [TvTimeSpreadRule(competitions=comps)], ctx)
     kept = drop_round_rules([TvTimeSpreadRule(competitions=comps)], frozenset({"a", "b"}))
     unshaped = evaluate(matches, kept, ctx)
 
     # Two shaped single-match rounds (+3 each) and one collision (-2).
-    assert (shaped.result("tv_time_spread").total, shaped.result("tv_time_spread").count) == (4.0, 3)
-    assert (unshaped.result("tv_time_spread").total, unshaped.result("tv_time_spread").count) == (-2.0, 1)
+    assert (shaped.result("tv_time_spread").total, shaped.result("tv_time_spread").count) == (
+        4.0,
+        3,
+    )
+    assert (unshaped.result("tv_time_spread").total, unshaped.result("tv_time_spread").count) == (
+        -2.0,
+        1,
+    )

@@ -169,18 +169,26 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--moves", type=int, default=3000)
     parser.add_argument("--seed", type=int, default=1)
-    parser.add_argument("--rules", action="store_true", help="also list per-rule full-evaluation time")
+    parser.add_argument(
+        "--rules", action="store_true", help="also list per-rule full-evaluation time"
+    )
     args = parser.parse_args()
 
     request, working, pinned, calendars = build_state(args.seed)
     print(f"{len(working)} matches, {len(request.constraints)} rules")
-    full = bench_full(request, _copy(working), pinned, calendars, max(200, args.moves // 6), args.seed)
+    full = bench_full(
+        request, _copy(working), pinned, calendars, max(200, args.moves // 6), args.seed
+    )
     delta, whole = bench_delta(request, _copy(working), pinned, calendars, args.moves, args.seed)
     print(f"full re-score : {full:9,.0f} scores/s")
     print(f"delta scoring : {delta:9,.0f} scores/s  ({delta / full:.1f}x)")
     print(f"whole loop    : {whole:9,.0f} proposals/s with move generation")
-    unpruned, whole_unpruned = bench_delta(request, _copy(working), pinned, calendars, args.moves, args.seed, prune=False)
-    print(f"unpruned      : {unpruned:9,.0f} scores/s ({unpruned / delta:.2f}x pruned), whole loop {whole_unpruned:,.0f} proposals/s")
+    unpruned, whole_unpruned = bench_delta(
+        request, _copy(working), pinned, calendars, args.moves, args.seed, prune=False
+    )
+    print(
+        f"unpruned      : {unpruned:9,.0f} scores/s ({unpruned / delta:.2f}x pruned), whole loop {whole_unpruned:,.0f} proposals/s"
+    )
     if args.rules:
         spent = rule_times(request, _copy(working), pinned, calendars, 300, args.seed)
         total = sum(spent.values())

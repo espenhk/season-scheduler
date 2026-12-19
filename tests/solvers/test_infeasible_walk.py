@@ -20,7 +20,11 @@ from terminliste.solvers import local_search as ls
 from terminliste.solvers.acceptance import AcceptanceSpec, PenaltyWalk, WalkSpec
 from terminliste.solvers.settings import LocalSearchSettings
 
-WALK = {"infeasible_walk": True, "infeasible_operators": "all", "infeasible_temperature_scale": 20.0}
+WALK = {
+    "infeasible_walk": True,
+    "infeasible_operators": "all",
+    "infeasible_temperature_scale": 20.0,
+}
 
 
 def _solve(seed: int = 7, iterations: int = 1_500, workers: int = 1, **settings):
@@ -28,12 +32,18 @@ def _solve(seed: int = 7, iterations: int = 1_500, workers: int = 1, **settings)
         LocalSearchSettings.from_overrides({"restarts": 2, "workers": workers, **settings})
     )
     result = scheduler.solve(_request(seed=seed, iterations=iterations, time_budget_s=1.0))
-    return [c.assignment() for c in result.candidates], result.iterations, [c.score.sort_key for c in result.candidates]
+    return (
+        [c.assignment() for c in result.candidates],
+        result.iterations,
+        [c.score.sort_key for c in result.candidates],
+    )
 
 
 def test_the_walk_is_off_by_default_and_off_changes_nothing():
     assert LocalSearchSettings().infeasible_walk is False
-    assert _solve() == _solve(infeasible_walk=False, infeasible_operators="all", infeasible_temperature_scale=50.0)
+    assert _solve() == _solve(
+        infeasible_walk=False, infeasible_operators="all", infeasible_temperature_scale=50.0
+    )
 
 
 def test_the_walk_changes_the_search_and_is_deterministic_at_any_worker_count():
@@ -55,7 +65,9 @@ def test_a_returned_option_is_feasible_when_the_pruned_search_finds_one():
 def _anneal_from_feasible(walk: WalkSpec, iterations: int = 600, temperature: float | None = None):
     request = _request(seed=7, iterations=1_500, time_budget_s=1.0)
     request = replace(request, slot_plans=None)
-    scheduler = ls.LocalSearchScheduler(LocalSearchSettings.from_overrides({"restarts": 1, "workers": 1}))
+    scheduler = ls.LocalSearchScheduler(
+        LocalSearchSettings.from_overrides({"restarts": 1, "workers": 1})
+    )
     from terminliste.model.calendar import build_calendar, calendars_by_competition
     from terminliste.solvers.base import resolve_slot_plans
 
@@ -63,16 +75,29 @@ def _anneal_from_feasible(walk: WalkSpec, iterations: int = 600, temperature: fl
     by_competition = calendars_by_competition(calendar, request.competitions)
     request = replace(request, slot_plans=resolve_slot_plans(request, calendar))
     job = ls._RestartJob(
-        restart=0, restarts=1, seed=7, budget_s=1.0, iterations=1_500,
-        start_temperature=scheduler.start_temperature, end_temperature=scheduler.end_temperature,
+        restart=0,
+        restarts=1,
+        seed=7,
+        budget_s=1.0,
+        iterations=1_500,
+        start_temperature=scheduler.start_temperature,
+        end_temperature=scheduler.end_temperature,
         base_weights=scheduler.operator_base_weights,
     )
     outcome = ls._run_restart(request, calendar, by_competition, job)
     state = [replace(m) for m in outcome.working]
     assert DeltaScorer(state, request.constraints, request.ctx).hard_count == 0
     best, done, _ = ls._anneal(
-        state, outcome.pinned, request, by_competition, seed=3, budget_s=1.0, start_temperature=temperature or 0.5,
-        end_temperature=temperature or 0.05, iterations=iterations, walk=walk,
+        state,
+        outcome.pinned,
+        request,
+        by_competition,
+        seed=3,
+        budget_s=1.0,
+        start_temperature=temperature or 0.5,
+        end_temperature=temperature or 0.05,
+        iterations=iterations,
+        walk=walk,
     )
     return best, request, outcome
 
@@ -82,7 +107,9 @@ def test_a_walk_that_ends_infeasible_returns_the_best_feasible_state(monkeypatch
     walk = WalkSpec(True, "all", 2.0)
     accepted = []
     keep = DeltaScorer.accept
-    monkeypatch.setattr(DeltaScorer, "accept", lambda self: (accepted.append(self.proposed_hard), keep(self))[1])
+    monkeypatch.setattr(
+        DeltaScorer, "accept", lambda self: (accepted.append(self.proposed_hard), keep(self))[1]
+    )
     best, request, outcome = _anneal_from_feasible(walk, temperature=1e5)
     assert accepted[-1] > 0 and sum(h > 0 for h in accepted) > 20
     scorer = DeltaScorer(best, request.constraints, request.ctx)
@@ -104,7 +131,9 @@ def test_the_scorer_reports_hard_violations_of_a_proposal_without_pruning():
         match.date = before + timedelta(days=rng.choice([-2, -1, 1, 2]))
         cost, _ids = scorer.propose([index], prune=False)
         full = sum(
-            c.evaluate(ScheduleIndex(best), request.ctx).count for c in request.constraints if c.kind == "hard"
+            c.evaluate(ScheduleIndex(best), request.ctx).count
+            for c in request.constraints
+            if c.kind == "hard"
         )
         assert scorer.proposed_hard == full
         assert math.isfinite(cost)  # not the pruned infinity
@@ -201,10 +230,20 @@ def test_every_decision_while_the_walk_is_active_is_priced_by_the_walk(monkeypat
 
     monkeypatch.setattr(DeltaScorer, "propose", spy_propose)
     monkeypatch.setattr(rule_class, "accept", spy_accept)
-    calendars = calendars_by_competition(build_calendar(request.world, request.season), request.competitions)
+    calendars = calendars_by_competition(
+        build_calendar(request.world, request.season), request.competitions
+    )
     ls._anneal(
-        start, set(), request, calendars, seed=5, budget_s=1.0, start_temperature=0.5,
-        end_temperature=0.05, iterations=400, walk=WalkSpec(True, "partial", 0.9),
+        start,
+        set(),
+        request,
+        calendars,
+        seed=5,
+        budget_s=1.0,
+        start_temperature=0.5,
+        end_temperature=0.05,
+        iterations=400,
+        walk=WalkSpec(True, "partial", 0.9),
     )
     during = deltas[: int(0.8 * len(deltas))]
     assert any(repairs[: len(during)]), "no repair was proposed during the walk"
@@ -219,7 +258,9 @@ def test_an_off_spec_builds_no_walk():
 def test_the_polish_phase_stays_pruned(monkeypatch):
     seen = []
     keep = ls._anneal
-    monkeypatch.setattr(ls, "_anneal", lambda *a, **k: (seen.append(k.get("walk")), keep(*a, **k))[1])
+    monkeypatch.setattr(
+        ls, "_anneal", lambda *a, **k: (seen.append(k.get("walk")), keep(*a, **k))[1]
+    )
     _solve(**WALK)
     assert seen[-1] is None or not seen[-1].enabled
     assert any(w is not None and w.enabled for w in seen)
@@ -242,11 +283,15 @@ def test_invalid_walk_settings_are_refused(overrides):
 
 
 def test_a_replan_with_the_walk_on_never_moves_a_frozen_match():
-    base = ls.LocalSearchScheduler(LocalSearchSettings.from_overrides({"restarts": 1, "workers": 1})).solve(
-        _replan_request()
-    ).best.matches
+    base = (
+        ls.LocalSearchScheduler(LocalSearchSettings.from_overrides({"restarts": 1, "workers": 1}))
+        .solve(_replan_request())
+        .best.matches
+    )
     spec = _spec(list(base))
-    scheduler = ls.LocalSearchScheduler(LocalSearchSettings.from_overrides({"restarts": 2, "workers": 1, **WALK}))
+    scheduler = ls.LocalSearchScheduler(
+        LocalSearchSettings.from_overrides({"restarts": 2, "workers": 1, **WALK})
+    )
     revised = scheduler.solve(_replan_request(spec)).best.matches
     assert check_frozen(spec, revised) == []
     assert any(m.date < FREEZE for m in revised)
@@ -256,13 +301,16 @@ def test_the_default_acceptance_spec_is_untouched_by_the_walk_fields():
     assert LocalSearchSettings().acceptance_spec() == AcceptanceSpec()
 
 
-def test_the_walk_diagnosis_script_prints_its_operator_table_on_the_small_world(capsys, monkeypatch):
+def test_the_walk_diagnosis_script_prints_its_operator_table_on_the_small_world(
+    capsys, monkeypatch
+):
     import importlib.util
     import sys
     from pathlib import Path
 
     spec = importlib.util.spec_from_file_location(
-        "diagnose_infeasible_walk", Path(__file__).resolve().parents[2] / "scripts" / "diagnose_infeasible_walk.py"
+        "diagnose_infeasible_walk",
+        Path(__file__).resolve().parents[2] / "scripts" / "diagnose_infeasible_walk.py",
     )
     module = importlib.util.module_from_spec(spec)
     monkeypatch.setitem(sys.modules, spec.name, module)  # its dataclass looks the module up

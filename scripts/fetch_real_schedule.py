@@ -189,9 +189,7 @@ def resolve_team(world: World, team_ids: list[str], api_name: str) -> tuple[str 
     if not api_key:
         return None, False
 
-    exact_matches = {
-        team_id for team_id in team_ids if api_key in _team_candidates(world, team_id)
-    }
+    exact_matches = {team_id for team_id in team_ids if api_key in _team_candidates(world, team_id)}
     alias_club = _CLUB_ALIASES.get(api_key)
     if alias_club and not exact_matches:
         exact_matches = {t for t in team_ids if world.team(t).club_id == alias_club}
@@ -293,7 +291,13 @@ def _parse_api_football(payload: dict) -> list[RawFixture]:
     return fixtures
 
 
-_NFF_COLUMNS = {"runde": "round", "dato": "date", "tid": "time", "hjemmelag": "home", "bortelag": "away"}
+_NFF_COLUMNS = {
+    "runde": "round",
+    "dato": "date",
+    "tid": "time",
+    "hjemmelag": "home",
+    "bortelag": "away",
+}
 
 
 def _parse_nff(payload: dict) -> list[RawFixture]:
@@ -307,7 +311,9 @@ def _parse_nff(payload: dict) -> list[RawFixture]:
     for line in payload.get("text", "").splitlines():
         cells = [c.strip() for c in line.strip().strip("|").split("|")]
         if cells and cells[0].lower() == "runde":
-            columns = {_NFF_COLUMNS[c.lower()]: i for i, c in enumerate(cells) if c.lower() in _NFF_COLUMNS}
+            columns = {
+                _NFF_COLUMNS[c.lower()]: i for i, c in enumerate(cells) if c.lower() in _NFF_COLUMNS
+            }
             continue
         if not columns or set(line.strip()) <= set("|-: "):
             continue
@@ -459,10 +465,14 @@ def main() -> int:
         nargs="+",
         help="parse previously saved response file(s) instead of fetching; several are merged",
     )
-    parser.add_argument("--thesportsdb-league-id", help="numeric league id: 4358 Eliteserien, 5208 Toppserien")
+    parser.add_argument(
+        "--thesportsdb-league-id", help="numeric league id: 4358 Eliteserien, 5208 Toppserien"
+    )
     parser.add_argument("--season", help="API season string, e.g. 2026 or 2025-2026")
     parser.add_argument(
-        "--append", action="store_true", help="merge into an existing --out file rather than overwrite"
+        "--append",
+        action="store_true",
+        help="merge into an existing --out file rather than overwrite",
     )
     parser.add_argument(
         "--allow-fuzzy",
@@ -511,7 +521,10 @@ def main() -> int:
         print(f"  {name!r} -> {team_id}{' (fuzzy)' if fuzzy else ''}")
 
     if not rows:
-        print("FAIL: nothing matched — check --schema and the team-name output above.", file=sys.stderr)
+        print(
+            "FAIL: nothing matched — check --schema and the team-name output above.",
+            file=sys.stderr,
+        )
         return 1
 
     try:
@@ -539,9 +552,13 @@ def _load_payload(args: argparse.Namespace, competition) -> dict:
             "with a file fetched by curl or a browser instead"
         )
     if not args.thesportsdb_league_id or not args.season:
-        raise ConversionError("--thesportsdb-league-id and --season are required without --from-json")
+        raise ConversionError(
+            "--thesportsdb-league-id and --season are required without --from-json"
+        )
     if competition.format != "league":
-        raise ConversionError(f"{competition.id} is not a league: round-by-round fetching needs one")
+        raise ConversionError(
+            f"{competition.id} is not a league: round-by-round fetching needs one"
+        )
 
     # Returned as the raw payload so it runs through the same
     # `_parse_thesportsdb` as --from-json: one conversion path, not two that

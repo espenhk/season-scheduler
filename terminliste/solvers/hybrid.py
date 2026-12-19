@@ -53,15 +53,22 @@ class HybridScheduler:
         workers = self.settings.workers
         local = LocalSearchScheduler(
             LocalSearchSettings.from_overrides(
-                {**({"workers": workers} if workers else {}), **({"restarts": self.settings.restarts} if self.settings.restarts else {})}
+                {
+                    **({"workers": workers} if workers else {}),
+                    **({"restarts": self.settings.restarts} if self.settings.restarts else {}),
+                }
             )
         )
-        cpsat = CpSatScheduler(CpSatSettings.from_overrides({"workers": workers} if workers else None))
+        cpsat = CpSatScheduler(
+            CpSatSettings.from_overrides({"workers": workers} if workers else None)
+        )
 
         anneal = replace(
             request,
             time_budget_s=request.time_budget_s * share,
-            iterations=None if request.iterations is None else max(1, round(request.iterations * share)),
+            iterations=None
+            if request.iterations is None
+            else max(1, round(request.iterations * share)),
             starts=[],
         )
         annealed = local.solve(anneal)
@@ -74,7 +81,8 @@ class HybridScheduler:
             starts=annealed.candidates,
             time_budget_s=request.time_budget_s * (1 - share),
             iterations=(
-                None if request.iterations is None
+                None
+                if request.iterations is None
                 else max(1, request.iterations - anneal.iterations)
             ),
         )

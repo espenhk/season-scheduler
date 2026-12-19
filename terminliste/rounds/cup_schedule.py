@@ -134,7 +134,13 @@ def schedule_cup(
                 )
         else:
             main_date, round_warnings = _pick_date(
-                competition, round_, previous_latest, gap, blackouts, uefa, set(main_teams),
+                competition,
+                round_,
+                previous_latest,
+                gap,
+                blackouts,
+                uefa,
+                set(main_teams),
                 team_label,
                 year,
             )
@@ -409,7 +415,9 @@ def build_cup_trees(
                             ),
                         ),
                         on_win=(
-                            f"{team_id}/{competition.id}/{following.round_id}" if following else None
+                            f"{team_id}/{competition.id}/{following.round_id}"
+                            if following
+                            else None
                         ),
                         win_probability=advance,
                         known_reached=team_id in round_.reached_teams,

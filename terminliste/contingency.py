@@ -238,9 +238,7 @@ class ContingencyPlanner:
         self._unknown_rounds: frozenset[str] = frozenset()
         self._competitions = {c.id: c for c in competitions}
         self._reserve_capacity = {r.date: r.capacity for r in season.reserve_dates}
-        self._scoped_blackouts = {
-            c.id: season.scoped_blackout_dates(c) for c in competitions
-        }
+        self._scoped_blackouts = {c.id: season.scoped_blackout_dates(c) for c in competitions}
 
         self._min_rest: dict[str, int] = {}
         for competition in competitions:
@@ -256,7 +254,9 @@ class ContingencyPlanner:
                 self._siblings[team_id] = tuple(t for t in seniors if t != team_id)
 
         self._contingent = {
-            team_id: tuple(c for c in commitments.contingent_for(team_id) if c.reached_probability > 0)
+            team_id: tuple(
+                c for c in commitments.contingent_for(team_id) if c.reached_probability > 0
+            )
             for team_id in commitments.team_ids
         }
         # (ordinal, rest days, node) per team: `triggers_of` is the hot loop.
@@ -421,7 +421,10 @@ class ContingencyPlanner:
         triggers are mutually exclusive never both happen, so never clash."""
         (match_a, fb_a), (match_b, fb_b) = a, b
         reason = None
-        for team_id in {match_a.home_team, match_a.away_team} & {match_b.home_team, match_b.away_team}:
+        for team_id in {match_a.home_team, match_a.away_team} & {
+            match_b.home_team,
+            match_b.away_team,
+        }:
             if abs((fb_a.date - fb_b.date).days) - 1 < self._min_rest.get(team_id, 0):
                 reason = f"{team_id} plays both with too little rest"
                 break
@@ -438,9 +441,7 @@ class ContingencyPlanner:
     def _co_triggerable(self, left: tuple[str, ...], right: tuple[str, ...]) -> bool:
         return any(
             not (
-                self._node_team[a] == self._node_team[b]
-                and a != b
-                and b in self._node_exclusive[a]
+                self._node_team[a] == self._node_team[b] and a != b and b in self._node_exclusive[a]
             )
             for a in left
             for b in right
@@ -590,7 +591,9 @@ class ContingencyPlanner:
                     > self._reserve_capacity[day]
                 ):
                     continue
-                if any(self._clash((match, fallback), other) for other in chosen.near(match, fallback)):
+                if any(
+                    self._clash((match, fallback), other) for other in chosen.near(match, fallback)
+                ):
                     continue
                 return fallback
         return None

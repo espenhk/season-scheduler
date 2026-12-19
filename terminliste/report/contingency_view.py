@@ -58,7 +58,7 @@ def reach_phrase(label: str) -> str:
 
 
 def shift_text(days: int) -> str:
-    """"−1 day", "+2 days"."""
+    """ "−1 day", "+2 days"."""
     sign = "+" if days > 0 else "\u2212"
     return f"{sign}{abs(days)} day{'' if abs(days) == 1 else 's'}"
 
@@ -115,7 +115,11 @@ class MoveIndex:
     """
 
     def __init__(
-        self, world: World, plan: ContingencyPlan | None, matches: list[Match], commitments: CommitmentSet
+        self,
+        world: World,
+        plan: ContingencyPlan | None,
+        matches: list[Match],
+        commitments: CommitmentSet,
     ) -> None:
         self.world = world
         self.by_match: list[MatchMoves] = []
@@ -136,7 +140,11 @@ class MoveIndex:
             for (to_date, kind), triggers in destinations.items():
                 entry.moves.append(
                     Destination(
-                        to_date, kind, fallback.venue, fallback.kickoff_time, tuple(triggers),
+                        to_date,
+                        kind,
+                        fallback.venue,
+                        fallback.kickoff_time,
+                        tuple(triggers),
                         self.probability(triggers),
                     )
                 )
@@ -252,7 +260,10 @@ def moves_wire(index: MoveIndex) -> tuple[list[str], dict[str, dict]]:
         match = entry.match
         if entry.uncovered is not None:
             wire[match.key] = {
-                "x": {"t": forced_by(entry, entry.uncovered), "p": _percent(index.probability(entry.uncovered))}
+                "x": {
+                    "t": forced_by(entry, entry.uncovered),
+                    "p": _percent(index.probability(entry.uncovered)),
+                }
             }
             continue
         destinations = []
@@ -321,7 +332,12 @@ def robustness_view(report: RobustnessReport | None) -> dict | None:
         "feasible_pct": round(100 * report.feasible_share),
         "mode": "enumerated" if report.exhaustive else "sampled",
         "failing": [
-            {"id": rule, "description": describe(rule), "pct": round(100 * share), "mean": round(mean, 1)}
+            {
+                "id": rule,
+                "description": describe(rule),
+                "pct": round(100 * share),
+                "mean": round(mean, 1),
+            }
             for rule, share, mean in report.top_failing
         ],
         "worst": None

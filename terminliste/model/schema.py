@@ -475,9 +475,7 @@ class Competition(BaseModel):
     final_round_kickoff_time: str = "18:00"
 
     # Candidate kickoff times for a non-final-round match, earliest first.
-    kickoff_slots: list[str] = Field(
-        default_factory=lambda: ["14:00", "18:00", "20:00"]
-    )
+    kickoff_slots: list[str] = Field(default_factory=lambda: ["14:00", "18:00", "20:00"])
 
     @field_validator("final_round_kickoff_time")
     @classmethod
@@ -814,6 +812,7 @@ class Season(BaseModel):
     @classmethod
     def _id_to_str(cls, v: object) -> str:
         return str(v)
+
     start: date
     end: date
     competitions: list[str]

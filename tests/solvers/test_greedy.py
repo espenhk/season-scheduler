@@ -101,7 +101,9 @@ def test_full_round_requirement_pin_cannot_move_and_flags_instead():
 
     pins, warnings = resolve_round_pins(season, planned, by_competition, commitments)
 
-    round_index = min(planned[0].anchors, key=lambda r: abs((planned[0].anchors[r] - required_date).days))
+    round_index = min(
+        planned[0].anchors, key=lambda r: abs((planned[0].anchors[r] - required_date).days)
+    )
     assert pins[("men", round_index)] == required_date
     assert len(warnings) == 1
     assert "cannot move" in warnings[0]

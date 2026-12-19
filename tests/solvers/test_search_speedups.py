@@ -76,14 +76,21 @@ def _moves_and_scorer(seed: int = 5, base_weights=None):
     )
     working = [
         ls.WorkingMatch(
-            competition_id=m.competition_id, home_team=m.home_team, away_team=m.away_team,
-            leg=m.leg, round_index=m.round_index, date=m.date, venue=m.venue,
+            competition_id=m.competition_id,
+            home_team=m.home_team,
+            away_team=m.away_team,
+            leg=m.leg,
+            round_index=m.round_index,
+            date=m.date,
+            venue=m.venue,
             slot=plans[m.competition_id].slot_of(m.round_index),
         )
         for m in initial
     ]
     request = SolveRequest(
-        world=world, season=season, competitions=competitions,
+        world=world,
+        season=season,
+        competitions=competitions,
         constraints=build_constraints(world, season, competitions),
         ctx=EvalContext(world=world, season=season, travel=ApiTravelModel(world)),
     )
@@ -132,8 +139,10 @@ def test_the_live_index_neighbour_check_agrees_with_scanning_every_match():
         for _ in range(5):
             index = rng.randrange(len(working))
             slot = working[index].slot
-            day = rng.choice(slot.days) if rng.random() < 0.7 else (
-                slot.days[0] + timedelta(days=rng.randint(-8, 8))
+            day = (
+                rng.choice(slot.days)
+                if rng.random() < 0.7
+                else (slot.days[0] + timedelta(days=rng.randint(-8, 8)))
             )
             expected = moves._neighbours_ok_scan(index, day)
             assert moves._neighbours_ok(index, day) == expected, (index, day)
@@ -175,8 +184,12 @@ def test_every_operator_is_still_drawn_after_reweighting():
 
 def _slot(competition_id: str, days: list[date]) -> RoundSlot:
     return RoundSlot(
-        competition_id=competition_id, kind="weekend", start=days[0], end=days[-1],
-        days=tuple(days), default_day=days[0],
+        competition_id=competition_id,
+        kind="weekend",
+        start=days[0],
+        end=days[-1],
+        days=tuple(days),
+        default_day=days[0],
     )
 
 
@@ -187,8 +200,11 @@ def test_a_domain_is_the_slot_days_that_clear_blackouts_and_hard_commitments():
     home, away = men.teams[0], men.teams[1]
     venue = world.team(home).home_venue
     season = f.season(
-        competitions=["men", "women"], start=season.start, end=season.end,
-        global_blackouts=[], venue_blackouts=[],
+        competitions=["men", "women"],
+        start=season.start,
+        end=season.end,
+        global_blackouts=[],
+        venue_blackouts=[],
     )
     calendars = calendars_by_competition(build_calendar(world, season), competitions)
     # `away` has a European leg on day 3, so day 2..4 are within its rest.
@@ -215,11 +231,23 @@ def test_fixtures_with_no_admissible_day_are_reported():
 
     slot = _slot("men", days)
     stuck = ls.WorkingMatch(
-        competition_id="men", home_team=home, away_team=away, leg=1, round_index=0,
-        date=days[0], venue=world.team(home).home_venue, slot=slot,
+        competition_id="men",
+        home_team=home,
+        away_team=away,
+        leg=1,
+        round_index=0,
+        date=days[0],
+        venue=world.team(home).home_venue,
+        slot=slot,
     )
     fine = ls.WorkingMatch(
-        competition_id="men", home_team=men.teams[2], away_team=men.teams[3], leg=1,
-        round_index=0, date=days[0], venue=world.team(men.teams[2]).home_venue, slot=slot,
+        competition_id="men",
+        home_team=men.teams[2],
+        away_team=men.teams[3],
+        leg=1,
+        round_index=0,
+        date=days[0],
+        venue=world.team(men.teams[2]).home_venue,
+        slot=slot,
     )
     assert domains.empty_fixtures([stuck, fine]) == [stuck]

@@ -91,10 +91,14 @@ def work(tmp_path_factory):
 
 def _revise(work: Path, name: str, *extra: str) -> subprocess.CompletedProcess:
     return _generate(
-        "--from-schedule", str(work / "stale.json"),
-        "--freeze-before", FREEZE,
-        "--outcomes", str(work / "results.yml"),
-        "--out", str(work / name),
+        "--from-schedule",
+        str(work / "stale.json"),
+        "--freeze-before",
+        FREEZE,
+        "--outcomes",
+        str(work / "results.yml"),
+        "--out",
+        str(work / name),
         *extra,
     )
 
@@ -151,7 +155,9 @@ def _check_revision(work, victim, locked, revised: dict, world, season) -> None:
     assert revised["replan"]["frozen"] == len(frozen)
 
 
-def test_the_local_solver_keeps_frozen_matches_and_repairs_the_stale_one(work, local, world, season):
+def test_the_local_solver_keeps_frozen_matches_and_repairs_the_stale_one(
+    work, local, world, season
+):
     folder, victim, locked = work
     _check_revision(folder, victim, locked, local[1], world, season)
 
@@ -192,10 +198,14 @@ def test_the_diff_is_printed_and_reported(work, local):
 def test_a_second_replan_from_the_output_keeps_the_locked_row(work, local):
     folder, _, locked = work
     again = _generate(
-        "--from-schedule", str(folder / "local" / "2026.json"),
-        "--freeze-before", "2026-09-01",
-        "--outcomes", str(folder / "results.yml"),
-        "--out", str(folder / "again"),
+        "--from-schedule",
+        str(folder / "local" / "2026.json"),
+        "--freeze-before",
+        "2026-09-01",
+        "--outcomes",
+        str(folder / "results.yml"),
+        "--out",
+        str(folder / "again"),
     )
     assert again.returncode == 0, again.stderr
     revised = _option(folder / "again" / "2026.json")
@@ -254,7 +264,13 @@ def test_a_schedule_with_an_unusable_given_round_names_that_problem(work):
 def test_a_replan_refuses_to_overwrite_the_schedule_it_revises(work):
     folder, _, _ = work
     before = (folder / "base" / "2026.json").read_text()
-    run = _cli("generate", "--from-schedule", str(folder / "base" / "2026.json"), "--out", str(folder / "base"))
+    run = _cli(
+        "generate",
+        "--from-schedule",
+        str(folder / "base" / "2026.json"),
+        "--out",
+        str(folder / "base"),
+    )
 
     assert run.returncode == 1
     assert "overwrite" in run.stderr and "--out" in run.stderr
@@ -269,19 +285,30 @@ MID_ROUND_FREEZE = "2026-08-09"
 def _narrowed(folder: Path, name: str, *extra: str):
     (folder / "bodo.yml").write_text(BODO_WINS)
     run = _generate(
-        "--from-schedule", str(folder / "base" / "2026.json"),
-        "--freeze-before", MID_ROUND_FREEZE,
-        "--outcomes", str(folder / "bodo.yml"),
-        "--out", str(folder / name),
+        "--from-schedule",
+        str(folder / "base" / "2026.json"),
+        "--freeze-before",
+        MID_ROUND_FREEZE,
+        "--outcomes",
+        str(folder / "bodo.yml"),
+        "--out",
+        str(folder / name),
         *extra,
     )
     assert run.returncode == 0, run.stderr
     return _option(folder / name / "2026.json")
 
 
-@pytest.mark.parametrize("solver", ["local", pytest.param("cpsat", marks=pytest.mark.skipif(
-    not HAS_ORTOOLS, reason="needs OR-Tools"))])
-def test_narrowing_a_cascade_moves_only_matches_of_the_teams_it_touches(work, world, season, solver):
+@pytest.mark.parametrize(
+    "solver",
+    [
+        "local",
+        pytest.param("cpsat", marks=pytest.mark.skipif(not HAS_ORTOOLS, reason="needs OR-Tools")),
+    ],
+)
+def test_narrowing_a_cascade_moves_only_matches_of_the_teams_it_touches(
+    work, world, season, solver
+):
     """Bodø/Glimt reaching the Champions League play-off makes their qualifying
     legs certain and rules out the Europa League branch. Every match that moves
     involves a team whose commitments changed, and every frozen row is intact."""
@@ -309,4 +336,6 @@ def test_narrowing_a_cascade_moves_only_matches_of_the_teams_it_touches(work, wo
     assert all(m["from"] >= MID_ROUND_FREEZE and m["to"] >= MID_ROUND_FREEZE for m in moved)
     assert all(after[_identity(m)] == json.dumps(m, sort_keys=True) for m in frozen)
     assert len(frozen) > 150
-    assert "bodo_glimt_m/europa_league_main_2026/league" in revised["replan"]["contingencies_retired"]
+    assert (
+        "bodo_glimt_m/europa_league_main_2026/league" in revised["replan"]["contingencies_retired"]
+    )

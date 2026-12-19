@@ -40,7 +40,9 @@ def test_cup_days_are_queryable_by_gender_kind_and_team(frame):
     assert round_one.kind == "cup_weekend"  # a Saturday
     assert round_one in frame.cup_days_of(kind="cup_weekend", team_id="aalesund_m")
     assert round_one not in frame.cup_days_of(team_id="brann_m")  # played Sun 23 Aug
-    sunday = next(d for d in men if d.competition_id == "cup_men_2027" and d.date == date(2026, 8, 23))
+    sunday = next(
+        d for d in men if d.competition_id == "cup_men_2027" and d.date == date(2026, 8, 23)
+    )
     assert "brann_m" in sunday.teams and sunday.kind == "cup_weekend"
     assert date(2026, 8, 22) in frame.cup_weekend_dates(gender="men")
     assert date(2026, 8, 22) not in frame.cup_weekend_dates(gender="women")
@@ -98,7 +100,9 @@ def _forced_round_in_a_uefa_week():
         cup_rounds=[f.cup_round("r1", forced_date=date(2026, 8, 22), name="Round 1")],
     )
     legs = f.commitment_set(f.commitment("t1", date(2026, 8, 20)))
-    return schedule_cup(cup, set(), legs, team_label={"t1": "Team One", "t2": "Team Two"}.get, year=2026)
+    return schedule_cup(
+        cup, set(), legs, team_label={"t1": "Team One", "t2": "Team Two"}.get, year=2026
+    )
 
 
 def test_validate_warns_when_a_forced_cup_date_sits_in_a_uefa_week():
@@ -158,7 +162,9 @@ def test_only_hard_cup_weekends_block_league_rounds(frame):
     assert date(2026, 6, 27) not in frame.cup_weekend_dates(gender="women")
 
     round_one = next(
-        d for d in frame.cup_days_of(gender="men") if d.competition_id == "cup_men_2027" and d.round_id == "r1"
+        d
+        for d in frame.cup_days_of(gender="men")
+        if d.competition_id == "cup_men_2027" and d.round_id == "r1"
     )
     assert set(round_one.hard_teams) == set(round_one.teams)
     assert date(2026, 8, 22) in frame.cup_weekend_dates(gender="men")
@@ -169,9 +175,7 @@ def test_league_anchors_skip_cup_weekends_when_the_calendar_excludes_them(world,
     supplies the dates to exclude; the solvers don't pass them yet (slot
     planning, #6)."""
     league = world.competition("toppserien_2026")
-    blocks = {
-        d.date: d.label for d in frame.cup_days_of(gender="women", kind="cup_weekend")
-    }
+    blocks = {d.date: d.label for d in frame.cup_days_of(gender="women", kind="cup_weekend")}
     assert date(2026, 6, 27) in blocks
 
     calendar = build_calendar(world, season).narrowed(
@@ -179,7 +183,9 @@ def test_league_anchors_skip_cup_weekends_when_the_calendar_excludes_them(world,
     )
     count = 22
     plain = anchor_dates(calendar, league.preferred_weekday, count, league.min_gap_days)
-    clear = anchor_dates(calendar.without(blocks), league.preferred_weekday, count, league.min_gap_days)
+    clear = anchor_dates(
+        calendar.without(blocks), league.preferred_weekday, count, league.min_gap_days
+    )
     assert date(2026, 6, 27) in calendar.dates_on_weekday("saturday")
     assert not set(clear) & set(blocks)
     assert set(plain) & set(blocks), "the unfiltered anchors should hit a cup weekend"

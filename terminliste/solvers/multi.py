@@ -37,7 +37,9 @@ def parse_solver_names(values: list[str] | None) -> list[str]:
         for name in value.split(","):
             name = name.strip()
             if name not in SOLVER_NAMES:
-                raise ValueError(f"unknown solver {name!r} — expected one of {', '.join(SOLVER_NAMES)}")
+                raise ValueError(
+                    f"unknown solver {name!r} — expected one of {', '.join(SOLVER_NAMES)}"
+                )
             if name not in names:
                 names.append(name)
     return names
@@ -98,7 +100,11 @@ def merge_results(outcomes: list[Outcome], *, multi: bool = True) -> SolverResul
         merged.elapsed_s += result.elapsed_s
         merged.runs.append(
             SolverRun(
-                solver, "ok", result.elapsed_s, result.iterations, len(result.candidates),
+                solver,
+                "ok",
+                result.elapsed_s,
+                result.iterations,
+                len(result.candidates),
                 search_stats=result.search_stats,
             )
         )

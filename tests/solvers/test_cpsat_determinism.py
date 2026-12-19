@@ -59,7 +59,9 @@ def test_iterations_set_the_budget_in_deterministic_seconds():
 
     assert meter.deterministic
     assert meter.budget_s == ITERATIONS * CpSatSettings().deterministic_seconds_per_iteration
-    assert not _Meter(dataclasses.replace(_request(), iterations=None), CpSatSettings()).deterministic
+    assert not _Meter(
+        dataclasses.replace(_request(), iterations=None), CpSatSettings()
+    ).deterministic
 
 
 @needs_ortools
@@ -77,7 +79,12 @@ def test_deterministic_runs_agree_across_hash_seeds():
     for hash_seed in ("1", "2"):
         env = {**os.environ, "PYTHONHASHSEED": hash_seed}
         done = subprocess.run(
-            [sys.executable, "-c", script], env=env, cwd=REPO, capture_output=True, text=True, check=True
+            [sys.executable, "-c", script],
+            env=env,
+            cwd=REPO,
+            capture_output=True,
+            text=True,
+            check=True,
         )
         prints.add(done.stdout.strip().splitlines()[-1])
 
@@ -134,7 +141,9 @@ def test_local_search_says_it_ignores_relax_min_rest():
 @needs_ortools
 @pytest.mark.parametrize("iterations", [1, 200])
 def test_iterations_under_the_minimum_still_search_and_say_so(iterations):
-    result = _get_scheduler("cpsat").solve(dataclasses.replace(_request(), top_n=1, iterations=iterations))
+    result = _get_scheduler("cpsat").solve(
+        dataclasses.replace(_request(), top_n=1, iterations=iterations)
+    )
 
     assert result.candidates
     assert any("least CP-SAT can search" in n and severity_of(n) == "warning" for n in result.notes)
@@ -167,7 +176,10 @@ def test_the_short_budget_note_counts_deterministic_seconds():
 def _cli(*args):
     return subprocess.run(
         [sys.executable, str(REPO / "cli.py"), "generate", *args],
-        capture_output=True, text=True, cwd=REPO, timeout=120,
+        capture_output=True,
+        text=True,
+        cwd=REPO,
+        timeout=120,
     )
 
 

@@ -37,10 +37,14 @@ def _request(season=None, men_update=None):
         world = f.world(list(world.clubs.values()), list(world.venues.values()), [men, women])
     competitions = [men, women]
     return SolveRequest(
-        world=world, season=season, competitions=competitions,
+        world=world,
+        season=season,
+        competitions=competitions,
         constraints=build_constraints(world, season, competitions),
         ctx=EvalContext(world=world, season=season, travel=ApiTravelModel(world)),
-        seed=1, top_n=1, time_budget_s=20.0,
+        seed=1,
+        top_n=1,
+        time_budget_s=20.0,
     )
 
 
@@ -103,8 +107,10 @@ def test_venue_sharers_of_two_leagues_cannot_both_host_on_a_slots_only_day():
     status, culprits = _level_one_status(
         problem,
         lambda built: [
-            built.x[("men", 0, 0)], built.x[("women", 0, 0)],
-            _hosts(built, men, "m7", 0), _hosts(built, women, "w0", 0),
+            built.x[("men", 0, 0)],
+            built.x[("women", 0, 0)],
+            _hosts(built, men, "m7", 0),
+            _hosts(built, women, "w0", 0),
         ],
     )
     assert status == "INFEASIBLE" and "venue_double_booking" in culprits
@@ -112,8 +118,10 @@ def test_venue_sharers_of_two_leagues_cannot_both_host_on_a_slots_only_day():
     apart, _ = _level_one_status(
         problem,
         lambda built: [
-            built.x[("men", 0, 0)], built.x[("women", 0, 1)],
-            _hosts(built, men, "m7", 0), _hosts(built, women, "w0", 0),
+            built.x[("men", 0, 0)],
+            built.x[("women", 0, 1)],
+            _hosts(built, men, "m7", 0),
+            _hosts(built, women, "w0", 0),
         ],
     )
     assert apart in ("OPTIMAL", "FEASIBLE")
@@ -167,7 +175,8 @@ def test_level_two_names_the_day_quota_when_it_closes_a_round():
     placed = _trivial_placement(problem)
     squeezed = [
         replace(p, days=[d for d in p.days if d.weekday() == 6])
-        if p.league.id == "men" and p.fixture.round_index == 2 else p
+        if p.league.id == "men" and p.fixture.round_index == 2
+        else p
         for p in placed
     ]
 
@@ -188,7 +197,9 @@ def test_level_two_names_the_diversity_cap_when_it_closes_the_assignment():
         if p.league is men:
             by_round.setdefault(p.fixture.round_index, []).append(p)
     placed = [
-        p for items in by_round.values() if len({i.venue for i in items}) == len(items)
+        p
+        for items in by_round.values()
+        if len({i.venue for i in items}) == len(items)
         for p in items
     ]
     assert len(placed) > 8 and all(len(p.days) == 1 for p in placed)
@@ -216,8 +227,15 @@ def test_a_failure_owed_to_the_diversity_cap_is_not_learned_as_a_conflict():
     assert learned == []
 
     again = cpsat._run_pass(
-        cp_model, problem, [level_one], [{m.key: m.date for m in matches}], 1,
-        time.perf_counter() + 12, stats, notes, learned,
+        cp_model,
+        problem,
+        [level_one],
+        [{m.key: m.date for m in matches}],
+        1,
+        time.perf_counter() + 12,
+        stats,
+        notes,
+        learned,
     )
 
     assert learned == []

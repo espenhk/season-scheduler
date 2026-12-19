@@ -263,7 +263,8 @@ def test_a_fixed_round_keeps_its_slot_even_when_the_slot_misses_the_quota():
     )
     # Without its Sunday, the 17-20 Apr weekend can host only 2 of the 4 matches.
     season = _season(
-        end=date(2026, 9, 30), global_blackouts=[DatedNote(date=date(2026, 4, 19), reason="blocked")]
+        end=date(2026, 9, 30),
+        global_blackouts=[DatedNote(date=date(2026, 4, 19), reason="blocked")],
     )
 
     plan = _plan(world, season, league)

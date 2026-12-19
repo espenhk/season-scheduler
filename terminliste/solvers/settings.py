@@ -90,9 +90,17 @@ class LocalSearchSettings(_Overridable):
             raise ValueError(f"random_draw_share must be within 0..1, got {self.random_draw_share}")
         _require_bool("pattern_start", self.pattern_start)
         if self.acceptance not in KINDS:
-            raise ValueError(f"acceptance must be one of {', '.join(KINDS)}, got {self.acceptance!r}")
-        if isinstance(self.history_length, bool) or not isinstance(self.history_length, int) or self.history_length < 1:
-            raise ValueError(f"history_length must be a whole number of at least 1, got {self.history_length!r}")
+            raise ValueError(
+                f"acceptance must be one of {', '.join(KINDS)}, got {self.acceptance!r}"
+            )
+        if (
+            isinstance(self.history_length, bool)
+            or not isinstance(self.history_length, int)
+            or self.history_length < 1
+        ):
+            raise ValueError(
+                f"history_length must be a whole number of at least 1, got {self.history_length!r}"
+            )
         if not isinstance(self.infeasible_walk, bool):
             raise ValueError(f"infeasible_walk must be true or false, got {self.infeasible_walk!r}")
         if self.infeasible_walk and self.acceptance != "annealing":
@@ -103,9 +111,13 @@ class LocalSearchSettings(_Overridable):
             )
         # Below 1 so every restart ends on a pruned stretch.
         if not 0.0 < self.infeasible_share < 1.0:
-            raise ValueError(f"infeasible_share must be above 0 and below 1, got {self.infeasible_share}")
+            raise ValueError(
+                f"infeasible_share must be above 0 and below 1, got {self.infeasible_share}"
+            )
         if not self.infeasible_temperature_scale > 0.0:
-            raise ValueError(f"infeasible_temperature_scale must be above 0, got {self.infeasible_temperature_scale}")
+            raise ValueError(
+                f"infeasible_temperature_scale must be above 0, got {self.infeasible_temperature_scale}"
+            )
 
     def walk_spec(self) -> WalkSpec:
         return WalkSpec(
@@ -181,7 +193,9 @@ class HybridSettings(_Overridable):
         if self.restarts is not None and self.restarts < 1:
             raise ValueError(f"restarts must be at least 1, got {self.restarts}")
         if not 0.0 < self.anneal_share < 1.0:
-            raise ValueError(f"anneal_share must be strictly between 0 and 1, got {self.anneal_share}")
+            raise ValueError(
+                f"anneal_share must be strictly between 0 and 1, got {self.anneal_share}"
+            )
 
 
 _ALNS_NEIGHBOURHOODS = ("worst", "club")
@@ -210,7 +224,9 @@ class AlnsSettings(_Overridable):
         if not 0.0 < self.anneal_share < 1.0:
             raise ValueError(f"anneal_share must be within 0..1 exclusive, got {self.anneal_share}")
         if not 0.0 < self.neighbourhood_share <= 0.5:
-            raise ValueError(f"neighbourhood_share must be within 0..0.5, got {self.neighbourhood_share}")
+            raise ValueError(
+                f"neighbourhood_share must be within 0..0.5, got {self.neighbourhood_share}"
+            )
         if self.sub_solve_s <= 0:
             raise ValueError(f"sub_solve_s must be positive, got {self.sub_solve_s}")
         if self.restarts < 1:

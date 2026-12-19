@@ -40,8 +40,12 @@ def _world():
         f.club("opp1", [opp_m]),
         f.club("opp2", [opp_w]),
     ]
-    comp_m = f.competition("elite", ["a_m", "b_m", "opp_m"], gender="men", preferred_weekday="sunday")
-    comp_w = f.competition("topp", ["a_w", "b_w", "opp_w"], gender="women", preferred_weekday="saturday")
+    comp_m = f.competition(
+        "elite", ["a_m", "b_m", "opp_m"], gender="men", preferred_weekday="sunday"
+    )
+    comp_w = f.competition(
+        "topp", ["a_w", "b_w", "opp_w"], gender="women", preferred_weekday="saturday"
+    )
     world = f.world(clubs, [va, vb, vc], [comp_m, comp_w])
     return world, f.season(competitions=["elite", "topp"]), [comp_m, comp_w]
 

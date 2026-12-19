@@ -41,7 +41,9 @@ class Tally:
     repair_loss: float = 0.0
 
 
-def measure(world: str, seed: int, iterations: int, overrides: dict) -> tuple[dict[int, Tally], float, bool, list[float]]:
+def measure(
+    world: str, seed: int, iterations: int, overrides: dict
+) -> tuple[dict[int, Tally], float, bool, list[float]]:
     tallies: dict[int, Tally] = defaultdict(Tally)
     violating_soft: list[float] = []
     state = {"operator": 0, "pending": None}
@@ -57,7 +59,11 @@ def measure(world: str, seed: int, iterations: int, overrides: dict) -> tuple[di
         before_hard, before_cost = self.hard_count, self.cost
         cost, ids = propose(self, changed, prune)
         hard = self.proposed_hard
-        soft_change = None if cost == float("inf") else (cost - HARD_PENALTY * hard) - (before_cost - HARD_PENALTY * before_hard)
+        soft_change = (
+            None
+            if cost == float("inf")
+            else (cost - HARD_PENALTY * hard) - (before_cost - HARD_PENALTY * before_hard)
+        )
         tally = tallies[state["operator"]]
         if hard > before_hard:
             tally.violating += 1
@@ -84,7 +90,11 @@ def measure(world: str, seed: int, iterations: int, overrides: dict) -> tuple[di
     try:
         settings = LocalSearchSettings.from_overrides({"workers": 1, **overrides})
         record = run_cell(
-            WORLDS[world](), "local", world=world, seed=seed, iterations=iterations,
+            WORLDS[world](),
+            "local",
+            world=world,
+            seed=seed,
+            iterations=iterations,
             scheduler=LocalSearchScheduler(settings),
         )
     finally:
@@ -94,20 +104,32 @@ def measure(world: str, seed: int, iterations: int, overrides: dict) -> tuple[di
 
 
 def main(argv: list[str] | None = None) -> int:
-    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     p.add_argument("--world", default="2026", choices=sorted(WORLDS))
     p.add_argument("--seeds", default="1,2")
     p.add_argument("--iterations", type=int, default=15000)
-    p.add_argument("--scale", default="1", help="comma-separated infeasible_temperature_scale values; 0 runs the default (walk off)")
+    p.add_argument(
+        "--scale",
+        default="1",
+        help="comma-separated infeasible_temperature_scale values; 0 runs the default (walk off)",
+    )
     p.add_argument("--operators", default="coarse", choices=["all", "coarse", "partial"])
     p.add_argument("--share", type=float, default=0.7)
     args = p.parse_args(argv)
 
     for scale in (float(x) for x in args.scale.split(",")):
-        overrides = {} if scale == 0 else {
-            "infeasible_walk": True, "infeasible_operators": args.operators,
-            "infeasible_share": args.share, "infeasible_temperature_scale": scale,
-        }
+        overrides = (
+            {}
+            if scale == 0
+            else {
+                "infeasible_walk": True,
+                "infeasible_operators": args.operators,
+                "infeasible_share": args.share,
+                "infeasible_temperature_scale": scale,
+            }
+        )
         total: dict[int, Tally] = defaultdict(Tally)
         points = []
         soft: list[float] = []
@@ -119,14 +141,22 @@ def main(argv: list[str] | None = None) -> int:
                 for name in t.__dataclass_fields__:
                     setattr(total[op], name, getattr(total[op], name) + getattr(t, name))
         label = "walk off" if scale == 0 else f"{args.operators}, temperature x{scale:g}"
-        print(f"\n{args.world}, {args.iterations} it, seeds {args.seeds}: {label}; best points {' '.join(points)}")
+        print(
+            f"\n{args.world}, {args.iterations} it, seeds {args.seeds}: {label}; best points {' '.join(points)}"
+        )
         if soft:
             soft.sort()
-            print(f"soft change of the {len(soft)} unpruned violating proposals: p10 {soft[len(soft) // 10]:+.1f}, median {soft[len(soft) // 2]:+.1f}")
-        print(f"{'operator':14s} {'violating':>9s} {'taken':>6s} {'taken+worse':>11s} {'repairs':>8s} {'taken':>6s} {'soft lost':>9s}")
+            print(
+                f"soft change of the {len(soft)} unpruned violating proposals: p10 {soft[len(soft) // 10]:+.1f}, median {soft[len(soft) // 2]:+.1f}"
+            )
+        print(
+            f"{'operator':14s} {'violating':>9s} {'taken':>6s} {'taken+worse':>11s} {'repairs':>8s} {'taken':>6s} {'soft lost':>9s}"
+        )
         for op in sorted(total):
             t = total[op]
-            print(f"{NAMES[op]:14s} {t.violating:9d} {t.taken:6d} {t.taken_worse:11d} {t.repairs:8d} {t.repairs_taken:6d} {t.repair_loss:9.1f}")
+            print(
+                f"{NAMES[op]:14s} {t.violating:9d} {t.taken:6d} {t.taken_worse:11d} {t.repairs:8d} {t.repairs_taken:6d} {t.repair_loss:9.1f}"
+            )
     return 0
 
 

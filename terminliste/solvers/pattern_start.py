@@ -146,7 +146,8 @@ def _build_objective(
                         if requirement.competition != league.id or requirement.home_team != team:
                             continue
                         if any(
-                            plan.slot_of(r).contains(requirement.date) for r in pattern.home[position]
+                            plan.slot_of(r).contains(requirement.date)
+                            for r in pattern.home[position]
                         ):
                             reward = (
                                 requirement.weight
@@ -192,7 +193,9 @@ def _build_objective(
                 plan = slot_plans[requirement.competition]
                 for round_index in range(len(plan.chosen)):
                     if plan.slot_of(round_index).contains(requirement.date):
-                        pinned_dates.setdefault((requirement.competition, round_index), requirement.date)
+                        pinned_dates.setdefault(
+                            (requirement.competition, round_index), requirement.date
+                        )
 
     def one_day(league_id: str, round_index: int):
         """What a round's matches are all pinned to: its fixed or full-round date, its slot's
@@ -233,7 +236,10 @@ def _build_objective(
     }
     for first, second, clash_rule in pairs:
         first_league, second_league = league_of_team[first], league_of_team[second]
-        first_anchors, second_anchors = slot_plans[first_league].anchors, slot_plans[second_league].anchors
+        first_anchors, second_anchors = (
+            slot_plans[first_league].anchors,
+            slot_plans[second_league].anchors,
+        )
         cross = (first, second) in dual_pairs or (second, first) in dual_pairs
         weight = (
             max(_team_weight(back_to_back, first), _team_weight(back_to_back, second))
@@ -266,7 +272,9 @@ def _build_objective(
                         and first_days[r] == second_days[s]
                         and (first_league != second_league or r == s)
                     )
-                value = adjacent * weight - forced * (clash_rule.weight * HARD_PENALTY if clash_rule else 0)
+                value = adjacent * weight - forced * (
+                    clash_rule.weight * HARD_PENALTY if clash_rule else 0
+                )
                 objective.add_pair((first_league, first), (second_league, second), (p, q), value)
     return objective
 
@@ -305,9 +313,7 @@ def _hill_climb(objective: _Objective, rng: random.Random) -> dict[str, list[str
     return orders
 
 
-def _solve_heuristic(
-    objective: _Objective, count: int, seed: int
-) -> list[dict[str, list[str]]]:
+def _solve_heuristic(objective: _Objective, count: int, seed: int) -> list[dict[str, list[str]]]:
     rng = random.Random(seed)
     found: list[dict[str, list[str]]] = []
     for _ in range(count * _HILL_CLIMB_STARTS_PER_OPTION):
@@ -368,7 +374,9 @@ def _solve_exact(
     per_solve = max(_MIN_TIME_S, _TIME_SHARE * budget) / count
     found: list[dict[str, list[str]]] = []
     for index in range(count):
-        seconds = per_solve if (meter is not None or not deterministic) else _DETERMINISTIC_LIMIT / count
+        seconds = (
+            per_solve if (meter is not None or not deterministic) else _DETERMINISTIC_LIMIT / count
+        )
         if meter is not None:
             solver = meter.solver(cp_model, seconds, request.seed + index)
             status = meter.solve(solver, model)

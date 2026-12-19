@@ -19,11 +19,15 @@ WORKFLOW = REPO / ".github" / "workflows" / "tests.yml"
 README = REPO / "tests" / "README.md"
 PUBLISH = REPO / ".github" / "workflows" / "publish-pages.yml"
 
-_spec = importlib.util.spec_from_file_location("select_test_suites", REPO / "scripts" / "select_test_suites.py")
+_spec = importlib.util.spec_from_file_location(
+    "select_test_suites", REPO / "scripts" / "select_test_suites.py"
+)
 sel = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(sel)
 
-_gate_spec = importlib.util.spec_from_file_location("pages_gate", REPO / "scripts" / "pages_gate.py")
+_gate_spec = importlib.util.spec_from_file_location(
+    "pages_gate", REPO / "scripts" / "pages_gate.py"
+)
 gate = importlib.util.module_from_spec(_gate_spec)
 _gate_spec.loader.exec_module(gate)
 
@@ -42,7 +46,10 @@ def _tracked_files() -> list[str]:
     try:
         listed = subprocess.run(
             ["git", "ls-files", "--", *roots],
-            cwd=REPO, check=True, capture_output=True, text=True,
+            cwd=REPO,
+            check=True,
+            capture_output=True,
+            text=True,
         ).stdout.splitlines()
         return sorted(listed)
     except (OSError, subprocess.CalledProcessError):
@@ -67,7 +74,9 @@ def _unclaimed(files: list[str]) -> list[str]:
 
 
 def _readme_table_paths() -> set[str]:
-    section = README.read_text(encoding="utf-8").split("## Which folders to run for a given change")[1]
+    section = README.read_text(encoding="utf-8").split(
+        "## Which folders to run for a given change"
+    )[1]
     rows = [line for line in section.split("\n## ")[0].splitlines() if line.startswith("| `")]
     return {path for row in rows for path in re.findall(r"`([^`]+)`", row.split("|")[1])}
 
@@ -100,7 +109,9 @@ def test_rules_run_only_existing_suites():
 
 def test_a_suite_asked_for_by_several_rules_runs_once():
     # scoring/** and solvers/local_search.py both ask for solvers, report and integration.
-    chosen = sel.select(["terminliste/scoring/soft.py", "terminliste/solvers/local_search.py", "cli.py"])
+    chosen = sel.select(
+        ["terminliste/scoring/soft.py", "terminliste/solvers/local_search.py", "cli.py"]
+    )
     assert chosen == sorted(set(chosen))
     assert chosen == ["integration", "report", "scoring", "scripts", "solvers"]
 
@@ -112,12 +123,18 @@ def test_global_paths_collapse_to_the_whole_tree():
 
 def test_unclaimed_paths_run_everything_and_prose_runs_nothing():
     assert sel.select(["brand_new_top_level.py"]) == ["."]
-    assert sel.select(["README.md", "docs/solver-research.md", ".github/workflows/publish-pages.yml"]) == []
+    assert (
+        sel.select(["README.md", "docs/solver-research.md", ".github/workflows/publish-pages.yml"])
+        == []
+    )
     assert sel.matrix([]) == {"include": []}
 
 
 def test_only_the_solver_and_integration_suites_get_cpsat():
-    got = {e["suite"]: e["cpsat"] for e in sel.matrix(["report", "solvers", "integration", "scripts"])["include"]}
+    got = {
+        e["suite"]: e["cpsat"]
+        for e in sel.matrix(["report", "solvers", "integration", "scripts"])["include"]
+    }
     assert got == {"report": False, "solvers": True, "integration": True, "scripts": False}
 
 
@@ -129,7 +146,9 @@ def test_only_the_full_run_also_uses_the_newest_python():
 
 def test_main_prints_a_matrix(capsys):
     assert sel.main(["terminliste/report/x.py"]) == 0
-    assert json.loads(capsys.readouterr().out) == {"include": [{"suite": "report", "cpsat": False, "python": "3.11"}]}
+    assert json.loads(capsys.readouterr().out) == {
+        "include": [{"suite": "report", "cpsat": False, "python": "3.11"}]
+    }
 
 
 def test_the_full_suite_runs_on_push_to_main():
@@ -168,7 +187,9 @@ def test_every_external_action_is_pinned_to_a_commit_sha():
             m = re.match(r"\s*(?:-\s+)?uses:\s*(\S+)(.*)", line)
             if not m or m.group(1).startswith("./"):
                 continue
-            if not re.search(r"@[0-9a-f]{40}$", m.group(1)) or not m.group(2).strip().startswith("# v"):
+            if not re.search(r"@[0-9a-f]{40}$", m.group(1)) or not m.group(2).strip().startswith(
+                "# v"
+            ):
                 unpinned.append(f"{path.name}: {line.strip()}")
     assert unpinned == []
 
@@ -181,7 +202,9 @@ def test_dependabot_watches_actions_and_python_weekly():
 
 
 def test_codeql_scans_main_on_push_and_weekly():
-    triggers = _triggers(yaml.safe_load((REPO / ".github" / "workflows" / "codeql.yml").read_text(encoding="utf-8")))
+    triggers = _triggers(
+        yaml.safe_load((REPO / ".github" / "workflows" / "codeql.yml").read_text(encoding="utf-8"))
+    )
     assert triggers["push"] == {"branches": ["main"]}
     assert len(triggers["schedule"]) == 1
 
@@ -193,7 +216,11 @@ def _publish() -> dict:
 def test_pages_is_built_only_after_the_tests_workflow_completes_on_main():
     triggers = _triggers(_publish())
     assert "push" not in triggers
-    assert triggers["workflow_run"] == {"workflows": [_workflow()["name"]], "types": ["completed"], "branches": ["main"]}
+    assert triggers["workflow_run"] == {
+        "workflows": [_workflow()["name"]],
+        "types": ["completed"],
+        "branches": ["main"],
+    }
     assert "inputs" in triggers["workflow_dispatch"]
 
 
@@ -233,18 +260,31 @@ def test_pages_queues_are_on_build_and_deploy_only_and_never_cancel_a_running_jo
     doc = _publish()
     assert "concurrency" not in doc
     assert "concurrency" not in doc["jobs"]["gate"]
-    assert doc["jobs"]["build"]["concurrency"] == {"group": "pages-build", "cancel-in-progress": False}
-    assert doc["jobs"]["deploy"]["concurrency"] == {"group": "pages-deploy", "cancel-in-progress": False}
+    assert doc["jobs"]["build"]["concurrency"] == {
+        "group": "pages-build",
+        "cancel-in-progress": False,
+    }
+    assert doc["jobs"]["deploy"]["concurrency"] == {
+        "group": "pages-deploy",
+        "cancel-in-progress": False,
+    }
 
 
 def test_gate_skips_prose_only_pushes_and_only_those():
-    assert gate.only_ignored(["README.md", "docs/solver-research.md", "docs/grids/x.yml", "a/b/NOTES.md"])
+    assert gate.only_ignored(
+        ["README.md", "docs/solver-research.md", "docs/grids/x.yml", "a/b/NOTES.md"]
+    )
     assert not gate.only_ignored(["README.md", "terminliste/report/render.py"])
     assert not gate.only_ignored([])
 
 
 def _run(event, **kw):
-    args = {"changed": ["terminliste/x.py"], "ref_is_main": True, "tests_passed": True, "live_relation": "ahead"}
+    args = {
+        "changed": ["terminliste/x.py"],
+        "ref_is_main": True,
+        "tests_passed": True,
+        "live_relation": "ahead",
+    }
     return gate.decide(event, **{**args, **kw})[:2]
 
 

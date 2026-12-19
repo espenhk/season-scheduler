@@ -196,9 +196,7 @@ def render_report(
 
     html = template.render(
         title=title or _default_title(world, season),
-        header=_header_view(
-            full_diagnostics, generated_at or datetime.now(UTC), json_name
-        ),
+        header=_header_view(full_diagnostics, generated_at or datetime.now(UTC), json_name),
         season=season,
         result=result,
         banner_notes=[
@@ -237,9 +235,7 @@ def render_report(
     return output_path
 
 
-_VERBATIM_BLOCK = re.compile(
-    r"(<(script|style)\b.*?</\2\b[^>]*>)", re.DOTALL | re.IGNORECASE
-)
+_VERBATIM_BLOCK = re.compile(r"(<(script|style)\b.*?</\2\b[^>]*>)", re.DOTALL | re.IGNORECASE)
 _INDENT = re.compile(r"\n[ \t]+")
 
 
@@ -336,7 +332,9 @@ def _rule_effects(candidate: Candidate) -> list[str]:
     """The rules that moved this option most, compactly: hard violations first,
     then the three biggest soft movers."""
     results = _ordered_results(candidate.score)
-    hard = [f"{rule_name(r.constraint_id)} ×{r.count}" for r in results if r.kind == "hard" and r.count]
+    hard = [
+        f"{rule_name(r.constraint_id)} ×{r.count}" for r in results if r.kind == "hard" and r.count
+    ]
     soft = [r for r in results if r.kind != "hard" and round(r.total, 1)][:3]
     return hard + [f"{rule_name(r.constraint_id)} {_signed(r.total)}" for r in soft]
 
@@ -357,7 +355,9 @@ def _solver_groups(result: SolverResult, options: list[dict]) -> list[dict]:
                     "soft": round(candidate.score.soft_total, 1),
                     "effects": _rule_effects(candidate),
                 }
-                for i, (candidate, option) in enumerate(zip(result.candidates, options, strict=True))
+                for i, (candidate, option) in enumerate(
+                    zip(result.candidates, options, strict=True)
+                )
                 if candidate.solver == run.solver
             ),
             key=lambda row: row["solver_index"],
@@ -423,7 +423,11 @@ def _build_option(
         "scoring": _scoring_view(score, gross),
         "headlines": headlines,
         "hard_violation_detail": (
-            [_result_row(r, world, pinned, full=True, gross=gross) for r in score.hard_results() if r.count]
+            [
+                _result_row(r, world, pinned, full=True, gross=gross)
+                for r in score.hard_results()
+                if r.count
+            ]
             if full_diagnostics
             else []
         ),
@@ -435,7 +439,9 @@ def _build_option(
             _result_row(r, world, pinned, full=full_diagnostics, gross=gross)
             for r in score.biggest_upsides(limit=limit)
         ],
-        "breakdown": [_result_row(r, world, pinned, full=True, gross=gross) for r in _ordered_results(score)],
+        "breakdown": [
+            _result_row(r, world, pinned, full=True, gross=gross) for r in _ordered_results(score)
+        ],
         "soft": _soft_summary(score, gross, world, pinned),
         "fairness": fairness,
         "contingency": contingency_view(
@@ -543,7 +549,10 @@ def _fixture_diff(world: World, baseline: list[Match], other: list[Match]) -> di
         elif was.home_team != match.home_team:
             kind, detail = "side", f"{world.team_label(match.home_team)} now at home"
         elif was.kickoff_time != match.kickoff_time:
-            kind, detail = "kickoff", f"kickoff {was.kickoff_time or 'unset'} → {match.kickoff_time or 'unset'}"
+            kind, detail = (
+                "kickoff",
+                f"kickoff {was.kickoff_time or 'unset'} → {match.kickoff_time or 'unset'}",
+            )
         else:
             continue
         counts[kind] += 1
@@ -563,7 +572,9 @@ def _fixture_diff(world: World, baseline: list[Match], other: list[Match]) -> di
     return {
         "count": len(items),
         "total": len(other),
-        "breakdown": (", ".join(parts) + ".").capitalize() if parts else "No fixture differs from the baseline.",
+        "breakdown": (", ".join(parts) + ".").capitalize()
+        if parts
+        else "No fixture differs from the baseline.",
         "fixtures": items[:_COMPARE_LIST_LIMIT],
         "more": max(0, len(items) - _COMPARE_LIST_LIMIT),
     }
@@ -596,7 +607,9 @@ def _gaps(numbers: list[float | None]) -> list[float | None]:
     return gaps
 
 
-def _option_summaries(soft: list[tuple[str, list[float | None]]], hard_counts: list[int]) -> list[str]:
+def _option_summaries(
+    soft: list[tuple[str, list[float | None]]], hard_counts: list[int]
+) -> list[str]:
     """One summary per option: the rules it leads on and trails on, by how much.
 
     `soft` is (rule name, soft points per option); `hard_counts` the hard-rule
@@ -667,7 +680,8 @@ def _comparison_view(
     def row(label, numbers, texts, subs=None, higher_is_better=True) -> dict:
         best = _best(numbers, higher_is_better)
         cells = [
-            {"text": texts[i], "sub": subs[i] if subs else "", "best": best[i]} for i in range(count)
+            {"text": texts[i], "sub": subs[i] if subs else "", "best": best[i]}
+            for i in range(count)
         ]
         return {"label": label, "cells": cells, "best": best}
 
@@ -681,7 +695,10 @@ def _comparison_view(
     fixture_row = {
         "label": f"Fixtures that differ from {options[0]['label']}",
         "cells": [{"text": "baseline", "sub": "", "best": False}]
-        + [{"text": f"{diff['count']} of {diff['total']}", "sub": "", "best": False} for diff in diffs],
+        + [
+            {"text": f"{diff['count']} of {diff['total']}", "sub": "", "best": False}
+            for diff in diffs
+        ],
         "best": [False] * count,
     }
 
@@ -695,7 +712,10 @@ def _comparison_view(
                 headline_labels[headline["rule"]] = text[:1].upper() + text[1:]
     headline_rows = []
     for rule_id in headline_rules:
-        shown = [{h["rule"]: h["value"] for h in option["headlines"]}.get(rule_id, "—") for option in options]
+        shown = [
+            {h["rule"]: h["value"] for h in option["headlines"]}.get(rule_id, "—")
+            for option in options
+        ]
         headline_rows.append(
             row(headline_labels[rule_id], [contribution(i, rule_id) for i in range(count)], shown)
         )
@@ -734,7 +754,9 @@ def _comparison_view(
     if headline_rows:
         sections.append({"title": "Headline numbers", "rows": headline_rows})
     sections.append({"title": "Hard rules", "rows": [hard_row]})
-    sections.append({"title": "Soft points by rule, largest movement first", "rows": [e[1] for e in soft_rows]})
+    sections.append(
+        {"title": "Soft points by rule, largest movement first", "rows": [e[1] for e in soft_rows]}
+    )
 
     summaries = _option_summaries(
         [(entry[1]["label"], entry[2]) for entry in soft_rows],
@@ -758,7 +780,10 @@ def _comparison_view(
         "sections": sections,
         "quiet": quiet,
         "baseline": options[0]["label"],
-        "diffs": [{"label": option["label"], **diff} for option, diff in zip(options[1:], diffs, strict=True)],
+        "diffs": [
+            {"label": option["label"], **diff}
+            for option, diff in zip(options[1:], diffs, strict=True)
+        ],
     }
 
 
@@ -777,9 +802,7 @@ def _playoff_views(world: World, season: Season) -> list[dict]:
                 "competition": world.competition(competition_id).name,
                 "label": first.label,
                 "reserves_league": first.reserves_league,
-                "dates": [
-                    {"date": w.date, "iso_week": w.iso_week[1]} for w in weeks
-                ],
+                "dates": [{"date": w.date, "iso_week": w.iso_week[1]} for w in weeks],
             }
         )
     return sorted(views, key=lambda v: v["dates"][0]["date"])
@@ -832,7 +855,12 @@ def _season_exclusions(world: World, season: Season) -> list[dict]:
     entries: list[dict] = []
     for blackout in season.global_blackouts:
         entries.append(
-            {"start": blackout.date, "end": blackout.date, "reason": blackout.reason, "venue_label": None}
+            {
+                "start": blackout.date,
+                "end": blackout.date,
+                "reason": blackout.reason,
+                "venue_label": None,
+            }
         )
     for blackout_range in season.global_blackout_ranges:
         entries.append(
@@ -889,7 +917,9 @@ def _search_stats_view(stats: SearchStats) -> dict | None:
             "name": rule_name(constraint_id),
             "description": describe(constraint_id),
             "count": count,
-            "pct": 100.0 * count / stats.hard_violation_scenarios if stats.hard_violation_scenarios else 0.0,
+            "pct": 100.0 * count / stats.hard_violation_scenarios
+            if stats.hard_violation_scenarios
+            else 0.0,
         }
         for constraint_id, count in stats.hard_violation_counts.most_common()
     ]
@@ -1123,7 +1153,11 @@ def _headlines(world: World, candidate: Candidate) -> list[dict]:
     home_pairs = score.result("consecutive_home_days")
     if home_pairs is not None:
         headlines.append(
-            {"value": str(home_pairs.count), "label": "back-to-back home days", "rule": "consecutive_home_days"}
+            {
+                "value": str(home_pairs.count),
+                "label": "back-to-back home days",
+                "rule": "consecutive_home_days",
+            }
         )
 
     away_pairs = score.result("consecutive_away_days")
@@ -1146,7 +1180,9 @@ def _club_event_counts(world: World, result: ConstraintResult | None) -> dict[st
     return _count_by_club(world, club_events)
 
 
-def _club_headlines(world: World, candidate: Candidate, dual_club_ids: set[str]) -> dict[str, list[dict]]:
+def _club_headlines(
+    world: World, candidate: Candidate, dual_club_ids: set[str]
+) -> dict[str, list[dict]]:
     """The same three headline numbers as `_headlines`, narrowed to one club's
     matches — what the calendar's club filter shows once a club is selected
     (espenhk/espenhk-hobby-projects#61). Keyed by club id and consumed as JSON, never rendered server-side,
@@ -1169,7 +1205,8 @@ def _club_headlines(world: World, candidate: Candidate, dual_club_ids: set[str])
         on_day = sum(
             1
             for m in matches
-            if m.date.weekday() == WEEKDAYS.index(world.competition(m.competition_id).preferred_weekday)
+            if m.date.weekday()
+            == WEEKDAYS.index(world.competition(m.competition_id).preferred_weekday)
         )
         rows = [
             {"value": str(len(matches)), "label": "matches"},
@@ -1179,9 +1216,14 @@ def _club_headlines(world: World, candidate: Candidate, dual_club_ids: set[str])
             },
         ]
         if club_id in dual_club_ids:
-            rows.append({"value": str(home_pairs.get(club_id, 0)), "label": "back-to-back home days"})
             rows.append(
-                {"value": str(away_pairs.get(club_id, 0)), "label": "paired away days within travel range"}
+                {"value": str(home_pairs.get(club_id, 0)), "label": "back-to-back home days"}
+            )
+            rows.append(
+                {
+                    "value": str(away_pairs.get(club_id, 0)),
+                    "label": "paired away days within travel range",
+                }
             )
         headlines[club_id] = rows
     return headlines
@@ -1212,7 +1254,9 @@ def _club_unpinned(
                 entry[0] += event.delta
                 entry[1] += 1
     return {
-        club_id: [[rule, round(total, 2), count] for rule, (total, count) in sorted(by_rule.items())]
+        club_id: [
+            [rule, round(total, 2), count] for rule, (total, count) in sorted(by_rule.items())
+        ]
         for club_id, by_rule in totals.items()
     }
 
@@ -1449,7 +1493,9 @@ def _reading_order(entry: dict) -> tuple:
     )
 
 
-def _combined_calendar_view(entries: list[dict], extra_days: list[date] | None = None) -> list[dict]:
+def _combined_calendar_view(
+    entries: list[dict], extra_days: list[date] | None = None
+) -> list[dict]:
     """Every league's matches, plus every cup's per-team round dates, merged
     into one calendar, grouped by ISO week.
 
@@ -1522,7 +1568,11 @@ def _month_calendar_view(entries: list[dict]) -> tuple[list[dict], list[dict]]:
     last = date(max(by_day).year, max(by_day).month, 1)
     while cursor <= last:
         months.append(_month_grid(cursor))
-        cursor = date(cursor.year + 1, 1, 1) if cursor.month == 12 else date(cursor.year, cursor.month + 1, 1)
+        cursor = (
+            date(cursor.year + 1, 1, 1)
+            if cursor.month == 12
+            else date(cursor.year, cursor.month + 1, 1)
+        )
 
     day_details = [
         {
@@ -1551,9 +1601,15 @@ def _month_grid(month_start: date) -> dict:
     appears only once in the grid (as its own month's cell)."""
     weeks = [
         [day.isoformat() if day.month == month_start.month else None for day in week]
-        for week in calendar.Calendar(firstweekday=0).monthdatescalendar(month_start.year, month_start.month)
+        for week in calendar.Calendar(firstweekday=0).monthdatescalendar(
+            month_start.year, month_start.month
+        )
     ]
-    return {"label": month_start.strftime("%B %Y"), "key": month_start.strftime("%Y-%m"), "weeks": weeks}
+    return {
+        "label": month_start.strftime("%B %Y"),
+        "key": month_start.strftime("%Y-%m"),
+        "weeks": weeks,
+    }
 
 
 def _day_competitions(day_entries: list[dict]) -> list[str]:
@@ -1891,7 +1947,9 @@ def _club_ranks(fairness_rows: list[dict]) -> dict[str, list[dict]]:
             rank = 1 + sum(1 for other in entries if other["count"] > entry["count"])
             by_club[entry["club"]].append([entry["label"], entry["count"], rank])
         for club_id, found in by_club.items():
-            ranks[club_id].append({"id": row["id"], "by": row["by"], "of": len(entries), "found": found})
+            ranks[club_id].append(
+                {"id": row["id"], "by": row["by"], "of": len(entries), "found": found}
+            )
     return dict(ranks)
 
 
@@ -1958,7 +2016,11 @@ def write_json(
         "options": [
             {
                 "label": candidate.label,
-                **({"solver": candidate.solver, "index": candidate.index} if candidate.solver else {}),
+                **(
+                    {"solver": candidate.solver, "index": candidate.index}
+                    if candidate.solver
+                    else {}
+                ),
                 "seed": candidate.seed,
                 "hard_violations": candidate.score.hard_violations,
                 "soft_total": round(candidate.score.soft_total, 2),

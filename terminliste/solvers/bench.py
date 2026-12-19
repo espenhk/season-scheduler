@@ -78,6 +78,7 @@ class CellRecord:
 @functools.cache
 def code_revision() -> str:
     """The commit the solver code is at, so rows made by other code can be told apart."""
+
     def git(*args: str) -> str:
         return subprocess.run(
             ["git", *args], cwd=PROJECT_ROOT, capture_output=True, text=True, timeout=20, check=True
@@ -254,7 +255,9 @@ def summarize(records: Iterable[CellRecord]) -> list[SummaryRow]:
 def records_to_csv(records: Iterable[CellRecord]) -> str:
     """One CSV line per cell, empty where a field did not apply."""
     out = io.StringIO()
-    writer = csv.DictWriter(out, fieldnames=[f.name for f in fields(CellRecord)], lineterminator="\n")
+    writer = csv.DictWriter(
+        out, fieldnames=[f.name for f in fields(CellRecord)], lineterminator="\n"
+    )
     writer.writeheader()
     for record in records:
         writer.writerow({k: "" if v is None else v for k, v in asdict(record).items()})
@@ -370,7 +373,11 @@ def small_request(seed: int = 1) -> SolveRequest:
         "men", [t.id for t in men], gender="men", preferred_weekday="sunday", min_rest_days=3
     )
     comp_w = f.competition(
-        "women", [t.id for t in women], gender="women", preferred_weekday="saturday", min_rest_days=3
+        "women",
+        [t.id for t in women],
+        gender="women",
+        preferred_weekday="saturday",
+        min_rest_days=3,
     )
     world = f.world(clubs, venues, [comp_m, comp_w])
     season = f.season(competitions=["men", "women"], start=date(2026, 3, 1), end=date(2026, 9, 30))

@@ -21,9 +21,14 @@ def _request(iterations: int = 400):
     world, season, competitions = _small_world()
     ctx = EvalContext(world=world, season=season, travel=ApiTravelModel(world))
     request = SolveRequest(
-        world=world, season=season, competitions=competitions,
+        world=world,
+        season=season,
+        competitions=competitions,
         constraints=build_constraints(world, season, competitions),
-        ctx=ctx, seed=1, top_n=3, iterations=iterations,
+        ctx=ctx,
+        seed=1,
+        top_n=3,
+        iterations=iterations,
     )
     return world, season, request
 
@@ -118,7 +123,10 @@ def test_unavailable_solver_is_reported_without_failing_the_others():
     result = solve_many(["cpsat", "local"], request, _factory)
 
     assert len(result.candidates) == 3
-    assert [(r.solver, r.status) for r in result.runs] == [("cpsat", "unavailable"), ("local", "ok")]
+    assert [(r.solver, r.status) for r in result.runs] == [
+        ("cpsat", "unavailable"),
+        ("local", "ok"),
+    ]
     assert any("OR-Tools" in str(n) and "cpsat" in str(n) for n in result.notes)
 
 
@@ -173,7 +181,9 @@ def test_options_are_ranked_across_solvers_but_keep_their_own_index():
     keys = [c.score.sort_key for c in result.candidates]
     assert keys == sorted(keys)
     assert result.best.solver == "strong"
-    assert [c.label for c in result.candidates[:3]] == [f"strong {c.index}" for c in result.candidates[:3]]
+    assert [c.label for c in result.candidates[:3]] == [
+        f"strong {c.index}" for c in result.candidates[:3]
+    ]
     for solver in ("local", "strong"):
         own = [c for c in result.candidates if c.solver == solver]
         assert sorted(c.index for c in own) == [1, 2, 3]
@@ -192,11 +202,13 @@ def test_report_tabs_and_json_follow_the_ranked_order(tmp_path):
     assert [s["solver"] for s in data["solvers"]] == ["local", "strong"]
 
     html = (tmp_path / "s.html").read_text()
-    section = html[html.index('id="solvers-title"'):html.index('id="compare-title"')]
+    section = html[html.index('id="solvers-title"') : html.index('id="compare-title"')]
     opens = re.findall(r'data-option="(\d+)">([^<]+)</button>', section)
     labels = [c.label for c in result.candidates]
     assert opens and all(labels[int(index)] == label for index, label in opens)
-    assert [label for _, label in opens].index("local 1") < [label for _, label in opens].index("strong 1")
+    assert [label for _, label in opens].index("local 1") < [label for _, label in opens].index(
+        "strong 1"
+    )
 
 
 def test_notes_use_the_merged_labels_and_keep_their_severity():
@@ -249,7 +261,9 @@ def test_a_run_with_zero_iterations_shows_no_iteration_count(tmp_path, capsys):
     assert "0 iterations" not in html
     assert "scenarios investigated" in html
     write_json(result, tmp_path / "s.json")
-    assert [s["iterations"] for s in json.loads((tmp_path / "s.json").read_text())["solvers"]][1] == 0
+    assert [s["iterations"] for s in json.loads((tmp_path / "s.json").read_text())["solvers"]][
+        1
+    ] == 0
 
 
 def test_slot_overview_says_whose_plan_it_shows(tmp_path):
@@ -278,7 +292,9 @@ def test_parser_takes_repeated_and_comma_separated_solvers():
     assert parse_solver_names(parser.parse_args(["generate"]).solver) == ["local"]
     args = parser.parse_args(["generate", "--solver", "local", "--solver", "cpsat,local"])
     assert parse_solver_names(args.solver) == ["local", "cpsat"]
-    assert parse_solver_names(parser.parse_args(["generate", "--solver", "cpsat"]).solver) == ["cpsat"]
+    assert parse_solver_names(parser.parse_args(["generate", "--solver", "cpsat"]).solver) == [
+        "cpsat"
+    ]
 
 
 def test_generate_exits_non_zero_only_when_no_solver_produced_an_option(monkeypatch, tmp_path):
@@ -287,11 +303,31 @@ def test_generate_exits_non_zero_only_when_no_solver_produced_an_option(monkeypa
     def run(factory):
         monkeypatch.setattr(cli, "get_scheduler", factory)
         return cli.main(
-            ["generate", "--solver", "cpsat,local", "--iterations", "200", "--top-n", "2", "--out", str(tmp_path)]
+            [
+                "generate",
+                "--solver",
+                "cpsat,local",
+                "--iterations",
+                "200",
+                "--top-n",
+                "2",
+                "--out",
+                str(tmp_path),
+            ]
         )
 
-    assert run(lambda name, _overrides=None: _Missing() if name == "cpsat" else _Crashing(ValueError("boom"))) == 1
-    assert run(lambda name, _overrides=None: _Missing() if name == "cpsat" else get_scheduler("local")) == 0
+    assert (
+        run(
+            lambda name, _overrides=None: (
+                _Missing() if name == "cpsat" else _Crashing(ValueError("boom"))
+            )
+        )
+        == 1
+    )
+    assert (
+        run(lambda name, _overrides=None: _Missing() if name == "cpsat" else get_scheduler("local"))
+        == 0
+    )
 
 
 def test_real_local_and_cpsat_side_by_side():
