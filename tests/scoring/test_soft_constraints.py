@@ -5,9 +5,12 @@ from __future__ import annotations
 from datetime import date
 
 import factories as f
+import pytest
 
+from terminliste.model.schema import StartFinishExemption
 from terminliste.model.schema import TvTimeSpread as TvTimeSpreadConfig
 from terminliste.scoring.base import EvalContext, evaluate
+from terminliste.scoring.registry import build_constraints
 from terminliste.scoring.soft import (
     ConsecutiveAwayDays,
     ConsecutiveHomeDays,
@@ -19,6 +22,7 @@ from terminliste.scoring.soft import (
     PreferredWeekday,
     RestComfort,
     RivalryFixtureOnDate,
+    SeasonStartFinish,
     SoftVenuePreference,
     TvTimeSpread,
 )
@@ -178,6 +182,62 @@ def test_home_away_breaks_fires_on_a_run_of_three_but_not_two():
     ]
     result = evaluate(three_in_a_row, [constraint], _ctx(world, season))
     assert result.result("home_away_breaks").total == -8.0
+
+
+# -- season_start_finish ---------------------------------------------------
+
+
+def _t0_sequence(sequence: str, exempt: frozenset[str] = frozenset()):
+    """Score `season_start_finish` for t0 playing `sequence` of H and A."""
+    teams = [f.team(f"t{i}", f"c{i}", "v1") for i in range(len(sequence) + 1)]
+    clubs = [f.club(f"c{i}", [t]) for i, t in enumerate(teams)]
+    comp = f.competition("comp", [t.id for t in teams], weights={"season_start_finish": 8.0})
+    world = f.world(clubs, [f.venue("v1")], [comp])
+    matches = [
+        f.match(
+            "comp",
+            *(("t0", f"t{i + 1}") if side == "H" else (f"t{i + 1}", "t0")),
+            date(2026, 6, 1 + 4 * i),
+            "v1",
+            round_index=i,
+        )
+        for i, side in enumerate(sequence)
+    ]
+    # Only t0 is scored: its opponents each play one match.
+    constraint = SeasonStartFinish(competitions=[comp], exempt=exempt)
+    season = f.season(competitions=["comp"])
+    return evaluate(matches, [constraint], _ctx(world, season)).result("season_start_finish")
+
+
+@pytest.mark.parametrize(
+    "sequence,total",
+    [
+        ("HAHA", 0.0),
+        ("AHAH", 0.0),
+        ("HHAA", -8.0),  # opens with two home
+        ("AAHH", -8.0),  # opens with two away
+        ("HAAH", -8.0),  # home first and last
+        ("AHHA", -8.0),  # away first and last
+        ("HHAH", -16.0),
+        ("AAHA", -16.0),
+    ],
+)
+def test_season_start_finish_penalises_each_unbalanced_end(sequence, total):
+    assert _t0_sequence(sequence).total == total
+
+
+def test_season_start_finish_skips_an_exempt_team():
+    result = _t0_sequence("AAHA", exempt=frozenset({"t0"}))
+    assert (result.total, result.count, result.opportunities) == (0.0, 0, 0)
+
+
+def test_season_start_finish_exemption_comes_from_the_season_file(world, season, competitions):
+    team = competitions[0].teams[0]
+    declared = season.model_copy(
+        update={"start_finish_exemptions": [StartFinishExemption(team=team, reason="pitch work")]}
+    )
+    rules = {c.id: c for c in build_constraints(world, declared, competitions)}
+    assert rules["season_start_finish"].exempt == {team}
 
 
 # -- home_away_balance -----------------------------------------------------

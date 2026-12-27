@@ -18,8 +18,8 @@ Labels used below:
    round, and 48 hours' notice of changes.
 2. `min_rest_days: 2` is directly supported around UEFA qualifiers (SINTEF: at least two free days
    before and after). For ordinary league and cup matches the written floor is lower: one free day.
-3. The largest stated principles we lack are club wishes, moving matches *forward* to spring for
-   clubs in Europe, and the pattern "start at home, finish away".
+3. The largest stated principles we lack are club wishes and moving matches *forward* to spring for
+   clubs in Europe.
 4. #131: keep the FIFA window strict, first day included. Called-up players must be released by
    Monday morning and may not play for their club during the release period.
 5. Our weights, `comfortable_rest_days: 5`, the 8 h travel limit and the 4-round rematch gap have no
@@ -157,6 +157,7 @@ and 3 in Toppserien. Matches moved forward for Europe can break the halves by da
 | `venue_double_booking`, `club_home_clash` (hard) | Avoiding clashes is stated; an absolute ban is not | Keep. The 2027 Rosenborg v Molde "dobbeltoppgjør" is a back-to-back home weekend, which `consecutive_home_days` already rewards |
 | `consecutive_home_days` 25, `consecutive_away_days` 15 | Coordination is stated; back-to-back weekends are not | Project choice |
 | `grass_away_round_one` 4, `grass_season_edge` 1.5 | Weak: pitches must be playable all season. Pitch work is handled per club | Keep low; use venue blackouts for real pitch work |
+| `season_start_finish` 8 | Stated (2017 and 2027) | Weight is ours |
 | `preferred_weekday` 4 | TFK stated Saturday as Toppserien's match day in 2023 [TS23]; nothing for Eliteserien | Keep |
 | `tv_time_spread` | TV wishes are stated; no pattern is | Project choice |
 | `late_kickoff_long_travel` 6, 8 h travel limit | Silent | Project choice |
@@ -258,13 +259,11 @@ UEFA men's qualifying 2027 [UEFA]: first round 6-8 and 13-15 July; second 20-22 
 1. **Club wishes**, with "must" and "should" levels. Today only a few home dates and venue blackouts.
 2. **Moving matches forward** to April-May for clubs in Europe. Our fallback plan looks for later
    dates; NFF decides many of these when the list is published.
-3. **Start home, finish away**, and the reverse.
-4. **No double home or away start** without a reason (partly inferred).
-5. **Distance to the reverse fixture** as something to maximise.
-6. **Local clashes with OBOS-ligaen**, which is not in our data.
-7. **Planned double weekends**: NFF sets up a club's men's and women's home matches against the same opponent on one weekend. We reward back-to-back home days but not the shared opponent.
-8. **Postponement claims** for national-team players or illness, and the 48-hour notice.
-9. **TV selection periods**: kickoffs are only final for a few rounds at a time.
+3. **Distance to the reverse fixture** as something to maximise.
+4. **Local clashes with OBOS-ligaen**, which is not in our data.
+5. **Planned double weekends**: NFF sets up a club's men's and women's home matches against the same opponent on one weekend. We reward back-to-back home days but not the shared opponent.
+6. **Postponement claims** for national-team players or illness, and the 48-hour notice.
+7. **TV selection periods**: kickoffs are only final for a few rounds at a time.
 
 ## Could not confirm
 

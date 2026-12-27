@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import date
 
 import pytest
 
 from terminliste.model.loader import load_world, validate_world
-from terminliste.model.schema import CupRound, FixedRequirement
+from terminliste.model.schema import CupRound, FixedRequirement, StartFinishExemption
 
 
 def test_shipped_data_loads_and_validates_clean(world):
@@ -70,6 +71,14 @@ def test_unknown_team_in_competition_is_caught():
     bad_world = f.world(clubs, [v], [comp])
     errors = validate_world(bad_world)
     assert any("ghost_team" in e for e in errors)
+
+
+def test_start_finish_exemption_for_an_unknown_team_is_caught(world, season):
+    typo = season.model_copy(
+        update={"start_finish_exemptions": [StartFinishExemption(team="ghost", reason="pitch")]}
+    )
+    bad_world = replace(world, seasons={typo.id: typo})
+    assert any("ghost" in e for e in validate_world(bad_world))
 
 
 def test_wrong_gender_team_in_competition_is_caught():

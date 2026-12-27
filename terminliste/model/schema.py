@@ -802,6 +802,13 @@ class FixedRequirement(BaseModel):
         return _validate_hh_mm(v)
 
 
+class StartFinishExemption(BaseModel):
+    """A team excused from `season_start_finish`, e.g. for pitch work (#189)."""
+
+    team: str
+    reason: str = Field(min_length=1)
+
+
 class Season(BaseModel):
     # Coerced to str so `id: 2026` in YAML — the natural way to write it —
     # loads without ceremony.
@@ -835,6 +842,7 @@ class Season(BaseModel):
     extra_round_slots: list[ExtraRoundSlot] = Field(default_factory=list)
     contingency_policy: ContingencyPolicy = Field(default_factory=ContingencyPolicy)
     reserve_dates: list[ReserveDate] = Field(default_factory=list)
+    start_finish_exemptions: list[StartFinishExemption] = Field(default_factory=list)
 
     @cached_property
     def reserve_date_set(self) -> frozenset[date]:
