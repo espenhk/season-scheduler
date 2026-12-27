@@ -2697,6 +2697,9 @@
       next.anchor = anchor;
     }
     watchBar(panels[current]);
+    document.querySelectorAll('.slot-block').forEach(function (block) {
+      block.hidden = block.dataset.slotOptions.split(' ').indexOf(String(index + 1)) < 0;
+    });
   }
 
   tabs.forEach(function (tab, index) {

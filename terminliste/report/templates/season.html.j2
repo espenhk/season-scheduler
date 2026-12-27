@@ -134,7 +134,9 @@
     background: var(--tint-warn); font-size: 14px;
   }
   .warnings div { margin: 2px 0; }
-  .warn-title { margin: 0 0 4px; font-size: 14px; }
+  .warn-title { display: inline; margin: 0; font-size: 14px; }
+  .coverage-notes { margin: 0; }
+  .coverage-notes > summary { font-weight: 400; padding: 0; }
   .hardbox {
     margin-top: 22px; padding: 16px 18px; border-radius: 8px;
     border: 1px solid var(--bad-line); background: var(--tint-bad);
@@ -1004,6 +1006,8 @@
     .round, .fx, .fx-group, .tl-row, .month, .day-row, .fx-table tr, .day-detail { break-inside: avoid; }
     .day-head, .comp > summary, .date-row { break-after: avoid; }
     thead { display: table-header-group; }
+    /* A folded <details> prints only its summary unless its content is forced visible. */
+    .coverage-notes::details-content { content-visibility: visible; }
   }
 
   @media (max-width: 600px) {
@@ -1285,9 +1289,19 @@
 
 {% if warnings or data_caveat %}
 <div class="warnings">
+  {% if warnings %}
+  <details class="coverage-notes">
+    <summary>
+      <h2 class="warn-title">Coverage notes: {{ warnings|length }} warning{{ '' if warnings|length == 1 else 's' }}</h2>
+      {# In the summary so it shows while the list is folded. #}
+      {% if data_caveat %}<div>⚠ {{ data_caveat }}</div>{% endif %}
+    </summary>
+    {% for warning in warnings %}<div>⚠ {{ warning }}</div>{% endfor %}
+  </details>
+  {% else %}
   <h2 class="warn-title">Coverage notes</h2>
-  {% for warning in warnings %}<div>⚠ {{ warning }}</div>{% endfor %}
-  {% if data_caveat %}<div>⚠ {{ data_caveat }}</div>{% endif %}
+  <div>⚠ {{ data_caveat }}</div>
+  {% endif %}
 </div>
 {% endif %}
 {% if solver_groups %}
@@ -1899,14 +1913,18 @@
       <summary>
         Round slots
         <span style="font-weight:400;color:var(--muted)">
-          · {% if slot_plans_solver %}{{ slot_plans_solver }}'s plan · {% endif %}{% for view in slot_views %}{{ view.name }}: {{ view.rounds }} rounds in {{ view.candidates }} candidate slots{% if view.overlapping %} ({{ view.overlapping }} overlap a weekend){% endif %}{{ '; ' if not loop.last }}{% endfor %}
+          · {% for view in slot_views[0].leagues %}{{ view.name }}: {{ view.rounds }} rounds in {{ view.candidates }} candidate slots{% if view.overlapping %} ({{ view.overlapping }} overlap a weekend){% endif %}{{ '; ' if not loop.last }}{% endfor %}
         </span>
       </summary>
       <div class="item-body">
-        {% if slot_plans_solver %}
-        <div class="desc">Slots planned by {{ slot_plans_solver }}, the first solver that ran. They are shown once and do not follow the option tabs: another solver's options may place rounds in other slots.</div>
-        {% endif %}
-        {% for view in slot_views %}
+        {# One block per distinct slot choice; report.js shows the selected option's (#119). #}
+        {% for block in slot_views %}
+        <div class="slot-block" data-slot-options="{{ block.options|join(' ') }}" {% if not loop.first %}hidden{% endif %}>
+        <div class="desc">
+          Slots of {{ block.labels|join(', ') }}
+          {%- if slot_views|length > 1 %} · follows the selected option tab{% endif %}
+        </div>
+        {% for view in block.leagues %}
         <div class="desc" style="font-weight:700;margin-top:8px">{{ view.name }}</div>
         <div class="desc">
           {{ '{:,}'.format(view.combinations) }} ways to pick compatible slots; per-match dates
@@ -1920,6 +1938,8 @@
           {%- if row.clashes %} · ⚠ clashes: {{ row.clashes|join(', ') }}{% endif %}
         </div>
         {% endfor %}
+        {% endfor %}
+        </div>
         {% endfor %}
       </div>
     </details>

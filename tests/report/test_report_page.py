@@ -11,10 +11,18 @@ from __future__ import annotations
 
 import re
 from collections import Counter
+from dataclasses import replace
 from datetime import date
 
 import factories as f
 import pytest
+
+from terminliste.model.calendar import build_calendar
+from terminliste.model.travel import ApiTravelModel
+from terminliste.report.render import render_report
+from terminliste.scoring.base import EvalContext, evaluate
+from terminliste.slot_planner import plan_slots
+from terminliste.solvers.base import Candidate, SolverResult
 
 sync_api = pytest.importorskip("playwright.sync_api")
 
@@ -2170,6 +2178,40 @@ def test_generation_details_sit_below_the_options_and_start_collapsed(page):
     section.locator("summary").click()
     assert section.get_attribute("open") is not None
     assert "Solver" in section.inner_text()
+
+
+@pytest.fixture(scope="module")
+def slots_url(tmp_path_factory):
+    # Two options whose first elite round sits in different slots.
+    world, season = _world()
+    comps = [world.competition("elite"), world.competition("topp")]
+    plans = plan_slots(world, season, comps, build_calendar(world, season))
+    elite = plans["elite"]
+    spare = next(s for s in elite.candidates if s not in elite.chosen)
+    moved = {**plans, "elite": replace(elite, chosen=[spare, *elite.chosen[1:]])}
+    ctx = EvalContext(world=world, season=season, travel=ApiTravelModel(world), detail=True)
+    candidates = [
+        Candidate(_base_matches(), evaluate(_base_matches(), [], ctx), label, slot_plans=own)
+        for label, own in [("Option 1", plans), ("Option 2", moved)]
+    ]
+    path = tmp_path_factory.mktemp("slots") / "report.html"
+    render_report(world, season, SolverResult(candidates, "test"), path)
+    return path.as_uri()
+
+
+def test_the_round_slot_overview_follows_the_selected_option(browser, slots_url):
+    page = browser.new_page()
+    errors = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    page.goto(slots_url)
+    blocks = page.locator(".slot-block")
+    assert [blocks.nth(i).evaluate("n => n.hidden") for i in range(2)] == [False, True]
+    page.click("#tab-2")
+    assert [blocks.nth(i).evaluate("n => n.hidden") for i in range(2)] == [True, False]
+    page.click("#tab-1")
+    assert [blocks.nth(i).evaluate("n => n.hidden") for i in range(2)] == [False, True]
+    assert errors == []
+    page.close()
 
 
 # -- polish (#39) ----------------------------------------------------------------

@@ -77,6 +77,7 @@ from .base import (
     SolverResult,
     error,
     info,
+    plans_with_slots,
     resolve_slot_plans,
     select_diverse,
 )
@@ -286,6 +287,7 @@ class LocalSearchScheduler:
             candidate.label = f"Option {position}"
             # After polishing, which replaces a candidate's matches.
             candidate.contingency_plan = plan_for(candidate.matches, request.constraints)
+            candidate.slot_plans = plans_with_slots(slot_plans, candidate.round_slots)
 
         if not any(c.score.feasible for c in chosen):
             notes.append(

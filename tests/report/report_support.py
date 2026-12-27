@@ -113,6 +113,7 @@ def _report_url(
     europe_on=date(2026, 6, 6),
     cup_dates=None,
     commitments=None,
+    warnings=None,
 ):
     world, season = _world()
     ctx = EvalContext(world=world, season=season, travel=_FixedTravel(), detail=True)
@@ -154,6 +155,7 @@ def _report_url(
         european_competitions=[europe] if with_europe else None,
         resolved_legs={("cl", "q3"): (europe_on, europe_on)} if with_europe else None,
         commitments=commitments,
+        warnings=warnings,
     )
     return path.as_uri()
 
