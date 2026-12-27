@@ -1615,7 +1615,7 @@ def test_coverage_notes_are_folded_under_a_count_with_the_caveat_in_the_summary(
     world.unverified_data = ["club"]
     for warnings, count in ((["gap a"], "1 warning"), (["gap a", "gap b"], "2 warnings")):
         body = _body(_render(world, season, [candidate], warnings=warnings))
-        block = re.search(r'<details class="coverage"([^>]*)>(.*?)</details>', body, re.S)
+        block = re.search(r'<details class="coverage-notes"([^>]*)>(.*?)</details>', body, re.S)
         assert block and "open" not in block.group(1)
         summary, folded = block.group(2).split("</summary>")
         assert f"Coverage notes: {count}<" in summary

@@ -135,6 +135,8 @@
   }
   .warnings div { margin: 2px 0; }
   .warn-title { display: inline; margin: 0; font-size: 14px; }
+  .coverage-notes { margin: 0; }
+  .coverage-notes > summary { font-weight: 400; padding: 0; }
   .hardbox {
     margin-top: 22px; padding: 16px 18px; border-radius: 8px;
     border: 1px solid var(--bad-line); background: var(--tint-bad);
@@ -1005,7 +1007,7 @@
     .day-head, .comp > summary, .date-row { break-after: avoid; }
     thead { display: table-header-group; }
     /* A folded <details> prints only its summary unless its content is forced visible. */
-    .coverage::details-content { content-visibility: visible; }
+    .coverage-notes::details-content { content-visibility: visible; }
   }
 
   @media (max-width: 600px) {
@@ -1288,7 +1290,7 @@
 {% if warnings or data_caveat %}
 <div class="warnings">
   {% if warnings %}
-  <details class="coverage">
+  <details class="coverage-notes">
     <summary>
       <h2 class="warn-title">Coverage notes: {{ warnings|length }} warning{{ '' if warnings|length == 1 else 's' }}</h2>
       {# In the summary so it shows while the list is folded. #}
