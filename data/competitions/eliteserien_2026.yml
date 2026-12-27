@@ -14,9 +14,8 @@ color: "#0369a1"
 # see cup_men_2027.yml and champions_league_2026.yml).
 movable: true
 
-# Double league: everyone meets twice, once home and once away. The second leg
-# is the mirror of the first, so all first meetings are complete before any
-# second meeting starts. Set to 1 for a single league; the round generator
+# Double league: everyone meets twice, once home and once away, and all first
+# meetings are complete before any second meeting starts. Set to 1 for a single league; the round generator
 # handles any value.
 rounds_per_pairing: 2
 

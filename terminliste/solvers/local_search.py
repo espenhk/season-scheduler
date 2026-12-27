@@ -10,8 +10,9 @@ scales:
 
 * `shift_day` moves one match to another day of its round's slot — fine.
 * `swap_rounds` exchanges two rounds' slots within a leg, refusing a swap that
-  lands any team on a blackout, cup or European date — medium.
-* `flip_orientation` swaps home and away across a mirrored fixture pair,
+  lands any team on a blackout, cup or European date — medium. Each leg is
+  reordered on its own, so the second need not repeat the first (#185).
+* `flip_orientation` swaps home and away across both meetings of a pair,
   changing who travels without touching the calendar.
 * `swap_teams` exchanges two teams' entire seasons — the coarsest move: a
   team stuck with a bad calendar can be relocated wholesale. It is a relabelling,
@@ -956,7 +957,7 @@ class _MoveSet:
         for i, match in enumerate(matches):
             self._indexes_by_competition.setdefault(match.competition_id, []).append(i)
 
-        # Mirror map: leg-1 A-v-B <-> leg-2 B-v-A. Precomputed because a linear
+        # Mirror map: A-v-B <-> B-v-A, in whatever rounds they sit. Precomputed because a linear
         # scan of 240 matches would dominate the orientation move's cost.
         self._mirror_of: dict[int, int] = {}
         seen: dict[tuple[str, str, str], int] = {}
