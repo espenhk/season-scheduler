@@ -64,12 +64,12 @@ postponed and rearranged matches sit outside their round's date window
 (Eliteserien's round 12, for one, was played on 24–25 October, after round 24).
 
 It still breaks hard rules (`expected_hard_violations` in the sidecar says
-which and why): a few `data/` entries the real calendar contradicts, and
-rules the played calendar breaks. The 75 `leg_ordering` violations come from
+which and why): rules the played calendar breaks, and `data/` entries it
+contradicts. The 75 `leg_ordering` violations come from
 postponed and moved rounds (Eliteserien round 12 played on 24–25 October, two
 more Eliteserien matches, and Toppserien round 14 played in April), since
 legs for an external schedule follow the order each pair meets. Those are
-findings, not noise; the follow-ups are #130–#135 and #117.
+findings, not noise; the follow-ups are #131–#135 and #117.
 
 ### What worked for sourcing it
 
