@@ -57,7 +57,6 @@ class TravelModel(Protocol):
 
     def road_hours(self, venue_a: str, venue_b: str) -> float:
         """Surface travel hours, however long, ignoring flights."""
-        ...
 
 
 def great_circle_km(a: Venue, b: Venue) -> float:
