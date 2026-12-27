@@ -170,8 +170,7 @@ def evaluate_baseline(source: BaselineSource, world: World) -> BaselineEvaluatio
         raise BaselineError(f"{source.id}: cup scheduling failed — {exc}") from None
     except EuropeanCascadeError as exc:
         raise BaselineError(f"{source.id}: European scheduling failed — {exc}") from None
-    # Baselines predate the UEFA draw, so only cup commitments score.
-    constraints = build_constraints(world, season, competitions, frame.commitments.only("cup"))
+    constraints = build_constraints(world, season, competitions, frame.commitments)
 
     try:
         schedule = load_schedule(source.schedule_path, world)
