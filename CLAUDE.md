@@ -82,6 +82,8 @@ constraint list, and suggested next steps.
 `site/<season>/`. A push builds only the newest season and copies the others from the live
 site, rebuilding those it lacks; a fetch that fails for any reason but 404 fails the build.
 Nothing generated is ever committed.
+The copy can lag: a push that copies a season between a manual build of it finishing and that
+build deploying puts the old page back, and rerunning the manual build fixes it.
 
 The deploy waits for the tests: the workflow is triggered by `workflow_run` when
 `tests` completes, and its `gate` job proceeds only for a successful *push* run on

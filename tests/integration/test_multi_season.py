@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import io
+import json
 import shutil
 import sys
 import urllib.error
@@ -115,6 +116,24 @@ def test_generate_defaults_to_the_newest_and_reports_only_its_clubs(
     assert "Aalesund" not in (tmp_path / "2027.json").read_text(encoding="utf-8")
     assert "aalesund_m" not in page and "toppserien_2026" not in page
     assert "season-scheduler/2027/" in page
+
+
+def test_explain_scores_a_schedule_in_its_own_season(two_seasons, monkeypatch, tmp_path, capsys):
+    monkeypatch.setattr(cli, "DATA_ROOT", two_seasons)
+    argv = ["generate", "--season", "2026", "--iterations", "200", "--restarts", "1"]
+    assert cli.main([*argv, "--workers", "1", "--top-n", "1", "--out", str(tmp_path)]) == 0
+    path = tmp_path / "2026.json"
+    payload = json.loads(path.read_text(encoding="utf-8"))
+    assert payload["season"] == "2026"
+
+    # A file that records no season is placed by the leagues it plays.
+    for recorded in (True, False):
+        if not recorded:
+            del payload["season"]
+            path.write_text(json.dumps(payload), encoding="utf-8")
+        capsys.readouterr()
+        assert cli.main(["explain", str(path), "--scenarios", "2"]) == 0
+        assert "robustness over 2 outcomes" in capsys.readouterr().out
 
 
 def test_baselines_can_be_narrowed_to_a_season():

@@ -415,7 +415,7 @@ def cmd_generate(args: argparse.Namespace) -> int:
         json_name=json_path.name,
         commitments=commitments,
     )
-    write_json(result, json_path, replan.locked_keys if replan else frozenset())
+    write_json(result, json_path, replan.locked_keys if replan else frozenset(), season.id)
 
     _print_summary(result)
     if replan is not None and result.best is not None and result.best.replan is not None:
@@ -560,7 +560,7 @@ def cmd_explain(args: argparse.Namespace) -> int:
 
     scenarios = None
     if args.scenarios:
-        world, season = _season_world_or_exit(args.season)
+        world, season = _season_world_or_exit(args.season or _schedule_season(payload, options))
         competitions = [world.competition(c) for c in season.competitions]
         frame, _ = _build_frame_or_exit(world, season)
         ctx = EvalContext(world=world, season=season, travel=ApiTravelModel(world))
@@ -587,6 +587,16 @@ def cmd_explain(args: argparse.Namespace) -> int:
                 print(f"    {line}")
         print()
     return 0
+
+
+def _schedule_season(payload: dict, options: list[dict]) -> str | None:
+    """The season a `generate` JSON was made for: as recorded, else the one whose
+    leagues it plays (#183). None when no season on file fits."""
+    if payload.get("season"):
+        return str(payload["season"])
+    played = {m["competition"] for o in options for m in o["matches"]}
+    seasons = _load_world_or_exit().seasons.values()
+    return next((s.id for s in seasons if played <= set(s.competitions)), None)
 
 
 def _robustness_from_json(option, world, season, competitions, frame, ctx, *, count, seed):
@@ -1015,7 +1025,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p_explain.add_argument(
         "--season",
-        help="season the schedule was generated for (with --scenarios; default the newest)",
+        help="season the schedule was generated for (with --scenarios; default: the file's own)",
     )
     p_explain.add_argument(
         "--seed", type=int, default=42, help="outcome sampling seed (with --scenarios)"

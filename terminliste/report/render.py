@@ -1996,7 +1996,10 @@ def _run_json(run: SolverRun) -> dict:
 
 
 def write_json(
-    result: SolverResult, output_path: Path, locked: frozenset[str] = frozenset()
+    result: SolverResult,
+    output_path: Path,
+    locked: frozenset[str] = frozenset(),
+    season_id: str | None = None,
 ) -> Path:
     """Machine-readable twin of the HTML, for diffing and test snapshots.
 
@@ -2004,6 +2007,7 @@ def write_json(
     `locked: true` so the next re-plan keeps them frozen (#13)."""
     stats = result.search_stats
     payload = {
+        **({"season": season_id} if season_id else {}),
         "solver": result.solver,
         "base_seed": result.base_seed,
         "requested_iterations": result.requested_iterations,
