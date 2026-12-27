@@ -957,8 +957,8 @@ class _MoveSet:
         for i, match in enumerate(matches):
             self._indexes_by_competition.setdefault(match.competition_id, []).append(i)
 
-        # Mirror map: A-v-B <-> B-v-A, in whatever rounds they sit. Precomputed because a linear
-        # scan of 240 matches would dominate the orientation move's cost.
+        # Mirror map: A-v-B <-> B-v-A, in whatever rounds they sit. Precomputed
+        # because a linear scan of 240 matches would dominate the orientation move's cost.
         self._mirror_of: dict[int, int] = {}
         seen: dict[tuple[str, str, str], int] = {}
         for i, match in enumerate(matches):

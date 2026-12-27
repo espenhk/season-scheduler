@@ -358,6 +358,35 @@ def test_round_reorders_and_orientation_flips_keep_the_reverse_fixtures(state):
     _assert_valid_double_round_robin(working)
 
 
+def test_flip_orientation_finds_the_other_meeting_in_any_round(state):
+    request, working, _, calendars = state
+    working = [ls.WorkingMatch(**{f: getattr(m, f) for f in m.__slots__}) for m in working]
+    # Reverse each second leg's round numbers, so pairs no longer meet again N rounds later.
+    second: dict[str, set[int]] = {}
+    for m in working:
+        if m.leg == 2:
+            second.setdefault(m.competition_id, set()).add(m.round_index)
+    for m in working:
+        if m.leg == 2:
+            rounds = second[m.competition_id]
+            m.round_index = min(rounds) + max(rounds) - m.round_index
+    moves = ls._MoveSet(working, set(), request, calendars)
+
+    rng = random.Random(4)
+    off_pattern = 0
+    for _ in range(200):
+        undo = moves._flip_orientation(rng)
+        if undo is None:
+            continue
+        first, other = (working[entry[0]] for entry in undo)
+        assert (first.home_team, first.away_team) == (other.away_team, other.home_team)
+        assert {first.leg, other.leg} == {1, 2}
+        gap = abs(first.round_index - other.round_index)
+        off_pattern += gap != len(second[first.competition_id])
+        ls._restore(working, undo)
+    assert off_pattern > 20
+
+
 def test_the_greedy_home_repair_flips_the_pairs_other_meeting_in_any_round():
     teams = [f"t{i}" for i in range(6)]
     fixtures = generate_fixtures("c", teams)

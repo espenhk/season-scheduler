@@ -15,8 +15,8 @@ color: "#0369a1"
 movable: true
 
 # Double league: everyone meets twice, once home and once away, and all first
-# meetings are complete before any second meeting starts. Set to 1 for a single league; the round generator
-# handles any value.
+# meetings are complete before any second meeting starts. Set to 1 for a single
+# league; the round generator handles any value.
 rounds_per_pairing: 2
 
 # Format confirmed 2026-11-10: 16 teams, a plain double round-robin of 30
