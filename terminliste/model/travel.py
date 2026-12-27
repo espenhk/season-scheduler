@@ -12,8 +12,8 @@ already knows that.
 Air travel *is* well approximated — great-circle distance is what a plane
 actually covers — as distance over cruise speed plus a door-to-door overhead.
 The cheaper of the two wins; a pair where neither gets under the threshold is
-unreachable. `travel_overrides.yml` beats both, for the rare pair either gets
-wrong.
+unreachable. An entry in `travel_overrides.yml` replaces both, for a pair whose
+road time is wrong or that is only travelled by surface.
 """
 
 from __future__ import annotations
@@ -53,6 +53,10 @@ class TravelModel(Protocol):
     def hours(self, venue_a: str, venue_b: str) -> float:
         """Best available travel hours between two venues; `math.inf` if
         neither ground nor air travel is viable."""
+        ...
+
+    def road_hours(self, venue_a: str, venue_b: str) -> float:
+        """Surface travel hours, however long, ignoring flights."""
         ...
 
 
@@ -125,6 +129,11 @@ class ApiTravelModel:
     def hours(self, venue_a: str, venue_b: str) -> float:
         estimate = self.estimate(venue_a, venue_b)
         return UNREACHABLE if estimate.unreachable else estimate.hours
+
+    def road_hours(self, venue_a: str, venue_b: str) -> float:
+        estimate = self.estimate(venue_a, venue_b)
+        # A pair with no road time on file has only the flight estimate to go on.
+        return estimate.hours if estimate.ground_hours is None else estimate.ground_hours
 
 
 def _load_ground_times(path: Path) -> dict[tuple[str, str], float]:

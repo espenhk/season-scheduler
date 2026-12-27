@@ -33,6 +33,8 @@ class _FixedTravel:
     def hours(self, a, b):
         return self._hours
 
+    road_hours = hours
+
 
 def _ctx(world, season, travel=None):
     return EvalContext(world=world, season=season, travel=travel or _FixedTravel(1.0), detail=True)
