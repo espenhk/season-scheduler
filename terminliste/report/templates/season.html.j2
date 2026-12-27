@@ -134,7 +134,7 @@
     background: var(--tint-warn); font-size: 14px;
   }
   .warnings div { margin: 2px 0; }
-  .warn-title { margin: 0 0 4px; font-size: 14px; }
+  .warn-title { display: inline; margin: 0; font-size: 14px; }
   .hardbox {
     margin-top: 22px; padding: 16px 18px; border-radius: 8px;
     border: 1px solid var(--bad-line); background: var(--tint-bad);
@@ -1004,6 +1004,8 @@
     .round, .fx, .fx-group, .tl-row, .month, .day-row, .fx-table tr, .day-detail { break-inside: avoid; }
     .day-head, .comp > summary, .date-row { break-after: avoid; }
     thead { display: table-header-group; }
+    /* A folded <details> prints only its summary unless its content is forced visible. */
+    .coverage::details-content { content-visibility: visible; }
   }
 
   @media (max-width: 600px) {
@@ -1285,9 +1287,19 @@
 
 {% if warnings or data_caveat %}
 <div class="warnings">
+  {% if warnings %}
+  <details class="coverage">
+    <summary>
+      <h2 class="warn-title">Coverage notes: {{ warnings|length }} warning{{ '' if warnings|length == 1 else 's' }}</h2>
+      {# In the summary so it shows while the list is folded. #}
+      {% if data_caveat %}<div>⚠ {{ data_caveat }}</div>{% endif %}
+    </summary>
+    {% for warning in warnings %}<div>⚠ {{ warning }}</div>{% endfor %}
+  </details>
+  {% else %}
   <h2 class="warn-title">Coverage notes</h2>
-  {% for warning in warnings %}<div>⚠ {{ warning }}</div>{% endfor %}
-  {% if data_caveat %}<div>⚠ {{ data_caveat }}</div>{% endif %}
+  <div>⚠ {{ data_caveat }}</div>
+  {% endif %}
 </div>
 {% endif %}
 {% if solver_groups %}

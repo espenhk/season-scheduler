@@ -1610,6 +1610,19 @@ def test_data_caveat_sits_with_the_coverage_notes_when_data_is_unverified():
     assert "verified: false" not in body.split("<footer>")[1]
 
 
+def test_coverage_notes_are_folded_under_a_count_with_the_caveat_in_the_summary():
+    world, season, candidate = _top_world()
+    world.unverified_data = ["club"]
+    for warnings, count in ((["gap a"], "1 warning"), (["gap a", "gap b"], "2 warnings")):
+        body = _body(_render(world, season, [candidate], warnings=warnings))
+        block = re.search(r'<details class="coverage"([^>]*)>(.*?)</details>', body, re.S)
+        assert block and "open" not in block.group(1)
+        summary, folded = block.group(2).split("</summary>")
+        assert f"Coverage notes: {count}<" in summary
+        assert "verified: false" in summary
+        assert all(warning in folded and warning not in summary for warning in warnings)
+
+
 def test_no_data_caveat_when_everything_is_verified():
     world, season, candidate = _top_world()
     assert "verified: false" not in _body(_render(world, season, [candidate]))
