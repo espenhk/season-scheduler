@@ -196,7 +196,7 @@ def render_report(
 
     html = template.render(
         title=title or _default_title(world, season),
-        header=_header_view(full_diagnostics, generated_at or datetime.now(UTC), json_name),
+        header=_header_view(season, full_diagnostics, generated_at or datetime.now(UTC), json_name),
         season=season,
         result=result,
         banner_notes=[
@@ -289,7 +289,9 @@ def _git_short_commit() -> str | None:
     return done.stdout.strip() or None
 
 
-def _header_view(full_diagnostics: bool, generated_at: datetime, json_name: str | None) -> dict:
+def _header_view(
+    season: Season, full_diagnostics: bool, generated_at: datetime, json_name: str | None
+) -> dict:
     stamp = f"{_standalone_date(generated_at.date())} {generated_at:%H:%M}"
     if generated_at.tzinfo is not None:
         stamp += f" {generated_at.tzname()}"
@@ -298,7 +300,7 @@ def _header_view(full_diagnostics: bool, generated_at: datetime, json_name: str 
         "generated": stamp,
         "commit": _git_short_commit(),
         "repo_url": REPO_URL,
-        "page_url": PAGE_URL,
+        "page_url": f"{PAGE_URL}{season.id}/",
         "json_name": json_name,
     }
 

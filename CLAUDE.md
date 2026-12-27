@@ -25,8 +25,8 @@ not this repo's. Refer to old-repo issues from new code as
 season-scheduler/
 ├── data/                   # source of truth: venues, clubs/teams, competitions,
 │                            # season calendar, curated travel-time overrides — all YAML
-├── baselines/              # real published fixture lists (sources/) + their committed
-│                            # score reports (reports/) — see baselines/README.md
+├── baselines/              # real published fixture lists (sources/*_<year>.*) + their
+│                            # committed score reports (reports/) — see baselines/README.md
 ├── cli.py                  # validate / generate / score / explain
 ├── terminliste/
 │   ├── model/               # Pydantic schema + loader (World), calendar, travel model
@@ -37,7 +37,7 @@ season-scheduler/
 │   ├── external_schedule.py      # score a real/proposed CSV or JSON schedule
 │   └── baseline.py                # score the committed baselines, write their reports
 ├── scripts/
-│   ├── publish_web.py       # build the report into site/ for the Pages deploy
+│   ├── publish_web.py       # build site/<season>/ reports + landing page for Pages
 │   ├── refresh_baselines.py  # re-score baselines/sources/ -> baselines/reports/
 │   └── fetch_real_schedule.py # convert a real fixture-API JSON into a baseline CSV
 ├── schedules/                # generated HTML + JSON output (gitignored)
@@ -47,6 +47,13 @@ season-scheduler/
                                # integration/ — see tests/README.md for which
                                # folders to run for a given change
 ```
+
+## Seasons
+
+One file per season in `data/seasons/`, listing its competitions; `clubs.yml` and
+`venues.yml` are shared. `World.for_season` cuts the data to one season's competitions,
+teams and clubs, and every command that solves, scores or reports goes through it. With no
+`--season`, commands use the newest; `validate` and `refresh_baselines.py` cover all (#183).
 
 ## State
 
@@ -71,7 +78,10 @@ constraint list, and suggested next steps.
 
 `.github/workflows/publish-pages.yml` runs `scripts/publish_web.py` and deploys
 `site/` with GitHub Pages (source: GitHub Actions) to
-<https://espenhk.github.io/season-scheduler/>. Nothing generated is ever committed.
+<https://espenhk.github.io/season-scheduler/>: `site/index.html` links one report per season at
+`site/<season>/`. A push builds only the newest season and copies the others from the live
+site, rebuilding those it lacks; a fetch that fails for any reason but 404 fails the build.
+Nothing generated is ever committed.
 
 The deploy waits for the tests: the workflow is triggered by `workflow_run` when
 `tests` completes, and its `gate` job proceeds only for a successful *push* run on
@@ -85,11 +95,11 @@ of an old `tests` run). Queues (`pages-build`, `pages-deploy`) are on those two 
 the workflow, so a run whose gate skips everything never displaces a pending run; none
 cancels a running job. Only the `deploy` job has `pages: write` / `id-token: write`.
 
-A push builds with `local` and a fixed 150000 iterations, so the same seed gives the
+A push builds the newest season with `local` and a fixed 150000 iterations, so the same seed gives the
 same page on any runner (a time budget adapts to machine speed and does not). Running
-the workflow by hand takes `iterations` (0 paces to `time_budget_minutes` instead, not
+the workflow by hand takes `season` (empty: newest), `iterations` (0 paces to `time_budget_minutes` instead, not
 reproducible) and `solvers` (comma-separated, each given the full amount) for a longer,
-multi-solver build, which the next push replaces. A manual run always builds, but
+multi-solver build; the next push replaces it only for the newest season. A manual run always builds, but
 deploys only when it is on `main` and `tests` succeeded on that exact commit; on any
 other ref or an untested commit it builds and stops. The build job has
 `timeout-minutes: 30` as the only upper bound, since a fixed iteration count ignores the

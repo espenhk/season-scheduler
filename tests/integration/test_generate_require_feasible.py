@@ -6,6 +6,7 @@ from __future__ import annotations
 import subprocess
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -74,6 +75,13 @@ def _out_dir(cmd):
     return Path(cmd[cmd.index("--out") + 1])
 
 
+@pytest.fixture(autouse=True)
+def _only_2026(monkeypatch):
+    """These runs name no season; pin what "the newest" resolves to."""
+    stub = SimpleNamespace(seasons={"2026": None}, latest_season_id=lambda: "2026")
+    monkeypatch.setattr(publish_web, "load_world", lambda _root: stub)
+
+
 def test_publish_web_requires_feasible(monkeypatch, tmp_path):
     calls = []
 
@@ -89,8 +97,9 @@ def test_publish_web_requires_feasible(monkeypatch, tmp_path):
     cmd, kw = calls[0]
     assert "--require-feasible" in cmd
     assert kw["check"] is True
-    assert (tmp_path / "index.html").read_text() == "new html"
-    assert (tmp_path / "2026.json").read_text() == "new json"
+    assert (tmp_path / "2026" / "index.html").read_text() == "new html"
+    assert (tmp_path / "2026" / "2026.json").read_text() == "new json"
+    assert 'href="2026/"' in (tmp_path / "index.html").read_text()
 
 
 def test_publish_web_passes_every_solver_through(monkeypatch, tmp_path):

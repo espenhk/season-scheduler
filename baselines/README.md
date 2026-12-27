@@ -6,6 +6,9 @@ the same rules. This directory is that comparison, kept in-tree so it can be
 looked up instead of re-derived, and regenerated with one command so the
 number never drifts away from the ruleset that produced it.
 
+Name each file `<name>_<year>.*`, one season per file. `--season <id>` narrows the run;
+without it every season with a baseline is covered.
+
 ```sh
 python scripts/refresh_baselines.py           # re-score everything, rewrite reports/
 python scripts/refresh_baselines.py --check    # fail if reports/ is stale (CI / pre-commit)
@@ -19,7 +22,7 @@ nothing else.
 ```
 baselines/
 ├── sources/       # inputs — the real schedules, committed
-│   ├── <id>.csv    # fixtures, in the format terminliste/external_schedule.py reads
+│   ├── <id>.csv    # `<name>_<year>`: fixtures, in the format terminliste/external_schedule.py reads
 │   └── <id>.yml    # provenance sidecar: where it came from, when, verified?
 └── reports/       # outputs — generated, committed, never hand-edited
     ├── <id>.json   # machine-readable score, sorted for clean diffs

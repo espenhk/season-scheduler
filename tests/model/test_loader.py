@@ -880,9 +880,10 @@ def test_calendar_capacity_uses_the_competitions_own_narrower_window():
 def test_every_shipped_competition_has_a_distinct_color(world):
     """The report's calendar dots need one colour per competition (espenhk/espenhk-hobby-projects#77),
     distinct enough to tell them apart at a glance."""
-    colors = [c.color for c in world.competitions.values()]
-    assert all(color is not None for color in colors)
-    assert len(colors) == len(set(colors))
+    for season_id in world.seasons:
+        colors = [c.color for c in world.for_season(season_id).competitions.values()]
+        assert all(color is not None for color in colors)
+        assert len(colors) == len(set(colors))
 
 
 def test_competition_color_rejects_non_hex_values():
@@ -944,9 +945,10 @@ def test_two_competitions_sharing_a_color_are_caught():
 def test_every_shipped_competition_has_a_distinct_short_name(world):
     """The report's cramped spots show a competition's short_name instead of
     its much longer full name."""
-    short_names = [c.short_name for c in world.competitions.values()]
-    assert all(short_name is not None for short_name in short_names)
-    assert len(short_names) == len(set(short_names))
+    for season_id in world.seasons:
+        short_names = [c.short_name for c in world.for_season(season_id).competitions.values()]
+        assert all(short_name is not None for short_name in short_names)
+        assert len(short_names) == len(set(short_names))
 
 
 def test_competition_with_no_short_name_is_caught():
