@@ -386,8 +386,8 @@ match's day inside its slot: the default day unless a UEFA leg, cup date,
 shared venue or dual-club home clash makes another day cheaper, so a Thursday
 leg pushes a team to Sunday/Monday and a Tuesday/Wednesday leg to
 Saturday/Sunday through the rest rule. Local search has six moves: shift a
-match to another day of its slot, swap two rounds' slots within a leg, flip a
-mirrored home/away pair, swap two teams' labels, and two partial moves that
+match to another day of its slot, swap two rounds' slots within a leg, flip
+both meetings of a pair, swap two teams' labels, and two partial moves that
 change who meets whom in which round: exchange the rounds of one closed loop
 of two rounds' matches, or of one chain of two teams' shared opponents
 (matches keep their teams and orientation, so every pair still meets once per
@@ -402,6 +402,23 @@ scorer runs. CP-SAT's candidate dates per fixture are the slot's allowed days.
 Solvers place matches only on their slot's days; `match_window_days` does not
 widen the search. A hard fixed requirement dated outside every slot is the one
 exception, and is reported as a warning.
+
+### Second-half round order
+
+Every first meeting is played before any second meeting (`leg_ordering`), and a
+second meeting reverses the first's home and away. The second half need not
+repeat the first half's round order (#185). The generated draw starts mirrored;
+what each backend does with it:
+
+| `--solver` | second-half round order |
+|---|---|
+| `local` | free: rounds are reordered, and pairings moved between rounds, within each half |
+| `cpsat` | mirrored: the model keeps the round order of the draw |
+| `local+cpsat` | the annealed one: CP-SAT keeps the round order of the schedule it starts from |
+| `alns` | the annealed one: its repairs never move rounds |
+
+A round's number names its pairings, not its place in the calendar, so after a
+reorder round numbers are not necessarily in date order.
 
 ### European qualifying cascade
 
