@@ -482,8 +482,7 @@ class SoftVenuePreference:
             )
 
     def evaluate(self, index: ScheduleIndex, ctx: EvalContext) -> ConstraintResult:
-        discouraged = {d.date: d.reason for d in ctx.season.discouraged_dates}
-        if not discouraged:
+        if not (ctx.season.discouraged_dates or ctx.season.discouraged_ranges):
             return ConstraintResult(self.id, "soft", 0.0, 0, [])
 
         total = 0.0
@@ -491,7 +490,8 @@ class SoftVenuePreference:
         events: list[Event] = []
 
         for match in index.matches:
-            reason = discouraged.get(match.date)
+            competition = ctx.world.competitions.get(match.competition_id)
+            reason = ctx.season.discouraged_dates_for(competition).get(match.date)
             if reason is None:
                 continue
             weight = self._weight_by_competition.get(match.competition_id, self.weight)

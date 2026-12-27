@@ -1077,3 +1077,18 @@ def test_a_contingency_policy_needs_distinct_fallback_kinds():
         ContingencyPolicy(fallback_kinds=[])
     with pytest.raises(ValidationError):
         ContingencyPolicy(fallback_kinds=["same_slot", "same_slot"])
+
+
+def test_discouraged_range_naming_an_unknown_competition_is_caught():
+    import factories as f
+
+    from terminliste.model.loader import _validate_blackout_range_scopes
+    from terminliste.model.schema import DiscouragedRange
+
+    season = f.season(
+        discouraged_ranges=[
+            DiscouragedRange(start=date(2026, 7, 6), end=date(2026, 7, 26), competitions=["nope"])
+        ]
+    )
+    (error,) = _validate_blackout_range_scopes(f.world([], [], []), season)
+    assert "discouraged range" in error and "nope" in error
