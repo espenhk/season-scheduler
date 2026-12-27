@@ -254,6 +254,29 @@ def test_club_home_clash_does_not_double_count_a_shared_venue_case():
     assert result.hard_violations == 0
 
 
+def test_club_home_clash_and_double_booking_judge_the_ground_each_match_is_played_on():
+    """Two teams whose usual ground is the same can play elsewhere, and the
+    other way round (#134)."""
+    v1, v2 = f.venue("v1"), f.venue("v2")
+    men = f.team("dual_m", "dual", "v1", gender="men")
+    women = f.team("dual_w", "dual", "v1", gender="women")
+    other_m = f.team("other_m", "other", "v2", gender="men")
+    other_w = f.team("other_w", "other2", "v2", gender="women")
+    clubs = [f.club("dual", [men, women]), f.club("other", [other_m]), f.club("other2", [other_w])]
+    comp_m = f.competition("elite", ["dual_m", "other_m"], gender="men")
+    comp_w = f.competition("topp", ["dual_w", "other_w"], gender="women")
+    world = f.world(clubs, [v1, v2], [comp_m, comp_w])
+    season = f.season(competitions=["elite", "topp"])
+
+    moved = [
+        f.match("elite", "dual_m", "other_m", date(2026, 6, 1), "v1"),
+        f.match("topp", "dual_w", "other_w", date(2026, 6, 1), "v2"),
+    ]
+    result = evaluate(moved, [ClubHomeClash(), VenueDoubleBooking()], _ctx(world, season))
+    assert result.hard_violations == 1
+    assert result.result("club_home_clash").count == 1
+
+
 # -- leg_ordering -----------------------------------------------------------
 
 

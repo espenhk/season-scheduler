@@ -137,12 +137,9 @@ fixed_requirements:
     hard: true
     reason: "May 16 — Viking at home in Stavanger on the eve of the national day"
 
-  # Rosenborg women were previously also pinned home at Lerkendal on May 16,
-  # but the men's team now has the same requirement (`may16_rosenborg_m`
-  # above, added for issue espenhk/espenhk-hobby-projects#38) and the two share the one stadium — both
-  # cannot be true. The men's fixture wins: it is what the full Eliteserien
-  # round on May 16 (`full_round_requirements` below) actually needs, and
-  # Toppserien has no equivalent full-round rule forcing this particular date.
+  # Rosenborg women are not pinned home on May 16: one club cannot have both
+  # teams at home on a day (`club_home_clash`), and the men's requirement is what
+  # the full Eliteserien round below needs.
 
   # Moldejazz 2026 ran 13-18 July
   # (https://www.europejazz.net/news/moldejazz-2026-first-line-announcement);

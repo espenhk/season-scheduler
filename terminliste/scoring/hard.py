@@ -182,7 +182,8 @@ class BlackoutDates:
 class VenueDoubleBooking:
     """One venue cannot host two matches on the same day.
 
-    Also what binds Lillestrøm SK to LSK Kvinner: different clubs, one Åråsen.
+    Judged on the ground each match is played on, so it binds any two teams,
+    of one club or not.
     """
 
     delta_scope: ClassVar[str | None] = "venue_date"
@@ -222,7 +223,7 @@ class VenueDoubleBooking:
 class ClubHomeClash:
     """A club's teams must not both be at home on the same day.
 
-    Only fires when the two teams play at *different* venues — the same-venue
+    Only fires when the two matches are at *different* venues — the same-venue
     case is already a `venue_double_booking`, and counting it twice would make
     the score breakdown misleading.
     """
@@ -247,7 +248,9 @@ class ClubHomeClash:
             for day, teams_at_home in home_days.items():
                 if len(teams_at_home) < 2:
                     continue
-                venues = {ctx.world.team(t).home_venue for t in teams_at_home}
+                found = (index.match_on(t, day, home=True) for t in teams_at_home)
+                clash_matches = [m for m in found if m is not None]
+                venues = {m.venue for m in clash_matches}
                 if len(venues) < len(teams_at_home):
                     continue  # same venue — venue_double_booking owns this one
                 clashes = len(teams_at_home) - 1
@@ -255,12 +258,11 @@ class ClubHomeClash:
                 penalty -= self.weight * clashes
                 if ctx.detail:
                     labels = " and ".join(ctx.world.team_label(t) for t in teams_at_home)
-                    clash_matches = [index.match_on(t, day, home=True) for t in teams_at_home]
                     events.append(
                         Event(
                             delta=-self.weight * clashes,
                             detail=f"{club.name}: {labels} both at home on {day}",
-                            match_keys=tuple(m.key for m in clash_matches if m is not None),
+                            match_keys=tuple(m.key for m in clash_matches),
                         )
                     )
 

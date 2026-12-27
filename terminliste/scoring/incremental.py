@@ -225,6 +225,8 @@ class _View:
     def team_matches(self, team_id: str) -> list:
         return self.by_team.get(team_id, [])
 
+    match_on = ScheduleIndex.match_on
+
 
 class _ClubWorld:
     """The world as one dual club's rules see it: `dual_clubs()` lists just
