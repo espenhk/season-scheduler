@@ -414,7 +414,7 @@ def commitment(
     competition_id: str = "uecl",
     node_id: str | None = None,
     exclusive_with: frozenset[str] = frozenset(),
-    qualifying_tie: bool = False,
+    tie_legs: tuple[date, date] | None = None,
 ) -> Commitment:
     """One commitment; `probability` defaults to 1.0 when hard, 0.5 otherwise."""
     if probability is None:
@@ -429,7 +429,7 @@ def commitment(
         node_id=node_id or f"{team_id}/{competition_id}/{day}",
         reached_probability=probability,
         exclusive_with=exclusive_with,
-        qualifying_tie=qualifying_tie,
+        tie_legs=tie_legs,
         hard=hard,
     )
 

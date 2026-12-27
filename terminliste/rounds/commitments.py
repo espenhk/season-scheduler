@@ -45,8 +45,9 @@ class Commitment:
     reached_probability: float = 1.0
     exclusive_with: frozenset[str] = frozenset()
     hard: bool = True
-    # A leg of a two-legged UEFA qualifying or play-off tie (#188).
-    qualifying_tie: bool = False
+    # Both leg dates when this is a leg of a two-legged UEFA qualifying or
+    # play-off tie; carried on each, as a re-plan drops a leg once past (#188).
+    tie_legs: tuple[date, date] | None = None
 
     def clashes(self, day: date) -> bool:
         """Whether a match on `day` leaves fewer than `min_rest_days` between
@@ -84,28 +85,26 @@ class TwoLeggedTie:
 
 def qualifying_ties(commitments: Iterable[Commitment]) -> list[TwoLeggedTie]:
     """Every two-legged qualifying or play-off tie with any chance of being
-    played (#188). Alternative ties of one team appear separately, each with
-    its own probability."""
-    legs: dict[tuple[str, str], list[Commitment]] = {}
+    played and a leg among `commitments` (#188). Alternative ties of one team
+    appear separately, each with its own probability."""
+    ties: dict[tuple[str, str], TwoLeggedTie] = {}
     for commitment in commitments:
-        if commitment.qualifying_tie and commitment.reached_probability > 0:
-            legs.setdefault((commitment.team_id, commitment.node_id), []).append(commitment)
-
-    ties: list[TwoLeggedTie] = []
-    for (team_id, node_id), pair in legs.items():
-        first = min(pair, key=lambda c: c.date)
-        ties.append(
+        if commitment.tie_legs is None or commitment.reached_probability <= 0:
+            continue
+        first_leg, second_leg = commitment.tie_legs
+        ties.setdefault(
+            (commitment.team_id, commitment.node_id),
             TwoLeggedTie(
-                team_id=team_id,
-                node_id=node_id,
-                competition_id=first.competition_id,
-                name=first.label.removesuffix(" (first leg)"),
-                first_leg=first.date,
-                second_leg=max(c.date for c in pair),
-                probability=first.reached_probability,
-            )
+                team_id=commitment.team_id,
+                node_id=commitment.node_id,
+                competition_id=commitment.competition_id,
+                name=commitment.label.removesuffix(" (first leg)").removesuffix(" (second leg)"),
+                first_leg=first_leg,
+                second_leg=second_leg,
+                probability=commitment.reached_probability,
+            ),
         )
-    return ties
+    return list(ties.values())
 
 
 class CommitmentSet:

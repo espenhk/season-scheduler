@@ -8,6 +8,7 @@ import factories as f
 import pytest
 
 from terminliste.frame import build_season_frame
+from terminliste.replan import settle_frame
 from terminliste.rounds.commitments import qualifying_ties
 from terminliste.scoring.base import EvalContext, evaluate
 from terminliste.scoring.registry import build_constraints
@@ -24,7 +25,7 @@ def _legs(probability=1.0, node_id="t1/q3", team="t1", qualifying=True):
             probability=probability,
             node_id=node_id,
             label=f"UECL: Q3 ({leg} leg)",
-            qualifying_tie=qualifying,
+            tie_legs=(FIRST, SECOND) if qualifying else None,
         )
         for leg, day in (("first", FIRST), ("second", SECOND))
     ]
@@ -125,3 +126,44 @@ def test_the_rule_is_only_built_when_there_is_a_qualifying_tie(world, season):
 
     assert "home_between_european_legs" in ids(frame.commitments)
     assert "home_between_european_legs" not in ids(frame.commitments.only("cup"))
+
+
+def test_a_surviving_leg_still_carries_the_whole_tie():
+    for leg in _legs():
+        (tie,) = qualifying_ties([leg])
+        assert (tie.first_leg, tie.second_leg, tie.name) == (FIRST, SECOND, "UECL: Q3")
+
+
+@pytest.mark.parametrize(
+    ("freeze", "team", "day"),
+    [
+        (date(2026, 8, 29), "rosenborg_w", date(2026, 8, 30)),
+        (date(2026, 8, 29), "valerenga_w", date(2026, 8, 29)),
+        (date(2026, 8, 9), "brann_m", date(2026, 8, 9)),
+    ],
+)
+def test_a_freeze_between_the_legs_keeps_the_open_home_match_scoring(
+    world, season, freeze, team, day
+):
+    frame, _ = build_season_frame(world, season)
+    competitions = [world.competition(c) for c in season.competitions]
+
+    def ties(commitments):
+        return [t for t in qualifying_ties(commitments) if t.team_id == team and t.between(day)]
+
+    settled = settle_frame(frame, freeze).commitments
+    first_legs = {t.first_leg for t in ties(frame.commitments)}
+    # The first leg itself is gone, yet the ties are the ones the season had.
+    assert not first_legs & {c.date for c in settled.for_team(team)}
+    assert ties(settled) == ties(frame.commitments) != []
+
+    rule = next(
+        c
+        for c in build_constraints(world, season, competitions, settled)
+        if c.id == "home_between_european_legs"
+    )
+    competition = next(c for c in competitions if team in c.teams)
+    opponent = next(t for t in competition.teams if t != team)
+    match = f.match(competition.id, team, opponent, day, world.team(team).home_venue)
+    ctx = EvalContext(world=world, season=season, travel=None)
+    assert evaluate([match], [rule], ctx).result(rule.id).total > 0

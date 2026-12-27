@@ -54,25 +54,6 @@ def _option(path: Path) -> dict:
     return json.loads(path.read_text())["options"][0]
 
 
-def _stale_entry(rows: list[dict]) -> tuple[dict, str]:
-    """A late Viking second meeting and a day beside their 17 Sep league-phase
-    match that leaves both clubs' rest otherwise intact, so the commitment is
-    the only thing it breaks. Which fixtures qualify depends on the base draw."""
-    for match in rows:
-        teams = {match["home"], match["away"]}
-        if "viking_m" not in teams or match["leg"] != 2 or match["date"] <= "2026-09-18":
-            continue
-        played = [
-            date.fromisoformat(m["date"])
-            for m in rows
-            if m is not match and teams & {m["home"], m["away"]}
-        ]
-        for day in (date(2026, 9, 18), date(2026, 9, 16), date(2026, 9, 19), date(2026, 9, 15)):
-            if all(abs((day - other).days) > 2 for other in played):
-                return match, day.isoformat()
-    raise AssertionError("no second meeting of Viking's can be made stale")
-
-
 @pytest.fixture(scope="module")
 def work(tmp_path_factory):
     work = tmp_path_factory.mktemp("replan")
@@ -81,12 +62,28 @@ def work(tmp_path_factory):
     (work / "results.yml").write_text(OUTCOMES)
 
     # The schedule to revise is the base with one stale entry: one of Viking's
-    # second meetings, home or away, sits on a day Viking's Europa League league
-    # phase (now certain) rules out. One late match is locked.
+    # late second meetings sits on a day Viking's Europa League league phase
+    # (now certain) rules out. One late match is locked.
     stale = json.loads((work / "base" / "2026.json").read_text())
     rows = stale["options"][0]["matches"]
-    victim, day = _stale_entry(rows)
-    victim["date"] = day
+    victim = next(
+        m
+        for m in rows
+        if "viking_m" in (m["home"], m["away"]) and m["leg"] == 2 and m["date"] > "2026-09-18"
+    )
+    # A day beside Viking's 17 Sep league-phase match that leaves both clubs'
+    # rest otherwise intact, so the commitment is the only thing it breaks.
+    teams = {victim["home"], victim["away"]}
+    played = [
+        date.fromisoformat(m["date"])
+        for m in rows
+        if m is not victim and teams & {m["home"], m["away"]}
+    ]
+    victim["date"] = next(
+        day.isoformat()
+        for day in (date(2026, 9, 18), date(2026, 9, 16), date(2026, 9, 19), date(2026, 9, 15))
+        if all(abs((day - other).days) > 2 for other in played)
+    )
     locked = next(m for m in rows if m["date"] >= LATE_LOCKED and m is not victim)
     locked["locked"] = True
     (work / "stale.json").write_text(json.dumps(stale))

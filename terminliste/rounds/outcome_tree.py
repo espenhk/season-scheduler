@@ -209,6 +209,8 @@ class OutcomeTree:
         for node_id, node in self.nodes.items():
             probability = self.probabilities[node_id]
             exclusive = self.exclusive_with(node_id)
+            days = [day for _, day in node.legs]
+            tie_legs = (min(days), max(days)) if node.qualifying_tie else None
             for label, day in node.legs:
                 result.append(
                     Commitment(
@@ -222,7 +224,7 @@ class OutcomeTree:
                         reached_probability=probability,
                         exclusive_with=exclusive,
                         hard=node_id in hard_nodes,
-                        qualifying_tie=node.qualifying_tie,
+                        tie_legs=tie_legs,
                     )
                 )
         return result

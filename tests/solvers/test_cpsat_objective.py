@@ -196,7 +196,9 @@ def test_pricing_home_between_european_legs_puts_more_teams_at_home_between_them
     # Thursday legs round spring weekends; not every team, or one side of each match always scores.
     legs = f.commitment_set(
         *(
-            f.commitment(team, day, node_id=f"{team}/{first}", qualifying_tie=True)
+            f.commitment(
+                team, day, node_id=f"{team}/{first}", tie_legs=(first, first + timedelta(days=7))
+            )
             for team in competitions[0].teams[:2]
             for first in (date(2026, 4, 9), date(2026, 5, 14), date(2026, 6, 11))
             for day in (first, first + timedelta(days=7))
@@ -212,5 +214,47 @@ def test_pricing_home_between_european_legs_puts_more_teams_at_home_between_them
         best = _get_scheduler("cpsat").solve(request).best
         assert best.score.hard_violations == 0
         return evaluate(best.matches, everything, request.ctx).result(rule_id)
+
+    assert solve(True).total > solve(False).total
+
+
+@needs_ortools
+def test_pricing_home_between_european_legs_picks_the_day_between_them():
+    world, season, competitions = _small_world()
+    competitions = [
+        c.model_copy(update={"weights": {k: 0.0 for k in _SOFT_WEIGHTS}}) for c in competitions
+    ]
+    # Only the Sunday of each week lies between the legs, so every weekend slot
+    # is worth the same to Level 1 and the reward rests on Level 2's choice of day.
+    saturdays = [date(2026, 3, 7) + timedelta(weeks=week) for week in range(29)]
+    legs = f.commitment_set(
+        *(
+            f.commitment(
+                team,
+                day,
+                node_id=f"{team}/{saturday}",
+                min_rest_days=0,
+                hard=False,
+                probability=1.0,
+                tie_legs=(saturday, saturday + timedelta(days=2)),
+            )
+            for team in competitions[0].teams[:2]
+            for saturday in saturdays
+            for day in (saturday, saturday + timedelta(days=2))
+        )
+    )
+    rule = next(
+        c
+        for c in build_constraints(world, season, competitions, legs)
+        if c.id == "home_between_european_legs"
+    )
+
+    def solve(priced: bool):
+        request = _request(world, season, competitions, budget=10.0)
+        if priced:
+            request.constraints = [*request.constraints, rule]
+        best = _get_scheduler("cpsat").solve(request).best
+        assert best.score.hard_violations == 0
+        return evaluate(best.matches, [rule], request.ctx).result(rule.id)
 
     assert solve(True).total > solve(False).total
