@@ -3,6 +3,9 @@
 
     python scripts/refresh_baselines.py            # rewrite baselines/reports/
     python scripts/refresh_baselines.py --check     # fail if they are stale
+    python scripts/refresh_baselines.py --season 2026   # one season's only
+
+Without `--season`, every season that has a baseline is covered (#183).
 
 Run this after changing anything that could move a baseline's number — a new
 constraint, a re-weighted old one, a correction to `data/` — and commit the
@@ -50,6 +53,7 @@ def main() -> int:
         action="store_true",
         help="do not write; exit non-zero if any committed report is out of date",
     )
+    parser.add_argument("--season", help="only this season's baselines (default: every season)")
     parser.add_argument("--sources", default=str(SOURCES_DIR))
     parser.add_argument("--reports", default=str(REPORTS_DIR))
     args = parser.parse_args()
@@ -61,13 +65,14 @@ def main() -> int:
         return 1
 
     try:
-        sources = discover_baselines(Path(args.sources))
+        sources = discover_baselines(Path(args.sources), args.season)
     except BaselineError as exc:
         print(f"FAIL: {exc}", file=sys.stderr)
         return 1
 
     if not sources:
-        print(f"No baselines found in {args.sources}.", file=sys.stderr)
+        scope = f" for season {args.season}" if args.season else ""
+        print(f"No baselines found{scope} in {args.sources}.", file=sys.stderr)
         return 1
 
     reports_dir = Path(args.reports)
