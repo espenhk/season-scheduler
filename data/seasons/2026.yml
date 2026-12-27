@@ -83,12 +83,12 @@ global_blackout_ranges:
   - {start: 2027-02-23, end: 2027-03-06, gender: women, reason: "FIFA window (women)"}
   - {start: 2027-04-13, end: 2027-04-24, gender: women, reason: "FIFA window (women)"}
 
-# Dates that are legal but discouraged; scheduling here costs
+# Periods that are legal but discouraged; scheduling here costs
 # `soft_venue_preference` points rather than being rejected outright.
-discouraged_dates:
-  - {date: 2026-07-04, reason: "Peak summer holiday — low attendance"}
-  - {date: 2026-07-11, reason: "Peak summer holiday — low attendance"}
-  - {date: 2026-07-18, reason: "Peak summer holiday — low attendance"}
+# Fellesferie, weeks 28-30, is this project's own preference: no NFF source asks
+# for it (docs/nff-scheduling-rules.md, #184).
+discouraged_ranges:
+  - {start: 2026-07-06, end: 2026-07-26, reason: "Fellesferie — low attendance"}
 
 # Per-venue unavailability spanning more than one consecutive day — issue
 # espenhk/espenhk-hobby-projects#33's venue-scoped counterpart to `global_blackout_ranges` below.

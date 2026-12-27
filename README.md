@@ -246,7 +246,8 @@ Competition  id, season, gender, format (league|cup|european), movable, teams[],
                                                  # drop_to_competition/_round
 Season    id, year, window, competitions[], cup_competitions[], european_competitions[],
           global_blackouts[], venue_blackouts[], global_blackout_ranges[],
-          venue_blackout_ranges[], fixed_requirements[]
+          venue_blackout_ranges[], discouraged_dates[], discouraged_ranges[],
+          fixed_requirements[]
 Fixture   an unscheduled pairing (home, away, leg, round)         # league only
 Match     a Fixture placed on a date at a venue                    # league only
 CupSchedule  a cup's rounds resolved to dates (see below)
@@ -271,6 +272,10 @@ month it doesn't. `Season.start`/`.end` become the outer envelope across
 every competition sharing that calendar — global blackouts, discouraged
 dates, venue blackouts and both range flavours below still apply
 season-wide (global) or at the one named venue (venue-scoped).
+
+`discouraged_dates` and `discouraged_ranges` are legal dates that cost
+`soft_venue_preference` points; a range may be scoped by `gender` or
+`competitions`, and the report names its span and reason (#184).
 
 `global_blackout_ranges` and `venue_blackout_ranges` (issue espenhk/espenhk-hobby-projects#33) are
 labelled, multi-day generalisations of `global_blackouts` and

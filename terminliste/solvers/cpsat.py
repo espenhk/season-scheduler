@@ -2093,12 +2093,12 @@ def _build_level_two(
     # -- objective --------------------------------------------------------------
     terms: list[tuple[int, object]] = []
     competitions = {p.competition.id: p.competition for p in problem.planned}
-    discouraged = {d.date for d in season.discouraged_dates}
     for item in placed:
         competition = competitions[item.fixture.competition_id]
         wanted = WEEKDAYS.index(competition.preferred_weekday)
         weekday_weight = prices.competition("preferred_weekday", competition)
         venue_weight = prices.competition("soft_venue_preference", competition)
+        discouraged = season.discouraged_dates_for(competition)
         for d, var in days[item.index].items():
             if d.weekday() == wanted:
                 terms.append((_scaled(weekday_weight), var))
