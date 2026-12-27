@@ -180,6 +180,16 @@ def test_a_forced_clash_outweighs_the_adjacencies_sharing_its_positions(
                 if 0 in home_p and 0 in home_q:
                     assert row[(p, q)] < -1000, club.name
 
+    orders = _solve_heuristic(objective, 1, seed=1)[0]
+    for club in world.dual_clubs():
+        at_home = [
+            league_of[t.id]
+            for t in club.teams
+            if t.id in league_of
+            and 0 in patterns[league_of[t.id]].home[orders[league_of[t.id]].index(t.id)]
+        ]
+        assert len(at_home) < 2, club.name
+
 
 def test_replan_and_zero_count_get_no_orders(make_request, slot_plans):
     assert assign_placeholders(make_request(), slot_plans, 0) == []
