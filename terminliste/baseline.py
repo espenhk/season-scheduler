@@ -79,8 +79,8 @@ class BaselineEvaluation:
     score: Score
 
 
-def discover_baselines(sources_dir: Path) -> list[BaselineSource]:
-    """Every baseline in `sources_dir`, ordered by id.
+def discover_baselines(sources_dir: Path, season_id: str | None = None) -> list[BaselineSource]:
+    """Every baseline in `sources_dir`, ordered by id; only `season_id`'s if given.
 
     Driven by the sidecars rather than the CSVs, so a stray CSV without
     provenance is a loud error when someone scores it by name rather than
@@ -89,8 +89,9 @@ def discover_baselines(sources_dir: Path) -> list[BaselineSource]:
     sources_dir = Path(sources_dir)
     if not sources_dir.is_dir():
         raise BaselineError(f"no such baseline source directory: {sources_dir}")
+    baselines = (load_baseline(path) for path in sources_dir.glob("*.yml"))
     return sorted(
-        (load_baseline(path) for path in sources_dir.glob("*.yml")),
+        (b for b in baselines if season_id is None or b.season_id == season_id),
         key=lambda s: s.id,
     )
 
@@ -161,6 +162,7 @@ def evaluate_baseline(source: BaselineSource, world: World) -> BaselineEvaluatio
     comparable to a generated schedule's — the entire point.
     """
     season = world.season(source.season_id)
+    world = world.for_season(season.id)
     competitions = [world.competition(c) for c in season.competitions]
     try:
         frame, cup_warnings = build_season_frame(world, season)
@@ -198,6 +200,8 @@ def write_reports(evaluation: BaselineEvaluation, world: World, reports_dir: Pat
     """Write the committed `<id>.json` and `<id>.md` for one evaluation."""
     reports_dir = Path(reports_dir)
     reports_dir.mkdir(parents=True, exist_ok=True)
+
+    world = world.for_season(evaluation.source.season_id)
 
     json_path = reports_dir / f"{evaluation.source.id}.json"
     # ensure_ascii=False: this file is committed and read in diffs, and

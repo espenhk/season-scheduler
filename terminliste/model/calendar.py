@@ -7,7 +7,7 @@ re-deriving the same answer for every candidate placement.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, timedelta
 
 from .schema import WEEKDAYS, Competition, Season
@@ -71,6 +71,13 @@ class SeasonCalendar:
             _venue_blocked=self._venue_blocked,
         )
 
+    def discouraging(self, days: dict[date, str]) -> SeasonCalendar:
+        """A calendar that also treats `days` inside its range as discouraged."""
+        added = frozenset(d for d in self.all_dates if d in days) - self.discouraged
+        if not added:
+            return self
+        return replace(self, discouraged=self.discouraged | added)
+
     def without(self, blocked: dict[date, str]) -> SeasonCalendar:
         """A calendar with `blocked` dates removed, except dates a hard
         requirement pins (the loader already rejects those clashing)."""
@@ -105,9 +112,12 @@ def calendars_by_competition(
         start, end = competition_window(calendar.season, competition)
         scoped = calendar.season.scoped_blackout_dates(competition)
         if start == calendar.season.start and end == calendar.season.end and not scoped:
-            result[competition.id] = calendar
+            narrowed = calendar
         else:
-            result[competition.id] = calendar.narrowed(start, end).without(scoped)
+            narrowed = calendar.narrowed(start, end).without(scoped)
+        result[competition.id] = narrowed.discouraging(
+            calendar.season.discouraged_dates_for(competition)
+        )
     return result
 
 
@@ -140,7 +150,7 @@ def build_calendar(world: object, season: Season) -> SeasonCalendar:
         season=season,
         all_dates=tuple(all_dates),
         global_allowed=global_allowed,
-        discouraged=frozenset(d.date for d in season.discouraged_dates),
+        discouraged=frozenset(season.discouraged_dates_for(None)),
         _venue_blocked=venue_blocked,
     )
 

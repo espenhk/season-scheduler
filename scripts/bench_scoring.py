@@ -44,7 +44,7 @@ def build_state(seed: int = 1, season_id: str = "2026", random_draw: bool = Fals
     """The request, a greedy starting schedule as `WorkingMatch`es, its pinned
     keys and the per-competition calendars, as `local_search._anneal` sees them."""
     world = load_world(PROJECT_ROOT / "data")
-    season = world.season(season_id)
+    season, world = world.season(season_id), world.for_season(season_id)
     competitions = [world.competition(c) for c in season.competitions]
     frame, _ = build_season_frame(world, season)
     calendar = build_calendar(world, season)

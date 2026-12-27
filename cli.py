@@ -13,6 +13,7 @@
     python cli.py refresh-reference-data           # diff data/*.yml against a live API
     python cli.py refresh-travel-times             # fetch real ground travel times
 
+`--season` defaults to the newest file in data/seasons/.
 `validate` and `score` need no solver and run in well under a second.
 `generate` runs the local-search solver by default (`--solver cpsat` needs
 OR-Tools installed). `refresh-reference-data` and `refresh-travel-times` are
@@ -93,15 +94,19 @@ from terminliste.solvers import (  # noqa: E402
 # TheSportsDB's league-name string per competition, as `search_all_leagues.php`
 # lists them for Norway (the women's league is "Norway Toppserien", not
 # "Norwegian Toppserien", which returns no teams) (#103).
+# Keyed by competition id without its season suffix.
 API_LEAGUE_NAMES = {
-    "eliteserien_2026": "Norwegian Eliteserien",
-    "toppserien_2026": "Norway Toppserien",
+    "eliteserien": "Norwegian Eliteserien",
+    "toppserien": "Norway Toppserien",
 }
 
 
 def cmd_validate(args: argparse.Namespace) -> int:
+    """Check every data file; `--season` narrows only the summary."""
     try:
         world = load_world(DATA_ROOT)
+        if args.season:
+            world = world.for_season(args.season)
     except DataError as exc:
         print(f"FAIL: {exc}", file=sys.stderr)
         return 1
@@ -137,10 +142,11 @@ def cmd_validate(args: argparse.Namespace) -> int:
                 f"movable={competition.movable}"
             )
 
-    for season in world.seasons.values():
+    for season_id, season in world.seasons.items():
         # Every season, so slot planning below checks each one's capacity.
+        season_world = world.for_season(season_id)
         try:
-            frame, frame_warnings = build_season_frame(world, season)
+            frame, frame_warnings = build_season_frame(season_world, season)
         except (CupSchedulingError, EuropeanCascadeError) as exc:
             print(f"FAIL: {exc}", file=sys.stderr)
             return 1
@@ -162,16 +168,18 @@ def cmd_validate(args: argparse.Namespace) -> int:
                 print("     UEFA weeks:")
             for week in frame.uefa_weeks:
                 teams = ", ".join(
-                    world.team_label(t) + ("" if t in week.hard_teams else " (if reached)")
+                    season_world.team_label(t) + ("" if t in week.hard_teams else " (if reached)")
                     for t in week.teams
                 )
                 print(f"       {week.date} {week.weekday[:3]} {week.label}: {teams}")
             for warning in frame_warnings:
                 print(f"     ⚠ {warning}")
 
-        leagues = [world.competition(c) for c in season.competitions]
+        leagues = [season_world.competition(c) for c in season.competitions]
         try:
-            plans = plan_slots(world, season, leagues, build_calendar(world, season), frame)
+            plans = plan_slots(
+                season_world, season, leagues, build_calendar(season_world, season), frame
+            )
         except SlotPlanningError as exc:
             print(f"FAIL: {exc}", file=sys.stderr)
             return 1
@@ -217,8 +225,7 @@ def _print_slot_plans(world, season, competitions, plans: dict[str, SlotPlan]) -
 
 
 def cmd_generate(args: argparse.Namespace) -> int:
-    world = _load_world_or_exit()
-    season = _season_or_exit(world, args.season)
+    world, season = _season_world_or_exit(args.season)
     competitions = [world.competition(c) for c in season.competitions]
     outcomes = _load_outcomes_or_exit(args.outcomes)
     frame, frame_warnings = _build_frame_or_exit(world, season, outcomes)
@@ -408,7 +415,7 @@ def cmd_generate(args: argparse.Namespace) -> int:
         json_name=json_path.name,
         commitments=commitments,
     )
-    write_json(result, json_path, replan.locked_keys if replan else frozenset())
+    write_json(result, json_path, replan.locked_keys if replan else frozenset(), season.id)
 
     _print_summary(result)
     if replan is not None and result.best is not None and result.best.replan is not None:
@@ -480,8 +487,7 @@ def _finish_replan(world, season, competitions, frame, replan, result) -> None:
 
 
 def cmd_score(args: argparse.Namespace) -> int:
-    world = _load_world_or_exit()
-    season = _season_or_exit(world, args.season)
+    world, season = _season_world_or_exit(args.season)
     competitions = [world.competition(c) for c in season.competitions]
     frame, frame_warnings = _build_frame_or_exit(world, season)
     commitments = frame.commitments
@@ -554,8 +560,7 @@ def cmd_explain(args: argparse.Namespace) -> int:
 
     scenarios = None
     if args.scenarios:
-        world = _load_world_or_exit()
-        season = _season_or_exit(world, args.season)
+        world, season = _season_world_or_exit(args.season or _schedule_season(payload, options))
         competitions = [world.competition(c) for c in season.competitions]
         frame, _ = _build_frame_or_exit(world, season)
         ctx = EvalContext(world=world, season=season, travel=ApiTravelModel(world))
@@ -584,6 +589,16 @@ def cmd_explain(args: argparse.Namespace) -> int:
     return 0
 
 
+def _schedule_season(payload: dict, options: list[dict]) -> str | None:
+    """The season a `generate` JSON was made for: as recorded, else the one whose
+    leagues it plays (#183). None when no season on file fits."""
+    if payload.get("season"):
+        return str(payload["season"])
+    played = {m["competition"] for o in options for m in o["matches"]}
+    seasons = _load_world_or_exit().seasons.values()
+    return next((s.id for s in seasons if played <= set(s.competitions)), None)
+
+
 def _robustness_from_json(option, world, season, competitions, frame, ctx, *, count, seed):
     """Re-plan and re-score a schedule read back from `generate`'s JSON."""
     matches = [
@@ -610,12 +625,11 @@ def _robustness_from_json(option, world, season, competitions, frame, ctx, *, co
 
 
 def cmd_refresh_reference_data(args: argparse.Namespace) -> int:
-    world = _load_world_or_exit()
-    season = _season_or_exit(world, args.season)
+    world, season = _season_world_or_exit(args.season)
 
     any_diffs = False
     for competition_id in season.competitions:
-        league_name = API_LEAGUE_NAMES.get(competition_id)
+        league_name = API_LEAGUE_NAMES.get(competition_id.rsplit("_", 1)[0])
         if league_name is None:
             print(f"skipping {competition_id!r}: no API league name mapped for it")
             continue
@@ -802,9 +816,12 @@ def _load_world_or_exit():
         sys.exit(1)
 
 
-def _season_or_exit(world, season_id: str):
+def _season_world_or_exit(season_id: str | None):
+    """The named season (the newest when none) and the world cut down to it."""
+    world = _load_world_or_exit()
     try:
-        return world.season(season_id)
+        season_id = season_id or world.latest_season_id()
+        return world.for_season(season_id), world.season(season_id)
     except DataError as exc:
         print(f"FAIL: {exc}", file=sys.stderr)
         sys.exit(1)
@@ -855,6 +872,9 @@ def _positive_int(text: str) -> int:
     return value
 
 
+SEASON_HELP = "season id from data/seasons/ (default the newest)"
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
@@ -862,10 +882,11 @@ def build_parser() -> argparse.ArgumentParser:
     sub = parser.add_subparsers(dest="command", required=True)
 
     p_validate = sub.add_parser("validate", help="check data files for referential integrity")
+    p_validate.add_argument("--season", help="summarise one season only (default: all)")
     p_validate.set_defaults(func=cmd_validate)
 
     p_generate = sub.add_parser("generate", help="solve a season and write an HTML + JSON report")
-    p_generate.add_argument("--season", default="2026")
+    p_generate.add_argument("--season", help=SEASON_HELP)
     p_generate.add_argument(
         "--solver",
         action="append",
@@ -984,7 +1005,7 @@ def build_parser() -> argparse.ArgumentParser:
         "score", help="score a real or proposed schedule (CSV/JSON) against the rules"
     )
     p_score.add_argument("schedule", help="path to a .csv or .json schedule file")
-    p_score.add_argument("--season", default="2026")
+    p_score.add_argument("--season", help=SEASON_HELP)
     p_score.add_argument("--out", default=None, help="HTML report path")
     p_score.set_defaults(func=cmd_score)
 
@@ -1003,7 +1024,8 @@ def build_parser() -> argparse.ArgumentParser:
         help="re-score the schedule over N sampled cup/UEFA outcomes (all of them when fewer exist)",
     )
     p_explain.add_argument(
-        "--season", default="2026", help="season the schedule was generated for (with --scenarios)"
+        "--season",
+        help="season the schedule was generated for (with --scenarios; default: the file's own)",
     )
     p_explain.add_argument(
         "--seed", type=int, default=42, help="outcome sampling seed (with --scenarios)"
@@ -1014,7 +1036,7 @@ def build_parser() -> argparse.ArgumentParser:
         "refresh-reference-data",
         help="diff data/*.yml's team/venue data against a live API (read-only, needs network)",
     )
-    p_refresh.add_argument("--season", default="2026")
+    p_refresh.add_argument("--season", help=SEASON_HELP)
     p_refresh.add_argument(
         "--force", action="store_true", help="ignore the cache and re-fetch from the API"
     )

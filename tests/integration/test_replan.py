@@ -57,7 +57,9 @@ def _option(path: Path) -> dict:
 @pytest.fixture(scope="module")
 def work(tmp_path_factory):
     work = tmp_path_factory.mktemp("replan")
-    base = _generate("--out", str(work / "base"))
+    # Not every draw can be re-planned: a fallback the outcomes invalidate may
+    # need a date outside its round's slot, which no re-plan move reaches.
+    base = _generate("--seed", "1", "--out", str(work / "base"))
     assert base.returncode == 0, base.stderr
     (work / "results.yml").write_text(OUTCOMES)
 
