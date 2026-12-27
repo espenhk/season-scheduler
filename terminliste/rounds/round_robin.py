@@ -7,9 +7,10 @@ without ever risking an invalid tournament.
 
 The circle method (Berger tables) pairs n teams over n-1 rounds: fix one team,
 rotate the rest. For odd n a bye slot is added, and the team drawn against it
-sits that round out. The second leg is the mirror of the first with home and
-away reversed, which is what makes "everyone meets once before anyone meets
-twice" true by construction rather than by constraint.
+sits that round out. The second leg is drawn as the mirror of the first with
+home and away reversed, so "everyone meets once before anyone meets twice"
+holds by construction. The mirrored round order is only where a solver starts:
+it may reorder rounds within a leg (#185).
 """
 
 from __future__ import annotations
@@ -179,8 +180,9 @@ def generate_fixtures(
 ) -> list[Fixture]:
     """Full fixture list for a competition, ordered by round.
 
-    For `rounds_per_pairing=2` the second leg mirrors the first with home and
-    away reversed, so every pair has met once before any pair meets twice.
+    For `rounds_per_pairing=2` the second leg is listed as the mirror of the
+    first with home and away reversed, so every pair has met once before any
+    pair meets twice.
     Higher values keep alternating — odd legs share leg 1's orientation, even
     legs are its mirror.
 

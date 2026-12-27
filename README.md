@@ -6,19 +6,40 @@ result as a browsable HTML page. Built around Eliteserien (men) and
 Toppserien (women) 2026 — six clubs field a team in both, which is the
 coupling this project exists to handle well.
 
-The latest generated season report is published at
-<https://espenhk.github.io/season-scheduler/>, rebuilt by CI after the tests pass on a merge to
+The latest generated season reports are published at
+<https://espenhk.github.io/season-scheduler/> (a landing page linking `/<season>/`), rebuilt by CI after the tests pass on a merge to
 `main` (docs-only merges skip it; see `scripts/publish_web.py`) with a fixed iteration count, so the
 same seed reproduces the same page; the seeds and iteration count are in the
 report's "How this schedule was generated" section and the JSON twin.
+
+## Seasons
+
+A season is one file, `data/seasons/<season>.yml`, plus the competition files it lists
+(`data/competitions/*_<year>.yml`); adding one needs no code change. `clubs.yml` and
+`venues.yml` are shared: a run sees only the clubs and teams in the season's competitions,
+so a relegated club may stay on file. Competition colours and short names need only be
+unique within a season. Every command takes `--season`, and without it uses the newest
+(highest `year`); `validate` without it checks and summarises them all.
+
+```sh
+data/seasons/2026.yml                              # one per season
+baselines/sources/<name>_<year>.csv + .yml         # real fixture lists, per season
+site/index.html                                    # landing page
+site/<season>/index.html, <season>.json            # one report per season
+```
+
+A Pages deploy replaces the whole site, so a push rebuilds only the newest season and
+copies the others from the live site (`publish_web.py --keep-from URL`), rebuilding any it
+does not have. Any other fetch failure fails the build, leaving the live site as it was.
+To rebuild an older season, run the workflow by hand with its `season` input.
 
 ## Quickstart
 
 ```bash
 poetry install                     # or: pip install pydantic pyyaml jinja2 pytest
 
-python cli.py validate                              # data integrity, no solving
-python cli.py generate --season 2026                 # solve, write schedules/2026.html
+python cli.py validate                              # data integrity, no solving (--season: one)
+python cli.py generate --season 2026                 # solve, write schedules/2026.html (default: newest season)
 python cli.py generate --from-schedule schedules/2026.json --freeze-before 2026-08-15 \
     --outcomes results.yml                            # re-plan, played rounds frozen
 python cli.py score my_schedule.csv --season 2026     # score a real/proposed schedule
@@ -386,8 +407,8 @@ match's day inside its slot: the default day unless a UEFA leg, cup date,
 shared venue or dual-club home clash makes another day cheaper, so a Thursday
 leg pushes a team to Sunday/Monday and a Tuesday/Wednesday leg to
 Saturday/Sunday through the rest rule. Local search has six moves: shift a
-match to another day of its slot, swap two rounds' slots within a leg, flip a
-mirrored home/away pair, swap two teams' labels, and two partial moves that
+match to another day of its slot, swap two rounds' slots within a leg, flip
+both meetings of a pair, swap two teams' labels, and two partial moves that
 change who meets whom in which round: exchange the rounds of one closed loop
 of two rounds' matches, or of one chain of two teams' shared opponents
 (matches keep their teams and orientation, so every pair still meets once per
@@ -402,6 +423,23 @@ scorer runs. CP-SAT's candidate dates per fixture are the slot's allowed days.
 Solvers place matches only on their slot's days; `match_window_days` does not
 widen the search. A hard fixed requirement dated outside every slot is the one
 exception, and is reported as a warning.
+
+### Second-half round order
+
+Every first meeting is played before any second meeting (`leg_ordering`), and a
+second meeting reverses the first's home and away. The second half need not
+repeat the first half's round order (#185). The generated draw starts mirrored;
+what each backend does with it:
+
+| `--solver` | second-half round order |
+|---|---|
+| `local` | free: rounds are reordered, and pairings moved between rounds, within each half |
+| `cpsat` | mirrored: the model keeps the round order of the draw |
+| `local+cpsat` | the annealed one: CP-SAT keeps the round order of the schedule it starts from |
+| `alns` | the annealed one: its repairs never move rounds |
+
+A round's number names its pairings, not its place in the calendar, so after a
+reorder round numbers are not necessarily in date order.
 
 ### European qualifying cascade
 
@@ -791,7 +829,7 @@ registry the solver uses, writing a committed JSON + Markdown report per
 baseline.
 
 ```bash
-python scripts/refresh_baselines.py           # rewrite baselines/reports/
+python scripts/refresh_baselines.py           # rewrite baselines/reports/, every season
 python scripts/refresh_baselines.py --check    # non-zero exit if stale
 ```
 

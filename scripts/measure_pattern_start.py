@@ -43,7 +43,7 @@ from terminliste.solvers.pattern_start import assign_placeholders  # noqa: E402
 
 def _setup():
     world = load_world(PROJECT_ROOT / "data")
-    season = world.season("2026")
+    season, world = world.season("2026"), world.for_season("2026")
     competitions = [world.competition(c) for c in season.competitions]
     constraints = build_constraints(world, season, competitions)
     ctx = EvalContext(world=world, season=season, travel=ApiTravelModel(world))

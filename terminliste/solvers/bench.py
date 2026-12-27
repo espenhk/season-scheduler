@@ -332,7 +332,7 @@ def season_request(season_id: str = "2026", seed: int = 1) -> SolveRequest:
     from ..slot_planner import plan_slots
 
     world = load_world(PROJECT_ROOT / "data")
-    season = world.season(season_id)
+    season, world = world.season(season_id), world.for_season(season_id)
     competitions = [world.competition(c) for c in season.competitions]
     frame, _ = build_season_frame(world, season)
     slot_plans = plan_slots(world, season, competitions, build_calendar(world, season), frame)
