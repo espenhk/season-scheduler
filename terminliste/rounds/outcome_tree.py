@@ -28,7 +28,8 @@ class OutcomeNode:
     """One round a team may play, with the dates it blocks.
 
     `legs` are the (label, date) pairs: two for a two-legged tie, one for a
-    cup round. `known_reached` marks a round the team is certain to be in.
+    cup round. `known_reached` marks a round the team is certain to be in,
+    `qualifying_tie` a two-legged UEFA qualifying or play-off tie (#188).
     """
 
     node_id: str
@@ -42,6 +43,7 @@ class OutcomeNode:
     on_loss: str | None = None
     win_probability: float = 0.5
     known_reached: bool = False
+    qualifying_tie: bool = False
 
 
 @dataclass
@@ -220,6 +222,7 @@ class OutcomeTree:
                         reached_probability=probability,
                         exclusive_with=exclusive,
                         hard=node_id in hard_nodes,
+                        qualifying_tie=node.qualifying_tie,
                     )
                 )
         return result

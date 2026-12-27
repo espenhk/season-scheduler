@@ -17,6 +17,8 @@ from dataclasses import dataclass
 from datetime import date
 from typing import Literal
 
+from ..model.schema import Match
+
 CommitmentSource = Literal["cup", "uefa"]
 
 # Floating-point slack when comparing a computed probability to the threshold.
@@ -43,6 +45,8 @@ class Commitment:
     reached_probability: float = 1.0
     exclusive_with: frozenset[str] = frozenset()
     hard: bool = True
+    # A leg of a two-legged UEFA qualifying or play-off tie (#188).
+    qualifying_tie: bool = False
 
     def clashes(self, day: date) -> bool:
         """Whether a match on `day` leaves fewer than `min_rest_days` between
@@ -52,6 +56,56 @@ class Commitment:
 
 def is_hard(probability: float, hard_threshold: float) -> bool:
     return probability >= hard_threshold - _EPSILON
+
+
+@dataclass(frozen=True)
+class TwoLeggedTie:
+    """One two-legged qualifying or play-off tie a team may play."""
+
+    team_id: str
+    node_id: str
+    competition_id: str
+    name: str
+    first_leg: date
+    second_leg: date
+    probability: float
+
+    def between(self, day: date) -> bool:
+        return self.first_leg < day < self.second_leg
+
+    def matches_between(self, matches: Iterable[Match]) -> list[Match]:
+        """The matches among `matches` that the team plays between the legs."""
+        return [
+            m
+            for m in matches
+            if self.between(m.date) and self.team_id in (m.home_team, m.away_team)
+        ]
+
+
+def qualifying_ties(commitments: Iterable[Commitment]) -> list[TwoLeggedTie]:
+    """Every two-legged qualifying or play-off tie with any chance of being
+    played (#188). Alternative ties of one team appear separately, each with
+    its own probability."""
+    legs: dict[tuple[str, str], list[Commitment]] = {}
+    for commitment in commitments:
+        if commitment.qualifying_tie and commitment.reached_probability > 0:
+            legs.setdefault((commitment.team_id, commitment.node_id), []).append(commitment)
+
+    ties: list[TwoLeggedTie] = []
+    for (team_id, node_id), pair in legs.items():
+        first = min(pair, key=lambda c: c.date)
+        ties.append(
+            TwoLeggedTie(
+                team_id=team_id,
+                node_id=node_id,
+                competition_id=first.competition_id,
+                name=first.label.removesuffix(" (first leg)"),
+                first_leg=first.date,
+                second_leg=max(c.date for c in pair),
+                probability=first.reached_probability,
+            )
+        )
+    return ties
 
 
 class CommitmentSet:
@@ -118,5 +172,7 @@ __all__ = [
     "Commitment",
     "CommitmentSet",
     "CommitmentSource",
+    "TwoLeggedTie",
     "is_hard",
+    "qualifying_ties",
 ]
