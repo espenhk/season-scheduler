@@ -45,6 +45,7 @@ from .base import (
     SolverUnavailableError,
     divergence,
     info,
+    plans_with_slots,
     resolve_slot_plans,
 )
 from .cpsat import _build_level_two, _complete_hint, _forced_day, _Meter, _Placed, _Problem, _scaled
@@ -231,6 +232,7 @@ class AlnsScheduler:
             option.candidate.contingency_plan = plan_for(
                 option.candidate.matches, request.constraints
             )
+            option.candidate.slot_plans = plans_with_slots(slot_plans, option.candidate.round_slots)
         result.candidates.sort(key=lambda c: c.score.sort_key)
         for position, candidate in enumerate(result.candidates, start=1):
             candidate.label = f"Option {position}"

@@ -1491,7 +1491,8 @@ def test_render_report_lists_the_round_slots_and_search_space():
     plans = plan_slots(world, season, [comp_m, comp_w], build_calendar(world, season))
     matches = [f.match("elite", "a_m", "opp_m", date(2026, 6, 6), "va")]
     candidate = _candidate(world, season, matches, [])
-    result = SolverResult(candidates=[candidate], solver="test", slot_plans=plans)
+    candidate.slot_plans = plans
+    result = SolverResult(candidates=[candidate], solver="test")
 
     import tempfile
     from pathlib import Path
@@ -1506,6 +1507,39 @@ def test_render_report_lists_the_round_slots_and_search_space():
     assert "ways to pick compatible slots" in rendered
     first = plans["elite"].chosen[0]
     assert f"default {short_date(first.default_day)}" in rendered
+
+
+def test_round_slots_follow_each_options_own_plan():
+    from dataclasses import replace
+
+    from terminliste.model.calendar import build_calendar
+    from terminliste.slot_planner import plan_slots
+
+    world, _, comp_m, comp_w = _two_dual_clubs_world()
+    season = f.season(competitions=["elite", "topp"], start=date(2026, 3, 1), end=date(2026, 6, 30))
+    plans = plan_slots(world, season, [comp_m, comp_w], build_calendar(world, season))
+    elite = plans["elite"]
+    spare = next(s for s in elite.candidates if s not in elite.chosen)
+    moved = {**plans, "elite": replace(elite, chosen=[spare, *elite.chosen[1:]])}
+
+    matches = [f.match("elite", "a_m", "opp_m", date(2026, 6, 6), "va")]
+    candidates = []
+    for number, (solver, own) in enumerate(
+        [("local", plans), ("cpsat", moved), ("local", plans)], start=1
+    ):
+        candidate = _candidate(world, season, matches, [], label=f"Option {number}")
+        candidate.solver, candidate.slot_plans = solver, own
+        candidates.append(candidate)
+    body = _body(_render_result(world, season, SolverResult(candidates, "test")))
+
+    blocks = re.findall(r'data-slot-options="([^"]*)"( hidden)?', body)
+    assert blocks == [("1 3", ""), ("2", " hidden")]
+    first, second = body.split('class="slot-block"')[1:]
+    assert "Slots of Option 1 (local), Option 3 (local)" in first
+    assert "Slots of Option 2 (cpsat)" in second
+    line = f"default {short_date(spare.default_day)}"
+    assert line not in first
+    assert line in second.split("</details>")[0]
 
 
 # -- top of page (#38) -------------------------------------------------------
@@ -1645,9 +1679,8 @@ def test_diagnostics_follow_the_option_panels_in_one_collapsed_section():
         world, season, [f.match("elite", "a_m", "opp_m", date(2026, 6, 6), "va")], []
     )
     stats = SearchStats(investigated=10, feasible=1, hard_violation_scenarios=9)
-    result = SolverResult(
-        candidates=[candidate], solver="test", iterations=10, slot_plans=plans, search_stats=stats
-    )
+    candidate.slot_plans = plans
+    result = SolverResult(candidates=[candidate], solver="test", iterations=10, search_stats=stats)
     body = _body(_render_result(world, season, result))
 
     start = body.index('<details class="generation">')
