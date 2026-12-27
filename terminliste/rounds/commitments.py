@@ -93,9 +93,6 @@ class CommitmentSet:
     def for_team(self, team_id: str) -> list[Commitment]:
         return [c for c in self.commitments if c.team_id == team_id]
 
-    def only(self, source: CommitmentSource) -> CommitmentSet:
-        return CommitmentSet(c for c in self.commitments if c.source == source)
-
     def merged(self, other: CommitmentSet) -> CommitmentSet:
         return CommitmentSet([*self.commitments, *other.commitments])
 

@@ -24,6 +24,7 @@ from .schema import (
     Club,
     Competition,
     CupRound,
+    DiscouragedRange,
     FixedRequirement,
     GlobalBlackoutRange,
     Season,
@@ -762,9 +763,12 @@ def _range_applies(blackout_range: GlobalBlackoutRange, competition: Competition
 
 
 def _validate_blackout_range_scopes(world: World, season: Season) -> list[str]:
+    scoped: list[tuple[str, GlobalBlackoutRange | DiscouragedRange]] = [
+        ("global blackout", r) for r in season.global_blackout_ranges
+    ] + [("discouraged", r) for r in season.discouraged_ranges]
     return [
-        f"global blackout range {r.start}..{r.end} names unknown competition {competition_id!r}"
-        for r in season.global_blackout_ranges
+        f"{kind} range {r.start}..{r.end} names unknown competition {competition_id!r}"
+        for kind, r in scoped
         for competition_id in r.competitions
         if competition_id not in world.competitions
     ]
