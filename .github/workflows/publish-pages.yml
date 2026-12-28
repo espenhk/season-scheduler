@@ -68,12 +68,14 @@ jobs:
     if: needs.gate.outputs.build == 'true'
     # On the jobs, not the workflow: a run whose gate skips everything must not take the
     # queue slot of (and cancel) an older pending run that still has code to build.
+    # One queue per event, so a long manual build never holds up or drops a push (#236).
     concurrency:
-      group: pages-build
+      group: pages-build-${{ github.event_name }}
       cancel-in-progress: false
     runs-on: ubuntu-latest
     # A fixed iteration count has no wall-clock bound of its own, so the job is the cap.
-    timeout-minutes: 30
+    # The expression is repeated as JOB_LIMIT_MINUTES below; `env` is not readable here (#236).
+    timeout-minutes: ${{ github.event_name == 'workflow_dispatch' && 180 || 30 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -108,6 +110,7 @@ jobs:
           SEASON: ${{ inputs.season }}
           # A deploy replaces the whole site, so the other seasons are copied from the live one.
           SITE_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/
+          JOB_LIMIT_MINUTES: ${{ github.event_name == 'workflow_dispatch' && 180 || 30 }}
         run: |
           if [ -f scripts/pages_build.py ]; then
             poetry run python scripts/pages_build.py

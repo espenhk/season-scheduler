@@ -43,13 +43,15 @@ rather than one more blind draw.
 
 from __future__ import annotations
 
+import contextlib
 import multiprocessing
 import os
 import queue
 import random
+import threading
 import time
 from bisect import bisect_left
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from concurrent.futures import FIRST_COMPLETED, ProcessPoolExecutor, wait
 from dataclasses import asdict, dataclass, field, replace
 from datetime import date
@@ -448,7 +450,7 @@ def _run_restart(
 _progress_queue: multiprocessing.Queue | None = None
 
 
-def _init_worker(progress_queue: multiprocessing.Queue) -> None:
+def _init_worker(progress_queue: multiprocessing.Queue | None) -> None:
     global _progress_queue
     _progress_queue = progress_queue
 
@@ -476,25 +478,24 @@ def _run_restarts(
         return [_run_restart(request, calendar, by_competition, job) for job in jobs]
 
     progress = request.progress
-    updates = multiprocessing.Queue()
+    # Without a callback nothing reads the updates, so the workers send none.
+    updates = multiprocessing.Queue() if progress is not None else None
     # A callback can't be pickled; workers send updates through the queue instead.
     shipped = replace(request, progress=None)
     outcomes: list[_RestartOutcome | None] = [None] * len(jobs)
 
     def forward() -> None:
+        if updates is None:
+            return
         while True:
             try:
                 update = updates.get_nowait()
             except queue.Empty:
                 return
-            if progress is not None:
-                progress(update)
+            progress(update)
 
-    with ProcessPoolExecutor(
-        max_workers=workers,
-        initializer=_init_worker,
-        initargs=(updates,),
-    ) as pool:
+    pool = ProcessPoolExecutor(max_workers=workers, initializer=_init_worker, initargs=(updates,))
+    try:
         pending = {
             pool.submit(_run_restart_in_worker, shipped, calendar, by_competition, job): index
             for index, job in enumerate(jobs)
@@ -504,8 +505,35 @@ def _run_restarts(
             forward()
             for future in done:
                 outcomes[pending.pop(future)] = future.result()
-    forward()
+    finally:
+        _shut_down(pool, updates, forward)
     return [o for o in outcomes if o is not None]
+
+
+def _shut_down(
+    pool: ProcessPoolExecutor,
+    updates: multiprocessing.Queue | None,
+    forward: Callable[[], None],
+) -> None:
+    """Shut the pool down while still reading the progress queue.
+
+    A worker cannot exit until its queued updates are written, and a write to a full pipe
+    blocks until the parent reads, so a plain `shutdown()` can wait forever (#219).
+    """
+    closer = threading.Thread(target=pool.shutdown, kwargs={"cancel_futures": True})
+    closer.start()
+    try:
+        while closer.is_alive():
+            forward()
+            closer.join(0.05)
+        forward()
+    finally:
+        # Only left alive if the callback raised: discard the rest so the workers can exit.
+        while closer.is_alive():
+            with contextlib.suppress(queue.Empty):
+                while updates is not None:
+                    updates.get_nowait()
+            closer.join(0.05)
 
 
 def _kickoffs(request: SolveRequest) -> dict[str, str | None] | None:
