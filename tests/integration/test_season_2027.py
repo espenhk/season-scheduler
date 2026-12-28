@@ -1,0 +1,63 @@
+"""The 2027 frame's own decisions (#191): breaks, holidays and who plays."""
+
+from __future__ import annotations
+
+import json
+from datetime import date
+from pathlib import Path
+
+import cli
+from terminliste.model.loader import load_world
+
+DATA_ROOT = Path(__file__).resolve().parent.parent.parent / "data"
+
+
+def _frame():
+    world = load_world(DATA_ROOT).for_season("2027")
+    season = world.season("2027")
+    return world, season
+
+
+def _blocked(world, season, competition_id: str, day: date) -> bool:
+    competition = world.competition(competition_id)
+    scoped = season.scoped_blackout_dates(competition)
+    return day in scoped or day in season.blacked_out_dates
+
+
+def test_the_promoted_clubs_replace_the_relegated_ones():
+    world, _ = _frame()
+    men = set(world.competition("eliteserien_2027").teams)
+    assert {"stromsgodset_m", "haugesund_m"} <= men
+    assert not {"aalesund_m", "start_m"} & men
+    assert "toppserien_2026" not in world.competitions
+
+
+def test_the_womens_world_cup_stops_toppserien_to_the_final():
+    world, season = _frame()
+    assert _blocked(world, season, "toppserien_2027", date(2027, 7, 25))
+    assert not _blocked(world, season, "toppserien_2027", date(2027, 7, 31))
+    # Eliteserien plays on: it restarts after its own break while the World Cup runs.
+    assert not _blocked(world, season, "eliteserien_2027", date(2027, 7, 17))
+
+
+def test_easter_sunday_is_discouraged_and_23_june_is_open():
+    world, season = _frame()
+    easter = date(2027, 3, 28)
+    assert easter not in season.blacked_out_dates
+    assert easter in season.discouraged_dates_for(None)
+    assert not _blocked(world, season, "eliteserien_2027", date(2027, 6, 23))
+
+
+def test_the_leagues_keep_their_report_colours():
+    world = load_world(DATA_ROOT)
+    for league in ("eliteserien", "toppserien"):
+        new, old = (world.competition(f"{league}_{year}") for year in (2027, 2026))
+        assert new.color == old.color
+
+
+def test_a_short_run_finds_a_schedule_with_no_hard_violations(tmp_path):
+    argv = ["generate", "--season", "2027", "--seed", "42", "--iterations", "20000"]
+    argv += ["--restarts", "1", "--workers", "1", "--top-n", "1", "--scenarios", "0"]
+    assert cli.main([*argv, "--require-feasible", "--out", str(tmp_path)]) == 0
+    option = json.loads((tmp_path / "2027.json").read_text(encoding="utf-8"))["options"][0]
+    assert option["hard_violations"] == 0

@@ -68,6 +68,8 @@ def _generate(out: Path, hash_seed: str | None, launcher: list[str], *flags: str
             sys.executable,
             *launcher,
             "generate",
+            "--season",
+            "2026",
             "--seed",
             "3",
             "--top-n",

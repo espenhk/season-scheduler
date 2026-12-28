@@ -18,7 +18,7 @@ import publish_web  # noqa: E402
 
 import cli  # noqa: E402
 
-FAST = ["generate", "--top-n", "1", "--scenarios", "0", "--iterations", "1"]
+FAST = ["generate", "--season", "2026", "--top-n", "1", "--scenarios", "0", "--iterations", "1"]
 
 
 def _run(monkeypatch, out: Path, *flags: str, feasible: bool) -> int:
@@ -65,7 +65,18 @@ def test_infeasible_best_fails_even_if_a_later_option_is_feasible(monkeypatch, t
             return result
 
     monkeypatch.setattr(cli, "get_scheduler", lambda _name, _overrides=None: Stub())
-    argv = ["cli.py", "generate", "--top-n", "2", "--scenarios", "0", "--iterations", "1"]
+    argv = [
+        "cli.py",
+        "generate",
+        "--season",
+        "2026",
+        "--top-n",
+        "2",
+        "--scenarios",
+        "0",
+        "--iterations",
+        "1",
+    ]
     monkeypatch.setattr(sys, "argv", [*argv, "--out", str(tmp_path), "--require-feasible"])
     assert cli.main() == 2
     assert "best option" in capsys.readouterr().err

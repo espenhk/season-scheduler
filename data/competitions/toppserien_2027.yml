@@ -1,0 +1,69 @@
+id: toppserien_2027
+name: Toppserien
+short_name: "TS"
+season: 2027
+gender: women
+format: league
+
+# Toppserien's own strong colour, the women's top-flight family (#36); see the colour test in tests/report/test_render.py.
+color: "#86198f"
+
+# Scheduler-controlled, same as eliteserien_2026.yml — see its comment and
+# issue espenhk/espenhk-hobby-projects#31.
+movable: true
+
+# Double round-robin, same as Eliteserien: every pairing meets twice, once
+# home and once away.
+rounds_per_pairing: 2
+
+# Format per NFF's 2027 fixture article: 12 teams, 22 rounds (#191). The
+# qualification play-off dates are not on file yet.
+format_source: "https://www.fotball.no/turneringer/toppserien/2026/slik-spilles-toppserien-2027/"
+phases:
+  - {kind: regular, rounds: 22, label: "Serierunder"}
+
+# 12 teams -> 11 rounds per leg -> 22 rounds, 132 matches.
+team_count: 12
+teams:
+  - aalesund_w
+  - arna_bjornar_w
+  - brann_w
+  - haugesund_w
+  - honefoss_w
+  - lyn_w
+  - molde_w
+  - rosenborg_w
+  - stabak_w
+  - start_w
+  - valerenga_w
+  - aasane_w
+
+# NFF's 2027 frame (read 2026-12-28): 3 April to 6/7 November, the article's
+# text and its round table differing on the last day.
+start: 2027-04-03
+end: 2027-11-07
+
+# Saturday, deliberately the day before Eliteserien's Sunday: it makes the
+# back-to-back home weekend the natural outcome for the five dual clubs rather
+# than something the solver has to fight the weekday preference to reach.
+preferred_weekday: saturday
+
+min_rest_days: 2
+match_window_days: 3
+
+weights:
+  preferred_weekday: 4.0
+  consecutive_home_days: 25.0
+  consecutive_away_days: 15.0
+  home_away_breaks: 8.0
+  season_start_finish: 8.0
+  home_away_balance: 6.0
+  home_between_european_legs: 10.0
+  rest_comfort: 3.0
+  soft_venue_preference: 5.0
+  grass_season_edge: 1.5
+
+comfortable_rest_days: 5
+
+# A late Sunday kickoff is penalised when the away trip home by road is this long.
+long_travel_hours: 4.0

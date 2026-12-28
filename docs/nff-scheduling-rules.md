@@ -249,7 +249,8 @@ Read from the master calendars, UEFA and FIFA calendars and the round dates in t
 Toppserien plays through the men's September-October window (rounds 17 and 18).
 
 A hard break covering the full World Cup would remove 17-18 and 24-25 July, which NFF uses for
-rounds 8 and 9. **6 June - 16 July** matches the adopted calendar.
+rounds 8 and 9. **6 June - 16 July** matches the adopted calendar. The 2027 data nonetheless keeps
+Toppserien closed from 7 June to the final on 25 July, by the owner's decision (#191).
 
 UEFA men's qualifying 2027 [UEFA]: first round 6-8 and 13-15 July; second 20-22 and 27-29 July; third
 3-5 and 10-12 August; play-offs 17-19 and 24-26 August. Autumn matchdays start 7 September.
