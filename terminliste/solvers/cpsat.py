@@ -2366,7 +2366,7 @@ def _extract(
     solver,
     placed: list[_Placed],
     days,
-    grounds: Grounds,
+    grounds: Grounds | None = None,
     published: dict[str, date] | None = None,
 ) -> list[Match]:
     """The solved schedule. The model takes each ground from the day alone; a
@@ -2390,6 +2390,8 @@ def _extract(
                 moved=item.moved,
             )
         )
+    if grounds is None:
+        return matches
     if published is None:
         return grounds.settle(matches)
     changed = {i for i, m in enumerate(matches) if published.get(m.key) != m.date}
