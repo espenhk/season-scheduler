@@ -29,9 +29,9 @@ def _run(monkeypatch, out: Path, *flags: str, feasible: bool) -> int:
 
         def solve(self, request):
             result = real.solve(request)
-            if not feasible:
-                for candidate in result.candidates:
-                    candidate.score.hard_violations = 1
+            # One iteration says nothing about feasibility, so the stub decides it.
+            for candidate in result.candidates:
+                candidate.score.hard_violations = 0 if feasible else 1
             return result
 
     monkeypatch.setattr(cli, "get_scheduler", lambda _name, _overrides=None: Stub())
