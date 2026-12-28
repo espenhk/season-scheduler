@@ -55,6 +55,11 @@ forcing the move]`, the whole percent chance one of them is reached, and the kic
 fallback has none) and venue when they differ from the match's. `x` is `{t, p}` for an exposed
 match no fallback was found for. The page draws a ghost of the match on each destination day.
 
+Moved matches (#194). `alternatives`, only for an option that has a match to move, is
+`{moves, score}`: `moves` lists `[uid, date, delta, [[rule, delta]], [colliding uid]]`, and `score`
+`{raw, n, feasible, points, soft: [[rule, total]]}` is what the page needs to restate the score
+and rule figures with ticked moves applied.
+
 Fairness (#23, #42). `fairness` is one `[rule, flagged, [[label, count], ...]]` per rule that
 compares teams or dual clubs, entries most events first; the page draws the rows when the section
 is opened.
@@ -357,6 +362,7 @@ def option_wire(
     limit: int,
     full: bool,
     move_triggers: list[str] | None = None,
+    alternatives: dict | None = None,
 ) -> dict:
     """Everything one option's views need on top of the shared tables and
     shared entries."""
@@ -370,6 +376,7 @@ def option_wire(
         if not flag["quiet"]
     }
     return {
+        **({"alternatives": alternatives} if alternatives else {}),
         "matches": matches,
         "notes": notes.notes,
         "groups": groups.notes,

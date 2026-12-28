@@ -938,6 +938,29 @@
   .gauge-fair .gauge-label { color: var(--warn-ink); }
   .gauge-weak .gauge-label { color: var(--bad-ink); }
 
+  /* -- matches between European legs: what a ticked box moves -- */
+  .moved-note { margin: 6px 0 0; font-size: 13px; font-weight: 600; color: var(--accent); }
+  .moves { margin: 20px 0 0; border: 1px solid var(--line); border-radius: 8px; padding: 0 16px; }
+  .moves > summary { padding: 12px 0; }
+  .moves > summary h3 { display: inline; margin: 0; }
+  .moves[open] { padding-bottom: 14px; }
+  .move-list { list-style: none; margin: 0; padding: 0; }
+  .move-row { padding: 10px 0; border-top: 1px solid var(--line); }
+  .move-row p { margin: 0; }
+  .move-ties { margin: 2px 0 4px; padding-left: 18px; font-size: 13px; color: var(--muted); }
+  .move-choice { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+  .move-choice label { display: inline-flex; align-items: center; gap: 8px; min-height: 32px; font-weight: 600; cursor: pointer; }
+  .move-box { width: 18px; height: 18px; margin: 0; }
+  .move-box:disabled, .move-box:disabled + span { cursor: not-allowed; }
+  .move-delta { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .move-rules, .move-clash, .move-none { font-size: 13px; color: var(--muted); }
+  .move-rules { margin: 2px 0; }
+  .move-row.clashing { border-left: 3px solid var(--warn); padding-left: 10px; }
+  .move-row.clashing .move-clash { color: var(--warn-ink); font-weight: 600; }
+  .moves-status:not(:empty) { margin: 8px 0; font-weight: 600; }
+  .moves-rules-table { margin-bottom: 8px; }
+  .moved-tag { display: inline-block; font-size: 12px; font-weight: 600; padding: 0 6px; border-radius: 9px; border: 1px solid var(--accent); color: var(--accent); white-space: nowrap; }
+
   /* -- the collapsed sections under the scorecard read as one set (#39) -- */
   .section-list { margin-top: 26px; border: 1px solid var(--line); border-radius: 8px; padding: 0 16px; }
   .section-list:not(:has(> details:not([hidden]))) { display: none; }
@@ -1201,7 +1224,7 @@
 {% endmacro %}
 {% macro contribution(row) %}
 {% if row.share is not none %}
-<span class="contrib {{ 'gain' if row.total > 0 else ('cost' if row.total < 0 else 'neutral') }}">
+<span class="contrib {{ 'gain' if row.total > 0 else ('cost' if row.total < 0 else 'neutral') }}" data-score="{{ row.id }}">
   <span class="share-track" aria-hidden="true"><span class="share-fill" style="width:{{ '%.1f'|format(row.share) }}%"></span></span>
   <span class="share-text">{{ share_text(row) }}</span>
 </span>
@@ -1244,7 +1267,7 @@
 {% else %}
   </summary>
   <div class="item-body">
-    {% if row.share is not none %}<div class="desc">Raw score change <span class="raw">{{ '%+.1f'|format(row.total) }}</span></div>{% endif %}
+    {% if row.share is not none %}<div class="desc">Raw score change <span class="raw" data-raw="{{ row.id }}">{{ '%+.1f'|format(row.total) }}</span></div>{% endif %}
     <div class="rule-actions">{{ lens_link(row) }}</div>
     {% if row.pinned %}<div class="rule-fixtures"></div>{% endif %}
     {% if row.occurrences %}
@@ -1450,6 +1473,9 @@
     {% endif %}
     <button type="button" class="bar-btn jump-cal">Jump to calendar ↓</button>
   </div>
+  {% if option.moves %}
+  <p class="moved-note" hidden></p>
+  {% endif %}
 
   <details class="how-scored">
     <summary>How is this scored?</summary>
@@ -1473,6 +1499,56 @@
     </div>
     {% endfor %}
   </div>
+
+  {% if option.moves %}
+  {% set panel_no = loop.index %}
+  <details class="moves"{% if option.moves|length <= 6 %} open{% endif %}>
+    {% set stuck = option.moves|rejectattr('to')|list|length %}
+    <summary><h3>Matches between European legs: {{ option.moves|length - stuck }} that could move{% if stuck %}, {{ stuck }} with no valid date{% endif %}</h3></summary>
+    <p class="desc">Each of these league matches is scheduled between the two legs of a European tie. Where one can move, it has one other date, picked to cost the other rules as little as possible.<span class="moves-js" hidden> Tick a box to see the season with that match moved.</span></p>
+    <ul class="move-list">
+      {% for row in option.moves %}
+      <li class="move-row" data-move="{{ row.uid }}">
+        <p class="move-match"><b>{{ row.fixture }}</b> · {{ row.competition }} round {{ row.round }}, scheduled {{ row.from }}</p>
+        <ul class="move-ties">
+          {% for tie in row.ties %}
+          <li>{{ tie.team }}: between the legs ({{ tie.first_leg }} and {{ tie.second_leg }}) of the {{ tie.name }}; {{ tie.pct }}% chance the tie is played</li>
+          {% endfor %}
+        </ul>
+        {% if row.to %}
+        <p class="move-choice">
+          <label><input type="checkbox" class="move-box" value="{{ row.uid }}" hidden{% if row.clashes %} aria-describedby="clash-{{ panel_no }}-{{ row.uid }}"{% endif %}> Move to {{ row.to }}</label>
+          <span class="move-delta">{{ row.total }} soft points</span>
+        </p>
+        {% if row.rules %}
+        <details class="move-rules">
+          <summary>Change by rule</summary>
+          <p>{% for rule in row.rules %}{{ rule.name }} {{ rule.delta }}{{ '' if loop.last else ' · ' }}{% endfor %}</p>
+        </details>
+        {% endif %}
+        {% if row.clashes %}
+        <p class="move-clash" id="clash-{{ panel_no }}-{{ row.uid }}">
+          {% for clash in row.clashes %}
+          <span data-with="{{ clash.uid }}">Cannot be combined with moving {{ clash.fixture }}: together they break {{ clash.rules }}. </span>
+          {% endfor %}
+        </p>
+        {% endif %}
+        {% else %}
+        <p class="move-none">No valid date: {{ row.reason }}.</p>
+        {% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+    <div class="moves-result">
+      <p class="moves-status" role="status"></p>
+      <table class="breakdown moves-rules-table" hidden>
+        <thead><tr><th>Rule</th><th class="num">As generated</th><th class="num">With ticked moves</th></tr></thead>
+        <tbody></tbody>
+      </table>
+      <p class="desc moves-caveat" hidden>Approximate when several are ticked. A moved match shows no badges. Other badges, headline numbers, fairness, a club’s own scorecard, the option comparison and the contingency list still describe the schedule as generated.</p>
+    </div>
+  </details>
+  {% endif %}
 
   {% if option.hard_violation_detail %}
   <div class="hardbox">
@@ -1532,9 +1608,9 @@
   <div class="section-list">
   <details class="season-part all-soft">
     <summary>Show all {{ soft.count }} soft rules: helping, hurting, neutral</summary>
-    <p class="soft-sum">Helped by <b class="gain-text">{{ '%+.1f'|format(soft.helped)|replace('-', '−') }}</b>, hurt by <b class="cost-text">{{ '%+.1f'|format(soft.hurt)|replace('-', '−') }}</b>, net <b>{{ '%+.1f'|format(soft.net)|replace('-', '−') }}</b>.</p>
+    <p class="soft-sum" data-soft-sum>Helped by <b class="gain-text">{{ '%+.1f'|format(soft.helped)|replace('-', '−') }}</b>, hurt by <b class="cost-text">{{ '%+.1f'|format(soft.hurt)|replace('-', '−') }}</b>, net <b>{{ '%+.1f'|format(soft.net)|replace('-', '−') }}</b>.</p>
     <div class="split-bar" aria-hidden="true"><span class="split-gain" style="width:{{ '%.1f'|format(soft.gain_pct) }}%"></span><span class="split-cost" style="width:{{ '%.1f'|format(100 - soft.gain_pct) }}%"></span></div>
-    <p class="desc">The gains and costs together are the rules’ gross movement of {{ '%.1f'|format(soft.helped - soft.hurt) }} points; the net is the raw soft score in the explanation above.</p>
+    <p class="desc">The gains and costs together are the rules’ gross movement of <span data-gross>{{ '%.1f'|format(soft.helped - soft.hurt) }}</span> points; the net is the raw soft score in the explanation above.</p>
     <h4 class="group-head">Helping ({{ soft.helping|length }})</h4>
     {% for row in soft.helping %}{{ rule_row(row, 'up', true) }}{% else %}<div class="desc">None.</div>{% endfor %}
     <h4 class="group-head">Hurting ({{ soft.hurting|length }})</h4>
@@ -1572,7 +1648,7 @@
             {% if row.coverage %}<div class="coverage">{{ row.coverage.achieved }} of {{ row.coverage.opportunities }} {{ row.coverage.unit }} ({{ '%.0f'|format(row.coverage.pct) }}%)</div>{% endif %}
           </td>
           <td data-label="Type"><span class="kind {{ row.kind }}">{{ row.kind }}</span></td>
-          <td class="num" data-label="Contribution">{% if row.share is not none %}{{ contribution(row) }}<div class="raw">{{ '%+.1f'|format(row.total) }}</div>{% else %}{{ '%+.1f'|format(row.total) if row.total else '—' }}{% endif %}</td>
+          <td class="num" data-label="Contribution">{% if row.share is not none %}{{ contribution(row) }}<div class="raw" data-raw="{{ row.id }}">{{ '%+.1f'|format(row.total) }}</div>{% else %}{{ '%+.1f'|format(row.total) if row.total else '—' }}{% endif %}</td>
           <td class="num" data-label="Events">{{ row.count }}</td>
           <td class="col-extra" data-label="Examples">
             {% if row.pinned %}<div class="rule-actions">{{ lens_link(row) }}</div>{{ fixture_list(row) }}{% endif %}
@@ -1758,6 +1834,7 @@
             {% if header.json_name %}<a class="bar-btn" href="{{ header.json_name }}" download>JSON, whole run</a>{% endif %}
           </div>
           <p class="desc">The CSV can be scored again with <code>cli.py score</code>. Choose a club or team first for just its games.</p>
+          {% if option.moves and header.json_name %}<p class="desc">The CSV and calendar follow ticked moves; the JSON is the schedule as generated.</p>{% endif %}
           <p class="desc export-note" role="status"></p>
         </div>
       </div>
