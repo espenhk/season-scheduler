@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, timedelta
 
 import factories as f
 import pytest
@@ -27,6 +27,7 @@ from terminliste.scoring.soft import (
     SeasonStartFinish,
     SoftVenuePreference,
     TvTimeSpread,
+    calendar_order,
 )
 
 
@@ -291,6 +292,47 @@ def test_rematch_gap_judges_a_moved_match_by_its_original_round(second_round):
     in_slot = _rematch(second_round)
     moved = _rematch(second_round, moved=True, day=date(2026, 4, 4))
     assert moved.total == in_slot.total
+
+
+def _six_rounds(order: list[int], moved_day: date | None = None):
+    """t0 v t1 in rounds 0 and 5, played a week apart in `order` of round numbers."""
+    teams = [f.team(f"t{i}", f"c{i}", "v1") for i in range(14)]
+    clubs = [f.club(f"c{i}", [t]) for i, t in enumerate(teams)]
+    comp = f.competition("comp", [t.id for t in teams])
+    world = f.world(clubs, [f.venue("v1")], [comp])
+    day = {r: date(2026, 4, 1) + timedelta(weeks=i) for i, r in enumerate(order)}
+    matches = [
+        f.match("comp", "t0", "t1", day[0], "v1", round_index=0),
+        f.match(
+            "comp", "t1", "t0", moved_day or day[5], "v1",
+            leg=2, round_index=5, moved=moved_day is not None,
+        ),
+    ]  # fmt: skip
+    matches += [
+        f.match("comp", f"t{2 + 2 * r}", f"t{3 + 2 * r}", day[r], "v1", round_index=r)
+        for r in range(6)
+    ]
+    season = f.season(competitions=["comp"])
+    constraint = RematchGap(competitions=[comp])
+    return evaluate(matches, [constraint], _ctx(world, season)).result("rematch_gap")
+
+
+def test_rematch_gap_counts_rounds_as_played_not_as_numbered():
+    assert _six_rounds([0, 1, 2, 3, 4, 5]).count == 0
+    # Round 5 is played second.
+    swapped = _six_rounds([0, 5, 2, 3, 4, 1])
+    assert (swapped.total, swapped.count) == (-24.0, 1)
+
+
+def test_rematch_gap_places_a_moved_match_with_the_rest_of_its_round():
+    in_slot = _six_rounds([0, 5, 2, 3, 4, 1])
+    moved = _six_rounds([0, 5, 2, 3, 4, 1], moved_day=date(2026, 9, 1))
+    assert (moved.total, moved.count) == (in_slot.total, 1)
+
+
+def test_a_round_with_every_match_moved_stays_behind_the_one_before_it():
+    days = {0: date(2026, 4, 1), 1: None, 2: date(2026, 4, 8), 3: date(2026, 4, 4)}
+    assert calendar_order(days) == (0, 1, 3, 2)
 
 
 def test_rematch_gap_is_dropped_for_a_league_with_unknown_rounds(world, season, competitions):

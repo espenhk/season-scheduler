@@ -20,6 +20,8 @@ Scopes:
     match        a single match (its by_team view holds just that match)
     competition  all matches of one competition
     round        all matches of one competition round
+    calendar     all matches of one competition, re-scored only when a move changes
+                 the order its rounds are played in, or which pair plays in which
     kickoff      depends on kickoff times, which search never changes; constant
                  while every kickoff is unset, otherwise evaluated in full
     contingency  reads the fallback plan; `ContingencyTracker` keeps that plan
@@ -39,6 +41,7 @@ from ..contingency import (
     ReasonCache,
 )
 from .base import HARD_PENALTY, Constraint, EvalContext, ScheduleIndex
+from .soft import calendar_order, round_day
 
 _Fields = tuple[str, str, str, date, int]
 _ZERO = (0.0, 0)
@@ -514,6 +517,12 @@ class DeltaScorer:
         if self.tracker is not None:
             self.live.contingency = (self._planner, self.tracker.analysis)
 
+        self._round_days: dict[str, dict[int, date | None]] = {}
+        if "calendar" in self._scopes:
+            for (competition_id, round_index), ms in self.live.by_round.items():
+                self._round_days.setdefault(competition_id, {})[round_index] = round_day(ms)
+        self._pending_days: dict[str, dict[int, date | None]] = {}
+
         self._cache: list[dict] = [{} for _ in self.constraints]
         if not hasattr(self, "_pure"):
             # A match-scoped rule reads nothing but the match's own fields, so
@@ -574,7 +583,7 @@ class DeltaScorer:
             return list(live.by_venue_date)
         if scope == "match":
             return range(len(self.matches))
-        if scope == "competition":
+        if scope in ("competition", "calendar"):
             return list(live.by_competition)
         return list(self._round_matches)
 
@@ -623,7 +632,7 @@ class DeltaScorer:
                 by_team.setdefault(match.home_team, []).append(match)
                 by_team.setdefault(match.away_team, []).append(match)
             return _View(chosen, by_team=by_team, by_competition=grouped), self.ctx
-        if scope == "competition":
+        if scope in ("competition", "calendar"):
             grouped = {u: live.by_competition[u] for u in units}
             legs = {k: v for k, v in live.by_leg.items() if k[0] in units}
             return (
@@ -702,6 +711,8 @@ class DeltaScorer:
                 for i, before in zip(changed, old_fields, strict=True)
                 for round_index in (matches[i].round_index, before[4])
             )
+        if "calendar" in used:
+            units["calendar"] = self._calendars_changed(changed, old_fields)
         if self._has_order_only:
             units["team_order"] = self._teams_reordered(changed, old_fields)
 
@@ -816,6 +827,41 @@ class DeltaScorer:
                 moved[team] = None
         return moved
 
+    def _calendars_changed(
+        self, changed: Sequence[int], old_fields: list[_Fields]
+    ) -> dict[str, None]:
+        """Competitions whose rounds are now played in another order, or where a
+        pair changed round. The new round days are held until `accept`."""
+        self._pending_days = {}
+        dirty: dict[str, None] = {}
+        rounds: dict[tuple[str, int], None] = {}
+        for i, before in zip(changed, old_fields, strict=True):
+            match = self.matches[i]
+            competition_id = match.competition_id
+            after = self.live._fields[i]
+            if before[4] != after[4] or {before[0], before[1]} != {after[0], after[1]}:
+                dirty[competition_id] = None
+            if (before[3], before[4]) != (after[3], after[4]):
+                rounds[(competition_id, before[4])] = None
+                rounds[(competition_id, after[4])] = None
+        for competition_id, round_index in rounds:
+            known = self._round_days[competition_id]
+            days = self._pending_days.get(competition_id, known)
+            matches = self.live.by_round.get((competition_id, round_index))
+            day = round_day(matches) if matches else None
+            if matches and round_index in days and days[round_index] == day:
+                continue
+            if days is known:
+                days = self._pending_days[competition_id] = dict(known)
+            if matches:
+                days[round_index] = day
+            else:
+                days.pop(round_index, None)
+        for competition_id, days in self._pending_days.items():
+            if calendar_order(days) != calendar_order(self._round_days[competition_id]):
+                dirty[competition_id] = None
+        return dirty
+
     def _broken(self, counts: list[int]) -> tuple[str, ...]:
         return tuple(self.constraints[ci].id for ci in self._hard if counts[ci] > 0)
 
@@ -831,6 +877,8 @@ class DeltaScorer:
             for unit in units:
                 self._store(ci, scope, unit, self._unit_value(self.constraints[ci], scope, unit))
         self._total, self._count = totals, counts
+        self._round_days.update(self._pending_days)
+        self._pending_days = {}
         self.cost = self._pending_cost
         if self.tracker is not None:
             self.tracker.accept()

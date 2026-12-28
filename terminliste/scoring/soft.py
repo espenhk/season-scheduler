@@ -11,6 +11,7 @@ more Sundays, or more back-to-back home weekends — is a data edit.
 from __future__ import annotations
 
 import math
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 from typing import ClassVar
@@ -522,17 +523,39 @@ class SeasonStartFinish:
         )
 
 
+def round_day(matches: Sequence[Match]) -> date | None:
+    """The day a round is played: the middle one of its matches still in their
+    slot, or None when every match has been moved."""
+    days = sorted(m.date for m in matches if not m.moved)
+    return days[(len(days) - 1) // 2] if days else None
+
+
+def calendar_order(days: Mapping[int, date | None]) -> tuple[int, ...]:
+    """Round indexes in the order they are played. A round with no day of its own
+    stays behind the round numbered before it."""
+    placed: dict[int, date] = {}
+    latest = date.min
+    for round_index in sorted(days):
+        latest = days[round_index] or latest
+        placed[round_index] = latest
+    return tuple(sorted(placed, key=lambda r: (placed[r], r)))
+
+
 @dataclass
 class RematchGap:
-    """The distance between a pair's meetings, in rounds as originally scheduled, so
-    a moved match changes nothing (#190). Penalises each round short of the
-    competition's minimum and rewards distance above it.
+    """The distance between a pair's meetings, in rounds as scheduled (#190).
+    Penalises each round short of the competition's minimum and rewards distance
+    above it.
+
+    A round's number names its pairings, not its place in the calendar, so the
+    distance is read off the calendar order. A moved match keeps the place of the
+    round it belongs to.
 
     The reward saturates at one leg's length: with legs kept apart the mean gap is
     fixed, so only a capped reward prefers one schedule over another.
     """
 
-    delta_scope: ClassVar[str | None] = "team"
+    delta_scope: ClassVar[str | None] = "calendar"
     competitions: list[Competition]
     id: str = "rematch_gap"
     kind: str = "soft"
@@ -552,26 +575,31 @@ class RematchGap:
         events: list[Event] = []
         rewards: dict[str, float] = {}
 
-        for team_id, matches in index.by_team.items():
-            rounds: dict[tuple[str, str], list[Match]] = {}
+        for competition_id, matches in index.by_competition.items():
+            competition = self._by_competition.get(competition_id)
+            if competition is None:
+                continue
+            by_round: dict[int, list[Match]] = {}
+            pairs: dict[tuple[str, ...], list[Match]] = {}
             for match in matches:
-                other = match.away_team if match.home_team == team_id else match.home_team
-                # Each pair belongs to one of its two teams, so team units sum to the total.
-                if team_id < other and match.competition_id in self._by_competition:
-                    rounds.setdefault((match.competition_id, other), []).append(match)
+                by_round.setdefault(match.round_index, []).append(match)
+                pairs.setdefault(tuple(sorted((match.home_team, match.away_team))), []).append(
+                    match
+                )
+            order = calendar_order({r: round_day(ms) for r, ms in by_round.items()})
+            # The round numbers present, dealt out in playing order, so a schedule
+            # holding only some rounds keeps the holes between them.
+            position = dict(zip(order, sorted(by_round), strict=True))
 
-            for (competition_id, other), meetings in rounds.items():
-                if len(meetings) < 2:
-                    continue
-                competition = self._by_competition[competition_id]
-                minimum = competition.min_rematch_gap_rounds
-                penalty = competition.weights.get("rematch_gap", self.weight)
-                reward = competition.weights.get("rematch_gap_reward", self.reward_weight)
-                span = competition.rounds // competition.rounds_per_pairing - minimum
-                meetings = sorted(meetings, key=lambda m: m.round_index)
+            minimum = competition.min_rematch_gap_rounds
+            penalty = competition.weights.get("rematch_gap", self.weight)
+            reward = competition.weights.get("rematch_gap_reward", self.reward_weight)
+            span = competition.rounds // competition.rounds_per_pairing - minimum
+            for (team_id, other), meetings in pairs.items():
+                meetings = sorted(meetings, key=lambda m: position[m.round_index])
                 for first, second in zip(meetings, meetings[1:], strict=False):
                     opportunities += 1
-                    gap = second.round_index - first.round_index
+                    gap = position[second.round_index] - position[first.round_index]
                     if gap >= minimum:
                         if span > 0:
                             earned = reward * min(gap - minimum, span) / span
