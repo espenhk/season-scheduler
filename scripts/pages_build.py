@@ -7,6 +7,8 @@ publish_web.py flag. This script comes from the built commit, along with the fla
     ITERATIONS           manual runs only: work per solver (default 150000), 0 to pace by time
     TIME_BUDGET_MINUTES  per solver when ITERATIONS is 0 (default 1)
     SOLVERS              comma-separated (default local)
+    TOP_N                options shown per solver: a number or solver=count,...
+                         (default 3 for one solver, 1 each for several)
     SEASON               season id (default the newest)
     SITE_URL             the live site, which the other seasons are copied from
     GITHUB_EVENT_NAME    set by Actions; anything but workflow_dispatch gets the fixed count
@@ -39,6 +41,8 @@ def publish_args(env: Mapping[str, str]) -> list[str]:
         ["--time-budget", str(minutes * 60)] if iterations == "0" else ["--iterations", iterations]
     )
     args = [*pacing, "--solver", env.get("SOLVERS") or "local"]
+    if env.get("TOP_N"):
+        args += ["--top-n", env["TOP_N"]]
     if env.get("SITE_URL"):
         args += ["--keep-from", env["SITE_URL"]]
     if env.get("SEASON"):

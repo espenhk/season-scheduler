@@ -12,7 +12,7 @@ from .base import (
 )
 from .greedy import build_initial_schedule, plan_competitions
 from .local_search import LocalSearchScheduler
-from .multi import parse_solver_names, solve_many
+from .multi import parse_solver_names, parse_top_n, solve_many
 from .settings import AlnsSettings, CpSatSettings, HybridSettings, LocalSearchSettings
 
 __all__ = [
@@ -32,6 +32,7 @@ __all__ = [
     "build_initial_schedule",
     "divergence",
     "parse_solver_names",
+    "parse_top_n",
     "plan_competitions",
     "select_diverse",
     "solve_many",

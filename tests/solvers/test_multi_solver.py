@@ -8,11 +8,12 @@ from dataclasses import replace
 
 import pytest
 
+from terminliste.external_schedule import load_schedule
 from terminliste.model.travel import ApiTravelModel
 from terminliste.report.render import render_report, write_json
 from terminliste.scoring.base import EvalContext
 from terminliste.scoring.registry import build_constraints
-from terminliste.solvers import get_scheduler, parse_solver_names, solve_many
+from terminliste.solvers import get_scheduler, parse_solver_names, parse_top_n, solve_many
 from terminliste.solvers.base import Note, SolveRequest, SolverResult, SolverUnavailableError, info
 from tests.solvers.test_solver_contract import _small_world
 
@@ -331,6 +332,93 @@ def test_real_local_and_cpsat_side_by_side():
     assert len([c for c in result.candidates if c.solver == "local"]) == 3
     # How many options CP-SAT finds depends on how far its search got, so none is required.
     assert {c.solver for c in result.candidates} <= {"local", "cpsat"}
-    assert all(c.index >= 1 and c.label == f"{c.solver} {c.index}" for c in result.candidates)
+    for c in result.candidates:
+        alone = sum(o.solver == c.solver for o in result.candidates) == 1
+        assert c.label == (c.solver if alone else f"{c.solver} {c.index}")
     keys = [c.score.sort_key for c in result.candidates]
     assert keys == sorted(keys)
+
+
+@pytest.mark.parametrize(
+    ("value", "names", "expected"),
+    [
+        (None, ["local"], {"local": 3}),
+        (None, ["local", "cpsat", "alns"], {"local": 1, "cpsat": 1, "alns": 1}),
+        ("2", ["local", "cpsat"], {"local": 2, "cpsat": 2}),
+        ("local=3", ["local", "cpsat"], {"local": 3, "cpsat": 1}),
+        ("cpsat=2, local+cpsat=4", ["cpsat", "local+cpsat"], {"cpsat": 2, "local+cpsat": 4}),
+    ],
+)
+def test_top_n_is_a_number_or_a_count_per_solver(value, names, expected):
+    assert parse_top_n(value, names) == expected
+
+
+@pytest.mark.parametrize(
+    ("value", "message"),
+    [
+        ("0", "at least 1"),
+        ("many", "at least 1"),
+        ("local=0", "at least 1"),
+        ("local=", "at least 1"),
+        ("alns=2", "not being run"),
+        ("local=2,cpsat", "not solver=count"),
+        ("local=2,local=3", "twice"),
+    ],
+)
+def test_a_bad_top_n_is_refused(value, message):
+    with pytest.raises(ValueError, match=message):
+        parse_top_n(value, ["local", "cpsat"])
+
+
+def test_keep_limits_each_solvers_options_and_records_the_count(tmp_path):
+    world, season, request = _request()
+    result = solve_many(["local", "b"], request, _factory, keep={"local": 2, "b": 1})
+
+    assert sorted(c.label for c in result.candidates) == ["local 1", "local 2", "local-b"]
+    assert [(r.options, r.top_n) for r in result.runs] == [(2, 2), (1, 1)]
+    write_json(result, tmp_path / "s.json")
+    data = json.loads((tmp_path / "s.json").read_text())
+    assert [(s["solver"], s["top_n"]) for s in data["solvers"]] == [("local", 2), ("local-b", 1)]
+    render_report(world, season, result, tmp_path / "s.html")
+    assert ">local-b</button>" in (tmp_path / "s.html").read_text()
+
+
+def test_keeping_fewer_does_not_change_the_search():
+    _, _, request = _request()
+    all_three = solve_many(["local"], request, _factory)
+    one = solve_many(["local"], request, _factory, keep={"local": 1})
+
+    assert [c.assignment() for c in one.candidates] == [all_three.candidates[0].assignment()]
+    assert one.iterations == all_three.iterations
+
+
+def test_the_default_count_leaves_a_single_solver_json_as_it_was(tmp_path):
+    _, _, request = _request()
+    for name, keep in (("plain", None), ("default", {"local": 3}), ("one", {"local": 1})):
+        write_json(solve_many(["local"], request, _factory, keep=keep), tmp_path / f"{name}.json")
+    plain, default, one = (
+        json.loads((tmp_path / f"{name}.json").read_text()) for name in ("plain", "default", "one")
+    )
+
+    assert "top_n" not in plain and "top_n" not in default
+    assert one["top_n"] == 1
+    for data in (plain, default):
+        del data["elapsed_s"]
+    assert plain == default
+
+
+def test_an_unavailable_solver_still_records_its_count():
+    _, _, request = _request()
+    result = solve_many(["cpsat", "local"], request, _factory, keep={"cpsat": 2, "local": 1})
+
+    assert [(r.status, r.top_n) for r in result.runs] == [("unavailable", 2), ("ok", 1)]
+
+
+def test_a_numbered_name_still_picks_a_lone_option(tmp_path):
+    world, _, request = _request()
+    result = solve_many(["local", "b"], request, _factory, keep={"local": 1, "b": 1})
+    write_json(result, tmp_path / "s.json")
+
+    by_label = load_schedule(tmp_path / "s.json", world, "local-b")
+    by_number = load_schedule(tmp_path / "s.json", world, "local-b 1")
+    assert by_label.matches == by_number.matches

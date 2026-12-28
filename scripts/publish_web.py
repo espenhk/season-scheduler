@@ -33,7 +33,7 @@ SITE_DIR = PROJECT_ROOT / "site"
 sys.path.insert(0, str(PROJECT_ROOT))
 
 from terminliste.model.loader import load_world  # noqa: E402
-from terminliste.solvers.multi import parse_solver_names  # noqa: E402
+from terminliste.solvers.multi import parse_solver_names, parse_top_n  # noqa: E402
 
 
 def _positive_int(value: str) -> int:
@@ -48,7 +48,14 @@ REBUILD_ITERATIONS = 150_000
 FETCH_ATTEMPTS = 3
 
 
-def _build(season: str, out: Path, solvers: list[str], args, iterations: int | None) -> None:
+def _build(
+    season: str,
+    out: Path,
+    solvers: list[str],
+    args,
+    iterations: int | None,
+    top_n: str | None = None,
+) -> None:
     """Generate one season's page and JSON into `out`."""
     out.mkdir(parents=True, exist_ok=True)
     subprocess.run(
@@ -59,6 +66,7 @@ def _build(season: str, out: Path, solvers: list[str], args, iterations: int | N
             "--season",
             season,
             *(arg for name in solvers for arg in ("--solver", name)),
+            *(("--top-n", top_n) if top_n else ()),
             "--seed",
             str(args.seed),
             *(
@@ -155,6 +163,12 @@ def main() -> int:
         help="repeat or comma-separate to compare several, each with the full --time-budget "
         "(default local)",
     )
+    parser.add_argument(
+        "--top-n",
+        metavar="N|SOLVER=N,...",
+        help="options shown per solver, as for `cli.py generate` (default: 3 for one solver, "
+        "1 each for several)",
+    )
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--time-budget", type=float, default=60.0, help="seconds per solver")
     parser.add_argument(
@@ -171,6 +185,7 @@ def main() -> int:
     args = parser.parse_args()
     try:
         solvers = parse_solver_names(args.solver)
+        parse_top_n(args.top_n, solvers)  # a bad value fails before any solving
     except ValueError as exc:
         return parser.error(str(exc))
     world = load_world(PROJECT_ROOT / "data")
@@ -181,7 +196,7 @@ def main() -> int:
     SITE_DIR.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=SITE_DIR) as tmp:
         built = [season]
-        _build(season, Path(tmp) / season, solvers, args, args.iterations)
+        _build(season, Path(tmp) / season, solvers, args, args.iterations, args.top_n)
         # After the build, so a deploy that finished meanwhile is the one copied.
         for other in sorted(set(world.seasons) - {season}) if args.keep_from else []:
             if not _keep(args.keep_from, other, Path(tmp) / other):

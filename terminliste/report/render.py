@@ -2039,6 +2039,7 @@ def _run_json(run: SolverRun) -> dict:
         "solver": run.solver,
         "status": run.status,
         "options": run.options,
+        **({"top_n": run.top_n} if run.top_n is not None else {}),
         **({"message": run.message} if run.message else {}),
         **(
             {
@@ -2068,6 +2069,7 @@ def write_json(
         "solver": result.solver,
         "base_seed": result.base_seed,
         "requested_iterations": result.requested_iterations,
+        **({"top_n": result.top_n} if result.top_n is not None else {}),
         **({} if result.runs else {"iterations": result.iterations}),
         "elapsed_s": round(result.elapsed_s, 2),
         "notes": [{"text": str(n), "severity": severity_of(n)} for n in result.notes],

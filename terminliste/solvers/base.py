@@ -199,6 +199,8 @@ class SolverRun:
     elapsed_s: float = 0.0
     iterations: int = 0
     options: int = 0
+    # How many options were asked for; None when the caller set no per-solver count.
+    top_n: int | None = None
     message: str = ""
     search_stats: SearchStats = field(default_factory=SearchStats)
 
@@ -215,6 +217,8 @@ class SolverResult:
     slot_plans: dict[str, SlotPlan] = field(default_factory=dict)
     # One entry per requested solver; empty for a single-solver run.
     runs: list[SolverRun] = field(default_factory=list)
+    # A single-solver run's requested count, when not the default (multi-solver: on `runs`).
+    top_n: int | None = None
     # The inputs that reproduce this run: the base `--seed` and the requested
     # `--iterations` (None when the run was paced to a time budget). Set by the caller.
     base_seed: int | None = None
