@@ -50,6 +50,7 @@ matchday_weekdays: [tuesday, wednesday, saturday]
 european_rounds:
   - id: q2
     name: Second qualifying round (mini-tournament)
+    stage: mini_tournament
     note: >-
       Semi-finals 5 August, final and third-place play-off 8 August 2026.
       Champions Path (Brann) and League Path (Vålerenga) are separate
