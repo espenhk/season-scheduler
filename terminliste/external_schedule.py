@@ -38,6 +38,7 @@ ROUND_KEYED_RULES = (
     "fixed_round_dates",
     "round_day_quota",
     "grass_away_round_one",
+    "rematch_gap",
 )
 # Rules built on `ContingencyPlanner`, which reads it to exempt a league's
 # final round from fallbacks.

@@ -459,6 +459,101 @@ class SeasonStartFinish:
 
 
 @dataclass
+class RematchGap:
+    """The distance between a pair's meetings, in rounds as originally scheduled, so
+    a moved match changes nothing (#190). Penalises each round short of the
+    competition's minimum and rewards distance above it.
+
+    The reward saturates at one leg's length: with legs kept apart the mean gap is
+    fixed, so only a capped reward prefers one schedule over another.
+    """
+
+    delta_scope: ClassVar[str | None] = "team"
+    competitions: list[Competition]
+    id: str = "rematch_gap"
+    kind: str = "soft"
+    # Per round short of the minimum.
+    weight: float = 8.0
+    # The most one pair of meetings can earn.
+    reward_weight: float = 1.0
+    _by_competition: dict[str, Competition] = field(default_factory=dict, init=False)
+
+    def __post_init__(self) -> None:
+        self._by_competition = {c.id: c for c in self.competitions}
+
+    def evaluate(self, index: ScheduleIndex, ctx: EvalContext) -> ConstraintResult:
+        total = 0.0
+        count = 0
+        opportunities = 0
+        events: list[Event] = []
+        rewards: dict[str, float] = {}
+
+        for team_id, matches in index.by_team.items():
+            rounds: dict[tuple[str, str], list[Match]] = {}
+            for match in matches:
+                other = match.away_team if match.home_team == team_id else match.home_team
+                # Each pair belongs to one of its two teams, so team units sum to the total.
+                if team_id < other and match.competition_id in self._by_competition:
+                    rounds.setdefault((match.competition_id, other), []).append(match)
+
+            for (competition_id, other), meetings in rounds.items():
+                if len(meetings) < 2:
+                    continue
+                competition = self._by_competition[competition_id]
+                minimum = competition.min_rematch_gap_rounds
+                penalty = competition.weights.get("rematch_gap", self.weight)
+                reward = competition.weights.get("rematch_gap_reward", self.reward_weight)
+                span = competition.rounds // competition.rounds_per_pairing - minimum
+                meetings = sorted(meetings, key=lambda m: m.round_index)
+                for first, second in zip(meetings, meetings[1:], strict=False):
+                    opportunities += 1
+                    gap = second.round_index - first.round_index
+                    if gap >= minimum:
+                        if span > 0:
+                            earned = reward * min(gap - minimum, span) / span
+                            total += earned
+                            rewards[competition_id] = rewards.get(competition_id, 0.0) + earned
+                        continue
+                    short = penalty * (minimum - gap)
+                    total -= short
+                    count += 1
+                    if ctx.detail:
+                        events.append(
+                            Event(
+                                delta=-short,
+                                detail=(
+                                    f"{ctx.world.team_label(team_id)} and "
+                                    f"{ctx.world.team_label(other)} meet again after {gap} "
+                                    f"round(s), under the minimum of {minimum}"
+                                ),
+                                match_keys=(second.key,),
+                                team_ids=(team_id, other),
+                            )
+                        )
+
+        if ctx.detail:
+            # One line per league: an event per pair would swamp the report.
+            events.extend(
+                Event(
+                    delta=earned,
+                    detail=f"{self._by_competition[cid].name}: distance between meetings",
+                )
+                for cid, earned in sorted(rewards.items())
+                if earned
+            )
+
+        return ConstraintResult(
+            self.id,
+            "soft",
+            total,
+            count,
+            events,
+            achieved=opportunities - count,
+            opportunities=opportunities,
+        )
+
+
+@dataclass
 class RestComfort:
     """Penalise rest counts that clear the hard minimum but are still short —
     what pushes the solver towards a humane calendar once feasibility is
@@ -1045,6 +1140,7 @@ __all__ = [
     "HomeAwayBreaks",
     "LateKickoffLongTravel",
     "PreferredWeekday",
+    "RematchGap",
     "RestComfort",
     "RivalryFixtureOnDate",
     "ScheduleStability",

@@ -140,7 +140,7 @@ and 3 in Toppserien. Matches moved forward for Europe can break the halves by da
 | `rounds_per_pairing: 2` | Supports | Keep |
 | `leg_ordering` (hard) | Silent | Keep halves as a project choice; judge by original round, so European moves are not violations |
 | Mirrored second half | Silent, and no source asks for it | Safe to drop |
-| Rematch gap (planned, 4 rounds) | Direction supported ("longest distance"); no number stated | 4 is a project choice. Prefer a soft reward for more distance on top |
+| `rematch_gap` 8, minimum 4 rounds, reward 1 | Direction supported ("longest distance"); no number stated | The minimum of 4 and the weights are ours |
 | `home_away_breaks` 8, runs of 3+ | Supports | Keep; weight is ours |
 | `home_away_balance` 6 | Consistent with "ideally alternate" | Keep; weight is ours |
 | `final_round_same_slot` (hard) | Supports | Keep. The 18:00 default is not a rule; the time follows the TV agreement |
@@ -259,11 +259,10 @@ UEFA men's qualifying 2027 [UEFA]: first round 6-8 and 13-15 July; second 20-22 
 1. **Club wishes**, with "must" and "should" levels. Today only a few home dates and venue blackouts.
 2. **Moving matches forward** to April-May for clubs in Europe. Our fallback plan looks for later
    dates; NFF decides many of these when the list is published.
-3. **Distance to the reverse fixture** as something to maximise.
-4. **Local clashes with OBOS-ligaen**, which is not in our data.
-5. **Planned double weekends**: NFF sets up a club's men's and women's home matches against the same opponent on one weekend. We reward back-to-back home days but not the shared opponent.
-6. **Postponement claims** for national-team players or illness, and the 48-hour notice.
-7. **TV selection periods**: kickoffs are only final for a few rounds at a time.
+3. **Local clashes with OBOS-ligaen**, which is not in our data.
+4. **Planned double weekends**: NFF sets up a club's men's and women's home matches against the same opponent on one weekend. We reward back-to-back home days but not the shared opponent.
+5. **Postponement claims** for national-team players or illness, and the 48-hour notice.
+6. **TV selection periods**: kickoffs are only final for a few rounds at a time.
 
 ## Could not confirm
 

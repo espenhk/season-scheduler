@@ -4,7 +4,7 @@ Phase 1 is plain local search (`LocalSearchScheduler`), which gets close. Phase 
 of its options in turn, frees a small part of the schedule, re-solves that part exactly with
 CP-SAT's day model (`_build_level_two`) with everything else held fixed, and keeps the result
 only if the shared scorer (`DeltaScorer`) says the schedule got cheaper. CP-SAT's objective
-leaves three soft rules out, so it is never the judge.
+leaves four soft rules out, so it is never the judge.
 
 The repair model is built from the option's own matches, not from CP-SAT's pairings: each match
 keeps its round, slot and pairing, so an option the annealer reshaped with partial round or team

@@ -7,6 +7,7 @@ from datetime import date
 import factories as f
 import pytest
 
+from terminliste.external_schedule import drop_round_rules
 from terminliste.model.schema import StartFinishExemption
 from terminliste.model.schema import TvTimeSpread as TvTimeSpreadConfig
 from terminliste.scoring.base import EvalContext, evaluate
@@ -20,6 +21,7 @@ from terminliste.scoring.soft import (
     HomeAwayBreaks,
     LateKickoffLongTravel,
     PreferredWeekday,
+    RematchGap,
     RestComfort,
     RivalryFixtureOnDate,
     SeasonStartFinish,
@@ -243,6 +245,58 @@ def test_season_start_finish_exemption_comes_from_the_season_file(world, season,
     )
     rules = {c.id: c for c in build_constraints(world, declared, competitions)}
     assert rules["season_start_finish"].exempt == {team}
+
+
+# -- rematch_gap ------------------------------------------------------------
+
+
+def _rematch(second_round: int, *, moved: bool = False, day: date = date(2026, 9, 1)):
+    """Score two meetings of t0 and t1, in round 1 and `second_round` of 30."""
+    teams = [f.team(f"t{i}", f"c{i}", "v1") for i in range(16)]
+    clubs = [f.club(f"c{i}", [t]) for i, t in enumerate(teams)]
+    comp = f.competition("comp", [t.id for t in teams])
+    world = f.world(clubs, [f.venue("v1")], [comp])
+    matches = [
+        f.match("comp", "t0", "t1", date(2026, 4, 1), "v1", round_index=0),
+        f.match("comp", "t1", "t0", day, "v1", leg=2, round_index=second_round - 1, moved=moved),
+    ]
+    season = f.season(competitions=["comp"])
+    constraint = RematchGap(competitions=[comp])
+    return evaluate(matches, [constraint], _ctx(world, season)).result("rematch_gap")
+
+
+@pytest.mark.parametrize(
+    "second_round,total,short",
+    [
+        (2, -24.0, 1),  # gap 1, three rounds short
+        (4, -8.0, 1),  # gap 3
+        (5, 0.0, 0),  # at the minimum of 4
+        (16, 1.0, 0),  # one leg apart: the whole reward
+        (30, 1.0, 0),  # capped there
+    ],
+)
+def test_rematch_gap_penalises_short_gaps_and_rewards_distance(second_round, total, short):
+    result = _rematch(second_round)
+    assert (result.total, result.count) == (total, short)
+    assert (result.achieved, result.opportunities) == (1 - short, 1)
+    assert sum(e.delta for e in result.events) == total
+
+
+def test_rematch_gap_reward_grows_with_the_distance():
+    assert 0.0 < _rematch(8).total < _rematch(12).total < 1.0
+
+
+@pytest.mark.parametrize("second_round", [3, 12])
+def test_rematch_gap_judges_a_moved_match_by_its_original_round(second_round):
+    in_slot = _rematch(second_round)
+    moved = _rematch(second_round, moved=True, day=date(2026, 4, 4))
+    assert moved.total == in_slot.total
+
+
+def test_rematch_gap_is_dropped_for_a_league_with_unknown_rounds(world, season, competitions):
+    rules = build_constraints(world, season, competitions)
+    unknown = frozenset(c.id for c in competitions)
+    assert "rematch_gap" not in {c.id for c in drop_round_rules(rules, unknown)}
 
 
 # -- home_away_balance -----------------------------------------------------
