@@ -653,3 +653,48 @@ def test_a_wholly_moved_round_keeps_its_own_dates(solver_name, base):
     )
     revised = _get_scheduler(solver_name).solve(_request(spec)).best.matches
     assert check_frozen(spec, revised) == []
+
+
+@pytest.mark.parametrize(
+    "solver_name, stood_at, within_days",
+    [(s, at, days) for s in SOLVERS for at, days in (("annex", 200), ("v0", 1))],
+)
+def test_a_paired_ground_never_changes_a_frozen_match(solver_name, stood_at, within_days, base):
+    """The other fixture has to move, which puts the pair inside the window
+    (frozen at its own ground) or outside it (frozen at the paired one) (#261)."""
+    world, season, competitions = _small_world()
+    world.venues["annex"] = f.venue("annex", lat=59.05, lon=10.05)
+    world.teams["w0"].home_venue = "annex"
+    reference = [
+        m.model_copy(update={"venue": "annex"}) if m.home_team == "w0" else m for m in base
+    ]
+    paired = next(m for m in reference if (m.home_team, m.away_team) == ("w0", "w1"))
+    other = next(m for m in reference if (m.home_team, m.away_team) == ("m0", "m1"))
+    reference[reference.index(paired)] = paired.model_copy(update={"venue": stood_at})
+    season = type(season).model_validate(
+        season.model_dump()
+        | {
+            "venue_blackouts": [{"venue": "v0", "date": other.date}],
+            "paired_home_grounds": [
+                {
+                    "home_team": "w0",
+                    "away_team": "w1",
+                    "with_home_team": "m0",
+                    "with_away_team": "m1",
+                    "venue": "v0",
+                    "within_days": within_days,
+                    "origin": "test",
+                }
+            ],
+        }
+    )
+    spec = ReplanSpec.build(reference, None, frozenset({paired.key}))
+    request = _request(spec, parts=(world, season, competitions))
+
+    revised = _get_scheduler(solver_name).solve(request).best.matches
+
+    now = next(m for m in revised if m.key == other.key)
+    assert now.date != other.date
+    if within_days == 1:
+        assert abs((now.date - paired.date).days) > 1
+    assert check_frozen(spec, revised) == []

@@ -98,6 +98,19 @@ venue_blackout_ranges:
 alternate_venues:
   rosenborg_w: [lerkendal_stadion]
 
+# One double weekend only, not a rule for double weekends (#261): Rosenborg's
+# women host Molde at Lerkendal when the men host Molde the day before or after,
+# as in NFF's list for 11 and 12 September.
+paired_home_grounds:
+  - home_team: rosenborg_w
+    away_team: molde_w
+    with_home_team: rosenborg_m
+    with_away_team: molde_m
+    venue: lerkendal_stadion
+    within_days: 1
+    origin: "owner's choice"
+    note: "28 Dec 2026"
+
 # Matches of teams outside our leagues at a shared ground, on days NFF has
 # published (#235): a ground hosts one match a day.
 venue_blackouts:
