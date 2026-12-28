@@ -1,0 +1,92 @@
+# 2027-28 UEFA Women's Champions League, the main tournament (#192).
+#
+# verified: false. League-phase dates are UEFA's published calendar; every date
+# from January 2028 on is a projection from the 2026-27 pattern. Advance
+# probabilities are placeholders. See champions_league_main_2026.yml for the
+# shape.
+id: womens_champions_league_main_2027
+name: UEFA Women's Champions League
+short_name: "UWCL"
+season: 2027
+gender: women
+format: european
+movable: false
+is_main_tournament: true
+
+color: "#00a850"
+
+team_count: 0
+teams: []
+
+min_rest_days: 2
+matchday_weekdays: [tuesday, wednesday, thursday]
+
+league_phase_matchdays:
+  - id: md1
+    name: Matchday 1
+    window_start: 2027-09-21
+    window_end: 2027-09-22
+    granularity: week
+  - id: md2
+    name: Matchday 2
+    window_start: 2027-09-29
+    window_end: 2027-09-30
+    granularity: week
+  - id: md3
+    name: Matchday 3
+    window_start: 2027-10-20
+    window_end: 2027-10-21
+    granularity: week
+  - id: md4
+    name: Matchday 4
+    window_start: 2027-11-09
+    window_end: 2027-11-10
+    granularity: week
+  - id: md5
+    name: Matchday 5
+    window_start: 2027-11-17
+    window_end: 2027-11-18
+    granularity: week
+  - id: md6
+    name: Matchday 6
+    forced_date: 2027-12-15
+
+knockout_rounds:
+  - id: playoff
+    name: Knockout phase play-offs
+    first_leg:
+      window_start: 2028-02-02
+      window_end: 2028-02-03
+      granularity: week
+    second_leg:
+      window_start: 2028-02-09
+      window_end: 2028-02-10
+      granularity: week
+
+  - id: quarterfinal
+    name: Quarter-final
+    first_leg:
+      window_start: 2028-03-22
+      window_end: 2028-03-23
+      granularity: week
+    second_leg:
+      window_start: 2028-03-29
+      window_end: 2028-03-30
+      granularity: week
+
+  - id: semifinal
+    name: Semi-final
+    first_leg:
+      window_start: 2028-04-29
+      window_end: 2028-04-30
+      granularity: week
+    second_leg:
+      window_start: 2028-05-06
+      window_end: 2028-05-07
+      granularity: week
+
+  - id: final
+    name: Final
+    first_leg:
+      forced_date: 2028-05-27
+    venue_name: 'neutral venue'

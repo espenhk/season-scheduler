@@ -945,8 +945,6 @@ def test_competition_colours_form_four_families_that_read_apart_in_the_real_data
     every colour at L* 25 or more, so none reads as near-black; no competition
     colour repeats a club's. A dot reads at 3:1 on white, and the tag and label
     text (the ink, see payload.ink_for) at 4.5:1 on its tint."""
-    if not world.season(season_id).cup_competitions:
-        pytest.skip(f"season {season_id} has no cups yet, so not all four families (#192)")
     competitions = world.for_season(season_id).competitions.values()
     colours = {c.id: c.color for c in competitions}
     families: dict[str, list] = {}
@@ -972,7 +970,7 @@ def test_competition_colours_form_four_families_that_read_apart_in_the_real_data
 
     # The women's competitions have no qualifier/main split to pair up (#14).
     mens = [c for c in families["uefa"] if c.gender == "men"]
-    mains = {c.name: c for c in mens if "qualifying" not in c.name.lower()}
+    mains = {c.name: c for c in mens if c.is_main_tournament}
     qualifiers = [c for c in mens if "qualifying" in c.name.lower()]
     assert len(qualifiers) == len(mains) == 3
     for qualifier in qualifiers:

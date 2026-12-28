@@ -9,12 +9,12 @@
 # (default Wednesday), clear of blackouts and UEFA legs. `team_overrides`
 # pins a single team to another date — see `terminliste/rounds/cup_schedule.py`.
 #
-# verified: false — Round 1 to Round 4 and the final are NFF-published dates
-# (read 2026-12-10). Unconfirmed: the quarter-final and semi-final weeks, which
-# are Wikipedia's "main dates" (its source, NFF's 2027 hovedterminliste PDF,
-# could not be read reliably); Round 4, where NFF's draw article says 7 March
-# and its hovedterminliste article says 8 March; and kickoff times for the three
-# Round 3 ties moved to 28 February 2027.
+# verified: true for the dates of Rounds 1-4, the quarter-final, the semi-final
+# and the final: Round 4 (7 March), quarter-final (21 April), semi-final (12 May)
+# and final (29 May) are on NFF's men's master calendar (https://www.fotball.no/globalassets/hovedterminliste/hovedterminliste-menn-2027.pdf,
+# read 2026-12-28; the PDF has to be read as an image), the earlier rounds on
+# NFF's pages below. Unconfirmed: kickoff times for the Round 3 ties moved to
+# 28 February 2027.
 # sources:
 #   - "https://www.fotball.no/turneringer/nm-menn/2027/nm-menn-slik-spilles-1.-runde (Round 1 on 22 and 23 Aug 2026)"
 #   - "https://www.fotball.no/tema/nff-nyheter/2026/nm-runder-utsettes/ (Round 2 moved from 9 to 16 Sep 2026, later dates for clubs in Europe)"
@@ -117,21 +117,21 @@ cup_rounds:
   - id: r4
     name: Round 4
     forced_date: 2027-03-07
-    note: "Sun 7 Mar 2027 per NFF's Round 4 draw article; NFF's hovedterminliste article says 8 March, so the exact day is unconfirmed."
+    note: "Sun 7 Mar 2027 (NFF's Round 4 draw article and men's master calendar)."
   - id: qf
     name: Quarter-final
     preferred_weekday: wednesday
     window_start: 2027-04-19
     window_end: 2027-04-25
     granularity: week
-    note: "Wikipedia gives Wed 21 Apr 2027 as the main date; not confirmed against an NFF page."
+    note: "Wed 21 Apr 2027 (NFF's men's master calendar)."
   - id: sf
     name: Semi-final
     preferred_weekday: wednesday
     window_start: 2027-05-10
     window_end: 2027-05-16
     granularity: week
-    note: "Wikipedia gives Wed 12 May 2027 as the main date; not confirmed against an NFF page."
+    note: "Wed 12 May 2027 (NFF's men's master calendar)."
   - id: final
     name: Final
     forced_date: 2027-05-29

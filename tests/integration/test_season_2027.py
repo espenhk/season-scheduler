@@ -6,8 +6,13 @@ import json
 from datetime import date
 from pathlib import Path
 
+import pytest
+
 import cli
+from terminliste.alternatives import apply_moves
+from terminliste.frame import build_season_frame
 from terminliste.model.loader import load_world
+from terminliste.scoring.base import evaluate
 
 DATA_ROOT = Path(__file__).resolve().parent.parent.parent / "data"
 
@@ -48,6 +53,27 @@ def test_easter_sunday_is_discouraged_and_23_june_is_open():
     assert not _blocked(world, season, "eliteserien_2027", date(2027, 6, 23))
 
 
+def test_the_cup_winner_slot_splits_a_third_placed_clubs_entry():
+    frame, _ = build_season_frame(*_frame())
+    tree = frame.uefa_trees["rosenborg_m"]
+    europa = "rosenborg_m/europa_league_2027/q3"
+    conference = "rosenborg_m/conference_league_2027/q2"
+    assert tree.probabilities[europa] + tree.probabilities[conference] == pytest.approx(1.0)
+    assert not tree.co_occur(europa, conference)
+
+
+def test_cup_results_already_played_cut_the_eliminated_clubs():
+    frame, _ = build_season_frame(*_frame())
+    assert "rosenborg_m/cup_men_2027/r4" not in frame.cup_trees["rosenborg_m"].nodes
+    assert frame.cup_trees["brann_m"].probabilities["brann_m/cup_men_2027/r4"] == 1.0
+
+
+def test_lillestrom_is_not_at_home_while_the_pitch_is_laid():
+    world, season = _frame()
+    blocked = season.venue_blacked_out_dates[world.team("lillestrom_m").home_venue]
+    assert {date(2027, 3, 12), date(2027, 3, 22)} <= set(blocked)
+
+
 def test_the_leagues_keep_their_report_colours():
     world = load_world(DATA_ROOT)
     for league in ("eliteserien", "toppserien"):
@@ -55,11 +81,32 @@ def test_the_leagues_keep_their_report_colours():
         assert new.color == old.color
 
 
-def test_a_short_run_finds_a_schedule_with_no_hard_violations(tmp_path):
+def test_a_short_run_finds_a_schedule_with_no_hard_violations(tmp_path, monkeypatch):
+    searches = []
+    real = cli.find_move_alternatives
+
+    def spy(*args, **kwargs):
+        searches.append((args, real(*args, **kwargs)))
+        return searches[-1][1]
+
+    monkeypatch.setattr(cli, "find_move_alternatives", spy)
     argv = ["generate", "--season", "2027", "--seed", "42", "--iterations", "20000"]
     argv += ["--restarts", "1", "--workers", "1", "--top-n", "1", "--scenarios", "0"]
     assert cli.main([*argv, "--require-feasible", "--out", str(tmp_path)]) == 0
     option = json.loads((tmp_path / "2027.json").read_text(encoding="utf-8"))["options"][0]
     assert option["hard_violations"] == 0
-    # No European commitments yet (#192), so no tie to move a match out of.
-    assert option["move_alternatives"] == []
+
+    [((_, _, _, _, constraints, ctx, matches), found)] = searches
+    assert option["move_alternatives"] == [a.to_dict() for a in found] != []
+    before = evaluate(matches, constraints, ctx)
+    for alternative in found:
+        assert alternative.to_date is not None, alternative.reason
+        after = evaluate(
+            apply_moves(matches, {alternative.match.key: alternative.to_date}), constraints, ctx
+        )
+        assert all(
+            a.count <= b.count
+            for b, a in zip(before.results, after.results, strict=True)
+            if a.kind == "hard"
+        )
+        assert alternative.total == after.soft_total - before.soft_total

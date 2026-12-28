@@ -7,6 +7,7 @@ from datetime import date
 import factories as f
 import pytest
 
+from terminliste.model.schema import EuropeanTie
 from terminliste.rounds.european_schedule import (
     EuropeanCascadeError,
     resolve_all_legs,
@@ -1019,3 +1020,41 @@ def test_resolve_european_commitments_applies_the_seasons_hard_threshold():
 
     assert hard_labels(1.0) == {"cl_q: playoff (first leg)", "cl_q: playoff (second leg)"}
     assert "cl_main: md1" in hard_labels(0.5)
+
+
+# -- entry_probability (#192) -------------------------------------------------
+
+
+def test_an_unsecured_entry_splits_between_it_and_the_otherwise_round():
+    el = f.competition(
+        "el",
+        ["tromso"],
+        format="european",
+        european_rounds=[
+            f.european_round(
+                "q3",
+                ties=[
+                    EuropeanTie(
+                        team="tromso",
+                        entry_probability=0.25,
+                        otherwise_competition="uecl",
+                        otherwise_round="q2",
+                    )
+                ],
+                forced_date=date(2027, 8, 5),
+            )
+        ],
+    )
+    uecl = f.competition(
+        "uecl",
+        ["tromso"],
+        format="european",
+        european_rounds=[
+            f.european_round("q2", entrants=["tromso"], forced_date=date(2027, 7, 22))
+        ],
+    )
+    trees, _ = resolve_european_trees([el, uecl], f.season())
+    tree = trees["tromso"]
+    assert tree.probabilities["tromso/el/q3"] == 0.25
+    assert tree.probabilities["tromso/uecl/q2"] == 0.75
+    assert not tree.co_occur("tromso/el/q3", "tromso/uecl/q2")
