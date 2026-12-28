@@ -19,7 +19,7 @@ from ..display import short_date
 from ..frame import build_season_frame
 from ..model import travel
 from ..model.loader import World
-from ..model.schema import Competition, Season
+from ..model.schema import Competition, CupRound, MainTournamentRound, Season
 from ..report import limits
 from ..rounds.commitments import CommitmentSet
 from . import base, hard, soft
@@ -37,27 +37,43 @@ from .origins import (
 )
 from .registry import CONSTRAINT_DESCRIPTIONS, build_constraints, describe, rule_name
 
-# What a soft rule does with its weight; a rule not named here states none.
+# What a soft rule does with its weight, as the sentence shown after its description.
 EFFECTS: dict[str, str] = {
-    "preferred_weekday": "Rewards",
-    "consecutive_home_days": "Rewards",
-    "consecutive_away_days": "Rewards",
-    "home_between_european_legs": "Rewards",
-    "grass_away_round_one": "Rewards",
-    "rivalry_fixture_on_date": "Rewards",
-    "tv_time_spread": "Rewards the pattern and penalises clashing kickoffs",
-    "rematch_gap": "Penalises meetings that are too close and rewards distance",
-    "home_away_breaks": "Penalises",
-    "home_away_balance": "Penalises",
-    "season_start_finish": "Penalises",
-    "rest_comfort": "Penalises",
-    "soft_venue_preference": "Penalises",
-    "grass_season_edge": "Penalises",
-    "late_kickoff_long_travel": "Penalises",
-    "expected_disruption": "Penalises",
-    "fixed_requirement_preferred": "Penalises a miss",
-    "schedule_stability": "Penalises",
+    "preferred_weekday": "Earns {points} for each match on that day.",
+    "consecutive_home_days": "Earns {points} each time it is met.",
+    "consecutive_away_days": "Earns up to {points} each time it is met, less the longer the trip.",
+    "home_between_european_legs": (
+        "Earns {points} each time it is met, scaled down by the chance the tie is played."
+    ),
+    "grass_away_round_one": "Earns {points} for each grass-pitch team that is away in round 1.",
+    "rivalry_fixture_on_date": "Earns {points} when it is met.",
+    "tv_time_spread": (
+        "Earns {points} for each round that does, and costs {extra} each time two leagues "
+        "kick off at the same time."
+    ),
+    "rematch_gap": (
+        "Costs {points} for each round they meet too soon, and earns up to {extra} per pair "
+        "the further apart they are."
+    ),
+    "home_away_breaks": "Costs {points} for each match beyond {limit} in a row.",
+    "home_away_balance": (
+        "Costs {points} for each match by which home and away differ by more than {limit} "
+        "in half a season."
+    ),
+    "season_start_finish": "Costs {points} each time it is broken.",
+    "rest_comfort": "Costs {points} for each day a team falls short.",
+    "soft_venue_preference": "Costs {points} for each match on such a date.",
+    "grass_season_edge": "Costs {points} for each week outside the good period.",
+    "late_kickoff_long_travel": "Costs {points} each time it is broken.",
+    "expected_disruption": (
+        "Costs more the likelier the move and the further the match has to go: {points} "
+        "times the cost of the move times its chance."
+    ),
+    "fixed_requirement_preferred": "Costs {points} each time it is broken.",
+    "schedule_stability": "Costs {points} for each match that moves.",
 }
+# For a soft rule without a sentence of its own.
+_PLAIN_EFFECT = "Counts for {points}."
 
 TITLE = "Rules and their values"
 
@@ -70,6 +86,16 @@ class Entry:
     # Empty when the entry is a project default.
     tag: str = ""
     rule_id: str = ""
+
+    @property
+    def heading(self) -> str:
+        return f"{self.title} [{self.tag}]" if self.tag else self.title
+
+    @property
+    def body(self) -> str:
+        """The description and values, one per line."""
+        lines = [f"• {line}" for line in self.lines]
+        return "\n".join([self.text, *lines] if self.text else lines)
 
 
 @dataclass(frozen=True)
@@ -131,6 +157,14 @@ def _number(value: float) -> str:
 
 def _join(items: Iterable[str]) -> str:
     return ", ".join(items)
+
+
+def _points(value: float) -> str:
+    return f"{_number(value)} point{'' if value == 1 else 's'}"
+
+
+def _percent(value: float) -> str:
+    return f"{_number(round(value * 100, 1))}%"
 
 
 def _tag(origin: Origin) -> str:
@@ -195,11 +229,12 @@ class _Builder:
         parts = [_marked(f"{text(v)} ({c.name})", value_origin(key, v)) for c, v in values]
         return f"{label}: {_join(parts)}"
 
-    def weight_line(self, rule_id: str, label: str = "Weight", key: str = "", default=None) -> str:
-        if default is None:
-            default = self.defaults[rule_id].params.get("weight", 1.0)
-        key = key or rule_id
-        return self.per_league(label, lambda c: c.weights.get(key, default), text=_number)
+    def points(self, key: str, default: float) -> str:
+        """A per-league weight in words: merged when the leagues agree."""
+        values = [(c, c.weights.get(key, default)) for c in self.leagues]
+        if all(v == values[0][1] for _, v in values):
+            return _points(values[0][1])
+        return " or ".join(f"{_points(v)} ({c.name})" for c, v in values)
 
     def param(self, rule_id: str, name: str) -> Any:
         constraint = self.active.get(rule_id)
@@ -208,6 +243,36 @@ class _Builder:
         return self.defaults[rule_id].params[name]
 
     # -- rules --------------------------------------------------------------
+
+    def effect(self, rule_id: str) -> str:
+        """What the rule earns or costs, with its weight in the sentence."""
+        template = EFFECTS.get(rule_id, _PLAIN_EFFECT)
+        default = (
+            self.defaults[rule_id].params.get("weight", 1.0) if rule_id in self.defaults else 1.0
+        )
+        extra = limit = ""
+        if rule_id == "rematch_gap":
+            extra = self.points("rematch_gap_reward", self.param(rule_id, "reward_weight"))
+        elif rule_id == "tv_time_spread":
+            extra = self.points("tv_time_spread_collision", self.param(rule_id, "collision_weight"))
+        elif rule_id == "home_away_breaks":
+            limit = str(self.param(rule_id, "max_run"))
+        elif rule_id == "home_away_balance":
+            limit = str(self.param(rule_id, "tolerance"))
+
+        if rule_id == "expected_disruption":
+            points = _points(soft.EXPECTED_DISRUPTION_WEIGHT)
+        elif rule_id == "schedule_stability":
+            points = _points(self.param(rule_id, "weight"))
+        elif rule_id == "rivalry_fixture_on_date":
+            weights = sorted({f.weight for f in self.season.rivalry_fixtures})
+            points = " or ".join(map(_points, weights)) or "the pairing's own points"
+        elif rule_id == "fixed_requirement_preferred":
+            weights = sorted({r.weight for r in self.season.fixed_requirements if not r.hard})
+            points = " or ".join(map(_points, weights)) or "the date's own points"
+        else:
+            points = self.points(rule_id, default)
+        return template.format(points=points, extra=extra, limit=limit)
 
     def rule_lines(self, rule_id: str) -> list[str]:
         """The values behind one rule; a rule with no entry here shows its
@@ -249,59 +314,38 @@ class _Builder:
                     text=lambda quota: _join(f"{d} {n}" for d, n in quota.items()) or "no limit",
                 )
             ]
-        if rule_id in ("cup_round_conflict", "european_commitment_conflict"):
-            source = "cup" if rule_id == "cup_round_conflict" else "uefa"
-            key = "" if source == "cup" else "european_min_rest_days"
-            ids = season.cup_competitions if source == "cup" else season.european_competitions
-            lines = []
-            for competition_id in ids:
-                competition = self.world.competition(competition_id)
-                lines.append(
-                    _marked(
-                        f"{competition.name} ({competition.gender}): "
-                        f"{competition.min_rest_days} rest days",
-                        value_origin(key, competition.min_rest_days),
-                    )
-                )
-            return lines
+        if rule_id == "cup_round_conflict":
+            return self.commitment_rest_lines(season.cup_competitions)
+        if rule_id == "european_commitment_conflict":
+            return self.commitment_rest_lines(season.european_competitions)
         if rule_id == "contingency_coverage":
+            sure = (
+                "Only rounds a team is sure to play block a date outright"
+                if policy.hard_threshold >= 1
+                else "A round blocks a date outright once the chance of playing it is "
+                f"{_percent(policy.hard_threshold)} or more"
+            )
+            kinds = {
+                "same_slot": "another day the same weekend or midweek",
+                "reserve_date": "a reserve date",
+                "next_free_slot": "the next free round date",
+            }
             return [
-                f"A commitment is certain from a probability of {_number(policy.hard_threshold)}",
+                sure,
                 f"A match moves at most {policy.max_fallback_days} days",
-                "Fallbacks tried in this order: "
-                + _join(k.replace("_", " ") for k in policy.fallback_kinds),
+                "Spare dates are tried in this order: "
+                + _join(kinds[k] for k in policy.fallback_kinds),
             ]
         if rule_id == "preferred_weekday":
             return [
-                self.per_league(
-                    "Preferred day", lambda c: c.preferred_weekday, text=str.capitalize
-                ),
-                self.weight_line(rule_id),
+                self.per_league("Preferred day", lambda c: c.preferred_weekday, text=str.capitalize)
             ]
         if rule_id == "consecutive_away_days":
-            return [
-                self.weight_line(rule_id),
-                f"Only within {_number(base.EvalContext.away_pairing_max_hours)} hours' travel, "
-                "worth less the longer the trip",
-            ]
-        if rule_id == "home_away_breaks":
-            return [
-                f"Counts {self.param(rule_id, 'max_run') + 1} or more in a row",
-                self.weight_line(rule_id, "Weight per extra match"),
-            ]
-        if rule_id == "home_away_balance":
-            return [
-                f"Home and away may differ by {self.param(rule_id, 'tolerance')} "
-                "within a half-season",
-                self.weight_line(rule_id, "Weight per match beyond that"),
-            ]
+            hours = _number(base.EvalContext.away_pairing_max_hours)
+            return [f"Only when the two grounds are within {hours} hours of each other"]
         if rule_id == "season_start_finish":
             return [
-                self.weight_line(rule_id),
-                *(
-                    f"Exempt: {self.team(e.team)} — {e.reason}"
-                    for e in season.start_finish_exemptions
-                ),
+                f"Exempt: {self.team(e.team)} — {e.reason}" for e in season.start_finish_exemptions
             ]
         if rule_id == "rematch_gap":
             return [
@@ -309,34 +353,20 @@ class _Builder:
                     "Fewest rounds from one meeting to the next",
                     lambda c: c.min_rematch_gap_rounds,
                     key="min_rematch_gap_rounds",
-                ),
-                self.weight_line(rule_id, "Weight per round short"),
-                self.weight_line(
-                    rule_id,
-                    "Most one pair can earn",
-                    "rematch_gap_reward",
-                    self.param(rule_id, "reward_weight"),
-                ),
+                )
             ]
         if rule_id == "rest_comfort":
-            return [
-                self.per_league("Comfortable rest days", lambda c: c.comfortable_rest_days),
-                self.weight_line(rule_id, "Weight per day short"),
-            ]
+            return [self.per_league("Comfortable days off", lambda c: c.comfortable_rest_days)]
         if rule_id == "soft_venue_preference":
-            return [
-                self.weight_line(rule_id, "Weight per match"),
-                "Discouraged dates are listed under Calendar",
-            ]
+            return ["Discouraged dates are listed under Calendar"]
         if rule_id == "grass_season_edge":
             spring = date(season.year, *self.param(rule_id, "spring_cutoff"))
             autumn = date(season.year, *self.param(rule_id, "autumn_cutoff"))
             return [
-                f"Playable window at {_number(self.param(rule_id, 'reference_lat'))}° north: "
+                f"Good period at {_number(self.param(rule_id, 'reference_lat'))}° north: "
                 f"{self.span(spring, autumn)}",
-                f"It narrows by {_number(self.param(rule_id, 'days_per_degree'))} days at each end "
-                "per degree further north",
-                self.weight_line(rule_id, "Weight per week outside"),
+                f"It is {_number(self.param(rule_id, 'days_per_degree'))} days shorter at each end "
+                "for each degree further north",
             ]
         if rule_id == "late_kickoff_long_travel":
             return [
@@ -347,30 +377,15 @@ class _Builder:
                     key="long_travel_hours",
                     text=_number,
                 ),
-                self.weight_line(rule_id),
             ]
         if rule_id == "tv_time_spread":
             spreads = [(c, c.tv_time_spread) for c in self.leagues if c.tv_time_spread]
             if not spreads:
                 return ["No league sets TV kickoff times this season, so it scores nothing"]
             return [
-                *(
-                    f"{c.name}: {s.early_kickoff_time}, {s.primary_kickoff_time} and "
-                    f"{s.late_kickoff_time}"
-                    for c, s in spreads
-                ),
-                self.weight_line(rule_id),
-                self.weight_line(
-                    rule_id,
-                    "Weight per clashing kickoff",
-                    "tv_time_spread_collision",
-                    self.param(rule_id, "collision_weight"),
-                ),
-            ]
-        if rule_id == "expected_disruption":
-            return [
-                f"Weight: {_number(soft.EXPECTED_DISRUPTION_WEIGHT)} per unit of move cost, "
-                "times the chance of the move"
+                f"{c.name}: {s.early_kickoff_time}, {s.primary_kickoff_time} and "
+                f"{s.late_kickoff_time}"
+                for c, s in spreads
             ]
         if rule_id in (
             "fixed_requirement",
@@ -383,26 +398,52 @@ class _Builder:
             return ["The pairings and weights are listed under Calendar"]
         if rule_id == "reserve_date_unused":
             return ["The reserve dates are listed under Calendar"]
-        if rule_id == "schedule_stability":
-            return [f"Weight per moved match: {_number(self.param(rule_id, 'weight'))}"]
-        if self.defaults.get(rule_id) and self.defaults[rule_id].kind == "soft":
-            return [self.weight_line(rule_id)]
         return []
+
+    def commitment_rest_lines(self, competition_ids: Sequence[str]) -> list[str]:
+        """The rest each cup or European competition asks for, equal values on one line."""
+        grouped: dict[tuple[int, Origin], list[str]] = {}
+        for competition_id in competition_ids:
+            competition = self.world.competition(competition_id)
+            # SINTEF's two days cover qualifiers, not the main tournaments.
+            qualifier = competition.format == "european" and not competition.is_main_tournament
+            origin = value_origin(
+                "european_min_rest_days" if qualifier else "", competition.min_rest_days
+            )
+            name = competition.name
+            if competition.is_main_tournament:
+                name += " main tournament"
+            grouped.setdefault((competition.min_rest_days, origin), []).append(name)
+        return [
+            _marked(f"{days} days off around: {_join(names)}", origin)
+            for (days, origin), names in grouped.items()
+        ]
+
+    def why_not_in_force(self, rule_id: str) -> str:
+        reasons = {
+            "cup_round_conflict": "no cup dates are on file for this season",
+            "european_commitment_conflict": "no European matches are on file for this season",
+            "home_between_european_legs": "no European qualifying ties are on file for this season",
+            "contingency_coverage": "there is no cup or European round that a team may or may not reach",
+            "contingency_collision": "there is no cup or European round that a team may or may not reach",
+            "expected_disruption": "there is no cup or European round that a team may or may not reach",
+            "fixed_requirement_preferred": "every required home match is compulsory",
+            "fixed_round_dates": "no round has a fixed date",
+            "round_day_quota": "no league sets a limit",
+            "schedule_stability": "it applies only when an existing schedule is revised",
+        }
+        return reasons.get(rule_id, "nothing this season calls for it")
 
     def rule_entry(self, rule_id: str, kind: str) -> Entry:
         text = describe(rule_id)
-        if kind == "soft" and rule_id in EFFECTS:
-            text = f"{EFFECTS[rule_id]}. {text}"
+        if kind == "soft":
+            text = f"{text} {self.effect(rule_id)}"
         origin = RULES.get(rule_id, Origin())
-        if rule_id in self.active:
-            lines = self.rule_lines(rule_id)
-        else:
-            why = (
-                "only when an existing schedule is re-planned"
-                if rule_id == "schedule_stability"
-                else "nothing this season calls for it"
-            )
-            lines = [f"Not in force: {why}"]
+        lines = self.rule_lines(rule_id)
+        if rule_id not in self.active:
+            # A pointer to the calendar has nothing to point at.
+            values = [line for line in lines if "listed under Calendar" not in line]
+            lines = [f"Not in force: {self.why_not_in_force(rule_id)}", *values]
         if origin.note:
             lines.append(origin.note)
         return Entry(rule_name(rule_id), text, tuple(lines), _tag(origin), rule_id)
@@ -416,7 +457,7 @@ class _Builder:
             (
                 "soft",
                 "Soft rules",
-                "Preferences. The weight is the points one occurrence earns or costs.",
+                "Preferences. Each one earns or costs points; more points make a better schedule.",
             ),
         ):
             entries = tuple(self.rule_entry(i, kind) for i in ids if kinds.get(i, "soft") == kind)
@@ -585,7 +626,7 @@ class _Builder:
             ("Required home matches", "required", required),
             ("Full, fixed and play-off dates", "", self.round_lines()),
             ("Rivalry fixtures", "", self.rivalry_lines()),
-            ("Extra round slots", "", self.extra_slot_lines()),
+            ("Extra round dates", "", self.extra_slot_lines()),
             (
                 "Midweeks a match may be moved forward to",
                 "move",
@@ -595,6 +636,7 @@ class _Builder:
                 ],
             ),
             ("Reserve dates (kept free for moved matches)", "", self.reserve_lines()),
+            ("Chances of going further in the cups and Europe", "", self.chance_lines()),
         ]
         return Section(
             "Calendar",
@@ -606,6 +648,46 @@ class _Builder:
             ),
         )
 
+    def chance_lines(self) -> list[str]:
+        """How likely a team is to reach each cup or European round; equal lines merged."""
+        season = self.season
+        grouped: dict[str, list[str]] = {}
+        ties: list[str] = []
+        for competition_id in (*season.cup_competitions, *season.european_competitions):
+            competition = self.world.competition(competition_id)
+            rounds: list[CupRound | MainTournamentRound] = [
+                *competition.cup_rounds,
+                *competition.knockout_rounds,
+            ]
+            if rounds:
+                text = f"{_percent(competition.advance_probability)} to get through a round"
+                own = [
+                    f"{r.name} {_percent(r.advance_probability)}"
+                    for r in rounds
+                    if r.advance_probability is not None
+                ]
+                if own:
+                    text += f", except {_join(own)}"
+                grouped.setdefault(text, []).append(competition.name)
+            for round_ in competition.european_rounds:
+                for tie in round_.ties:
+                    odds = []
+                    # Only ties that differ from "sure to be in it, even chance to win".
+                    entry = getattr(tie, "entry_probability", 1.0)
+                    if entry != 1.0:
+                        odds.append(f"{_percent(entry)} to be in it")
+                    if tie.win_probability != 0.5:
+                        odds.append(f"{_percent(tie.win_probability)} to win it")
+                    if odds:
+                        ties.append(
+                            f"{self.team(tie.team)}, {competition.name} {round_.name}: {_join(odds)}"
+                        )
+        lines = [f"{_join(names)}: {text}" for text, names in grouped.items()]
+        if season.european_competitions:
+            lines.append("A European tie is an even chance unless listed here")
+            lines += ties
+        return lines
+
     # -- constants ----------------------------------------------------------
 
     def constants_section(self) -> Section:
@@ -614,8 +696,13 @@ class _Builder:
         def entry(title: str, path: str, *lines: str, tag: str = "") -> Entry:
             return Entry(title, f"Set in {path}.", lines, tag)
 
+        move_names = {
+            "same_slot": "same weekend",
+            "reserve_date": "reserve date",
+            "next_free_slot": "next free date",
+        }
         kind_costs = _join(
-            f"{k.replace('_', ' ')} {_number(v)}" for k, v in contingency.KIND_COST.items()
+            f"{move_names[k]} {_number(v)}" for k, v in contingency.KIND_COST.items()
         )
         return Section(
             "Fixed values in the code",
@@ -625,7 +712,7 @@ class _Builder:
                     "Travel between grounds",
                     "terminliste/model/travel.py and terminliste/scoring/base.py",
                     f"A trip over {_number(travel.UNTRAVELABLE_THRESHOLD_HOURS)} hours counts as "
-                    "not travelable",
+                    "too far",
                     f"Back-to-back away days count up to "
                     f"{_number(base.EvalContext.away_pairing_max_hours)} hours apart",
                     f"A flight: {_number(travel.AIR_OVERHEAD_HOURS)} hours door to door plus the "
@@ -637,31 +724,33 @@ class _Builder:
                     "Score",
                     "terminliste/scoring/base.py",
                     "Score runs from 0 to 100",
-                    f"One broken hard rule costs the search {_number(base.HARD_PENALTY)} soft points",
-                    f"Any broken hard rule caps the score at {_number(base.INFEASIBLE_CEILING)}, "
-                    f"decaying at {_number(base.INFEASIBLE_DECAY)} per violation",
-                    f"Soft points per match are divided by {_number(base.SOFT_SCALE)} on the score "
-                    "curve",
+                    f"While searching, one broken hard rule counts as {_number(base.HARD_PENALTY)} "
+                    "lost points",
+                    f"With any broken hard rule the score is at most "
+                    f"{_number(base.INFEASIBLE_CEILING)}, and falls further with each one "
+                    f"(rate {_number(base.INFEASIBLE_DECAY)})",
+                    "Otherwise it rises with the points per match; dividing them by "
+                    f"{_number(base.SOFT_SCALE)} sets how steeply",
                 ),
                 entry(
                     "Cost of moving a match",
                     "terminliste/contingency.py and terminliste/scoring/soft.py",
-                    f"By kind of fallback: {kind_costs}",
+                    f"Cost of a move by where it goes: {kind_costs}",
                     f"Plus {_number(contingency.DAY_COST)} per day moved",
                     f"Expected disruption weight: {_number(soft.EXPECTED_DISRUPTION_WEIGHT)}",
                 ),
                 entry(
-                    "Choosing round slots",
+                    "Choosing the date of each round",
                     "terminliste/slot_planner.py",
                     "Costs when the round dates are picked; the cheapest set wins",
                     f"Per team with a certain cup or European clash: "
                     f"{_number(slot_planner._CLASH_COST)}",
                     f"Required date not covered: {_number(slot_planner._UNCOVERED_REQUIREMENT_COST)}",
                     f"Off the preferred weekday: {_number(slot_planner._OFF_WEEKDAY_COST)}",
-                    f"Holiday or midweek slot: {_number(slot_planner._EXTRA_SLOT_COST)}",
+                    f"Holiday or midweek date: {_number(slot_planner._EXTRA_SLOT_COST)}",
                     f"Discouraged date: {_number(slot_planner._DISCOURAGED_COST)}",
-                    f"Teams that might clash beyond {slot_planner.CONTINGENT_FREE_TEAMS}: "
-                    f"{_number(slot_planner.CONTINGENT_CLASH_COST)} times the square of the excess",
+                    f"More than {slot_planner.CONTINGENT_FREE_TEAMS} teams that might clash: "
+                    f"{_number(slot_planner.CONTINGENT_CLASH_COST)} times the number over, squared",
                 ),
                 entry(
                     "Size of the report page",
@@ -715,8 +804,7 @@ def format_rule_list(rules: RuleList, width: int = 100) -> str:
     for section in rules.sections:
         out += ["", section.title, "-" * len(section.title), *wrap(section.intro, "", "")]
         for entry in section.entries:
-            title = f"{entry.title} [{entry.tag}]" if entry.tag else entry.title
-            out += ["", *wrap(title, "", "  ")]
+            out += ["", *wrap(entry.heading, "", "  ")]
             if entry.text:
                 out += wrap(entry.text, "  ", "  ")
             for line in entry.lines:

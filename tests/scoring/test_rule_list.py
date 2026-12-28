@@ -6,7 +6,7 @@ import pytest
 
 from terminliste.model.schema import DatedNote
 from terminliste.scoring import registry, rule_list
-from terminliste.scoring.origins import OWNER, value_origin
+from terminliste.scoring.origins import OWNER, REQUIREMENT, value_origin
 from terminliste.scoring.rule_list import build_rule_list, format_rule_list, rule_kinds
 
 SEASONS = ("2026", "2027")
@@ -65,7 +65,7 @@ def test_the_values_come_from_the_loaded_world(world):
 
     after = format_rule_list(build_rule_list(season_world, season), width=10_000)
 
-    assert "Weight: 77 (both leagues)" in after
+    assert "Earns 77 points for each match on that day." in after
     assert "Long trip: road hours home, at least: 5 (both leagues)\n" in after
     assert "Test closure" in after
 
@@ -93,3 +93,46 @@ def test_the_text_holds_every_entry_within_100_columns(world, season_id):
         for entry in section.entries:
             for part in (entry.title, entry.text, *entry.lines):
                 assert " ".join(part.split()) in flat
+
+
+@pytest.mark.parametrize("season_id", SEASONS)
+def test_changing_any_weight_changes_the_list(world, season_id):
+    season = world.season(season_id)
+    season_world = world.for_season(season_id)
+    originals = {c: season_world.competition(c) for c in season.competitions}
+    before = _text(season_world, season_id)
+    keys = {key for c in originals.values() for key in c.weights} | {
+        "grass_away_round_one",
+        "late_kickoff_long_travel",
+        "tv_time_spread",
+        "tv_time_spread_collision",
+    }
+
+    unchanged = []
+    for key in sorted(keys):
+        for league_id, original in originals.items():
+            season_world.competitions[league_id] = original.model_copy(
+                update={"weights": {**original.weights, key: 77.5}}
+            )
+        if _text(season_world, season_id) == before:
+            unchanged.append(key)
+        season_world.competitions.update(originals)
+
+    assert not unchanged
+
+
+def test_two_free_days_are_a_requirement_for_qualifiers_only(world):
+    season = world.season("2026")
+    entry = next(
+        e
+        for s in build_rule_list(world, season).sections
+        for e in s.entries
+        if e.rule_id == "european_commitment_conflict"
+    )
+    marked = " ".join(line for line in entry.lines if REQUIREMENT in line)
+    for competition_id in season.european_competitions:
+        competition = world.competition(competition_id)
+        if competition.is_main_tournament:
+            assert f"{competition.name} main tournament" not in marked
+        else:
+            assert competition.name in marked

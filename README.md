@@ -842,7 +842,9 @@ list in a folded "Rules and their values" section. Both come from
 `terminliste/scoring/rule_list.py`, which reads the loaded data and the constraint registry.
 `terminliste/scoring/origins.py` says which values are NFF/FIFA requirements or the owner's
 choice (per [docs/nff-scheduling-rules.md](docs/nff-scheduling-rules.md)); everything else is a
-project default. A new rule needs a name and description in `registry.py`.
+project default. A new rule is listed once it has a name and description in `registry.py`; a soft
+rule also needs a sentence saying what it earns or costs in `EFFECTS` (a test fails without one),
+and any value other than its weight needs a branch in `rule_lines`, both in `rule_list.py`.
 
 **Hard** (`terminliste/scoring/hard.py`) — a schedule with any of these
 present is not feasible, full stop:

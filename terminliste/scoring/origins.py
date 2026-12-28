@@ -50,7 +50,11 @@ RULES: dict[str, Origin] = {
     "one_match_per_team_per_day": Origin(REQUIREMENT),
     "final_round_same_slot": Origin(REQUIREMENT),
     "home_away_breaks": Origin(REQUIREMENT, "NFF minimises three in a row; the weight is ours"),
-    "season_start_finish": Origin(REQUIREMENT, "SINTEF 2017; the weight is ours"),
+    "season_start_finish": Origin(
+        REQUIREMENT,
+        "A team that starts at home finishes away: SINTEF 2017. Avoiding two home or two away "
+        "matches to open is partly our reading. The weight is ours",
+    ),
 }
 
 # (calendar list, text in the entry's reason) -> origin; the first match wins.
@@ -62,7 +66,11 @@ CALENDAR: list[tuple[str, str, Origin]] = [
     ),
     ("closed", "Women's World Cup", Origin(OWNER, "The World Cup break is longer than NFF's own")),
     ("closed", "Summer break (Eliteserien)", Origin(REQUIREMENT)),
-    ("closed", "World Cup break (Eliteserien)", Origin(REQUIREMENT)),
+    (
+        "closed",
+        "World Cup break (Eliteserien)",
+        Origin(DEFAULT, "The 3 July end of the Eliteserien World Cup break is unconfirmed"),
+    ),
     ("discouraged", "Fellesferie", Origin(OWNER)),
     ("discouraged", "Easter Sunday", Origin(OWNER)),
 ]
