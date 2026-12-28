@@ -61,6 +61,6 @@ The comments on #234 are findings 3, 14, 15, 16, 17 and 18.
 | Problem | Why not now |
 |---|---|
 | The month view's jump buttons take about half a phone screen | They must not scroll sideways (#227), and a different control changes how that view is used |
-| The four-solver page is at about 19,200 of the 20,000-node limit; each option repeats its legend and scorecard | Within the limit. Sharing one legend across options is a change of its own |
+| The four-solver page is at about 19,000 of the 20,000-node limit; each option repeats its legend and scorecard | Within the limit. Sharing one legend across options is a change of its own |
 | Events at a ground that have no date yet are not in the ground view | They are not in the season data; the view links to `docs/stadium-events-<year>.md` |
 | "Contingency moves" and "soft points" are still the page's own words | Used across the CLI and README; renaming them is a wider change |
