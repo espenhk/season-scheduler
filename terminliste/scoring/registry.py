@@ -8,7 +8,7 @@ into a solver.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from datetime import date
 
 from ..contingency import ContingencyPlanner
@@ -161,7 +161,7 @@ def build_constraints(
 # score breakdown explains itself without the reader opening the source.
 CONSTRAINT_DESCRIPTIONS: dict[str, str] = {
     "one_match_per_team_per_day": "A team plays at most one match per day.",
-    "min_rest_days": "At least this many days off between a team's matches, counting only the days in between (Thursday to Sunday is two).",
+    "min_rest_days": "At least {days} days off between a team's matches, counting only the days in between (Thursday to Sunday is two).",
     "blackout_dates": "No match on a closed date, whether it is closed for everyone or for one ground.",
     "venue_double_booking": "A venue hosts at most one match per day.",
     "club_home_clash": "A club's teams are never both at home on the same day.",
@@ -171,7 +171,7 @@ CONSTRAINT_DESCRIPTIONS: dict[str, str] = {
     "european_commitment_conflict": "A team's league matches keep clear of the European matches it is sure to play.",
     "reserve_date_unused": "No league match on a spare (reserve) date unless it was moved there.",
     "contingency_coverage": "Every match that a later cup or European round could force to move has a spare date ready.",
-    "contingency_collision": "Two matches may share a spare date's team, ground or club only if both moves can never be needed.",
+    "contingency_collision": "Two matches that share a team, ground or club may be given the same spare date only if they can never both have to move.",
     "expected_disruption": "Matches avoid dates they are likely to be moved from because a team goes further in a cup or in Europe.",
     "fixed_requirement_preferred": "A named team should be at home on a named date.",
     "preferred_weekday": "Matches on the league's preferred weekday.",
@@ -281,8 +281,13 @@ def badge_label(constraint_id: str) -> str:
     return BADGE_LABELS.get(constraint_id, constraint_id.replace("_", " "))
 
 
-def describe(constraint_id: str) -> str:
-    return CONSTRAINT_DESCRIPTIONS.get(constraint_id, "")
+def describe(constraint_id: str, leagues: Iterable[Competition] = ()) -> str:
+    """The rule in words; `leagues` supplies the numbers a description states."""
+    text = CONSTRAINT_DESCRIPTIONS.get(constraint_id, "")
+    if "{days}" not in text:
+        return text
+    days = sorted({c.min_rest_days for c in leagues})
+    return text.format(days=" or ".join(map(str, days)) or "the league's minimum of")
 
 
 # What a rule's achieved-of-opportunities count is counting, for rules that

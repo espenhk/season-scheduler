@@ -79,7 +79,7 @@ known_outcomes:
 # article); the two opening rounds are 12-22 March. verified: false — an
 # assumption: no date for the pitch being ready is published (#192).
 venue_blackout_ranges:
-  - {venue: araasen_stadion, start: 2027-03-12, end: 2027-03-22, reason: "New pitch being laid"}
+  - {venue: araasen_stadion, start: 2027-03-12, end: 2027-03-22, reason: "New pitch being laid", verified: false}
 
 # Easter Sunday is 28 March 2027. It is discouraged rather than closed, and
 # 23 June is open (docs/nff-scheduling-rules.md).
@@ -115,7 +115,7 @@ discouraged_dates:
 # Fellesferie, weeks 28-30, is this project's own preference (#184). Unverified:
 # no official definition of the weeks was found.
 discouraged_ranges:
-  - {start: 2027-07-12, end: 2027-08-01, reason: "Fellesferie — low attendance"}
+  - {start: 2027-07-12, end: 2027-08-01, reason: "Fellesferie — low attendance", verified: false}
 
 # Åråsen gets a new pitch, so Lillestrøm start with two away matches, which
 # forces Sandefjord to start with two at home (NFF's 2027 Eliteserien article).
@@ -163,6 +163,7 @@ fixed_requirements:
     home_team: molde_m
     competition: eliteserien_2027
     hard: false
+    verified: false
     reason: >-
       Moldejazz runs 19-24 July 2027; Molde at home on the festival's closing
       Saturday keeps the festival crowd in town for the match
@@ -211,9 +212,9 @@ extra_round_slots:
 # days just before both cup finals (22 and 29 May). The women's cup quarter- and
 # semi-finals (30 March or 7 April, 28 April) are not skipped.
 move_midweeks:
-  - {start: 2027-04-01, end: 2027-04-18, reason: "Bringing matches forward"}
-  - {start: 2027-04-26, end: 2027-05-09, reason: "Bringing matches forward"}
-  - {start: 2027-05-24, end: 2027-05-26, reason: "Bringing matches forward"}
+  - {start: 2027-04-01, end: 2027-04-18, reason: "Bringing matches forward", verified: false}
+  - {start: 2027-04-26, end: 2027-05-09, reason: "Bringing matches forward", verified: false}
+  - {start: 2027-05-24, end: 2027-05-26, reason: "Bringing matches forward", verified: false}
 
 # Catch-up midweeks kept free of league fixtures (#9), this project's own. The
 # men can use 14 April (only the Champions League quarter-final, unlikely to

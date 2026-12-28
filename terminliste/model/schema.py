@@ -651,12 +651,14 @@ class DatedNote(BaseModel):
 
     date: date
     reason: str = ""
+    verified: bool = True
 
 
 class VenueBlackout(BaseModel):
     venue: str
     date: date
     reason: str = ""
+    verified: bool = True
 
 
 class _DateRangeNote(BaseModel):
@@ -666,6 +668,7 @@ class _DateRangeNote(BaseModel):
     start: date
     end: date
     reason: str = ""
+    verified: bool = True
 
     @model_validator(mode="after")
     def _end_not_before_start(self) -> _DateRangeNote:
@@ -830,6 +833,7 @@ class FixedRequirement(BaseModel):
     hard: bool = True
     reason: str = ""
     weight: float = 50.0
+    verified: bool = True
 
     # Copied onto the winning `Match` by `assign_kickoff_times`, for
     # requirements like Tromsø's Midnight Sun Match where the late kickoff is

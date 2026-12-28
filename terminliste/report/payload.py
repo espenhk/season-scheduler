@@ -67,6 +67,7 @@ import re
 from typing import Any
 
 from ..model.loader import World
+from ..model.schema import Competition
 from ..scoring.registry import badge_label, describe, rule_name
 
 
@@ -189,7 +190,10 @@ def team_table(world: World) -> dict[str, dict]:
 
 
 def rule_table(
-    rule_ids: list[str], hard_ids: set[str], inverse_ids: frozenset[str] = frozenset()
+    rule_ids: list[str],
+    hard_ids: set[str],
+    leagues: list[Competition],
+    inverse_ids: frozenset[str] = frozenset(),
 ) -> list[dict]:
     """The rules fixture flags refer to, by position."""
     return [
@@ -197,7 +201,7 @@ def rule_table(
             "id": rule_id,
             "name": rule_name(rule_id),
             "label": badge_label(rule_id),
-            "desc": describe(rule_id),
+            "desc": describe(rule_id, leagues),
             **({"hard": 1} if rule_id in hard_ids else {}),
             **({"inv": 1} if rule_id in inverse_ids else {}),
         }
