@@ -405,7 +405,8 @@ def test_the_default_count_leaves_a_single_solver_json_as_it_was(tmp_path):
     assert "top_n" not in plain and "top_n" not in default
     assert one["top_n"] == 1
     for data in (plain, default):
-        del data["elapsed_s"], data["generated_at"]
+        del data["elapsed_s"]
+        data.pop("generated_at", None)
     assert plain == default
 
 

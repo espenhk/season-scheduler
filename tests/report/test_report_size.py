@@ -72,7 +72,7 @@ def node_counts(browser, url: str) -> dict[tuple[int, str, str], int]:
     """Live nodes by (option, viewport, view)."""
     counts = {}
     for device, viewport in VIEWPORTS.items():
-        page = browser.new_page(viewport=viewport)
+        page = browser.new_page(viewport=viewport, reduced_motion="reduce")
         page.goto(url)
         tabs = page.locator(".tab")
         options = tabs.count()
