@@ -634,18 +634,22 @@ def test_a_moved_match_keeps_its_date_and_its_mark(solver_name, base):
 @pytest.mark.parametrize("solver_name", SOLVERS)
 def test_a_wholly_moved_round_keeps_its_own_dates(solver_name, base):
     competition = base[0].competition_id
-    last = max(m.round_index for m in base if m.competition_id == competition)
-    end = max(m.date for m in base)
+    middle = max(m.round_index for m in base if m.competition_id == competition) // 2
 
     def in_round(m):
-        return m.competition_id == competition and m.round_index == last // 2
+        return m.competition_id == competition and m.round_index == middle
 
+    # Whole weeks past the season's end, so the round's own clashes stay as they were.
+    first = min(m.date for m in base if in_round(m))
+    shift = timedelta(weeks=(max(m.date for m in base) - first).days // 7 + 2)
     reference = [
-        m.model_copy(update={"date": end + timedelta(days=7), "moved": True}) if in_round(m) else m
+        m.model_copy(update={"date": m.date + shift, "moved": True}) if in_round(m) else m
         for m in base
     ]
     spec = _spec(reference)
 
-    assert spec.round_dates()[competition][last // 2] == (end + timedelta(days=7),)
+    assert spec.round_dates()[competition][middle] == tuple(
+        sorted({m.date + shift for m in base if in_round(m)})
+    )
     revised = _get_scheduler(solver_name).solve(_request(spec)).best.matches
     assert check_frozen(spec, revised) == []
