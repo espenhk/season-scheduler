@@ -10,6 +10,7 @@ import pytest
 
 import cli
 from terminliste.alternatives import apply_moves
+from terminliste.external_schedule import load_external_schedule
 from terminliste.frame import build_season_frame
 from terminliste.model.loader import load_world
 from terminliste.scoring.base import evaluate
@@ -121,3 +122,25 @@ def test_a_short_run_finds_a_schedule_with_no_hard_violations(tmp_path, monkeypa
             if a.kind == "hard"
         )
         assert alternative.total == after.soft_total - before.soft_total
+
+
+def test_rosenborgs_women_play_at_lerkendal_while_koteng_has_the_youth_cup(tmp_path):
+    """A schedule naming no ground gets the one open that day; a named one stands (#244)."""
+    world, season = _frame()
+    path = tmp_path / "schedule.csv"
+    path.write_text(
+        "competition,date,home_team,away_team,venue\n"
+        "toppserien_2027,2027-05-29,rosenborg_w,valerenga_w,\n"
+        "toppserien_2027,2027-06-19,rosenborg_w,brann_w,\n"
+        "toppserien_2027,2027-04-04,rosenborg_w,lyn_w,lerkendal_stadion\n",
+        encoding="utf-8",
+    )
+    matches, _ = load_external_schedule(path, world)
+    assert {m.date: m.venue for m in matches} == {
+        date(2027, 5, 29): "lerkendal_stadion",
+        date(2027, 6, 19): "koteng_arena",
+        date(2027, 4, 4): "lerkendal_stadion",
+    }
+    assert season.alternate_venues == {"rosenborg_w": ["lerkendal_stadion"]}
+    lerkendal = season.venue_blacked_out_dates.get("lerkendal_stadion", {})
+    assert date(2027, 5, 29) not in lerkendal

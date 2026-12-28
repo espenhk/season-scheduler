@@ -16,6 +16,7 @@ from dataclasses import dataclass, field
 from datetime import date, timedelta
 from typing import TYPE_CHECKING, Any
 
+from .model.grounds import Grounds
 from .model.loader import World
 from .model.schema import WEEKDAYS, Competition, FallbackKind, Match, Season
 from .model.slots import reserved_by_frame
@@ -234,6 +235,7 @@ class ContingencyPlanner:
         self.world = world
         self.season = season
         self.policy = season.contingency_policy
+        self.grounds = Grounds(world, season)
         self.commitments = commitments
         # Matches that stay as announced are never exposed: they get no
         # fallback, and so need none (#13).
@@ -400,7 +402,8 @@ class ContingencyPlanner:
             return "outside the competition window"
         if day in season.blacked_out_dates or day in self._scoped_blackouts[match.competition_id]:
             return "blackout date"
-        if day in season.venue_blacked_out_dates.get(match.venue, {}):
+        ground = self.grounds.at(match.home_team, day, match.venue)
+        if self.grounds.closed(ground, day):
             return "venue blackout"
         skip = self._skip_dates.get(match.competition_id, frozenset())
         if reserved_by_frame(day, competition.id, season, skip):
@@ -432,7 +435,7 @@ class ContingencyPlanner:
                 if other_node not in excluded and abs(ordinal - other_ordinal) - 1 < rest:
                     return f"too close to {label} of {team_id}, which comes with {node_id}"
 
-        if any(m.key != match.key for m in index.by_venue_date.get((match.venue, day), ())):
+        if any(m.key != match.key for m in index.by_venue_date.get((ground, day), ())):
             return "venue already booked"
         for sibling in self._siblings.get(match.home_team, ()):
             if day in index.home_dates_by_team.get(sibling, ()):
@@ -564,7 +567,9 @@ class ContingencyPlanner:
                 near = team_days.setdefault(team_id, set())
                 for day in candidates:
                     near.update(day + timedelta(days=n) for n in range(-reach, reach + 1))
-            venue_days.update((match.venue, day) for day in candidates)
+            venue_days.update(
+                (self.grounds.at(match.home_team, day, match.venue), day) for day in candidates
+            )
             for sibling in self._siblings.get(match.home_team, ()):
                 home_days.update((sibling, day) for day in candidates)
             leg_edges.add((match.competition_id, match.leg - 1, "end"))
@@ -642,7 +647,8 @@ class ContingencyPlanner:
             for day in self._candidates(match, kind):
                 if self._reason(match, day, triggers, index, leg_bounds, cache) is not None:
                     continue
-                fallback = Fallback(day, match.venue, match.kickoff_time, triggers, kind)
+                ground = self.grounds.at(match.home_team, day, match.venue)
+                fallback = Fallback(day, ground, match.kickoff_time, triggers, kind)
                 if kind == "reserve_date" and (
                     self._reserve_load([*on_reserve.get(day, ()), fallback])
                     > self._reserve_capacity[day]

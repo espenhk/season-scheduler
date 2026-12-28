@@ -74,6 +74,7 @@ def alternatives_view(
                     round(first.total, 4),
                     [[rule_index[rule], round(delta, 4)] for rule, delta in first.rules.items()],
                     [uids[other] for other in first.collides_with],
+                    *([first.to_venue] if first.to_venue else []),
                 ]
             )
     if not moves:

@@ -19,6 +19,7 @@ import random
 from dataclasses import dataclass, field
 from itertools import combinations
 
+from ..model.grounds import Grounds
 from ..model.schema import Competition
 from ..rounds.round_robin import generate_fixtures
 from ..scoring.base import HARD_PENALTY
@@ -122,13 +123,18 @@ def _build_objective(
         if rule_id in by_id
     ]
     venue_blackouts = season.venue_blacked_out_dates
+    grounds = Grounds(world, season)
 
     for league in leagues:
         pattern, plan = patterns[league.id], slot_plans[league.id]
         for team in league.teams:
             key = (league.id, team)
-            venue_id = world.team(team).home_venue
-            blocked = venue_blackouts.get(venue_id, {})
+            # Days with no ground open to the team (#244).
+            blocked = {
+                day
+                for day in venue_blackouts.get(world.team(team).home_venue, ())
+                if grounds.closed(grounds.of(team, day), day)
+            }
             for position in range(len(league.teams)):
                 if grass is not None and world.home_venue_of(team).surface == "grass":
                     if 0 in pattern.away[position]:

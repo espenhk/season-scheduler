@@ -423,7 +423,9 @@ class _SubSolver:
             match = working[i]
             if orientation and match.home_team != item.fixture.home_team:
                 match.home_team, match.away_team = item.fixture.home_team, item.fixture.away_team
-                match.venue = item.venue
+                match.venue = item.venue_on(chosen)
+            if chosen != match.date:
+                match.venue = item.venue_on(chosen)
             match.date = chosen
         for entry in snapshot:
             match = working[entry[0]]
@@ -601,21 +603,27 @@ class _SubSolver:
                     days,
                     flip_group=group,
                     orientation=0,
+                    elsewhere=problem.grounds.by_day(
+                        fixture.home_team, match.venue, days, match.date
+                    ),
                 )
             )
             if group is not None:
                 flipped = _fixture(match, match.away_team, match.home_team)
                 owner[len(placed)] = (i, 1)
+                venue = problem.world.team(flipped.home_team).home_venue
+                flipped_days = self._days(lg, flipped, match.slot)
                 placed.append(
                     _Placed(
                         len(placed),
                         flipped,
                         lg,
-                        problem.world.team(flipped.home_team).home_venue,
+                        venue,
                         match.slot,
-                        self._days(lg, flipped, match.slot),
+                        flipped_days,
                         flip_group=group,
                         orientation=1,
+                        elsewhere=problem.grounds.by_day(flipped.home_team, venue, flipped_days),
                     )
                 )
         return placed, owner, flexible
@@ -738,7 +746,7 @@ class _SubSolver:
                             for b in away_on.get((other, later), ()):
                                 if len(days[a.index]) == 1 and len(days[b.index]) == 1:
                                     continue
-                                hours = ctx.travel.hours(a.venue, b.venue)
+                                hours = ctx.travel.hours(a.venue_on(day), b.venue_on(later))
                                 if not math.isfinite(hours) or hours > ctx.away_pairing_max_hours:
                                     continue
                                 both = model.NewBoolVar(f"alns_away_{a.index}_{b.index}_{day}")
