@@ -86,9 +86,6 @@ venue_blackout_ranges:
   # https://rosenborgjentecup.no/ (dates) and
   # https://rosenborgjentecup.cupmanager.net/arenaer-og-banekart (Koteng Arena)
   - {venue: koteng_arena, start: 2027-05-28, end: 2027-05-30, reason: "Rosenborg Jentecup (youth cup)"}
-  # https://www.sommernatt.com/ names Romssa Arena; Ticketmaster names "Romssa
-  # Arena Park", so it may be beside the pitch rather than on it.
-  - {venue: romssa_arena, start: 2027-06-11, end: 2027-06-12, reason: "Sommernatt festival"}
 
 # Matches of teams outside our leagues at a shared ground, on days NFF has
 # published (#235): a ground hosts one match a day.
@@ -97,6 +94,10 @@ venue_blackouts:
   # https://www.fotball.no/turneringer/nm-kvinner/2026/nm-kvinner-slik-spilles-3.-runde
   # Ground: https://www.fotball.no/fotballdata/lag/hjem/?fiksId=169981
   - {venue: sr_bank_arena, date: 2027-03-21, reason: "Women's cup: Viking v Vålerenga"}
+  # Day and ground:
+  # https://www.fotball.no/fotballdata/turnering/hjem/?fiksId=211130&underside=kamper
+  # https://www.brann.no/lag/sk-brann-kvinner/import/tournament/nm-kvinner-2027-2026/season/fotballsesongen-2026/match/round-3-tromso-il-x-sk-brann
+  - {venue: romssa_arena, date: 2027-03-21, reason: "Women's cup: Tromsø v Brann"}
   # OBOS-ligaen (men's second tier). Days:
   # https://www.fotball.no/turneringer/obosligaen/2026/slik-spilles-obos-ligaen-2027/
   # Grounds: https://www.fotball.no/fotballdata/turnering/hjem/?fiksId=213145

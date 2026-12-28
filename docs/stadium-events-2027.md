@@ -6,7 +6,8 @@ concerts were not yet announced: "nothing found" means nothing announced that th
 reached, not that the ground is free.
 
 How it reaches the data (`data/seasons/2027.yml`), by the owner's decision: a confirmed event
-closes its ground on the event days only. An event whose day or ground is not confirmed closes
+closes its ground on the event days only, and another team's match at a shared ground is such an
+event. An event whose day or ground is not confirmed closes
 nothing; those are under [Found, not in the data](#found-not-in-the-data).
 
 ## Per ground
@@ -19,7 +20,7 @@ searches gave nothing to cite.
 | --- | --- | --- | --- | --- | --- | --- |
 | Lyse Arena (SR-Bank Arena, Viking Stadion), Stavanger | Viking m | No concert announced. In June 2025 Mods [promised a 2027 stadium concert][abel]; their September 2027 dates are indoors at [DNB Arena][mods]. Women's cup tie Viking v Vålerenga, Sun 21 Mar, 13:00 | 21 Mar | [cup day][cup3], [cup ground][vikingw] | High for the cup tie; medium for "no concert" | Club news and fixture pages, Live Nation and Ticketmaster, Songkick, FestScanner, Perto, Stavanger Aftenblad |
 | Koteng Arena, Trondheim | Rosenborg w | Rosenborg Jentecup (youth cup), Fri 28 – Sun 30 May; ages 12-15 play here | 28-30 May | [dates][jente], [pitches][jentepitch] | High for the dates; the pitch page names no year | NFF's Toppserien list |
-| Romssa Arena, Tromsø | Tromsø m | Sommernatt festival, Fri 11 – Sat 12 Jun | 11-12 Jun | [organiser][sommer], [Ticketmaster][sommertm] | High for the dates; medium that the pitch is taken: Ticketmaster names "Romssa Arena Park", and [one guide][sommerguide] says the outdoor area by the stadium. Inside the men's FIFA window either way | Rebuilding works |
+| Romssa Arena, Tromsø | Tromsø m | Women's cup tie Tromsø v Brann, Sun 21 Mar, 13:00. Sommernatt festival, 11-12 Jun, is beside the stadium, not on the pitch ([see below](#found-not-in-the-data)) | 21 Mar | [cup matches][cupm], [Brann][brannm] | High for the cup tie; medium that the festival leaves the pitch free | Rebuilding works |
 | Color Line Stadion, Ålesund | Aalesund w | Aalesund men (OBOS-ligaen): 8 home matches with a published day | 11 and 25 Apr, 3, 16 and 23 May, 18 Aug, 13 Oct, 7 Nov | [days][obos], [grounds][obosgr] | High | Songkick: 0 upcoming concerts. Jugendfest (20-21 Aug) and Ålesund Live (18-19 Jun) are at Skutvika, though one aggregator puts Jugendfest here. Turf was replaced in [July 2025][smp] |
 | Sør Arena (Sparebanken Norge Arena), Kristiansand | Start w | Start men (OBOS-ligaen): 8 home matches with a published day | 12 and 25 Apr, 2, 16 and 23 May, 18 Aug, 13 Oct, 7 Nov | [days][obos], [grounds][obosgr] | High | Palmesus is at Bystranda. No 2027 turf work found |
 | Nadderud (Nye Nadderud), Bærum | Stabæk w | Stabæk men (OBOS-ligaen): 7 home matches with a published day; an eighth is unclear | 4 and 19 Apr, 16 and 23 May, 23 Jun, 18 Aug, 13 Oct | [days][obos], [grounds][obosgr] | High | Club site |
@@ -45,9 +46,13 @@ searches gave nothing to cite.
 
 ## Found, not in the data
 
-These lack a day or a ground, and the season file has no way to say "this ground, less gladly"
-(`discouraged_ranges` apply to a whole league).
+These leave the pitch free, or lack a day or a ground.
 
+- **Sommernatt festival, Romssa Arena, Fri 11 – Sat 12 June** ([organiser][sommer]). It does not
+  take the pitch: the 2025 edition was held [outside the stadium, not on the turf][nrkromssa], on
+  [the car park by the arena][itromso]. For 2027, [Ticketmaster][sommertm] names "Romssa Arena
+  Park" and [one guide][sommerguide] says the outdoor area by the stadium, so nothing suggests a
+  move inside. The dates are also inside the men's FIFA window.
 - **AKA Arena's new pitch.** Its approval for Toppserien [runs out on 1 April 2027][ringerike] and
   the work starts "in the spring", so some early Hønefoss home matches are at risk. NFF has two of
   them at AKA Arena on 10 April and 2 May.
@@ -65,6 +70,20 @@ These lack a day or a ground, and the season file has no way to say "this ground
   teams in it. [NFF's list][coop] gives days for rounds 1-5 but no grounds, and a match list with
   grounds was not found.
 - **U21 and youth internationals:** [NFF's page][youth] stops at 2026.
+
+## Unconfirmed events are not in the data
+
+The owner wants an unconfirmed event discouraged and marked not verified, but the schema has no
+soft form of a venue blackout: `venue_blackouts` only closes a ground, and `discouraged_ranges`
+apply to a whole league. So these are listed here and nowhere else, and our plan ignores them:
+
+- the AKA Arena pitch work, which has no dates;
+- the grounds of the women's internationals on 20 April, 24 April and 15 June;
+- Stabæk v Odd (men) on 1 or 2 May, and Start v Stabæk (men) on 25-28 June or 19 July;
+- the OBOS-ligaen rounds published only as Friday-Monday windows;
+- the grounds of the COOP-ligaen days.
+
+A follow-up could add a soft venue blackout to the schema and its rules.
 
 ## NFF's published list against these dates
 
@@ -120,6 +139,10 @@ source in a comment, then run `python scripts/refresh_baselines.py`.
 [jente]: https://rosenborgjentecup.no/
 [jentepitch]: https://rosenborgjentecup.cupmanager.net/arenaer-og-banekart
 [sommer]: https://www.sommernatt.com/
+[cupm]: https://www.fotball.no/fotballdata/turnering/hjem/?fiksId=211130&underside=kamper
+[brannm]: https://www.brann.no/lag/sk-brann-kvinner/import/tournament/nm-kvinner-2027-2026/season/fotballsesongen-2026/match/round-3-tromso-il-x-sk-brann
+[nrkromssa]: https://www.nrk.no/tromsogfinnmark/romssa-arena-blir-festivalomrade-1.17211292
+[itromso]: https://www.itromso.no/nyheter/s/yE2Owx/slik-blir-tromsoes-nye-storfestival
 [sommertm]: https://www.ticketmaster.no/venue/romssa-arena-park-tromso-tromso-tickets/tas/12
 [sommerguide]: https://www.konserterinorge.no/festivaler/sommernatt-tromso/
 [obos]: https://www.fotball.no/turneringer/obosligaen/2026/slik-spilles-obos-ligaen-2027/

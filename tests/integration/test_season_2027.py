@@ -81,6 +81,7 @@ def test_a_ground_is_closed_on_the_days_of_its_events_only():
     assert jentecup == {date(2027, 5, 28), date(2027, 5, 29), date(2027, 5, 30)}
     assert date(2027, 4, 11) in closed["color_line_stadion"]
     assert date(2027, 4, 10) not in closed["color_line_stadion"]
+    assert set(closed["romssa_arena"]) == {date(2027, 3, 21)}
 
 
 def test_the_leagues_keep_their_report_colours():
