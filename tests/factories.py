@@ -78,6 +78,16 @@ def club(id: str, teams: list[Team], color: str = "#336699") -> Club:
     )
 
 
+def round_layout(**kwargs) -> RoundLayout:
+    """A layout with 14:00, 17:00 and 19:15 as its main-day times."""
+    times = {
+        "early_kickoff_time": "14:00",
+        "main_kickoff_time": "17:00",
+        "late_kickoff_time": "19:15",
+    }
+    return RoundLayout(**(times | kwargs))
+
+
 def competition(
     id: str,
     teams: list[str],

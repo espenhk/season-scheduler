@@ -1249,7 +1249,8 @@ class ExpectedDisruption:
 
     Each exposed match costs the chance its trigger rounds are reached times
     the move's cost, so the base plan avoids likely moves when a cheaper date
-    exists. A match with no fallback is priced as the worst move; the hard
+    exists. A match with no fallback is priced as the worst move, as is the
+    share of outcomes in which a fallback's date is lost (#262); the hard
     `contingency_coverage` rule is what forbids it.
     """
 
@@ -1275,12 +1276,18 @@ class ExpectedDisruption:
                 move = (
                     f"moves to {fallback.date} ({fallback.kind})" if fallback else "has no fallback"
                 )
+                lost = (
+                    f"; p={fallback.residual_risk:.2f} that date is too close to a later "
+                    "cup or European round"
+                    if fallback and fallback.residual_risk
+                    else ""
+                )
                 events.append(
                     Event(
                         delta=delta,
                         detail=(
                             f"{match.key} on {match.date} {move} with p={probability:.2f} "
-                            f"if {', '.join(triggers)} is reached"
+                            f"if {', '.join(triggers)} is reached{lost}"
                         ),
                         match_keys=(match.key,),
                         team_ids=(match.home_team, match.away_team),

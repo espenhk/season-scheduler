@@ -349,7 +349,13 @@ class _Builder:
                 )
             ]
         if rule_id == "final_round_same_slot":
-            return [self.per_league("Final-round kickoff", lambda c: c.final_round_kickoff_time)]
+            return [
+                self.per_league(
+                    "Final-round kickoff",
+                    lambda c: c.final_round_kickoff_time,
+                    key="final_round_kickoff_time",
+                )
+            ]
         if rule_id == "round_day_quota":
             return [
                 self.per_league(
@@ -379,6 +385,14 @@ class _Builder:
                 f"A match moves at most {policy.max_fallback_days} days",
                 "Spare dates are tried in this order: "
                 + _join(kinds[k] for k in policy.fallback_kinds),
+                (
+                    "A date a team is sure to play around, in one competition or another, "
+                    "is no spare date"
+                ),
+                (
+                    "A spare date clear of what either team may still reach comes first, "
+                    "else the one least likely to be lost to it"
+                ),
                 *self.reschedule_lines(),
             ]
         if rule_id == "preferred_weekday":
