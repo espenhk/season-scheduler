@@ -31,7 +31,9 @@ def _publish(site: Path, season: str, data: object) -> None:
 def _cards(world, site: Path, seasons: list[str]) -> dict[str, str]:
     """Each season's card as visible text plus its link targets."""
     page = render_landing(world, site, seasons).read_text(encoding="utf-8")
-    cards = re.findall(r'<li class="card" id="season-([^"]+)">(.*?)</li>', page, re.S)
+    cards = re.findall(
+        r'<li class="card" id="season-([^"]+)">(.*?)(?=<li class="card"|</main>)', page, re.S
+    )
     return {season: " ".join(re.sub(r"<(?!a )[^>]*>", " ", body).split()) for season, body in cards}
 
 
@@ -48,7 +50,7 @@ def test_every_season_in_the_data_gets_a_card_in_the_order_given(world, tmp_path
     for season, card in cards.items():
         assert f'href="{season}/"' in card
         assert f'href="{season}/{season}.json"' in card
-        assert "Eliteserien & Toppserien" in card.replace("&amp;", "&")
+        assert "Eliteserien" in card and "Toppserien" in card
 
 
 def test_a_card_shows_the_best_option_and_what_built_it(world, tmp_path):
@@ -67,11 +69,11 @@ def test_a_card_shows_the_best_option_and_what_built_it(world, tmp_path):
         },
     )
     card = _cards(world, tmp_path, ["2027"])["2027"]
-    assert "83 / 100" in card
+    assert "Best score 83.2 / 100" in card
     assert "feasible · 0 hard violations" in card
-    assert "Options 3, best score shown" in card
-    assert "Solvers local, alns" in card and "cpsat" not in card
-    assert "Built Mon 28 Dec 2026 10:05 UTC" in card
+    assert "Options 3" in card
+    assert "Built with local, alns" in card and "cpsat" not in card
+    assert "Built on Mon 28 Dec 2026 10:05 UTC" in card
 
 
 def test_a_broken_hard_rule_is_flagged(world, tmp_path):
@@ -79,14 +81,14 @@ def test_a_broken_hard_rule_is_flagged(world, tmp_path):
     card = _cards(world, tmp_path, ["2027"])["2027"]
     assert "1 hard violation" in card
     assert "feasible" not in card
-    assert "Solver local" in card
+    assert "Built with local" in card
 
 
 def test_an_older_json_leaves_out_what_it_lacks(world, tmp_path):
     _publish(tmp_path, "2026", {"options": [{"label": "Option 1"}]})
     card = _cards(world, tmp_path, ["2026"])["2026"]
     assert 'href="2026/"' in card and "Options 1" in card
-    for absent in ("/ 100", "violation", "Solver", "Built", "None"):
+    for absent in ("/ 100", "violation", "Built", "None"):
         assert absent not in card
 
 
@@ -96,6 +98,23 @@ def test_an_unreadable_json_still_gets_a_card(world, tmp_path, content):
     card = _cards(world, tmp_path, ["2026"])["2026"]
     assert 'href="2026/"' in card
     assert "None" not in card
+
+
+@pytest.mark.parametrize(
+    "data",
+    [
+        {"options": 3},
+        {"options": [_run(70)], "solvers": ["local"]},
+        {"options": [_run(70)], "solvers": [{"status": "ok"}]},
+        {"solvers": "local"},
+    ],
+)
+def test_a_json_of_the_wrong_shape_gives_a_bare_card(world, tmp_path, data):
+    _publish(tmp_path, "2026", data)
+    card = _cards(world, tmp_path, ["2026"])["2026"]
+    assert 'href="2026/"' in card and 'href="2026/2026.json"' in card
+    for absent in ("/ 100", "violation", "Options", "Built", "None"):
+        assert absent not in card
 
 
 def test_without_a_json_there_is_no_json_link(world, tmp_path):

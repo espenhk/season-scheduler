@@ -9,6 +9,7 @@
 {% include "_head.html.j2" %}
 <style>
 {% include "_base.css.j2" %}
+{{ palette_css }}
 
   .sr-only {
     position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden;
@@ -19,12 +20,19 @@
     display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr));
   }
   .card {
-    display: flex; flex-direction: column; gap: 14px; padding: var(--panel-pad);
+    position: relative; display: flex; flex-direction: column; gap: 18px; padding: var(--panel-pad);
     background: var(--panel); border: 1px solid var(--line); border-radius: 8px;
+    box-shadow: 0 3px 8px rgba(0, 0, 0, 0.06);
   }
-  .card h2 { margin: 0; font-size: 18px; letter-spacing: -0.01em; }
-  .card .leagues { margin: 2px 0 0; color: var(--ink-2); }
-  .scoreline { display: flex; align-items: baseline; gap: 8px 16px; flex-wrap: wrap; }
+  /* The primary link covers its card, so the card shows the link's hover and focus. */
+  .card:has(.primary:hover) { border-color: var(--accent); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18); }
+  .card:has(.primary:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .card h2 { margin: 0; font-size: 22px; font-weight: 800; letter-spacing: -0.01em; }
+  .card .leagues { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 0; padding: 0; list-style: none; }
+  .card .comp-tag { display: block; padding: 2px 10px; font-size: 13px; font-weight: 600; }
+  .card .total { font-size: 28px; }
+  .score-label { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+  .scoreline { display: flex; align-items: flex-end; gap: 8px 16px; flex-wrap: wrap; }
   .facts { display: grid; grid-template-columns: auto 1fr; gap: 4px 16px; margin: 0; font-size: 14px; }
   .facts dt { color: var(--muted); }
   .facts dd { margin: 0; }
@@ -36,8 +44,10 @@
     background: var(--panel); color: var(--ink); font-weight: 600; text-decoration: none;
   }
   .button:hover { border-color: var(--accent); color: var(--accent); }
+  .button:not(.primary) { position: relative; z-index: 1; }
+  .primary::after { content: ""; position: absolute; inset: 0; border-radius: 8px; }
   .button.primary { flex: 1 1 180px; background: var(--ink); border-color: var(--ink); color: var(--on-ink); }
-  .button.primary:hover { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+  .card:has(.primary:hover) .primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
   footer a { display: inline-block; min-height: 44px; min-width: 44px; align-content: center; }
 
   @media (max-width: 600px) {
@@ -65,12 +75,21 @@
     <li class="card" id="season-{{ card.id }}">
       <div>
         <h2>{{ card.id }} season</h2>
-        {% if card.leagues %}<p class="leagues">{{ card.leagues }}</p>{% endif %}
+        {% if card.leagues %}
+        <ul class="leagues" aria-label="Leagues">
+          {% for league in card.leagues %}
+          <li class="comp-tag {{ league.cls }}">{{ league.name }}</li>
+          {% endfor %}
+        </ul>
+        {% endif %}
       </div>
       {% if card.score is not none or card.hard_violations is not none %}
       <div class="scoreline">
         {% if card.score is not none %}
-        <div class="total"><span class="sr-only">Best score </span>{{ card.score }}<small>/ 100</small></div>
+        <div>
+          <div class="score-label">Best score</div>
+          <div class="total">{{ card.score }}<small>/ 100</small></div>
+        </div>
         {% endif %}
         {% if card.hard_violations == 0 %}
         <span class="badge ok">feasible · 0 hard violations</span>
@@ -81,15 +100,15 @@
       {% endif %}
       {% if card.options or card.solvers or card.generated %}
       <dl class="facts">
-        {% if card.options %}<dt>Options</dt><dd>{{ card.options }}{% if card.score is not none and card.options > 1 %}, best score shown{% endif %}</dd>{% endif %}
-        {% if card.solvers %}<dt>Solver{{ '' if card.solvers|length == 1 else 's' }}</dt><dd>{{ card.solvers|join(', ') }}</dd>{% endif %}
-        {% if card.generated %}<dt>Built</dt><dd>{{ card.generated }}</dd>{% endif %}
+        {% if card.options %}<dt>Options</dt><dd>{{ card.options }}</dd>{% endif %}
+        {% if card.solvers %}<dt>Built with</dt><dd>{{ card.solvers|join(', ') }}</dd>{% endif %}
+        {% if card.generated %}<dt>Built on</dt><dd>{{ card.generated }}</dd>{% endif %}
       </dl>
       {% endif %}
       <div class="actions">
         <a class="button primary" href="{{ card.id }}/">Open the {{ card.id }} report</a>
         {% if card.json_href %}
-        <a class="button" href="{{ card.json_href }}">JSON<span class="sr-only"> data for {{ card.id }}</span></a>
+        <a class="button" href="{{ card.json_href }}">Data (JSON)<span class="sr-only"> for {{ card.id }}</span></a>
         {% endif %}
       </div>
     </li>

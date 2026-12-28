@@ -118,4 +118,11 @@
   .badge.fail { background: var(--tint-bad-strong); color: var(--bad-ink); }
   footer { margin-top: 40px; color: var(--muted); font-size: 12.5px; }
   footer a { color: var(--ink); }
+  .comp-tag {
+    /* Short names (e.g. "NM(m)") carry their own deliberate case, so no
+       text-transform here — unlike a full competition name, which would
+       read fine either way. */
+    font-size: 12px; padding: 1px 6px; border-radius: 10px;
+    background: var(--comp-bg, var(--tint-neutral)); color: var(--comp-ink, var(--comp-fg, var(--muted))); letter-spacing: 0.03em;
+  }
 

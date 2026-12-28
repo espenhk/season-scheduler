@@ -70,6 +70,24 @@ def test_the_keyboard_reaches_every_link_and_shows_where_it_is(browser, landing_
     page.close()
 
 
+def test_the_whole_card_opens_its_report(browser, landing_url):
+    page = browser.new_page(viewport=DESKTOP)
+    page.goto(landing_url)
+    hit = page.evaluate(
+        """() => {
+          const card = document.querySelector('.card');
+          const at = e => {
+            const box = e.getBoundingClientRect();
+            return document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+          };
+          const [primary, data] = card.querySelectorAll('a');
+          return [at(card.querySelector('h2')) === primary, at(data) === data];
+        }"""
+    )
+    page.close()
+    assert hit == [True, True]
+
+
 @pytest.mark.parametrize("scheme", ["light", "dark"])
 def test_it_takes_the_report_colours(browser, landing_url, report_url, scheme):
     seen = []

@@ -601,13 +601,6 @@
   .tt-bar { flex: none; width: 56px; height: 6px; border-radius: 3px; background: rgba(255, 255, 255, 0.25); overflow: hidden; }
   .tt-bar i { display: block; height: 100%; background: var(--tip-fg); }
   .fx-row .flags { flex-wrap: wrap; min-width: 120px; }
-  .comp-tag {
-    /* Short names (e.g. "NM(m)") carry their own deliberate case, so no
-       text-transform here — unlike a full competition name, which would
-       read fine either way. */
-    font-size: 12px; padding: 1px 6px; border-radius: 10px;
-    background: var(--comp-bg, var(--tint-neutral)); color: var(--comp-ink, var(--comp-fg, var(--muted))); letter-spacing: 0.03em;
-  }
   /* Home = square, away = diamond, both filled with the club's own colour
      (data/clubs.yml). Fixed pixel sizes rather than a text glyph — a
      unicode glyph here previously rendered visibly larger than the
