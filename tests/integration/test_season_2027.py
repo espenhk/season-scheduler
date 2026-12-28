@@ -91,7 +91,7 @@ def test_a_short_run_finds_a_schedule_with_no_hard_violations(tmp_path, monkeypa
 
     monkeypatch.setattr(cli, "find_move_alternatives", spy)
     argv = ["generate", "--season", "2027", "--seed", "42", "--iterations", "20000"]
-    argv += ["--restarts", "4", "--workers", "1", "--top-n", "1", "--scenarios", "0"]
+    argv += ["--restarts", "1", "--workers", "1", "--top-n", "1", "--scenarios", "0"]
     assert cli.main([*argv, "--require-feasible", "--out", str(tmp_path)]) == 0
     option = json.loads((tmp_path / "2027.json").read_text(encoding="utf-8"))["options"][0]
     assert option["hard_violations"] == 0

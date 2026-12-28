@@ -1,11 +1,9 @@
 # 2027-28 UEFA Women's Champions League, the main tournament (#192).
 #
-# verified: false. League-phase dates to December 2027 are UEFA's published
-# calendar; January 2028 onwards is from
-# https://en.wikipedia.org/wiki/2027%E2%80%9328_UEFA_Women%27s_Champions_League where it
-# gives a date (read 2026-12-28), else projected from the 2026-27 pattern.
-# Advance probabilities are placeholders. See champions_league_main_2026.yml for
-# the shape.
+# verified: false. League-phase dates are UEFA's published calendar; every date
+# from January 2028 on is a projection from the 2026-27 pattern. Advance
+# probabilities are placeholders. See champions_league_main_2026.yml for the
+# shape.
 id: womens_champions_league_main_2027
 name: UEFA Women's Champions League
 short_name: "UWCL"

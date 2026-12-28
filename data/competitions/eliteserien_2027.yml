@@ -17,10 +17,9 @@ movable: true
 # league; the round generator handles any value.
 rounds_per_pairing: 2
 
-# Format per NFF's 2027 fixture article: 16 teams, 30 rounds (#191). The play-off
-# dates are not published (NFF's 2027 master calendar PDF extracts poorly): they
-# are projected from 2026, the qualifier on the three Sundays before the two-leg
-# tie, verified: false (#192).
+# Format per NFF's 2027 fixture article: 16 teams, 30 rounds (#191). Play-off
+# dates from NFF's men's master calendar (https://www.fotball.no/globalassets/hovedterminliste/hovedterminliste-menn-2027.pdf,
+# read 2026-12-28; "Kval ES 1" to "5"), verified: true (#192).
 format_source: "https://www.fotball.no/turneringer/eliteserien/2026/slik-spilles-eliteserien-2027/"
 phases:
   - {kind: regular, rounds: 30, label: "Serierunder"}

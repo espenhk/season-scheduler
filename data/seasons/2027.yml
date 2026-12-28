@@ -18,6 +18,7 @@ competitions:
 cup_competitions:
   - cup_men_2027
   - cup_women_2027
+  - cup_women_2027_late
   - cup_men_2028
   - cup_women_2028
 
@@ -43,8 +44,7 @@ european_competitions:
 # Hønefoss, Bodø/Glimt and Røa went out of the women's cup in round 2; Lyn's tie
 # is on 25 February
 # (https://www.fotball.no/turneringer/nm-kvinner/2026/nm-kvinner-slik-spilles-3.-runde).
-# Arna-Bjørnar and Åsane, promoted or yet to play round 2, are not in the
-# 2026-27 women's cup file.
+# Arna-Bjørnar v Åsane is in cup_women_2027_late.yml.
 known_outcomes:
   aalesund_m: {cup_men_2027: {r3: won}}
   bodo_glimt_m: {cup_men_2027: {r3: reached}}
@@ -153,14 +153,16 @@ fixed_requirements:
     hard: true
     reason: "May 16 — Viking at home in Stavanger on the eve of the national day"
 
-  # Carried over from 2026. verified: false as a club wish: only the festival
+  # Carried over from 2026, as a preference: the date falls between UEFA second
+  # qualifying round legs, and as a hard rule it made feasible schedules fragile
+  # (#192). verified: false as a club wish: only the festival
   # dates, 19-24 July 2027, are sourced (https://www.moldejazz.no/en, read
   # 2026-12-28).
   - id: moldejazz_2027_molde
     date: 2027-07-24
     home_team: molde_m
     competition: eliteserien_2027
-    hard: true
+    hard: false
     reason: >-
       Moldejazz runs 19-24 July 2027; Molde at home on the festival's closing
       Saturday keeps the festival crowd in town for the match
@@ -200,27 +202,31 @@ extra_round_slots:
   - {date: 2027-08-04, kind: midweek, competitions: [toppserien_2027], reason: "Midweek round", verified: false}
   - {date: 2027-08-18, kind: midweek, competitions: [toppserien_2027], reason: "Midweek round", verified: false}
   - {date: 2027-09-01, kind: midweek, reason: "Midweek round", verified: false}
-  - {date: 2027-09-15, kind: midweek, reason: "Midweek round", verified: false}
-  - {date: 2027-10-20, kind: midweek, reason: "Midweek round", verified: false}
+  - {date: 2027-09-15, kind: midweek, competitions: [toppserien_2027], reason: "Midweek round", verified: false}
+  - {date: 2027-10-20, kind: midweek, competitions: [toppserien_2027], reason: "Midweek round", verified: false}
 
 # Midweeks a single match may be brought forward to, when it sits between two
 # European legs (#193). This project's own, unverified: April and May, skipping
 # the men's cup quarter-final (21 April) and semi-final (12 May) weeks and the
 # days just before both cup finals (22 and 29 May). The women's cup quarter- and
-# semi-finals (7 April, 5 May) are not skipped.
+# semi-finals (30 March or 7 April, 28 April) are not skipped.
 move_midweeks:
   - {start: 2027-04-01, end: 2027-04-18, reason: "Bringing matches forward"}
   - {start: 2027-04-26, end: 2027-05-09, reason: "Bringing matches forward"}
   - {start: 2027-05-24, end: 2027-05-26, reason: "Bringing matches forward"}
 
-# Catch-up midweeks kept free of league fixtures (#9), this project's own, on
-# weeks without a UEFA date for a Norwegian club where the calendar allows:
-# 14 April only meets the Champions League quarter-final, which is unlikely to
-# concern a Norwegian club.
+# Catch-up midweeks kept free of league fixtures (#9), this project's own. The
+# men can use 14 April (only the Champions League quarter-final, unlikely to
+# concern a Norwegian club), 19 May, 6 October, 17 November and 1 December (NFF's
+# own date for postponed matches). The women, with FIFA windows and an earlier
+# season end, can use 12 May, 19 May, 13 and 27 October (those two meet only the
+# men's Champions League).
 reserve_dates:
   - {date: 2027-04-14, reason: "Catch-up midweek", verified: false}
   - {date: 2027-05-12, reason: "Catch-up midweek", verified: false}
   - {date: 2027-05-19, reason: "Catch-up midweek", verified: false}
   - {date: 2027-10-06, reason: "Catch-up midweek", verified: false}
+  - {date: 2027-10-13, reason: "Catch-up midweek", verified: false}
+  - {date: 2027-10-27, reason: "Catch-up midweek", verified: false}
   - {date: 2027-11-17, reason: "Catch-up midweek", verified: false}
   - {date: 2027-12-01, reason: "Catch-up midweek", verified: false}

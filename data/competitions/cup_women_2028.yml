@@ -1,10 +1,10 @@
 # The 2027-28 Norwegian Football Cup (NM kvinner) (#192). Top-flight clubs
 # enter in round 2; round 1 is lower divisions only.
 #
-# verified: false. Round 2 on 8 September is read off NFF's women's master
+# verified: true for Round 2 on 8 September only, from NFF's women's master
 # calendar (https://www.fotball.no/globalassets/hovedterminliste/htk-2027-oppdatert-desember.pdf,
-# read 2026-12-28, a PDF whose table extracts poorly); the rest are projected
-# from the 2026-27 edition.
+# read 2026-12-28). The rounds in 2028 are not published: projected from the
+# 2026-27 edition.
 id: cup_women_2028
 name: NM Cupen 2027/28 (kvinner)
 short_name: "NM27/28(k)"
@@ -40,7 +40,7 @@ cup_rounds:
     name: Round 2
     advance_probability: 0.85
     forced_date: 2027-09-08
-    note: "From NFF's 2027 master calendar."
+    note: "Wed 8 Sep 2027 (NFF's women's master calendar)."
   - id: r3
     name: Round 3
     advance_probability: 0.85
