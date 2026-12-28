@@ -1,0 +1,82 @@
+# Provenance sidecar for eliteserien_toppserien_2027.csv. A comparison for our
+# own plan only: nothing here is input to data/ or the solver.
+
+id: eliteserien_toppserien_2027
+name: "2027 Eliteserien + Toppserien — published lists"
+season: 2027
+schedule_file: eliteserien_toppserien_2027.csv
+
+competitions:
+  - eliteserien_2027
+  - toppserien_2027
+
+# True: NFF's own fixture articles. The days marked `provisional` in the CSV are
+# ours, not NFF's.
+verified: true
+
+retrieved: 2026-12-28
+
+coverage: complete
+
+contains: "Both leagues in full, as published on 22 December 2026: 240 Eliteserien matches (30 rounds) and 132 Toppserien matches (22 rounds). 138 rows have a published day; 234 rows are marked `provisional`: their round spans several days and NFF names none, so they sit on the league's preferred weekday (first Sunday, Eliteserien; first Saturday, Toppserien), have no kickoff time and carry the round's window."
+
+sources:
+  - "NFF, 'Slik spilles Eliteserien 2027', published 22 December 2026: https://www.fotball.no/turneringer/eliteserien/2026/slik-spilles-eliteserien-2027/ — round, date window, home, away for all 30 rounds; day and kickoff time for rounds 1-9 and the moved matches. Read with a page-scraping service and transcribed by hand."
+  - "NFF, 'Slik spilles Toppserien 2027', published 22 December 2026: https://www.fotball.no/turneringer/toppserien/2026/slik-spilles-toppserien-2027/ — the same for all 22 rounds; day and kickoff time for rounds 1-5 and the moved matches."
+
+# The matches under NFF's "Flyttede kamper" headings (#186).
+rearranged_matches:
+  # Eliteserien. The headings name no round, and these pairs are absent from the
+  # round lists: rounds 16 (23-26 July) and 18 (6-9 August) list six and five
+  # matches, and these are the clubs missing from them.
+  # Round 18.
+  - {competition: eliteserien_2027, date: 2027-04-28, home_team: lillestrom_m, away_team: kristiansund_m}
+  # Round 16.
+  - {competition: eliteserien_2027, date: 2027-04-28, home_team: viking_m, away_team: fredrikstad_m}
+  - {competition: eliteserien_2027, date: 2027-05-08, home_team: sandefjord_m, away_team: lillestrom_m}
+  # Round 18.
+  - {competition: eliteserien_2027, date: 2027-05-08, home_team: viking_m, away_team: haugesund_m}
+  - {competition: eliteserien_2027, date: 2027-05-08, home_team: brann_m, away_team: rosenborg_m}
+  # Toppserien round 13. The article lists these under the round (28-29 August)
+  # as well as under 12 and 26 May; each is played once, so the May date is kept.
+  - {competition: toppserien_2027, date: 2027-05-12, home_team: rosenborg_w, away_team: stabak_w}
+  - {competition: toppserien_2027, date: 2027-05-26, home_team: brann_w, away_team: lyn_w}
+  - {competition: toppserien_2027, date: 2027-05-26, home_team: aalesund_w, away_team: aasane_w}
+
+expected_hard_violations:
+  - "blackout_dates (12): Toppserien rounds 8 (17-18 July) and 9 (24-25 July) fall inside our Women's World Cup break, which runs to the final on 25 July by the owner's decision; NFF's own break ends 16 July. Both days of both windows are inside it, so no day avoids them."
+  - "european_commitment_conflict (2): an artefact of assumed days. Viking (round 15, 16-19 July) and Bodø/Glimt (round 19, 13-16 August) are put on the Sunday, one rest day before a Champions League qualifying first leg on the Tuesday; the Friday or Saturday of each window would be clear. NFF publishes no day for either match."
+  - "contingency_coverage (7): fallback dates our generator wants and a published list need not have. Six are round 10 matches (28-31 May), which violate on every day of that window because of the 29 May men's cup final; the seventh is Viking v Fredrikstad, brought forward to 28 April, should Viking reach a Champions League semi-final. All are hypothetical: the baseline is scored without unknown cup or UEFA results, as `cli.py score` does."
+
+notes: |
+  Provisional days. A round with one date (Toppserien round 7, Eliteserien
+  rounds 13 and 30) has a published day, as has Toppserien round 22 (below). Elsewhere, rules that look at the day
+  (preferred weekday, back-to-back home and away days, rest, commitments,
+  discouraged dates, Moldejazz) judge our assumption on those rows; the report
+  says how much of each rule rests on them. Preferred weekday in particular is
+  earned by construction. The Moldejazz preference is lost because round 16
+  (23-26 July) is put on Sunday 25 July; NFF's window allows the Saturday.
+
+  Where NFF's plan and our 2027 rules differ without breaking a hard one:
+  Eliteserien round 13 is on 23 June, which our data leaves open; nothing is
+  played at Easter (Easter Sunday is 28 March); summer rounds in weeks 28-30
+  cost the fellesferie preference.
+
+  NFF marks Tromsø v Viking and Vålerenga v Bodø/Glimt (round 1), Fredrikstad v
+  Bodø/Glimt and Sarpsborg 08 v Viking (round 3) and Molde v Bodø/Glimt and
+  Viking v Lillestrøm (round 4) with an asterisk: they may move if Viking or
+  Bodø/Glimt are still in the Champions League. They are scored as published.
+
+  Where the Toppserien article contradicts itself. Its text has the last round
+  on Saturday 6 November, the round 22 heading says 6-7 November: the text is
+  explicit, so those six rows are published on 6 November. Its text has
+  Aalesund v Molde on 6 June, the round 7 heading says 5 June: the heading's
+  date, the round's only one, is kept.
+
+  Grounds. Each row has the home team's ground in data/clubs.yml, except
+  Rosenborg v Molde (women, round 15), which the Toppserien article sets at
+  Lerkendal as half of a double-header with the men. The article names no day
+  for it. The project owner has said the women play on Saturday 11 September and
+  the men on Sunday 12 September; the source does not confirm that, so the row
+  stays provisional (on the 11th). Both matches on one date would break
+  venue_double_booking.

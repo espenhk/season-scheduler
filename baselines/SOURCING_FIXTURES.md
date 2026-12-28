@@ -1,8 +1,9 @@
 # Sourcing a full-season baseline
 
 `baselines/sources/eliteserien_toppserien_2026.csv` holds the complete played
-2026 season of both leagues. What actually worked is written up in the
-"What worked for sourcing it" section of `baselines/README.md`: NFF's own
+2026 season of both leagues (the 2027 file is transcribed from NFF's fixture
+articles; see its sidecar). What actually worked is written up in the
+"What worked for sourcing the 2026 list" section of `baselines/README.md`: NFF's own
 calendar export as the primary source (`--schema nff`), TheSportsDB fetched
 a round at a time as the cross-check. The rest of this page is the general
 recipe, and the fallbacks.
@@ -148,10 +149,12 @@ Toppserien the same way — their docs have a league-search endpoint.
 ## Fallback: by hand
 
 `baselines/sources/*.csv` is a plain CSV with four required columns
-(`competition,date,home_team,away_team`) and three optional ones: `venue`
+(`competition,date,home_team,away_team`) and optional ones: `venue`
 (a `data/venues.yml` id; blank means the home team's registered ground), `round` (the league's own round number — fill it in,
 since rounds inferred from dates stop being usable at the first postponed
-match) and `kickoff_time` (local, `HH:MM`). Copying a published fixture list from the official site
+match), `kickoff_time` (local, `HH:MM`) and `provisional` (`true` where the
+source publishes no day and `date` is an assumption, with `window_start` and
+`window_end`). Copying a published fixture list from the official site
 into that shape directly is always available as a last resort, tedious but
 guaranteed to use whatever the site actually says rather than whatever an
 API's data quality happens to be that week. `cli.py validate` lists the

@@ -26,7 +26,8 @@ from __future__ import annotations
 
 import json
 from dataclasses import dataclass, field
-from datetime import date
+from datetime import date, timedelta
+from itertools import product
 from pathlib import Path
 
 import yaml
@@ -43,8 +44,26 @@ from .model.schema import Match
 from .model.travel import ApiTravelModel
 from .rounds.cup_schedule import CupSchedulingError
 from .rounds.european_schedule import EuropeanCascadeError
-from .scoring.base import EvalContext, Score, evaluate
+from .scoring.base import (
+    Constraint,
+    ConstraintResult,
+    EvalContext,
+    Event,
+    ScheduleIndex,
+    Score,
+    evaluate,
+)
 from .scoring.registry import build_constraints
+
+# Soft rules scored from rounds and match order, not from which day of its round
+# a match is played.
+DAY_INDEPENDENT_RULES = (
+    "grass_away_round_one",
+    "home_away_balance",
+    "home_away_breaks",
+    "rematch_gap",
+    "season_start_finish",
+)
 
 
 class BaselineError(Exception):
@@ -85,6 +104,69 @@ class BaselineEvaluation:
     matches: list[Match]
     warnings: list[str]
     score: Score
+    # Matches whose day the source does not publish: key -> published window (#196).
+    provisional: dict[str, tuple[date, date]] = field(default_factory=dict)
+    # Rule id -> (violations or events, points) resting on those assumed days.
+    on_assumed_days: dict[str, tuple[int, float]] = field(default_factory=dict)
+
+
+def assumed_day_share(
+    constraint: Constraint,
+    result: ConstraintResult,
+    matches: list[Match],
+    provisional: dict[str, tuple[date, date]],
+    ctx: EvalContext,
+) -> tuple[int, float]:
+    """How much of one rule rests on assumed days.
+
+    A hard violation, or an event naming no match, does if some day of a
+    published window avoids it. A soft event naming matches does by the share of
+    them that are provisional, split as the report splits points.
+    """
+    if result.kind == "soft" and result.constraint_id in DAY_INDEPENDENT_RULES:
+        return 0, 0.0
+    count, points = 0, 0.0
+    for event in result.events:
+        if result.kind == "soft" and event.match_keys:
+            hits = len(provisional.keys() & set(event.match_keys))
+            count += bool(hits)
+            points += event.delta * hits / len(event.match_keys)
+        elif _avoidable(constraint, event, matches, provisional, ctx):
+            count += 1
+            points += event.delta
+    return count, points
+
+
+def _avoidable(
+    constraint: Constraint,
+    event: Event,
+    matches: list[Match],
+    provisional: dict[str, tuple[date, date]],
+    ctx: EvalContext,
+) -> bool:
+    """Whether moving the provisional matches the event names, or any one of
+    them if it names none, within their windows makes it go away."""
+
+    def identity(e: Event) -> object:
+        return e.match_keys or e.detail
+
+    named = [k for k in event.match_keys if k in provisional]
+    groups = [named] if event.match_keys else [[k] for k in provisional]
+    for keys in filter(None, groups):
+        for days in product(*(_days(*provisional[k]) for k in keys)):
+            moved = dict(zip(keys, days, strict=True))
+            redated = [
+                m.model_copy(update={"date": moved[m.key]}) if m.key in moved else m
+                for m in matches
+            ]
+            again = constraint.evaluate(ScheduleIndex(redated), ctx)
+            if identity(event) not in map(identity, again.events):
+                return True
+    return False
+
+
+def _days(start: date, end: date) -> list[date]:
+    return [start + timedelta(days=n) for n in range((end - start).days + 1)]
 
 
 def discover_baselines(sources_dir: Path, season_id: str | None = None) -> list[BaselineSource]:
@@ -231,11 +313,22 @@ def evaluate_baseline(source: BaselineSource, world: World) -> BaselineEvaluatio
         travel=ApiTravelModel(world),
         detail=True,
     )
+    score = evaluate(matches, constraints, ctx)
+    on_assumed_days = {}
+    if schedule.provisional:
+        on_assumed_days = {
+            result.constraint_id: assumed_day_share(
+                constraint, result, matches, schedule.provisional, ctx
+            )
+            for constraint, result in zip(constraints, score.results, strict=True)
+        }
     return BaselineEvaluation(
         source=source,
         matches=matches,
         warnings=[*schedule.warnings, *cup_warnings],
-        score=evaluate(matches, constraints, ctx),
+        score=score,
+        provisional=schedule.provisional,
+        on_assumed_days=on_assumed_days,
     )
 
 
@@ -268,6 +361,15 @@ def _json_payload(evaluation: BaselineEvaluation) -> dict:
     whose score moved is a one-line diff, not a reordered table.
     """
     source, score = evaluation.source, evaluation.score
+    provisional = evaluation.provisional
+    extra = {}
+    if provisional:
+        assumed, published = _assumed_totals(evaluation)
+        extra = {
+            "provisional_matches": len(provisional),
+            "provisional_hard_violations": assumed,
+            "soft_total_on_published_days": round(published, 2),
+        }
     return {
         "id": source.id,
         "name": source.name,
@@ -280,6 +382,7 @@ def _json_payload(evaluation: BaselineEvaluation) -> dict:
         "hard_violations": score.hard_violations,
         "expected_hard_violations": source.expected_hard_violations,
         "soft_total": round(score.soft_total, 2),
+        **extra,
         "points": round(score.points, 1),
         "coverage_warnings": evaluation.warnings,
         "breakdown": [
@@ -301,6 +404,7 @@ def _json_payload(evaluation: BaselineEvaluation) -> dict:
                 "away": m.away_team,
                 "venue": m.venue,
                 **({"moved": True} if m.moved else {}),
+                **({"provisional": True} if m.key in provisional else {}),
             }
             for m in sorted(
                 evaluation.matches, key=lambda m: (m.date, m.competition_id, m.home_team)
@@ -341,9 +445,21 @@ def _markdown(evaluation: BaselineEvaluation, world: World) -> str:
     lines.append("")
     lines.append(f"- **Matches scored:** {len(evaluation.matches)}")
     lines.append(f"- **Points:** {score.points:.1f} / 100")
-    lines.append(f"- **Hard violations:** {score.hard_violations}")
-    lines.append(f"- **Soft score:** {score.soft_total:.1f}")
+    hard_line = f"- **Hard violations:** {score.hard_violations}"
+    soft_line = f"- **Soft score:** {score.soft_total:.1f}"
+    if evaluation.provisional:
+        assumed, published = _assumed_totals(evaluation)
+        hard_line += (
+            f": {score.hard_violations - assumed} on any day in the published windows, "
+            f"{assumed} only on our assumed day"
+        )
+        soft_line += f", of which {published:.1f} from published days"
+    lines.append(hard_line)
+    lines.append(soft_line)
     lines.append("")
+
+    if evaluation.provisional:
+        lines.extend(_provisional_section(evaluation))
 
     if source.expected_hard_violations:
         lines.append(
@@ -390,7 +506,7 @@ def _markdown(evaluation: BaselineEvaluation, world: World) -> str:
     lines.append("| --- | --- | --- | --- | --- |")
     for match in sorted(evaluation.matches, key=lambda m: (m.date, m.competition_id, m.home_team)):
         lines.append(
-            f"| {match.date.isoformat()} "
+            f"| {match.date.isoformat()}{' (assumed)' if match.key in evaluation.provisional else ''} "
             f"| {world.competition(match.competition_id).name} "
             f"| {world.team_label(match.home_team)} "
             f"| {world.team_label(match.away_team)} "
@@ -407,10 +523,46 @@ def _markdown(evaluation: BaselineEvaluation, world: World) -> str:
     return "\n".join(lines)
 
 
+def _assumed_totals(evaluation: BaselineEvaluation) -> tuple[int, float]:
+    """(hard violations resting on assumed days, soft total from published ones)."""
+    score, shares = evaluation.score, evaluation.on_assumed_days
+    hard = sum(shares[r.constraint_id][0] for r in score.hard_results())
+    soft = sum(shares[r.constraint_id][1] for r in score.soft_results())
+    return hard, score.soft_total - soft
+
+
+def _provisional_section(evaluation: BaselineEvaluation) -> list[str]:
+    score, shares = evaluation.score, evaluation.on_assumed_days
+    lines = [
+        "## Provisional days",
+        "",
+        f"{len(evaluation.provisional)} of {len(evaluation.matches)} matches have no published "
+        "day and are scored on an assumed one. A violation rests on that assumption only if "
+        "another day in the published window avoids it:",
+        "",
+        "| Rule | All | Rests on assumed days |",
+        "| --- | ---: | ---: |",
+    ]
+    for result in score.hard_results():
+        if result.count:
+            count = shares[result.constraint_id][0]
+            lines.append(f"| `{result.constraint_id}` (violations) | {result.count} | {count} |")
+    for result in sorted(score.soft_results(), key=lambda r: r.constraint_id):
+        count, points = shares[result.constraint_id]
+        if count:
+            lines.append(f"| `{result.constraint_id}` | {result.total:.1f} | {points:.1f} |")
+    on_assumed = score.soft_total - _assumed_totals(evaluation)[1]
+    lines.append(f"| Soft score | {score.soft_total:.1f} | {on_assumed:.1f} |")
+    lines.append("")
+    return lines
+
+
 __all__ = [
     "BaselineError",
     "BaselineEvaluation",
     "BaselineSource",
+    "DAY_INDEPENDENT_RULES",
+    "assumed_day_share",
     "discover_baselines",
     "evaluate_baseline",
     "load_baseline",
