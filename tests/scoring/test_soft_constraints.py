@@ -536,8 +536,6 @@ def test_late_kickoff_long_travel_judges_the_trip_by_road(road, expected):
     ctx = _ctx(world, season, travel=travel)
     result = evaluate([match], [LateKickoffLongTravel(competitions=[comp])], ctx)
     assert result.result("late_kickoff_long_travel").total == expected
-    for event in result.result("late_kickoff_long_travel").events:
-        assert event.short == f"Away team is {road:.1f}h from home by road"
 
 
 def test_late_kickoff_long_travel_threshold_is_per_competition():

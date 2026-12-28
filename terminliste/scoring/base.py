@@ -74,9 +74,6 @@ class Event:
     # (`report/render.py::_fairness_rows`); empty for rules with no natural
     # single-team attribution, e.g. `preferred_weekday`.
     team_ids: tuple[str, ...] = ()
-    # Wording for a badge on the fixture itself, which already shows teams,
-    # date, kickoff and ground. Repeated texts are stored once per page.
-    short: str = ""
 
 
 @dataclass
