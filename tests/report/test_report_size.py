@@ -2,11 +2,12 @@
 
 The 2026 season is built for real (a one-second search is enough: the page's size depends
 on the fixtures and their badges, not on how well they were placed) and the page measured.
-The limits are the issue's own targets, set above today's numbers by about a tenth so a
-normal change fits and an accidental per-fixture duplication does not:
+The limits are a sanity ceiling against runaway growth, such as an accidental per-fixture
+duplication, not a target. The owner set the byte limits on 28 Dec 2026 (#215); the figures
+in brackets are from then:
 
-    page          under 1 MB          (about 0.89 MB today)
-    gzipped       under 180 kB        (about 0.14 MB)
+    page          under 5 MB          (about 1.0 MB)
+    gzipped       under 900 kB        (about 155 kB)
     live nodes    under 10,000        (about 6,800 desktop and 3,700 phone in the default view,
                                        8,700 in the busiest desktop view, the combined list)
 
@@ -23,8 +24,8 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
-MAX_BYTES = 1_000_000
-MAX_GZIP_BYTES = 180_000
+MAX_BYTES = 5_000_000
+MAX_GZIP_BYTES = 900_000
 MAX_NODES = 10_000
 
 
@@ -54,7 +55,7 @@ def season_page(tmp_path_factory):
     return out / "2026.html"
 
 
-def test_the_page_stays_under_a_megabyte(season_page):
+def test_the_page_stays_under_its_byte_budget(season_page):
     assert season_page.stat().st_size < MAX_BYTES
 
 
