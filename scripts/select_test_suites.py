@@ -69,6 +69,7 @@ RULES: list[tuple[list[str], list[str]]] = [
         ["refdata", "scripts"],
     ),
     (["terminliste/report/**", "tests/report/**"], ["report"]),
+    ([".github/workflows/publish-pages.yml"], ["scripts"]),
     (
         [
             "terminliste/rounds/round_robin.py",
@@ -125,7 +126,6 @@ NO_TESTS = [
     ".gitignore",
     ".claude/**",
     "docs/**",
-    ".github/workflows/publish-pages.yml",
     ".github/workflows/pr-checks.yml",
     ".github/workflows/codeql.yml",
     ".github/dependabot.yml",
