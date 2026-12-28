@@ -32,13 +32,17 @@ from terminliste.scoring.soft import (
 
 
 class _FixedTravel:
-    """Returns a caller-set number of hours for every pair."""
+    """Returns caller-set hours for every pair; road time defaults to the best time."""
 
-    def __init__(self, hours: float):
+    def __init__(self, hours: float, road: float | None = None):
         self._hours = hours
+        self._road = hours if road is None else road
 
     def hours(self, a, b):
         return self._hours
+
+    def road_hours(self, a, b):
+        return self._road
 
 
 def _ctx(world, season, travel=None):
@@ -617,6 +621,25 @@ def test_late_kickoff_long_travel_fires_only_when_both_late_and_far():
 
     late_and_close = [f.match("comp", "home", "away", sunday, "v_home", kickoff_time="20:00")]
     result = evaluate(late_and_close, [constraint], _ctx(world, season, travel=_FixedTravel(1.0)))
+    assert result.result("late_kickoff_long_travel").total == 0.0
+
+
+@pytest.mark.parametrize(("road", "expected"), [(8.0, -6.0), (4.0, -6.0), (3.9, 0.0)])
+def test_late_kickoff_long_travel_judges_the_trip_by_road(road, expected):
+    world, season, comp = _late_kickoff_world()
+    match = f.match("comp", "home", "away", date(2026, 6, 7), "v_home", kickoff_time="20:00")
+    travel = _FixedTravel(1.0, road=road)
+    ctx = _ctx(world, season, travel=travel)
+    result = evaluate([match], [LateKickoffLongTravel(competitions=[comp])], ctx)
+    assert result.result("late_kickoff_long_travel").total == expected
+
+
+def test_late_kickoff_long_travel_threshold_is_per_competition():
+    world, season, comp = _late_kickoff_world()
+    comp = comp.model_copy(update={"long_travel_hours": 6.0})
+    match = f.match("comp", "home", "away", date(2026, 6, 7), "v_home", kickoff_time="20:00")
+    ctx = _ctx(world, season, travel=_FixedTravel(5.0))
+    result = evaluate([match], [LateKickoffLongTravel(competitions=[comp])], ctx)
     assert result.result("late_kickoff_long_travel").total == 0.0
 
 

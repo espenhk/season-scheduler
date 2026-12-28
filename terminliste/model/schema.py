@@ -475,6 +475,8 @@ class Competition(BaseModel):
     # Rounds from one meeting of two teams to the next, below which `rematch_gap` penalises (#190).
     min_rematch_gap_rounds: int = Field(default=4, ge=1)
     weights: dict[str, float] = Field(default_factory=dict)
+    # Road hours home from which a late Sunday kickoff is penalised (#137).
+    long_travel_hours: float = 4.0
 
     # The whole final round plays at this one time, so no team gains an edge
     # from kicking off after its rivals. Forced by `resolve_round_pins` and

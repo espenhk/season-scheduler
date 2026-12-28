@@ -4,12 +4,13 @@
 # venue, and review the diff. Each pair is the mean of the two directions.
 # OSRM's car profile may route over ferries; times assume no waiting.
 # Curated data/travel_overrides.yml still wins over these values.
-retrieved: 2026-12-27
+retrieved: 2026-12-28
 source: "OSRM demo server, driving profile (https://router.project-osrm.org, table service)"
 pairs:
   - {a: aasane_arena, b: aka_arena, hours: 6.7, km: 394.6}
   - {a: aasane_arena, b: aker_stadion, hours: 10.16, km: 490.6}
   - {a: aasane_arena, b: araasen_stadion, hours: 7.88, km: 469.0}
+  - {a: aasane_arena, b: arna_idrettspark, hours: 0.32, km: 14.5}
   - {a: aasane_arena, b: aspmyra_stadion, hours: 21.47, km: 1319.1}
   - {a: aasane_arena, b: brann_stadion, hours: 0.36, km: 16.2}
   - {a: aasane_arena, b: briskeby_arena, hours: 7.53, km: 455.2}
@@ -25,6 +26,7 @@ pairs:
   - {a: aasane_arena, b: kristiansund_stadion, hours: 11.51, km: 674.8}
   - {a: aasane_arena, b: lerkendal_stadion, hours: 10.59, km: 624.1}
   - {a: aasane_arena, b: lsk_hallen, hours: 7.96, km: 471.5}
+  - {a: aasane_arena, b: marienlyst_stadion, hours: 7.34, km: 426.9}
   - {a: aasane_arena, b: nadderud_stadion, hours: 7.39, km: 437.7}
   - {a: aasane_arena, b: roa_kunstgress, hours: 7.53, km: 444.2}
   - {a: aasane_arena, b: rolvsrud_kunstgress, hours: 7.8, km: 463.3}
@@ -35,6 +37,7 @@ pairs:
   - {a: aasane_arena, b: strommen_stadion, hours: 7.85, km: 466.0}
   - {a: aka_arena, b: aker_stadion, hours: 7.52, km: 450.5}
   - {a: aka_arena, b: araasen_stadion, hours: 1.29, km: 76.3}
+  - {a: aka_arena, b: arna_idrettspark, hours: 6.46, km: 383.1}
   - {a: aka_arena, b: aspmyra_stadion, hours: 18.47, km: 1162.5}
   - {a: aka_arena, b: brann_stadion, hours: 6.87, km: 402.5}
   - {a: aka_arena, b: briskeby_arena, hours: 1.96, km: 135.8}
@@ -50,6 +53,7 @@ pairs:
   - {a: aka_arena, b: kristiansund_stadion, hours: 8.51, km: 518.2}
   - {a: aka_arena, b: lerkendal_stadion, hours: 7.59, km: 467.5}
   - {a: aka_arena, b: lsk_hallen, hours: 1.37, km: 78.9}
+  - {a: aka_arena, b: marienlyst_stadion, hours: 1.1, km: 61.8}
   - {a: aka_arena, b: nadderud_stadion, hours: 0.8, km: 45.1}
   - {a: aka_arena, b: roa_kunstgress, hours: 0.94, km: 51.5}
   - {a: aka_arena, b: rolvsrud_kunstgress, hours: 1.21, km: 70.6}
@@ -59,6 +63,7 @@ pairs:
   - {a: aka_arena, b: sr_bank_arena, hours: 7.39, km: 436.4}
   - {a: aka_arena, b: strommen_stadion, hours: 1.26, km: 73.3}
   - {a: aker_stadion, b: araasen_stadion, hours: 7.47, km: 480.8}
+  - {a: aker_stadion, b: arna_idrettspark, hours: 10.14, km: 580.6}
   - {a: aker_stadion, b: aspmyra_stadion, hours: 14.62, km: 908.5}
   - {a: aker_stadion, b: brann_stadion, hours: 10.38, km: 504.2}
   - {a: aker_stadion, b: briskeby_arena, hours: 6.22, km: 374.1}
@@ -74,6 +79,7 @@ pairs:
   - {a: aker_stadion, b: kristiansund_stadion, hours: 1.23, km: 69.7}
   - {a: aker_stadion, b: lerkendal_stadion, hours: 3.75, km: 213.6}
   - {a: aker_stadion, b: lsk_hallen, hours: 7.48, km: 480.8}
+  - {a: aker_stadion, b: marienlyst_stadion, hours: 8.34, km: 539.9}
   - {a: aker_stadion, b: nadderud_stadion, hours: 7.9, km: 508.7}
   - {a: aker_stadion, b: roa_kunstgress, hours: 7.83, km: 504.1}
   - {a: aker_stadion, b: rolvsrud_kunstgress, hours: 7.5, km: 486.2}
@@ -82,6 +88,7 @@ pairs:
   - {a: aker_stadion, b: sor_arena, hours: 12.02, km: 817.4}
   - {a: aker_stadion, b: sr_bank_arena, hours: 14.23, km: 804.9}
   - {a: aker_stadion, b: strommen_stadion, hours: 7.52, km: 483.4}
+  - {a: araasen_stadion, b: arna_idrettspark, hours: 7.64, km: 457.4}
   - {a: araasen_stadion, b: aspmyra_stadion, hours: 17.99, km: 1161.3}
   - {a: araasen_stadion, b: brann_stadion, hours: 8.05, km: 476.8}
   - {a: araasen_stadion, b: briskeby_arena, hours: 1.41, km: 111.0}
@@ -97,6 +104,7 @@ pairs:
   - {a: araasen_stadion, b: kristiansund_stadion, hours: 8.46, km: 548.5}
   - {a: araasen_stadion, b: lerkendal_stadion, hours: 7.11, km: 466.3}
   - {a: araasen_stadion, b: lsk_hallen, hours: 0.1, km: 2.8}
+  - {a: araasen_stadion, b: marienlyst_stadion, hours: 1.02, km: 64.0}
   - {a: araasen_stadion, b: nadderud_stadion, hours: 0.58, km: 32.9}
   - {a: araasen_stadion, b: roa_kunstgress, hours: 0.51, km: 28.4}
   - {a: araasen_stadion, b: rolvsrud_kunstgress, hours: 0.14, km: 8.0}
@@ -105,6 +113,30 @@ pairs:
   - {a: araasen_stadion, b: sor_arena, hours: 4.7, km: 341.5}
   - {a: araasen_stadion, b: sr_bank_arena, hours: 7.57, km: 462.0}
   - {a: araasen_stadion, b: strommen_stadion, hours: 0.09, km: 4.1}
+  - {a: arna_idrettspark, b: aspmyra_stadion, hours: 21.24, km: 1307.5}
+  - {a: arna_idrettspark, b: brann_stadion, hours: 0.5, km: 22.4}
+  - {a: arna_idrettspark, b: briskeby_arena, hours: 7.3, km: 443.6}
+  - {a: arna_idrettspark, b: color_line_stadion, hours: 8.52, km: 421.3}
+  - {a: arna_idrettspark, b: fredrikstad_stadion, hours: 8.65, km: 531.8}
+  - {a: arna_idrettspark, b: gamle_nadderud, hours: 7.17, km: 426.7}
+  - {a: arna_idrettspark, b: haugesund_stadion, hours: 3.57, km: 193.4}
+  - {a: arna_idrettspark, b: intility_arena, hours: 7.4, km: 441.1}
+  - {a: arna_idrettspark, b: jotun_arena, hours: 7.95, km: 468.7}
+  - {a: arna_idrettspark, b: kfum_arena, hours: 7.43, km: 442.0}
+  - {a: arna_idrettspark, b: koteng_arena, hours: 10.51, km: 619.1}
+  - {a: arna_idrettspark, b: kringsjaa_kunstgress, hours: 7.38, km: 438.7}
+  - {a: arna_idrettspark, b: kristiansund_stadion, hours: 11.28, km: 663.2}
+  - {a: arna_idrettspark, b: lerkendal_stadion, hours: 10.36, km: 612.5}
+  - {a: arna_idrettspark, b: lsk_hallen, hours: 7.73, km: 460.0}
+  - {a: arna_idrettspark, b: marienlyst_stadion, hours: 7.11, km: 415.3}
+  - {a: arna_idrettspark, b: nadderud_stadion, hours: 7.16, km: 426.1}
+  - {a: arna_idrettspark, b: roa_kunstgress, hours: 7.3, km: 432.6}
+  - {a: arna_idrettspark, b: rolvsrud_kunstgress, hours: 7.57, km: 451.7}
+  - {a: arna_idrettspark, b: romssa_arena, hours: 28.42, km: 1733.8}
+  - {a: arna_idrettspark, b: sarpsborg_stadion, hours: 8.54, km: 529.3}
+  - {a: arna_idrettspark, b: sor_arena, hours: 7.8, km: 445.0}
+  - {a: arna_idrettspark, b: sr_bank_arena, hours: 5.03, km: 268.3}
+  - {a: arna_idrettspark, b: strommen_stadion, hours: 7.61, km: 454.4}
   - {a: aspmyra_stadion, b: brann_stadion, hours: 21.64, km: 1326.9}
   - {a: aspmyra_stadion, b: briskeby_arena, hours: 16.9, km: 1066.4}
   - {a: aspmyra_stadion, b: color_line_stadion, hours: 17.44, km: 1094.6}
@@ -119,6 +151,7 @@ pairs:
   - {a: aspmyra_stadion, b: kristiansund_stadion, hours: 14.27, km: 884.3}
   - {a: aspmyra_stadion, b: lerkendal_stadion, hours: 10.92, km: 696.3}
   - {a: aspmyra_stadion, b: lsk_hallen, hours: 18.0, km: 1161.3}
+  - {a: aspmyra_stadion, b: marienlyst_stadion, hours: 18.86, km: 1220.4}
   - {a: aspmyra_stadion, b: nadderud_stadion, hours: 18.42, km: 1189.2}
   - {a: aspmyra_stadion, b: roa_kunstgress, hours: 18.35, km: 1184.5}
   - {a: aspmyra_stadion, b: rolvsrud_kunstgress, hours: 18.02, km: 1166.7}
@@ -140,6 +173,7 @@ pairs:
   - {a: brann_stadion, b: kristiansund_stadion, hours: 11.68, km: 682.6}
   - {a: brann_stadion, b: lerkendal_stadion, hours: 10.76, km: 631.9}
   - {a: brann_stadion, b: lsk_hallen, hours: 8.13, km: 479.4}
+  - {a: brann_stadion, b: marienlyst_stadion, hours: 7.51, km: 434.7}
   - {a: brann_stadion, b: nadderud_stadion, hours: 7.56, km: 445.5}
   - {a: brann_stadion, b: roa_kunstgress, hours: 7.7, km: 452.0}
   - {a: brann_stadion, b: rolvsrud_kunstgress, hours: 7.97, km: 471.1}
@@ -160,6 +194,7 @@ pairs:
   - {a: briskeby_arena, b: kristiansund_stadion, hours: 7.22, km: 441.8}
   - {a: briskeby_arena, b: lerkendal_stadion, hours: 6.02, km: 371.4}
   - {a: briskeby_arena, b: lsk_hallen, hours: 1.41, km: 111.0}
+  - {a: briskeby_arena, b: marienlyst_stadion, hours: 2.28, km: 170.1}
   - {a: briskeby_arena, b: nadderud_stadion, hours: 1.84, km: 138.9}
   - {a: briskeby_arena, b: roa_kunstgress, hours: 1.77, km: 134.3}
   - {a: briskeby_arena, b: rolvsrud_kunstgress, hours: 1.44, km: 116.4}
@@ -179,6 +214,7 @@ pairs:
   - {a: color_line_stadion, b: kristiansund_stadion, hours: 3.91, km: 220.6}
   - {a: color_line_stadion, b: lerkendal_stadion, hours: 6.56, km: 399.7}
   - {a: color_line_stadion, b: lsk_hallen, hours: 7.99, km: 525.1}
+  - {a: color_line_stadion, b: marienlyst_stadion, hours: 8.85, km: 584.2}
   - {a: color_line_stadion, b: nadderud_stadion, hours: 8.41, km: 553.1}
   - {a: color_line_stadion, b: roa_kunstgress, hours: 8.35, km: 548.4}
   - {a: color_line_stadion, b: rolvsrud_kunstgress, hours: 8.01, km: 530.5}
@@ -197,6 +233,7 @@ pairs:
   - {a: fredrikstad_stadion, b: kristiansund_stadion, hours: 9.88, km: 653.6}
   - {a: fredrikstad_stadion, b: lerkendal_stadion, hours: 8.54, km: 571.5}
   - {a: fredrikstad_stadion, b: lsk_hallen, hours: 1.66, km: 112.7}
+  - {a: fredrikstad_stadion, b: marienlyst_stadion, hours: 1.72, km: 109.9}
   - {a: fredrikstad_stadion, b: nadderud_stadion, hours: 1.58, km: 107.3}
   - {a: fredrikstad_stadion, b: roa_kunstgress, hours: 1.58, km: 105.2}
   - {a: fredrikstad_stadion, b: rolvsrud_kunstgress, hours: 1.5, km: 104.4}
@@ -214,6 +251,7 @@ pairs:
   - {a: gamle_nadderud, b: kristiansund_stadion, hours: 8.9, km: 575.9}
   - {a: gamle_nadderud, b: lerkendal_stadion, hours: 7.56, km: 493.7}
   - {a: gamle_nadderud, b: lsk_hallen, hours: 0.68, km: 35.1}
+  - {a: gamle_nadderud, b: marienlyst_stadion, hours: 0.59, km: 35.7}
   - {a: gamle_nadderud, b: nadderud_stadion, hours: 0.09, km: 2.9}
   - {a: gamle_nadderud, b: roa_kunstgress, hours: 0.19, km: 6.6}
   - {a: gamle_nadderud, b: rolvsrud_kunstgress, hours: 0.52, km: 26.8}
@@ -230,6 +268,7 @@ pairs:
   - {a: haugesund_stadion, b: kristiansund_stadion, hours: 13.88, km: 804.5}
   - {a: haugesund_stadion, b: lerkendal_stadion, hours: 12.96, km: 753.9}
   - {a: haugesund_stadion, b: lsk_hallen, hours: 7.76, km: 453.6}
+  - {a: haugesund_stadion, b: marienlyst_stadion, hours: 6.75, km: 389.4}
   - {a: haugesund_stadion, b: nadderud_stadion, hours: 7.19, km: 420.4}
   - {a: haugesund_stadion, b: roa_kunstgress, hours: 7.35, km: 427.6}
   - {a: haugesund_stadion, b: rolvsrud_kunstgress, hours: 7.6, km: 445.3}
@@ -245,6 +284,7 @@ pairs:
   - {a: intility_arena, b: kristiansund_stadion, hours: 8.59, km: 560.8}
   - {a: intility_arena, b: lerkendal_stadion, hours: 7.24, km: 478.6}
   - {a: intility_arena, b: lsk_hallen, hours: 0.36, km: 19.8}
+  - {a: intility_arena, b: marienlyst_stadion, hours: 0.77, km: 47.7}
   - {a: intility_arena, b: nadderud_stadion, hours: 0.33, km: 16.6}
   - {a: intility_arena, b: roa_kunstgress, hours: 0.32, km: 15.4}
   - {a: intility_arena, b: rolvsrud_kunstgress, hours: 0.2, km: 11.6}
@@ -259,6 +299,7 @@ pairs:
   - {a: jotun_arena, b: kristiansund_stadion, hours: 10.26, km: 685.5}
   - {a: jotun_arena, b: lerkendal_stadion, hours: 8.91, km: 603.4}
   - {a: jotun_arena, b: lsk_hallen, hours: 2.03, km: 144.6}
+  - {a: jotun_arena, b: marienlyst_stadion, hours: 1.03, km: 80.8}
   - {a: jotun_arena, b: nadderud_stadion, hours: 1.46, km: 111.4}
   - {a: jotun_arena, b: roa_kunstgress, hours: 1.62, km: 118.6}
   - {a: jotun_arena, b: rolvsrud_kunstgress, hours: 1.87, km: 136.3}
@@ -272,6 +313,7 @@ pairs:
   - {a: kfum_arena, b: kristiansund_stadion, hours: 8.64, km: 563.1}
   - {a: kfum_arena, b: lerkendal_stadion, hours: 7.29, km: 481.0}
   - {a: kfum_arena, b: lsk_hallen, hours: 0.41, km: 22.2}
+  - {a: kfum_arena, b: marienlyst_stadion, hours: 0.8, km: 48.7}
   - {a: kfum_arena, b: nadderud_stadion, hours: 0.36, km: 17.6}
   - {a: kfum_arena, b: roa_kunstgress, hours: 0.34, km: 15.8}
   - {a: kfum_arena, b: rolvsrud_kunstgress, hours: 0.25, km: 13.9}
@@ -284,6 +326,7 @@ pairs:
   - {a: koteng_arena, b: kristiansund_stadion, hours: 3.53, km: 195.9}
   - {a: koteng_arena, b: lerkendal_stadion, hours: 0.18, km: 5.8}
   - {a: koteng_arena, b: lsk_hallen, hours: 7.26, km: 472.9}
+  - {a: koteng_arena, b: marienlyst_stadion, hours: 8.12, km: 532.0}
   - {a: koteng_arena, b: nadderud_stadion, hours: 7.68, km: 500.9}
   - {a: koteng_arena, b: roa_kunstgress, hours: 7.62, km: 496.2}
   - {a: koteng_arena, b: rolvsrud_kunstgress, hours: 7.29, km: 478.3}
@@ -295,6 +338,7 @@ pairs:
   - {a: kringsjaa_kunstgress, b: kristiansund_stadion, hours: 8.72, km: 566.4}
   - {a: kringsjaa_kunstgress, b: lerkendal_stadion, hours: 7.37, km: 484.2}
   - {a: kringsjaa_kunstgress, b: lsk_hallen, hours: 0.5, km: 25.6}
+  - {a: kringsjaa_kunstgress, b: marienlyst_stadion, hours: 0.75, km: 45.3}
   - {a: kringsjaa_kunstgress, b: nadderud_stadion, hours: 0.31, km: 14.2}
   - {a: kringsjaa_kunstgress, b: roa_kunstgress, hours: 0.21, km: 8.0}
   - {a: kringsjaa_kunstgress, b: rolvsrud_kunstgress, hours: 0.33, km: 17.4}
@@ -305,6 +349,7 @@ pairs:
   - {a: kringsjaa_kunstgress, b: strommen_stadion, hours: 0.38, km: 20.1}
   - {a: kristiansund_stadion, b: lerkendal_stadion, hours: 3.39, km: 189.4}
   - {a: kristiansund_stadion, b: lsk_hallen, hours: 8.47, km: 548.5}
+  - {a: kristiansund_stadion, b: marienlyst_stadion, hours: 9.33, km: 607.6}
   - {a: kristiansund_stadion, b: nadderud_stadion, hours: 8.89, km: 576.4}
   - {a: kristiansund_stadion, b: roa_kunstgress, hours: 8.82, km: 571.7}
   - {a: kristiansund_stadion, b: rolvsrud_kunstgress, hours: 8.49, km: 553.9}
@@ -314,6 +359,7 @@ pairs:
   - {a: kristiansund_stadion, b: sr_bank_arena, hours: 15.37, km: 887.5}
   - {a: kristiansund_stadion, b: strommen_stadion, hours: 8.51, km: 551.1}
   - {a: lerkendal_stadion, b: lsk_hallen, hours: 7.12, km: 466.3}
+  - {a: lerkendal_stadion, b: marienlyst_stadion, hours: 7.98, km: 525.4}
   - {a: lerkendal_stadion, b: nadderud_stadion, hours: 7.54, km: 494.3}
   - {a: lerkendal_stadion, b: roa_kunstgress, hours: 7.47, km: 489.6}
   - {a: lerkendal_stadion, b: rolvsrud_kunstgress, hours: 7.14, km: 471.8}
@@ -322,6 +368,7 @@ pairs:
   - {a: lerkendal_stadion, b: sor_arena, hours: 11.66, km: 802.9}
   - {a: lerkendal_stadion, b: sr_bank_arena, hours: 14.53, km: 923.4}
   - {a: lerkendal_stadion, b: strommen_stadion, hours: 7.16, km: 469.0}
+  - {a: lsk_hallen, b: marienlyst_stadion, hours: 1.1, km: 66.6}
   - {a: lsk_hallen, b: nadderud_stadion, hours: 0.66, km: 35.5}
   - {a: lsk_hallen, b: roa_kunstgress, hours: 0.6, km: 31.0}
   - {a: lsk_hallen, b: rolvsrud_kunstgress, hours: 0.23, km: 10.6}
@@ -330,6 +377,14 @@ pairs:
   - {a: lsk_hallen, b: sor_arena, hours: 4.78, km: 344.1}
   - {a: lsk_hallen, b: sr_bank_arena, hours: 7.66, km: 464.6}
   - {a: lsk_hallen, b: strommen_stadion, hours: 0.18, km: 6.7}
+  - {a: marienlyst_stadion, b: nadderud_stadion, hours: 0.53, km: 33.4}
+  - {a: marienlyst_stadion, b: roa_kunstgress, hours: 0.69, km: 40.7}
+  - {a: marienlyst_stadion, b: rolvsrud_kunstgress, hours: 0.94, km: 58.4}
+  - {a: marienlyst_stadion, b: romssa_arena, hours: 26.12, km: 1811.3}
+  - {a: marienlyst_stadion, b: sarpsborg_stadion, hours: 1.61, km: 107.4}
+  - {a: marienlyst_stadion, b: sor_arena, hours: 3.78, km: 280.4}
+  - {a: marienlyst_stadion, b: sr_bank_arena, hours: 6.64, km: 400.4}
+  - {a: marienlyst_stadion, b: strommen_stadion, hours: 0.99, km: 61.1}
   - {a: nadderud_stadion, b: roa_kunstgress, hours: 0.23, km: 8.5}
   - {a: nadderud_stadion, b: rolvsrud_kunstgress, hours: 0.5, km: 27.2}
   - {a: nadderud_stadion, b: romssa_arena, hours: 25.68, km: 1780.1}

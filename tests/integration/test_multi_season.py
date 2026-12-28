@@ -1,4 +1,4 @@
-"""Several seasons side by side (#183), proved on the real data plus a fixture 2027."""
+"""Several seasons side by side (#183), proved on the real 2026 data plus a fixture 2027."""
 
 from __future__ import annotations
 
@@ -27,10 +27,11 @@ RELEGATED = "aalesund_m"
 
 @pytest.fixture(scope="module")
 def two_seasons(tmp_path_factory) -> Path:
-    """The committed data plus a 2027 league: one club in, one out, same
-    competition colour and short name as 2026."""
+    """The committed data with 2027 replaced by one league: one club in, one out,
+    same competition colour and short name as 2026."""
     data = tmp_path_factory.mktemp("multi") / "data"
     shutil.copytree(PROJECT_ROOT / "data", data)
+    (data / "competitions" / "toppserien_2027.yml").unlink()
 
     clubs = yaml.safe_load((data / "clubs.yml").read_text(encoding="utf-8"))
     viking = next(c for c in clubs["clubs"] if any(t["id"] == "viking_m" for t in c["teams"]))

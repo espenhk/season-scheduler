@@ -102,5 +102,8 @@ weights:
 # Rest beyond the hard minimum that we would like every team to get.
 comfortable_rest_days: 5
 
+# A late Sunday kickoff is penalised when the away trip home by road is this long.
+long_travel_hours: 4.0
+
 # Rounds from one meeting of two teams to the next; our own choice (NFF states no number).
 min_rematch_gap_rounds: 4
