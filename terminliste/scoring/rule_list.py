@@ -431,8 +431,10 @@ class _Builder:
                     ),
                 ),
                 "One match takes the main time, two add the early one",
-                "The final round keeps its one shared time, a match with a set kickoff keeps it "
-                "and a moved match is outside the rule",
+                (
+                    "The final round keeps its one shared time, a match with a set kickoff keeps it "
+                    "and a moved match is outside the rule"
+                ),
             ]
         if rule_id == "off_day_layout":
             return [
