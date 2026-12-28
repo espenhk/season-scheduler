@@ -1391,7 +1391,7 @@ def _match_flags(world: World, candidate: Candidate) -> dict[str, list[dict]]:
                     {
                         "rule_id": result.constraint_id,
                         "delta": event.delta / len(event.match_keys),
-                        "detail": "" if inverse else event.detail,
+                        "detail": "" if inverse else event.short or event.detail,
                         "shared_by": 1 if inverse else len(event.match_keys),
                         "quiet": inverse,
                         "group": "" if inverse else group_of(event, by_key[key]),

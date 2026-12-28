@@ -810,6 +810,7 @@ class LateKickoffLongTravel:
                             f"{match.kickoff_time} at {ctx.world.venue(match.venue).name} on "
                             f"{match.date}, {hours:.1f}h from home by road"
                         ),
+                        short=f"Away team is {hours:.1f}h from home by road",
                         match_keys=(match.key,),
                         team_ids=(match.away_team,),
                     )
