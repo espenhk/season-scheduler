@@ -44,7 +44,7 @@ start: 2027-04-03
 end: 2027-11-07
 
 # Saturday, deliberately the day before Eliteserien's Sunday: it makes the
-# back-to-back home weekend the natural outcome for the six dual clubs rather
+# back-to-back home weekend the natural outcome for the five dual clubs rather
 # than something the solver has to fight the weekday preference to reach.
 preferred_weekday: saturday
 

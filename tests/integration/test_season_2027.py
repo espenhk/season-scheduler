@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import json
 from datetime import date
 from pathlib import Path
 
+import cli
 from terminliste.model.loader import load_world
 
 DATA_ROOT = Path(__file__).resolve().parent.parent.parent / "data"
@@ -51,3 +53,11 @@ def test_the_leagues_keep_their_report_colours():
     for league in ("eliteserien", "toppserien"):
         new, old = (world.competition(f"{league}_{year}") for year in (2027, 2026))
         assert new.color == old.color
+
+
+def test_a_short_run_finds_a_schedule_with_no_hard_violations(tmp_path):
+    argv = ["generate", "--season", "2027", "--seed", "42", "--iterations", "20000"]
+    argv += ["--restarts", "1", "--workers", "1", "--top-n", "1", "--scenarios", "0"]
+    assert cli.main([*argv, "--require-feasible", "--out", str(tmp_path)]) == 0
+    option = json.loads((tmp_path / "2027.json").read_text(encoding="utf-8"))["options"][0]
+    assert option["hard_violations"] == 0

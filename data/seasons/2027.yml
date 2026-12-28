@@ -56,7 +56,7 @@ start_finish_exemptions:
   - {team: lillestrom_m, reason: "Two away matches to open: new pitch at Åråsen"}
   - {team: sandefjord_m, reason: "Two home matches to open, as the consequence of Lillestrøm's two away"}
 
-# The May 16 home games and the full round follow the 2026 file's requirements.
+# The May 16 home games, Moldejazz and the full round follow the 2026 file's requirements.
 fixed_requirements:
   - id: may16_2027_valerenga
     date: 2027-05-16
@@ -86,6 +86,18 @@ fixed_requirements:
     hard: true
     reason: "May 16 — Viking at home in Stavanger on the eve of the national day"
 
+  # Carried over from 2026. verified: false as a club wish: only the festival
+  # dates, 19-24 July 2027, are sourced (https://www.moldejazz.no/en, read
+  # 2026-12-28).
+  - id: moldejazz_2027_molde
+    date: 2027-07-24
+    home_team: molde_m
+    competition: eliteserien_2027
+    hard: true
+    reason: >-
+      Moldejazz runs 19-24 July 2027; Molde at home on the festival's closing
+      Saturday keeps the festival crowd in town for the match
+
 full_round_requirements:
   - id: may16_2027_full_round
     date: 2027-05-16
@@ -108,8 +120,9 @@ rivalry_fixtures:
 # midweeks give room to bring matches forward for clubs in Europe. Easter Monday
 # (29 March) is inside the men's window and before Toppserien starts, and Whit
 # Monday is 17 May. The midweek dates are this project's own, clear of the FIFA
-# windows, breaks, men's cup dates and UEFA qualifying dates; `verified: false`
-# because none is a published round.
+# windows, breaks, the men's cup dates and, for the men, UEFA qualifying. They are not cleared against the
+# women's cup or UEFA dates: 1 September has women's UEFA qualifying second legs.
+# `verified: false` because none is a published round.
 extra_round_slots:
   - {date: 2027-05-06, kind: holiday, reason: "Kristi himmelfartsdag (Ascension Day)"}
   - {date: 2027-04-28, kind: midweek, competitions: [eliteserien_2027], reason: "Midweek round", verified: false}

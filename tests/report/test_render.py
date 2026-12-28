@@ -928,7 +928,11 @@ def _colour_family(competition) -> str:
     return "cup" if competition.format == "cup" else "uefa"
 
 
-def test_competition_colours_form_four_families_that_read_apart_in_the_real_data(world):
+_SEASON_FILES = sorted((Path(__file__).resolve().parents[2] / "data" / "seasons").glob("*.yml"))
+
+
+@pytest.mark.parametrize("season_id", [path.stem for path in _SEASON_FILES])
+def test_competition_colours_form_four_families_that_read_apart_in_the_real_data(world, season_id):
     """The month calendar tells competitions apart by a dot and, on a phone,
     only a count, so the colours must be clearly distinct and must group the
     competitions into four families: Eliteserien and Toppserien each their own,
@@ -941,8 +945,9 @@ def test_competition_colours_form_four_families_that_read_apart_in_the_real_data
     every colour at L* 25 or more, so none reads as near-black; no competition
     colour repeats a club's. A dot reads at 3:1 on white, and the tag and label
     text (the ink, see payload.ink_for) at 4.5:1 on its tint."""
-    # 2026 is the season with all four families on one page.
-    competitions = world.for_season("2026").competitions.values()
+    if not world.season(season_id).cup_competitions:
+        pytest.skip(f"season {season_id} has no cups yet, so not all four families (#192)")
+    competitions = world.for_season(season_id).competitions.values()
     colours = {c.id: c.color for c in competitions}
     families: dict[str, list] = {}
     for competition in competitions:

@@ -152,7 +152,7 @@ clubs:
     color: "#a32638"
     teams:
       - {id: start_m, gender: men, level: senior, home_venue: sor_arena}
-      # https://www.ikstartkvinner.no/siste-nytt/toppserien-2027
+      # https://www.fotball.no/fotballdata/lag/hjem/?fiksId=209766
       - {id: start_w, gender: women, level: senior, home_venue: sor_arena}
 
   - id: tromso
