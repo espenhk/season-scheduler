@@ -1338,7 +1338,8 @@ def test_render_report_shows_search_difficulty_section_when_stats_present():
     assert "How hard was this to schedule?" in rendered
     assert "difficulty-hard" in rendered
     assert "Minimum rest between matches" in rendered
-    assert "min_rest_days" not in rendered.split("<script")[0]
+    # Named in words; the id is only in link targets.
+    assert "min_rest_days" not in re.sub(r"<[^>]+>", " ", rendered.split("<script")[0])
 
 
 def test_render_report_escapes_markup_in_names_and_warnings():
@@ -1594,7 +1595,7 @@ def test_header_intro_stamp_commit_and_links(monkeypatch):
         generated_at=datetime(2026, 11, 13, 9, 5, tzinfo=UTC),
     )
     header = rendered.split("<header>")[1].split("</header>")[0]
-    assert "back-to-back home weekends" in header
+    assert "back-to-back days" in header
     assert "generated Fri 13 Nov 2026 09:05 UTC" in header
     assert "<code>abc1234</code>" in header
     assert 'href="https://github.com/espenhk/season-scheduler"' in header
@@ -2244,7 +2245,9 @@ def test_the_page_shows_the_comparison_above_the_tabs_for_several_options():
     ]
     rendered = _render(world, season, candidates)
     assert rendered.index('class="compare"') < rendered.index('class="tabs"')
-    assert rendered.count('data-option="') == 2
+    assert rendered.count('class="cmp-open" data-option="') == 2
+    assert rendered.count('class="card-open" data-option="') == 2
+    assert rendered.index('class="overview"') < rendered.index('class="compare"')
     assert "Compare the 2 options" in rendered
 
 
@@ -2573,7 +2576,7 @@ def test_the_view_switcher_is_a_labelled_radio_group():
     body = _body(_top_render())
     assert body.count('role="radiogroup" aria-label="View"') == 2  # one per option
     buttons = re.findall(r'<button[^>]*class="view-btn"[^>]*>', body)
-    assert len(buttons) == 10
+    assert len(buttons) == 12
     assert all(
         'role="radio"' in b and "aria-pressed" not in b and 'aria-checked="false"' in b
         for b in buttons

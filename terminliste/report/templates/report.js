@@ -141,6 +141,21 @@
     return DATA.dualClubs.indexOf(club) !== -1;
   }
 
+  // Whether a fixture is one of `club`'s (any club's when '') in the `gender` side ('' for both).
+  function ofTeams(fx, club, gender) {
+    if (club && fx.clubs.indexOf(club) === -1) return false;
+    return !gender || fx.teams.some(function (id) {
+      var team = DATA.teams[id];
+      return (!club || team.club === club) && team.gender === gender;
+    });
+  }
+
+  function genderTeam(club, gender) {
+    return teamsOf(club).filter(function (id) { return DATA.teams[id].gender === gender; })[0] || '';
+  }
+
+  var GENDER_LABEL = { men: 'Men’s teams', women: 'Women’s teams' };
+
   // Net points a fixture needs to tint its card edge (set in render.py).
   var TINT_GOOD = DATA.tint.good;
   var TINT_COST = DATA.tint.cost;
@@ -582,6 +597,28 @@
     return line;
   }
 
+  // The open card's rules by name, each linked to its value, and the ground's dates.
+  function detailRules(fx, opt) {
+    var box = el('span', 'detail-rules');
+    fx.flags.forEach(function (flag) {
+      var link = el('a', 'rule-link', flag.rule.name + ' (' + flagPoints(flag) + ')');
+      link.href = '#rule-' + flag.rule.id;
+      box.appendChild(link);
+    });
+    var ground = groundOf(fx);
+    if (ground) {
+      var button = el('button', 'lens-link ground-link', 'All dates at ' + DATA.venues[ground]);
+      button.type = 'button';
+      button.addEventListener('click', function () {
+        opt.state.view = 'ground';
+        opt.setGround(ground);
+        opt.showCalendar();
+      });
+      box.appendChild(button);
+    }
+    return box;
+  }
+
   function toggleDetail(card) {
     var open = card.querySelector('.fx-detail');
     var control = card.querySelector('[aria-expanded]');
@@ -591,11 +628,15 @@
     opt.setTarget(open ? '' : card.id);
     if (open) {
       open.remove();
+      var rules = card.querySelector('.detail-rules');
+      if (rules) rules.remove();
       return;
     }
     var fx = opt.fx[+card.getAttribute('data-uid')];
     var line = detailLine(fx);
-    card.insertBefore(line, card.querySelector(':scope > .flags'));
+    var flags = card.querySelector(':scope > .flags');
+    card.insertBefore(line, flags);
+    card.insertBefore(detailRules(fx, opt), flags);
   }
 
   // Round text: a league's round number, or a cup or European round's name.
@@ -1696,8 +1737,8 @@
     var club = ctx.club;
     if (!club) return dualClubChooser(ctx.opt);
     var teams = teamsOf(club);
-    // A picked team gets its own lane; the pairs and gaps still read both teams.
-    var lanes = ctx.team ? [ctx.team] : teams;
+    // A picked side gets its own lane; the pairs and gaps still read both teams.
+    var lanes = ctx.gender ? [genderTeam(club, ctx.gender)].filter(Boolean) : teams;
     var own = ctx.fx.filter(function (fx) { return fx.clubs.indexOf(club) !== -1; });
     var gap = {};
     teams.forEach(function (teamId) {
@@ -1711,7 +1752,7 @@
     var root = el('div');
     var legend = 'One row per date. Each card is one team’s match that day, with the days since that team last played. ' +
       'Tags mark two of the club’s teams on the same day, or on back-to-back days.';
-    if (ctx.team) legend += ' With one team picked, the tags and gaps still count both teams.';
+    if (ctx.gender) legend += ' With one team picked, the tags and gaps still count both teams.';
     root.appendChild(el('p', 'desc tl-legend', legend));
     var grid = roveGroup(el('div', 'tl-grid'));
     grid.style.setProperty('--lanes', String(lanes.length));
@@ -1764,8 +1805,150 @@
     'month-calendar': monthCalendarView,
     'combined-calendar': combinedCalendarView,
     'combined-list': combinedListView,
-    'club-timeline': clubTimelineView
+    'club-timeline': clubTimelineView,
+    'ground': groundView
   };
+
+  // ------------------------------------------------------------- one ground
+  //
+  // Every match at one ground by date, beside the days the season closes it, so a
+  // reader can check for collisions (#234). The page's filters do not apply.
+
+  // The ground a fixture is played at; '' when none is known (an away or undecided tie).
+  function groundOf(fx) {
+    if (fx.venueId) return fx.venueId;
+    if (fx.home.shape === 'square') return DATA.teams[fx.teams[0]].venue;
+    if (fx.home.shape !== 'circle') return '';
+    return Object.keys(DATA.venues).filter(function (id) { return DATA.venues[id] === fx.venue; })[0] || '';
+  }
+
+  function dateSpan(from, to) {
+    return from === to ? shortDate(from) : shortDate(from) + ' – ' + shortDate(to);
+  }
+
+  // The season's closures of `ground`, its own and those of every ground, as rows.
+  function closuresOf(ground) {
+    function row(all) {
+      return function (c) { return { date: c[0], end: c[1], reason: c[2], verified: c[3], all: all, gender: c[4] || '', comps: c[5] || [] }; };
+    }
+    return (DATA.closures.venues[ground] || []).map(row(false)).concat(DATA.closures.all.map(row(true)));
+  }
+
+  // Whether a closure shuts out this league match: cup and European dates are not ours to close.
+  function closes(c, fx) {
+    return fx.kind === 'league' && (!c.gender || DATA.teams[fx.teams[0]].gender === c.gender) &&
+      (!c.comps.length || c.comps.indexOf(fx.comp) !== -1);
+  }
+
+  function closureWords(c) {
+    if (!c.all) return 'Closed: ';
+    var who = c.gender ? (c.gender === 'women' ? 'women’s ' : 'men’s ') : '';
+    return 'No ' + who + 'league matches anywhere: ';
+  }
+
+  function groundPicker(ctx, ground) {
+    var box = el('label', 'ground-pick', 'Ground ');
+    var select = el('select', 'ground-select');
+    var none = el('option', '', 'Choose a ground…');
+    none.value = '';
+    select.appendChild(none);
+    Object.keys(DATA.venues).filter(function (id) {
+      return DATA.closures.venues[id] || ctx.fx.some(function (fx) { return groundOf(fx) === id; });
+    }).sort(function (a, b) { return DATA.venues[a].localeCompare(DATA.venues[b], 'nb'); }).forEach(function (id) {
+      var option = el('option', '', DATA.venues[id]);
+      option.value = id;
+      select.appendChild(option);
+    });
+    select.value = ground;
+    select.addEventListener('change', function () { ctx.opt.setGround(select.value); });
+    return append(box, select);
+  }
+
+  function groundRow(kind, date, label, body) {
+    var row = el('li', 'ground-row ground-' + kind);
+    append(row, el('span', 'ground-date', label), body);
+    row.setAttribute('data-date', date);
+    return row;
+  }
+
+  function groundMatch(fx) {
+    var body = el('span');
+    var teams = fx.away ? fx.home.full + ' v ' + fx.away.full : fx.home.full + ' ' + versusText(fx);
+    append(body, competitionTag(fx), document.createTextNode(' ' + (fx.time ? fx.time + ' · ' : '') + teams));
+    var note = [fx.kind === 'league' ? 'Round ' + fx.roundNo : fx.round];
+    if (fx.kind === 'league' && (DATA.teams[fx.teams[0]].alt || []).indexOf(groundOf(fx)) !== -1) {
+      note.push('home team’s alternate ground');
+    }
+    if (assumed(fx)) note.push(assumedWords(fx));
+    body.appendChild(el('span', 'ground-note', note.join(' · ')));
+    append(body, movedTag(fx), flagBox(fx));
+    return body;
+  }
+
+  function groundView(ctx) {
+    var state = ctx.opt.state;
+    var club = state.club;
+    var ground = state.ground || (club ? DATA.teams[genderTeam(club, state.gender) || teamsOf(club)[0]].venue : '');
+    var root = el('div');
+    root.appendChild(groundPicker(ctx, ground));
+    if (!ground) {
+      root.appendChild(el('p', 'desc', 'Pick a ground, or a club in the filters to open its home ground.'));
+      return root;
+    }
+    var closures = closuresOf(ground);
+    var matches = ctx.fx.filter(function (fx) { return groundOf(fx) === ground; });
+    var ghosts = [];
+    ctx.fx.forEach(function (fx) {
+      fx.moves.forEach(function (move) {
+        if ((move.venueId || groundOf(fx)) === ground) ghosts.push(move);
+      });
+    });
+    // Two league matches on a day, or one on a closed day, collide; cup and European dates are conditional.
+    var taken = {};
+    matches.forEach(function (fx) { if (fx.kind === 'league') taken[fx.date] = (taken[fx.date] || 0) + 1; });
+    function closedFor(fx) {
+      return closures.filter(function (c) { return c.date <= fx.date && fx.date <= c.end && closes(c, fx); })[0];
+    }
+    var items = closures.map(function (c) { return { date: c.date, order: 0, closure: c }; })
+      .concat(matches.map(function (fx) { return { date: fx.date, order: 1, time: fx.time, fx: fx }; }))
+      .concat(ghosts.map(function (move) { return { date: move.to, order: 2, move: move }; }));
+    items.sort(function (a, b) {
+      return a.date < b.date ? -1 : a.date > b.date ? 1 : a.order - b.order || ((a.time || '') < (b.time || '') ? -1 : 1);
+    });
+    var clashes = 0;
+    var list = roveGroup(el('ol', 'ground-rows'));
+    items.forEach(function (item) {
+      var row;
+      if (item.closure) {
+        var c = item.closure;
+        var body = el('span');
+        append(body, el('span', 'ground-word', closureWords(c)),
+          document.createTextNode(c.reason || 'no reason recorded'));
+        if (!c.verified) body.appendChild(el('span', 'ground-note', 'Dates not verified.'));
+        row = groundRow('closed', c.date, dateSpan(c.date, c.end), body);
+      } else if (item.fx) {
+        var fx = item.fx;
+        row = tag(groundRow('match', fx.date, shortDate(fx.date), groundMatch(fx)), fx);
+        row.removeAttribute('id');
+        var closed = closedFor(fx);
+        if (closed || (fx.kind === 'league' && taken[fx.date] > 1)) {
+          clashes++;
+          row.classList.add('ground-clash');
+          row.lastChild.appendChild(el('span', 'ground-note ground-word', closed ? 'Collision: the ground is closed this day.' : 'Collision: two matches this day.'));
+        }
+      } else {
+        var move = item.move;
+        row = groundRow('maybe', move.to, shortDate(move.to), el('span', '', 'May be needed: ' + matchupText(move.fx) +
+          ', moving from ' + shortDate(move.fx.date) + ' (' + percent(move.p) + ' chance)'));
+      }
+      list.appendChild(row);
+    });
+    var closedCount = closures.filter(function (c) { return !c.all; }).length;
+    root.appendChild(el('p', 'ground-summary', DATA.venues[ground] + ': ' + plural(matches.length, 'match', 'matches') + ', ' +
+      plural(closedCount, 'closed day or period', 'closed days or periods') + ' of its own, ' + plural(clashes, 'collision', 'collisions') + '.'));
+    root.appendChild(list);
+    return root;
+  }
 
   // ------------------------------------------------------ option controller
   //
@@ -1792,7 +1975,7 @@
   function initialState(panel) {
     return {
       view: PHONE.matches ? 'month-calendar' : panel.querySelector('.view-btn').dataset.view,
-      club: '', team: '', date: '', rule: '', only: false,
+      club: '', gender: '', ground: '', date: '', rule: '', only: false,
       kinds: DEFAULT_KINDS.slice(), query: '', open: {}, closed: {}, rounds: {}, allRounds: null
     };
   }
@@ -1818,13 +2001,11 @@
     this.scopeBanner = panel.querySelector('.scope-banner');
     this.scopeText = panel.querySelector('.scope-text');
     this.scopeCard = panel.querySelector('.scope-card');
-    this.teamFilter = panel.querySelector('.team-filter');
-    this.teamSelect = panel.querySelector('.team-select');
     this.scopeCount = panel.querySelector('.scope-count');
     this.lensCount = panel.querySelector('.lens-count');
     var self = this;
     // Each competition button toggles its kind; the chip in the bar resets them.
-    panel.querySelectorAll('.kind-btn').forEach(function (button) {
+    panel.querySelectorAll('.kind-btn[data-kind]').forEach(function (button) {
       button.addEventListener('click', function () {
         var kind = button.dataset.kind;
         var kinds = self.state.kinds;
@@ -1839,7 +2020,7 @@
     });
     panel.querySelector('.kind-clear').addEventListener('click', function () {
       self.setKinds(DEFAULT_KINDS);
-      self.focusFilter(panel.querySelector('.kind-btn'));
+      self.focusFilter(panel.querySelector('.kind-btn[data-kind]'));
     });
     panel.querySelectorAll('.view-btn').forEach(function (button) {
       button.addEventListener('click', function () {
@@ -1849,11 +2030,13 @@
       });
     });
     this.clubSelect.addEventListener('change', function () { self.setClub(self.clubSelect.value); });
-    this.teamSelect.addEventListener('change', function () { self.setTeam(self.teamSelect.value); });
+    panel.querySelectorAll('.gender-btn').forEach(function (button) {
+      button.addEventListener('click', function () { self.setGender(button.dataset.gender); });
+    });
     panel.querySelector('.scope-clear').addEventListener('click', function () { self.setClub(''); });
-    panel.querySelector('.team-clear').addEventListener('click', function () {
-      self.setTeam('');
-      self.focusFilter(self.teamSelect);
+    panel.querySelector('.gender-clear').addEventListener('click', function () {
+      self.setGender('');
+      self.focusFilter(panel.querySelector('.gender-btn'));
     });
     this.lensSelect.addEventListener('change', function () { self.setLens(self.lensSelect.value); });
     this.lensOnly.addEventListener('change', function () { self.setLens(self.state.rule, self.lensOnly.checked); });
@@ -1867,12 +2050,26 @@
     });
   }
 
+  Option.prototype.setGround = function (ground) {
+    this.state.ground = ground;
+    this.render();
+    var select = this.panel.querySelector('.ground-select');
+    if (select) select.focus({ preventScroll: true });
+  };
+
+  // Scrolls to the top of the chosen option's schedule, its bar stuck to the screen's edge.
+  Option.prototype.showSchedule = function () {
+    this.panel.querySelector('.schedule-start').scrollIntoView({ block: 'start', behavior: REDUCED_MOTION ? 'auto' : 'smooth' });
+  };
+
   // The one place the club filter changes. A dual club opens on the timeline;
   // clearing the club leaves the timeline, which has nothing to draw without one.
   Option.prototype.setClub = function (club) {
     var state = this.state;
     state.club = club || '';
-    state.team = '';
+    if (state.club && state.gender && !genderTeam(state.club, state.gender)) state.gender = '';
+    // The ground view follows the club picked.
+    state.ground = '';
     // Picking a club opens its rounds, whatever was folded before.
     if (state.club) {
       state.rounds = {};
@@ -1909,13 +2106,13 @@
 
   Option.prototype.renderKinds = function () {
     var kinds = this.state.kinds;
-    this.panel.querySelectorAll('.kind-btn').forEach(function (button) {
+    this.panel.querySelectorAll('.kind-btn[data-kind]').forEach(function (button) {
       button.setAttribute('aria-pressed', String(kinds.indexOf(button.dataset.kind) !== -1));
     });
   };
 
-  Option.prototype.setTeam = function (team) {
-    this.state.team = team || '';
+  Option.prototype.setGender = function (gender) {
+    this.state.gender = gender || '';
     this.render();
   };
 
@@ -1923,7 +2120,8 @@
   // slice of the season can be flipped between options.
   Option.prototype.adopt = function (shared) {
     this.state.club = shared.club;
-    this.state.team = shared.team;
+    this.state.gender = shared.gender;
+    this.state.ground = shared.ground;
     this.state.view = shared.view;
     this.state.rule = shared.rule;
     this.state.only = shared.only;
@@ -1974,23 +2172,22 @@
   Option.prototype.context = function () {
     var opt = this;
     var club = this.state.club;
-    var team = this.state.team;
+    var gender = this.state.gender;
     var rule = this.state.rule;
     var only = this.state.only;
     var kinds = this.state.kinds;
     var fx = this.fx;
     function matches(f) { return !rule || f.rules.indexOf(rule) !== -1; }
     function show(f) {
-      return kinds.indexOf(f.kind) !== -1 && (!club || f.clubs.indexOf(club) !== -1) &&
-        (!team || f.teams.indexOf(team) !== -1) && (!only || matches(f));
+      return kinds.indexOf(f.kind) !== -1 && ofTeams(f, club, gender) && (!only || matches(f));
     }
     return {
       opt: this,
       fx: fx,
       club: club,
-      team: team,
+      gender: gender,
       rule: rule,
-      filtering: !!club || !!team || only || kinds.length !== ALL_KINDS.length,
+      filtering: !!club || !!gender || only || kinds.length !== ALL_KINDS.length,
       matches: matches,
       show: show,
       visible: function (ids) { return ids.filter(function (uid) { return show(fx[uid]); }); },
@@ -2580,30 +2777,19 @@
   // Draws the club's scorecard, or hides it again for the season-wide one. What
   // the filters leave is counted in the banner while a club is picked, and under
   // the bar when a rule filter alone is on.
-  Option.prototype.renderTeamUi = function () {
+  Option.prototype.renderGender = function () {
     var club = this.state.club;
-    var dual = !!club && isDual(club);
-    this.teamFilter.hidden = !dual;
-    if (!dual) return;
-    if (this.teamSelect.getAttribute('data-club') !== club) {
-      this.teamSelect.textContent = '';
-      this.teamSelect.setAttribute('data-club', club);
-      var all = el('option', '', 'All');
-      all.value = '';
-      this.teamSelect.appendChild(all);
-      teamsOf(club).forEach(function (teamId) {
-        var gender = DATA.teams[teamId].gender;
-        var option = el('option', '', gender === 'women' ? 'Women' : gender === 'men' ? 'Men' : DATA.teams[teamId].label);
-        option.value = teamId;
-        this.teamSelect.appendChild(option);
-      }, this);
-    }
-    this.teamSelect.value = this.state.team;
+    var gender = this.state.gender;
+    this.panel.querySelectorAll('.gender-btn').forEach(function (button) {
+      var side = button.dataset.gender;
+      button.setAttribute('aria-pressed', String(side === gender));
+      button.disabled = !!side && !!club && !genderTeam(club, side);
+    });
   };
 
   Option.prototype.renderScope = function () {
     var club = this.state.club;
-    var team = this.state.team;
+    var gender = this.state.gender;
     var ctx = this.context();
     this.panel.querySelectorAll('.season-part').forEach(function (node) { node.hidden = !!club; });
     this.scopeBanner.hidden = !club;
@@ -2617,9 +2803,8 @@
         document.createTextNode('. Upsides, problems and the breakdown below count only this club’s share of each rule, as a share of this club’s own movement. ' +
           'Preferred weekday is scored per competition and left out. The score, the hard-rule list and fairness stay season-wide.')
       );
-      if (team) {
-        var teamName = this.teamSelect.options[this.teamSelect.selectedIndex].text;
-        this.scopeText.appendChild(document.createTextNode(' With ' + teamName + ' picked, the fixtures and timeline narrow to that team; the scorecard figures stay the club’s.'));
+      if (gender) {
+        this.scopeText.appendChild(document.createTextNode(' With the ' + gender + '’s team picked, the fixtures and timeline narrow to that team; the scorecard figures stay the club’s.'));
       }
       var scores = this.clubScores(club);
       var limit = this.data.limit;
@@ -2778,12 +2963,15 @@
     var kindChip = this.panel.querySelector('.kind-clear');
     var clubName = state.club ? this.clubSelect.options[this.clubSelect.selectedIndex].text : '';
     var lensName = stats ? ruleName(stats.rule) + (state.only ? ' (only)' : '') : '';
-    var teamChip = this.panel.querySelector('.team-clear');
-    var teamName = state.team ? this.teamSelect.options[this.teamSelect.selectedIndex].text : '';
+    var genderChip = this.panel.querySelector('.gender-clear');
+    var genderName = state.gender ? GENDER_LABEL[state.gender] : '';
     var changedKinds = !sameKinds(state.kinds, DEFAULT_KINDS);
-    teamChip.hidden = !state.team;
-    teamChip.querySelector('.chip-text').textContent = teamName;
-    teamChip.setAttribute('aria-label', teamName + ', remove team filter');
+    genderChip.hidden = !state.gender;
+    genderChip.querySelector('.chip-text').textContent = genderName;
+    genderChip.setAttribute('aria-label', genderName + ', show both');
+    var value = this.panel.querySelector('.bar-value');
+    value.hidden = !stats;
+    if (stats) value.setAttribute('href', '#rule-' + state.rule);
     clubChip.hidden = !state.club;
     lensChip.hidden = !stats;
     kindChip.hidden = !changedKinds;
@@ -2793,7 +2981,7 @@
     clubChip.setAttribute('aria-label', clubName + ', remove club filter');
     lensChip.setAttribute('aria-label', lensName + ', clear highlighted rule');
     kindChip.setAttribute('aria-label', 'Shown: ' + kindsText(state.kinds) + ', reset competitions shown to ' + kindsText(DEFAULT_KINDS));
-    var count = (state.club ? 1 : 0) + (state.team ? 1 : 0) + (stats ? 1 : 0) + (changedKinds ? 1 : 0);
+    var count = (state.club ? 1 : 0) + (state.gender ? 1 : 0) + (stats ? 1 : 0) + (changedKinds ? 1 : 0);
     this.panel.querySelector('.filters-toggle').textContent = count ? 'Filters ' + count : 'Filters';
   };
 
@@ -2818,7 +3006,9 @@
       var name = this.clubSelect.options[this.clubSelect.selectedIndex].text;
       append(text, document.createTextNode(' ' + name + ': ' + plural(inClub, 'such fixture', 'such fixtures') + '.'));
     }
-    append(text, document.createTextNode(' Badge: “' + rule.label + '”.'));
+    var link = el('a', 'rule-link value-link', 'Rule and value');
+    link.href = '#rule-' + rule.id;
+    append(text, document.createTextNode(' Badge: “' + rule.label + '”.'), link);
   };
 
   // Brings fixture `uid` into view in the current view and flashes it. A filter
@@ -2828,9 +3018,8 @@
     var state = this.state;
     var redraw = false;
     // A team filter can hide a target in a club's list, so it is lifted.
-    if (state.team && fx.teams.indexOf(state.team) === -1) {
-      state.team = '';
-      this.teamSelect.value = '';
+    if (state.gender && !ofTeams(fx, state.club, state.gender)) {
+      state.gender = '';
       redraw = true;
     }
     if (state.only && fx.rules.indexOf(state.rule) === -1) {
@@ -2917,7 +3106,7 @@
     strip.hidden = !shown;
     strip.textContent = '';
     if (!shown) return;
-    strip.appendChild(el('div', 'strip-caption', 'Net points per round — click to jump'));
+    strip.appendChild(el('div', 'strip-caption', 'Net points per round, in playing order — click to jump'));
     var self = this;
     this.calendar().byCompetition.forEach(function (view) {
       var cells = el('div', 'strip-cells');
@@ -3017,7 +3206,7 @@
     this.renderHeadlines();
     this.renderKinds();
     this.renderHints();
-    this.renderTeamUi();
+    this.renderGender();
     this.renderScope();
     this.renderLensUi();
     this.markLens(this.activeBody());
@@ -3145,13 +3334,81 @@
   // not at the reader's calendar position, so only the one scroll happens.
   var jumping = false;
   document.addEventListener('click', function (e) {
-    var open = e.target.closest ? e.target.closest('.cmp-open') : null;
+    var open = e.target.closest ? e.target.closest('.cmp-open, .card-open') : null;
     if (!open) return;
     var index = +open.getAttribute('data-option');
     jumping = true;
-    document.querySelectorAll('.tab')[index].click();
+    tabs[index].click();
     jumping = false;
-    option(index).showScore();
+    if (open.classList.contains('cmp-open')) {
+      option(index).showScore();
+      return;
+    }
+    option(index).showSchedule();
+    var radio = panels[index].querySelector('.view-btn[aria-checked="true"]');
+    radio.focus({ preventScroll: true });
+  });
+
+  // The comparison opens unfolded where there is room for its columns; a phone gets it folded.
+  var compare = document.querySelector('details.compare');
+  if (compare) compare.open = !PHONE.matches;
+  document.addEventListener('click', function (e) {
+    if (compare && e.target.closest && e.target.closest('a[href="#compare-title"]')) compare.open = true;
+  });
+
+  // --------------------------------------------- rules and settings dialog
+  //
+  // Opened by the corner button, or at one rule's entry by a link naming it, over
+  // whatever the reader is looking at; closing it puts them back there (#234).
+
+  var rulesDialog = document.getElementById('rules');
+
+  function ruleEntryActions() {
+    var opt = option(current);
+    var stats = opt.ruleStats();
+    rulesDialog.querySelectorAll('.rule-entry[data-entry]').forEach(function (entry) {
+      var id = entry.getAttribute('data-entry');
+      var box = entry.querySelector('.rule-entry-actions');
+      box.textContent = '';
+      var count = stats[id] ? stats[id].fixtures : 0;
+      box.hidden = !count;
+      if (!count) return;
+      var button = el('button', 'lens-link', 'Show its ' + plural(count, 'match', 'matches') + ' in the schedule');
+      button.type = 'button';
+      button.addEventListener('click', function () {
+        rulesDialog.close();
+        opt.setLens(id);
+        opt.showCalendar();
+        panels[current].querySelector('.view-btn[aria-checked="true"]').focus({ preventScroll: true });
+      });
+      box.appendChild(button);
+    });
+  }
+
+  function openRules(ruleId) {
+    hideFlagTip();
+    ruleEntryActions();
+    if (!rulesDialog.open) rulesDialog.showModal();
+    var entry = ruleId ? rulesDialog.querySelector('[id="rule-' + ruleId + '"]') : null;
+    if (entry) {
+      entry.scrollIntoView({ block: 'start' });
+      entry.focus({ preventScroll: true });
+    } else {
+      rulesDialog.scrollTop = 0;
+      rulesDialog.querySelector('#rules-title').focus();
+    }
+  }
+
+  document.querySelector('.rules-open').addEventListener('click', function () { openRules(''); });
+  rulesDialog.addEventListener('click', function (e) {
+    // The backdrop is the dialog element itself; its content covers the rest.
+    if (e.target === rulesDialog || e.target.closest('.rules-close')) rulesDialog.close();
+  });
+  document.addEventListener('click', function (e) {
+    var link = e.target.closest ? e.target.closest('a.rule-link') : null;
+    if (!link) return;
+    e.preventDefault();
+    openRules(link.getAttribute('href').slice('#rule-'.length));
   });
   // ------------------------------------------------------------ export (#42)
   //
@@ -3166,8 +3423,7 @@
   function exportFixtures(opt, kinds) {
     var state = opt.state;
     return opt.fx.filter(function (fx) {
-      return kinds.indexOf(fx.kind) !== -1 && (!state.club || fx.clubs.indexOf(state.club) !== -1) &&
-        (!state.team || fx.teams.indexOf(state.team) !== -1);
+      return kinds.indexOf(fx.kind) !== -1 && ofTeams(fx, state.club, state.gender);
     }).sort(function (a, b) {
       return a.date < b.date ? -1 : a.date > b.date ? 1 : (a.time < b.time ? -1 : a.time > b.time ? 1 : a.uid - b.uid);
     });
@@ -3283,14 +3539,15 @@
     var state = this.state;
     var label = this.panel.querySelector('.bar-opt').textContent;
     var club = state.club ? DATA.clubNames[state.club] : '';
-    var team = state.team ? DATA.teams[state.team].label : '';
+    var team = state.gender ? (state.club ? DATA.teams[genderTeam(state.club, state.gender)].label : GENDER_LABEL[state.gender]) : '';
     return { label: label, club: club, team: team, text: [label, team || club].filter(Boolean).join(', ') };
   };
 
   Option.prototype.exportFileName = function (extension) {
     var state = this.state;
     var which = this.data.published ? 'published-list' : 'option-' + (DATA.options.indexOf(this.data) + 1);
-    var slug = [DATA.export.season, which, state.club, state.team]
+    var side = state.gender && state.club ? genderTeam(state.club, state.gender) : state.gender;
+    var slug = [DATA.export.season, which, state.club, side]
       .filter(Boolean).join('-');
     return slug + '.' + extension;
   };
@@ -3367,14 +3624,15 @@
 
   // What a state changes in a link; the target is dropped once anything else moves.
   function stateSignature(state) {
-    return [state.view, state.club, state.team, state.rule, state.only, state.kinds.join(), state.query].join('|');
+    return [state.view, state.club, state.gender, state.ground, state.rule, state.only, state.kinds.join(), state.query].join('|');
   }
 
   function hashOf(opt) {
     var state = opt.state;
     var pairs = [['option', current + 1], ['view', state.view]];
     if (state.club) pairs.push(['club', state.club]);
-    if (state.team) pairs.push(['team', state.team]);
+    if (state.gender) pairs.push(['gender', state.gender]);
+    if (state.ground && state.view === 'ground') pairs.push(['ground', state.ground]);
     if (state.rule) pairs.push(['rule', state.rule]);
     if (state.rule && state.only) pairs.push(['only', '1']);
     if (!sameKinds(state.kinds, DEFAULT_KINDS)) pairs.push(['show', state.kinds.join(',')]);
@@ -3425,7 +3683,11 @@
       if (section && this.tickedUids().length) section.open = true;
     }
     if (found.club && DATA.clubs[found.club] !== undefined) state.club = found.club;
-    if (state.club && found.team && DATA.teams[found.team] && DATA.teams[found.team].club === state.club) state.team = found.team;
+    var gender = found.gender;
+    // Links made before the men/women switch name one of the club's teams.
+    if (!gender && state.club && DATA.teams[found.team] && DATA.teams[found.team].club === state.club) gender = DATA.teams[found.team].gender;
+    if (GENDER_LABEL[gender] && (!state.club || genderTeam(state.club, gender))) state.gender = gender;
+    if (DATA.venues[found.ground]) state.ground = found.ground;
     if (found.rule && DATA.rules.some(function (rule) { return rule.id === found.rule; })) {
       state.rule = found.rule;
       state.only = found.only === '1';
@@ -3472,6 +3734,10 @@
   };
 
   function applyHash(e) {
+    if (/^#rule-/.test(location.hash)) {
+      openRules(unescapeHash(location.hash.slice(6)));
+      return;
+    }
     var found = parseHash(location.hash);
     if (!found) return;
     restoring = true;
@@ -3609,7 +3875,7 @@
   // Delegated: a click on a card opens or closes its detail line. A badge keeps its own click.
   document.addEventListener('click', function (e) {
     var card = e.target.closest ? e.target.closest('.fx, .tl-fx') : null;
-    if (card && !e.target.closest('.flag, .fx-detail')) toggleDetail(card);
+    if (card && !e.target.closest('.flag, .fx-detail, .detail-rules')) toggleDetail(card);
   });
   // A ghost leads back to the match it stands for.
   document.addEventListener('click', function (e) {
