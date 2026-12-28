@@ -964,14 +964,13 @@ what the edit did to a schedule nobody made up. `tests/integration/test_baseline
 fails if the committed reports are stale, so this cannot be forgotten
 quietly.
 
-What's committed today is round 1 of both 2026 leagues, not the full season:
-every fixture source is blocked by this sandbox's egress policy, and search
-gave trustworthy pairings only for the opening rounds. `baselines/README.md`
-has the full account and the rules for reading a partial baseline's
-hard-violation count; `baselines/SOURCING_FIXTURES.md` and
-`scripts/fetch_real_schedule.py` are the recommended path (TheSportsDB, with
-an API-Football fallback) to fetching and converting the rest from a machine
-with real network access.
+Two are committed, both leagues in full: the played 2026 season and NFF's
+published 2027 lists. Where the 2027 list names no day, the row is marked
+`provisional` and put on the league's preferred weekday, and its report says how
+much of each day-level rule rests on those assumed days. A baseline is a
+comparison for our own plan, never planning input. `baselines/README.md` has the
+rules for reading one; `baselines/SOURCING_FIXTURES.md` and
+`scripts/fetch_real_schedule.py` cover sourcing a list.
 
 ## Reference-data refresh
 
@@ -1141,8 +1140,7 @@ python -m pytest tests/ -v
 ## Next steps
 
 Open work is tracked in this repo's
-[issues](https://github.com/espenhk/season-scheduler/issues). Three of them
+[issues](https://github.com/espenhk/season-scheduler/issues). Two of them
 need a machine with real network access, which the sandbox this was built in
-lacks: fetching the full 2026 fixture lists for the baselines (#3), running
-`refresh-reference-data` and `refresh-travel-times` against the real APIs
-(#103), and checking the `verified: false` data entries (#104).
+lacks: running `refresh-reference-data` and `refresh-travel-times` against the
+real APIs (#103), and checking the `verified: false` data entries (#104).

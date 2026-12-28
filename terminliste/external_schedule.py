@@ -63,6 +63,10 @@ class RawEntry:
     kickoff_time: str | None = None
     locked: bool = False
     moved: bool = False
+    # The source publishes no day for it; `date` is an assumption within the
+    # published `window`, first and last day included (#196).
+    provisional: bool = False
+    window: tuple[date, date] | None = None
 
 
 # (competition id, date, home team id, away team id): one row of a schedule.
@@ -85,6 +89,8 @@ class ExternalSchedule:
     unknown_rounds: frozenset[str] = frozenset()
     # The notes of leagues whose rows give rounds that cannot be used.
     bad_given_rounds: tuple[str, ...] = ()
+    # The rows marked `provisional`: match key -> published window.
+    provisional: dict[str, tuple[date, date]] = field(default_factory=dict)
 
 
 def load_external_schedule(path: Path, world: World) -> tuple[list[Match], list[str]]:
@@ -127,15 +133,26 @@ def load_schedule(
     _mark_rearranged(entries, rearranged, path)
     rounds = _assign_rounds(entries, world)
     matches = _build_matches(entries, world, rounds.by_index)
+    provisional = {
+        m.key: e.window for m, e in zip(matches, entries, strict=True) if e.provisional and e.window
+    }
+    notes = list(rounds.notes)
+    if provisional:
+        notes.append(
+            f"{len(provisional)} of {len(matches)} matches have a provisional day, assumed where "
+            f"the source publishes none; what a day-level rule says about them is not a verdict "
+            f"on the source"
+        )
     return ExternalSchedule(
         matches=matches,
-        warnings=[*_coverage_warnings(world, entries), *rounds.notes],
+        warnings=[*_coverage_warnings(world, entries), *notes],
         locked=frozenset(m.key for m, e in zip(matches, entries, strict=True) if e.locked),
         has_rounds=bool(entries)
         and not rounds.unknown
         and all(e.round_number is not None for e in entries),
         unknown_rounds=frozenset(rounds.unknown),
         bad_given_rounds=tuple(rounds.bad_given),
+        provisional=provisional,
     )
 
 
@@ -193,6 +210,8 @@ def _parse_csv(path: Path) -> list[RawEntry]:
                     kickoff_time=(row.get("kickoff_time") or "").strip() or None,
                     locked=_parse_flag(row.get("locked")),
                     moved=_parse_flag(row.get("moved")),
+                    provisional=_parse_flag(row.get("provisional")),
+                    window=_parse_window(row, path, line_number),
                 )
             )
     return entries
@@ -228,6 +247,8 @@ def _parse_json(path: Path, option: str | None = None) -> list[RawEntry]:
                     ),
                     locked=_parse_flag(row.get("locked")),
                     moved=_parse_flag(row.get("moved")),
+                    provisional=_parse_flag(row.get("provisional")),
+                    window=_parse_window(row, path, i),
                 )
             )
         except KeyError as exc:
@@ -262,6 +283,13 @@ def _parse_flag(raw: object) -> bool:
     return raw is True or str(raw).strip().lower() in ("1", "true", "yes", "y")
 
 
+def _parse_window(row: dict, path: Path, where: object) -> tuple[date, date] | None:
+    start, end = (str(row.get(k) or "").strip() for k in ("window_start", "window_end"))
+    if not (start and end):
+        return None
+    return _parse_date(start, path, where), _parse_date(end, path, where)
+
+
 def _parse_date(raw: str, path: Path, where: object) -> date:
     for fmt in ("%Y-%m-%d", "%d.%m.%Y", "%d/%m/%Y"):
         try:
@@ -292,6 +320,12 @@ def _validate_entries(world: World, entries: list[RawEntry], path: Path) -> None
             errors.append(f"entry {i}: {entry.home_team!r} scheduled to play itself")
         if entry.venue is not None and entry.venue not in world.venues:
             errors.append(f"entry {i}: unknown venue {entry.venue!r}")
+        if entry.provisional and (
+            entry.window is None or not entry.window[0] <= entry.date <= entry.window[1]
+        ):
+            errors.append(
+                f"entry {i}: a provisional row needs window_start and window_end around its date"
+            )
     if errors:
         preview = "\n  - ".join(errors[:20])
         more = f"\n  ... and {len(errors) - 20} more" if len(errors) > 20 else ""

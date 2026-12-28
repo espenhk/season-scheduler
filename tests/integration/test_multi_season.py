@@ -139,8 +139,10 @@ def test_explain_scores_a_schedule_in_its_own_season(two_seasons, monkeypatch, t
 
 def test_baselines_can_be_narrowed_to_a_season():
     sources = PROJECT_ROOT / "baselines" / "sources"
-    assert discover_baselines(sources, "2026") == discover_baselines(sources)
-    assert discover_baselines(sources, "2027") == []
+    one_each = [*discover_baselines(sources, "2026"), *discover_baselines(sources, "2027")]
+    assert one_each == discover_baselines(sources)
+    assert [b.season_id for b in one_each] == ["2026", "2027"]
+    assert discover_baselines(sources, "2028") == []
 
 
 def _publish(monkeypatch, data, site, argv, live):
