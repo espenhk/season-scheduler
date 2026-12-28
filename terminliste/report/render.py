@@ -41,6 +41,7 @@ from ..scoring.base import (
     Score,
     points_for_soft_per_match,
 )
+from ..scoring.origins import SOURCE_DOC
 from ..scoring.registry import (
     BADGE_LABELS,
     COVERAGE_UNITS,
@@ -48,6 +49,8 @@ from ..scoring.registry import (
     describe,
     rule_name,
 )
+from ..scoring.rule_list import TITLE as RULES_TITLE
+from ..scoring.rule_list import build_rule_list
 from ..scoring.soft import PreferredWeekday
 from ..slot_planner import SlotPlan, search_space_log10
 from ..solvers.base import Candidate, SearchStats, SolverResult, SolverRun, severity_of
@@ -213,6 +216,9 @@ def render_report(
         search_stats=_search_stats_view(result.search_stats),
         all_clubs=sorted(world.clubs.values(), key=lambda c: c.name),
         warnings=warnings or [],
+        rules_title=RULES_TITLE,
+        rules=build_rule_list(world, season),
+        rules_doc_url=f"{REPO_URL}/blob/main/{SOURCE_DOC}",
         season_exclusions=_season_exclusions(world, season),
         slot_views=_slot_views(world, season, result),
         flag_legend=_flag_legend(options, hard_ids),

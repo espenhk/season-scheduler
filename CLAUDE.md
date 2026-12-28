@@ -27,7 +27,7 @@ season-scheduler/
 │                            # season calendar, curated travel-time overrides — all YAML
 ├── baselines/              # real published fixture lists (sources/*_<year>.*) + their
 │                            # committed score reports (reports/) — see baselines/README.md
-├── cli.py                  # validate / generate / score / explain
+├── cli.py                  # validate / rules / generate / score / explain
 ├── terminliste/
 │   ├── model/               # Pydantic schema + loader (World), calendar, travel model
 │   ├── rounds/               # circle-method round-robin pairing generator
@@ -121,6 +121,7 @@ when time-paced).
 ```bash
 poetry install --with test   # add cpsat for OR-Tools, browser for the report browser tests
 poetry run python cli.py validate
+poetry run python cli.py rules              # every rule and its configured value (--season N)
 poetry run python -m pytest tests/
 poetry run python scripts/refresh_baselines.py --check
 poetry install --with dev        # pinned ruff + mypy
