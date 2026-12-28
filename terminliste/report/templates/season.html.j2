@@ -1371,7 +1371,7 @@
   <button class="tab{% if option.published %} tab-published{% endif %}" role="tab" id="tab-{{ loop.index }}" data-panel="panel-{{ loop.index }}"
           aria-controls="panel-{{ loop.index }}" tabindex="{{ 0 if loop.first else -1 }}"
           aria-selected="{{ 'true' if loop.first else 'false' }}">
-    <span>{{ option.label }}<span class="sr-sep">, </span></span>{% if option.seed %}<span class="tab-seed">seed {{ option.seed }}<span class="sr-sep">, </span></span>{% endif %}{% if option.tag %}<span class="tab-tag{% if option.published %} tab-comparison{% endif %}"><span class="tag-long">{{ option.tag }}</span><span class="tag-short">{{ option.tag_short }}</span><span class="sr-sep">, </span></span>{% endif %}<span class="score"><span class="sr-sep">score </span>{{ option.points_text }}</span>
+    <span>{{ option.label }}<span class="sr-sep">, </span></span>{% if option.seed %}<span class="tab-seed">seed {{ option.seed }}<span class="sr-sep">, </span></span>{% endif %}{% if option.tag %}<span class="tab-tag{% if option.published %} tab-comparison{% endif %}"><span class="tag-long">{{ option.tag }}<span class="sr-sep">, </span></span><span class="tag-short">{{ option.tag_short }}<span class="sr-sep">, </span></span></span>{% endif %}<span class="score"><span class="sr-sep">score </span>{{ option.points_text }}</span>
   </button>
   {% endfor %}
 </div>
