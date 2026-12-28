@@ -6,7 +6,7 @@ from __future__ import annotations
 from datetime import date
 
 import factories as f
-from test_soft_constraints import _ctx, _dual_club_world, _FixedTravel, _tv_spread_world
+from test_soft_constraints import _ctx, _dual_club_world, _FixedTravel, _layout_round, _layout_world
 
 from terminliste.scoring.base import evaluate
 from terminliste.scoring.hard import ClubHomeClash, MinRestDays, OneMatchPerTeamPerDay
@@ -15,10 +15,10 @@ from terminliste.scoring.soft import (
     ConsecutiveHomeDays,
     HomeAwayBalance,
     HomeAwayBreaks,
+    OffDayLayout,
     PreferredWeekday,
     RestComfort,
     RivalryFixtureOnDate,
-    TvTimeSpread,
 )
 
 
@@ -137,20 +137,14 @@ def test_rivalry_fixture_pins_the_match_on_its_date():
     assert event.match_keys == (derby.key,)
 
 
-def test_tv_time_spread_pins_the_rewarded_round_matches():
-    world, season, comp = _tv_spread_world()
-    sunday = date(2026, 6, 7)
-    matches = [
-        f.match("comp", "t1", "t2", sunday, "v1", kickoff_time="14:30"),
-        f.match("comp", "t3", "t4", sunday, "v1", kickoff_time="19:15"),
-        f.match("comp", "t5", "t6", sunday, "v1", kickoff_time="17:00"),
-        f.match("comp", "t7", "t8", sunday, "v1", kickoff_time="17:00"),
-    ]
+def test_off_day_layout_pins_the_off_day_matches():
+    world, season, comp = _layout_world()
+    matches = _layout_round(5, 7, 7, 8)
 
-    score = evaluate(matches, [TvTimeSpread(competitions=[comp])], _ctx(world, season))
+    score = evaluate(matches, [OffDayLayout(competitions=[comp])], _ctx(world, season))
 
-    (event,) = _events(score, "tv_time_spread")
-    assert set(event.match_keys) == {m.key for m in matches}
+    (event,) = _events(score, "off_day_layout")
+    assert set(event.match_keys) == {matches[0].key, matches[3].key}
 
 
 # -- hard rules --------------------------------------------------------------

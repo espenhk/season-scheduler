@@ -5,8 +5,9 @@ from __future__ import annotations
 from datetime import date
 
 import factories as f
+import pytest
 
-from terminliste.model.schema import FixedRequirement, TvTimeSpread
+from terminliste.model.schema import FixedRequirement, RoundLayout
 from terminliste.rounds.kickoff import assign_kickoff_times, final_round_index
 
 
@@ -56,82 +57,120 @@ def test_assign_kickoff_times_honours_an_explicit_fixed_requirement():
     assert result[0].kickoff_time == "22:00"
 
 
-# -- tv_time_spread (issue espenhk/espenhk-hobby-projects#76) ----------------------------------------------
+# -- round_layout (#249) ----------------------------------------------------
+
+SUNDAY = date(2026, 6, 7)
 
 
-def test_tv_time_spread_shapes_a_round_early_late_and_primary():
-    spread = TvTimeSpread(
-        primary_kickoff_time="17:00", early_kickoff_time="14:30", late_kickoff_time="19:15"
-    )
-    comp = f.competition(
-        "comp",
-        ["t1", "t2", "t3", "t4", "t5", "t6", "t7", "t8"],
-        preferred_weekday="sunday",
-        tv_time_spread=spread,
-    )
-    sunday = date(2026, 6, 7)
-    assert sunday.weekday() == 6
-    matches = [
-        f.match("comp", f"t{i}", f"t{i + 1}", sunday, f"v{i}", round_index=0) for i in (1, 3, 5, 7)
+def _league(**kwargs):
+    kwargs.setdefault("round_layout", RoundLayout(off_days={"friday": "19:00", "monday": "19:00"}))
+    return f.competition("comp", [f"t{i}" for i in range(1, 17)], **kwargs)
+
+
+def _round(n: int, day: date = SUNDAY, **kwargs):
+    return [
+        f.match("comp", f"t{2 * i + 1}", f"t{2 * i + 2}", day, f"v{i}", round_index=0, **kwargs)
+        for i in range(n)
     ]
+
+
+@pytest.mark.parametrize(
+    ("n", "expected"),
+    [
+        (1, ["17:00"]),
+        (2, ["14:00", "17:00"]),
+        (3, ["14:00", "17:00", "19:15"]),
+        (8, ["14:00"] + ["17:00"] * 6 + ["19:15"]),
+    ],
+)
+def test_main_day_matches_always_get_the_hard_shape(n, expected):
+    comp = _league()
+
+    times = [m.kickoff_time for m in assign_kickoff_times(_round(n), [comp])]
+
+    assert sorted(times) == expected
+    assert comp.round_layout.main_day_fault(times) is None
+
+
+def test_the_late_kickoff_goes_to_the_shortest_trip_home_and_the_early_to_the_longest():
+    hours = {"t2": 5.0, "t4": 1.0, "t6": 9.0, "t8": 3.0}
+
+    result = assign_kickoff_times(_round(4), [_league()], away_hours=lambda m: hours[m.away_team])
+
+    by_away = {m.away_team: m.kickoff_time for m in result}
+    assert by_away == {"t4": "19:15", "t6": "14:00", "t2": "17:00", "t8": "17:00"}
+
+
+def test_assignment_does_not_depend_on_the_order_of_the_matches():
+    comp = _league()
+
+    forward = {m.key: m.kickoff_time for m in assign_kickoff_times(_round(8), [comp])}
+    backward = {m.key: m.kickoff_time for m in assign_kickoff_times(_round(8)[::-1], [comp])}
+
+    assert forward == backward
+
+
+def test_off_day_matches_kick_off_at_their_days_time():
+    layout = RoundLayout(off_days={"friday": "19:00", "monday": "12:00"})
+    comp = _league(round_layout=layout, kickoff_slots=["11:00"])
+    friday, saturday, monday = date(2026, 6, 5), date(2026, 6, 6), date(2026, 6, 8)
+    matches = _round(3, friday)
+    matches[1] = matches[1].model_copy(update={"date": saturday})
+    matches[2] = matches[2].model_copy(update={"date": monday})
+
     result = assign_kickoff_times(matches, [comp])
-    times = [m.kickoff_time for m in result]
-    assert times.count("14:30") == 1
-    assert times.count("19:15") == 1
-    assert times.count("17:00") == 2
+
+    assert [m.kickoff_time for m in result] == ["19:00", "11:00", "12:00"]
 
 
-def test_tv_time_spread_is_deterministic_and_stable():
-    spread = TvTimeSpread()
-    comp = f.competition(
-        "comp", ["t1", "t2", "t3", "t4"], preferred_weekday="sunday", tv_time_spread=spread
+def test_a_fixed_kickoff_stays_and_the_rest_of_the_day_keeps_the_shape():
+    comp = _league()
+    matches = _round(4)
+    requirement = FixedRequirement(
+        id="midnight_sun",
+        date=SUNDAY,
+        home_team="t1",
+        competition="comp",
+        hard=True,
+        kickoff_time="22:00",
     )
-    sunday = date(2026, 6, 7)
-    matches = [
-        f.match("comp", "t1", "t2", sunday, "v1", round_index=0),
-        f.match("comp", "t3", "t4", sunday, "v3", round_index=0),
-    ]
-    first = assign_kickoff_times(matches, [comp])
-    second = assign_kickoff_times(matches, [comp])
-    assert [m.kickoff_time for m in first] == [m.kickoff_time for m in second]
-    assert {m.kickoff_time for m in first} == {"14:30", "19:15"}
+
+    result = assign_kickoff_times(matches, [comp], requirements=[requirement])
+
+    assert result[0].kickoff_time == "22:00"
+    assert sorted(m.kickoff_time for m in result[1:]) == ["14:00", "17:00", "19:15"]
 
 
-def test_tv_time_spread_single_match_round_gets_the_primary_time():
-    spread = TvTimeSpread(primary_kickoff_time="17:00")
-    comp = f.competition("comp", ["t1", "t2"], preferred_weekday="sunday", tv_time_spread=spread)
-    sunday = date(2026, 6, 7)
-    matches = [f.match("comp", "t1", "t2", sunday, "v1", round_index=0)]
-    result = assign_kickoff_times(matches, [comp])
-    assert result[0].kickoff_time == "17:00"
+def test_announced_kickoffs_are_kept_and_the_shape_is_filled_around_them():
+    comp = _league()
+    matches = _round(4)
+
+    result = assign_kickoff_times(matches, [comp], fixed={matches[0].key: "19:15"})
+
+    assert result[0].kickoff_time == "19:15"
+    assert sorted(m.kickoff_time for m in result[1:]) == ["14:00", "17:00", "17:00"]
 
 
-def test_tv_time_spread_leaves_off_weekday_matches_to_kickoff_slots():
-    spread = TvTimeSpread()
-    comp = f.competition(
-        "comp",
-        ["t1", "t2"],
-        preferred_weekday="sunday",
-        tv_time_spread=spread,
-        kickoff_slots=["11:00"],
-    )
-    monday = date(2026, 6, 8)
-    matches = [f.match("comp", "t1", "t2", monday, "v1", round_index=0)]
-    result = assign_kickoff_times(matches, [comp])
-    assert result[0].kickoff_time == "11:00"
-
-
-def test_tv_time_spread_does_not_override_the_final_round_slot():
-    spread = TvTimeSpread(primary_kickoff_time="17:00")
-    comp = f.competition(
-        "comp",
-        ["t1", "t2", "t3", "t4"],
-        preferred_weekday="sunday",
-        tv_time_spread=spread,
-        final_round_kickoff_time="18:00",
-    )
+def test_the_final_round_keeps_its_one_shared_kickoff():
+    comp = _league(final_round_kickoff_time="18:00")
     final_round = final_round_index(comp)
-    sunday = date(2026, 12, 6)
-    matches = [f.match("comp", "t1", "t2", sunday, "v1", round_index=final_round)]
+    matches = [
+        m.model_copy(update={"round_index": final_round}) for m in _round(4, date(2026, 12, 6))
+    ]
+
     result = assign_kickoff_times(matches, [comp])
-    assert result[0].kickoff_time == "18:00"
+
+    assert {m.kickoff_time for m in result} == {"18:00"}
+
+
+def test_a_free_slot_avoids_the_other_leagues_kickoffs():
+    comp = _league()
+    other = f.competition("other", ["a", "b"], kickoff_slots=["21:30", "18:00"])
+    match = f.match("other", "a", "b", SUNDAY, "v9")
+
+    alone = assign_kickoff_times([match], [other])
+    together = assign_kickoff_times([*_round(3), match], [comp, other])
+
+    # Its hashed slot is within two hours of 17:00 and 19:15; 21:30 is clear of all.
+    assert alone[0].kickoff_time == "18:00"
+    assert together[-1].kickoff_time == "21:30"

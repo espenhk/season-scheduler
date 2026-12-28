@@ -7,17 +7,18 @@
   "coverage": "complete",
   "num_matches": 372,
   "feasible": false,
-  "hard_violations": 11,
+  "hard_violations": 18,
   "expected_hard_violations": [
+    "main_day_layout (7): our kickoff shape of 28 December 2026 (#249). 14 main days have published kickoffs (Eliteserien rounds 1-9, Toppserien rounds 1-5) and 7 break it: Eliteserien (14:30, 17:00, 19:15) rounds 2 and 3 have no 14:30 match; all 5 Toppserien Saturdays (13:00, 14:00, 16:00) lack a 13:00 match, and rounds 1, 3 and 4 are all at 14:00. The 35 main days without kickoff times, provisional ones included, are not judged.",
     "blackout_dates (2): events at the ground (#235): Viking v Strømsgodset on 21 March, when NFF also has the women's cup tie Viking v Vålerenga at Lyse Arena, and Rosenborg v Vålerenga (women, round 6, 29-30 May) at Koteng Arena, which the Rosenborg Jentecup uses 28-30 May; the cup's own page expects that match at Lerkendal.",
     "european_commitment_conflict (2): an artefact of assumed days. Viking (round 15, 16-19 July) and Bodø/Glimt (round 19, 13-16 August) are put on the Sunday, one rest day before a Champions League qualifying first leg on the Tuesday; the Friday or Saturday of each window would be clear. NFF publishes no day for either match.",
     "contingency_coverage (7): fallback dates our generator wants and a published list need not have. Six are round 10 matches (28-31 May), which violate on every day of that window because of the 29 May men's cup final; the seventh is Viking v Fredrikstad, brought forward to 28 April, should Viking reach a Champions League semi-final. All are hypothetical: the baseline is scored without unknown cup or UEFA results, as `cli.py score` does."
   ],
-  "soft_total": 1201.29,
+  "soft_total": 1243.29,
   "provisional_matches": 234,
   "provisional_hard_violations": 2,
-  "soft_total_on_published_days": 225.78,
-  "points": 1.3,
+  "soft_total_on_published_days": 267.78,
+  "points": 0.2,
   "coverage_warnings": [
     "234 of 372 matches have a provisional day, assumed where the source publishes none; what a day-level rule says about them is not a verdict on the source",
     "NM Cupen 2026/27 (kvinner): Round 2 override for Lyn Fotball falls on blackout date Thu 25 Feb",
@@ -139,6 +140,12 @@
       "count": 4
     },
     {
+      "constraint": "kickoffs_apart",
+      "kind": "soft",
+      "total": -10.0,
+      "count": 11
+    },
+    {
       "constraint": "late_kickoff_long_travel",
       "kind": "soft",
       "total": -36.0,
@@ -151,8 +158,20 @@
       "count": 0
     },
     {
+      "constraint": "main_day_layout",
+      "kind": "hard",
+      "total": -7.0,
+      "count": 7
+    },
+    {
       "constraint": "min_rest_days",
       "kind": "hard",
+      "total": 0.0,
+      "count": 0
+    },
+    {
+      "constraint": "off_day_layout",
+      "kind": "soft",
       "total": 0.0,
       "count": 0
     },
@@ -165,8 +184,8 @@
     {
       "constraint": "preferred_weekday",
       "kind": "soft",
-      "total": 1264.0,
-      "count": 316
+      "total": 1316.0,
+      "count": 329
     },
     {
       "constraint": "rematch_gap",
@@ -203,12 +222,6 @@
       "kind": "soft",
       "total": -200.0,
       "count": 40
-    },
-    {
-      "constraint": "tv_time_spread",
-      "kind": "soft",
-      "total": 0.0,
-      "count": 0
     },
     {
       "constraint": "venue_double_booking",

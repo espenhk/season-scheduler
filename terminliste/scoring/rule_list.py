@@ -49,10 +49,8 @@ EFFECTS: dict[str, str] = {
     ),
     "grass_away_round_one": "Earns {points} for each grass-pitch team that is away in round 1.",
     "rivalry_fixture_on_date": "Earns {points} when it is met.",
-    "tv_time_spread": (
-        "Earns {points} for each round that does, and costs {extra} each time two leagues "
-        "kick off at the same time."
-    ),
+    "off_day_layout": "Earns {points} for each round that does.",
+    "kickoffs_apart": "Costs {points} for each pair of matches that does, up to a daily cap.",
     "rematch_gap": (
         "Costs {points} for each round they meet too soon, and earns up to {extra} per pair "
         "the further apart they are."
@@ -269,8 +267,6 @@ class _Builder:
         extra = limit = ""
         if rule_id == "rematch_gap":
             extra = self.points("rematch_gap_reward", self.param(rule_id, "reward_weight"))
-        elif rule_id == "tv_time_spread":
-            extra = self.points("tv_time_spread_collision", self.param(rule_id, "collision_weight"))
         elif rule_id == "home_away_breaks":
             limit = str(self.param(rule_id, "max_run"))
         elif rule_id == "home_away_balance":
@@ -311,6 +307,15 @@ class _Builder:
                 f"Full notice is worth {_points(weight)} when the dates are compared",
                 value_origin("reschedule_notice_weight", weight),
             ),
+        ]
+
+    def layout_lines(self, label: str, value: Callable[[Any], str]) -> list[str]:
+        if not any(c.round_layout for c in self.leagues):
+            return ["No league sets a round layout this season, so it scores nothing"]
+        return [
+            self.per_league(
+                label, lambda c: value(c.round_layout) if c.round_layout else "none set"
+            )
         ]
 
     def rule_lines(self, rule_id: str) -> list[str]:
@@ -434,14 +439,42 @@ class _Builder:
                     text=_number,
                 ),
             ]
-        if rule_id == "tv_time_spread":
-            spreads = [(c, c.tv_time_spread) for c in self.leagues if c.tv_time_spread]
-            if not spreads:
-                return ["No league sets TV kickoff times this season, so it scores nothing"]
+        if rule_id == "main_day_layout":
             return [
-                f"{c.name}: {s.early_kickoff_time}, {s.primary_kickoff_time} and "
-                f"{s.late_kickoff_time}"
-                for c, s in spreads
+                *self.layout_lines(
+                    "Early, main and late kickoff",
+                    lambda r: _join(
+                        (r.early_kickoff_time, r.main_kickoff_time, r.late_kickoff_time)
+                    ),
+                ),
+                "One match takes the main time, two add the early one and three the late one",
+                (
+                    "The final round keeps its one shared time, a match with a set kickoff keeps it "
+                    "and a moved match is outside the rule"
+                ),
+            ]
+        if rule_id == "off_day_layout":
+            return [
+                *self.layout_lines(
+                    "Matches a round on other days",
+                    lambda r: (
+                        f"{r.off_day_matches}, on "
+                        + _join(f"{day.capitalize()} at {time}" for day, time in r.off_days.items())
+                    ),
+                ),
+                "These still count as on the preferred day for that rule",
+            ]
+        if rule_id == "kickoffs_apart":
+            return [
+                self.per_league(
+                    "Too close: kickoffs fewer minutes apart than",
+                    lambda c: c.kickoffs_apart_minutes,
+                ),
+                self.per_league(
+                    "Most points a day can cost",
+                    lambda c: c.kickoffs_apart_daily_cap,
+                    text=_number,
+                ),
             ]
         if rule_id in (
             "fixed_requirement",
@@ -715,7 +748,9 @@ class _Builder:
                 "main day"
                 for c in self.leagues
             ),
-            self.per_league("Kickoff times used", lambda c: c.kickoff_slots, text=_join),
+            self.per_league(
+                "Kickoff times for other matches", lambda c: c.kickoff_slots, text=_join
+            ),
         ]
         closed = [line for _, _, line in self.closed_entries()]
         open_dates = [

@@ -23,8 +23,8 @@ from ..model.schema import (
     HigherRiskPairing,
     Match,
     RivalryFixture,
+    minutes,
 )
-from ..model.schema import TvTimeSpread as TvTimeSpreadConfig
 from ..rounds.commitments import TwoLeggedTie
 from .base import ConstraintResult, EvalContext, Event, ScheduleIndex
 
@@ -33,25 +33,55 @@ from .base import ConstraintResult, EvalContext, Event, ScheduleIndex
 EXPECTED_DISRUPTION_WEIGHT = 3.0
 
 
+def _off_and_main(
+    matches: list[Match], competition: Competition
+) -> dict[int, tuple[list[Match], list[Match]]]:
+    """Per round, its (off-day matches, main-day matches), moved matches and the
+    one-date final round aside."""
+    layout = competition.round_layout
+    rounds: dict[int, tuple[list[Match], list[Match]]] = {}
+    if layout is None:
+        return rounds
+    preferred = WEEKDAYS.index(competition.preferred_weekday)
+    off_days = {WEEKDAYS.index(d) for d in layout.off_days}
+    for m in matches:
+        if m.moved or m.round_index == competition.rounds - 1:
+            continue
+        off, main = rounds.setdefault(m.round_index, ([], []))
+        weekday = m.date.weekday()
+        if weekday == preferred:
+            main.append(m)
+        elif weekday in off_days:
+            off.append(m)
+    return rounds
+
+
 @dataclass
 class PreferredWeekday:
     """Reward matches landing on the league's preferred day.
 
     A reward rather than a penalty for missing, so a competition with no strong
-    preference just earns fewer points instead of being punished.
+    preference just earns fewer points instead of being punished. With a
+    `round_layout`, a round with matches on the preferred day earns the same for
+    up to `off_day_matches` on its off days (#249).
     """
 
-    delta_scope: ClassVar[str | None] = "match"
+    delta_scope: ClassVar[str | None] = "round"
     competitions: list[Competition]
     id: str = "preferred_weekday"
     kind: str = "soft"
     weight: float = 1.0
-    _by_competition: dict[str, tuple[int, float]] = field(default_factory=dict, init=False)
+    # Leagues whose rounds are unknown: no off-day match is free for them.
+    unshaped_competitions: frozenset[str] = frozenset()
+    _by_competition: dict[str, tuple[Competition, int, float]] = field(
+        default_factory=dict, init=False
+    )
 
     def __post_init__(self) -> None:
         for competition in self.competitions:
             weight = competition.weights.get("preferred_weekday", self.weight)
             self._by_competition[competition.id] = (
+                competition,
                 WEEKDAYS.index(competition.preferred_weekday),
                 weight,
             )
@@ -66,26 +96,93 @@ class PreferredWeekday:
             config = self._by_competition.get(competition_id)
             if config is None:
                 continue
-            weekday_index, weight = config
+            competition, weekday_index, weight = config
             on_day_matches = [m for m in matches if m.date.weekday() == weekday_index]
             on_day = len(on_day_matches)
-            total += weight * on_day
-            count += on_day
+            free: list[Match] = []
+            if competition.round_layout and competition_id not in self.unshaped_competitions:
+                allowed = competition.round_layout.off_day_matches
+                for off, main in _off_and_main(matches, competition).values():
+                    if main:
+                        free += sorted(off, key=lambda m: (m.date, m.home_team))[:allowed]
+            rewarded = on_day + len(free)
+            total += weight * rewarded
+            count += rewarded
             opportunities += len(matches)
             if ctx.detail and matches:
-                competition = ctx.world.competition(competition_id)
                 share = 100.0 * on_day / len(matches)
+                detail = (
+                    f"{competition.name}: {on_day}/{len(matches)} matches "
+                    f"({share:.0f}%) on {competition.preferred_weekday.capitalize()}"
+                )
+                if free:
+                    detail += f", and {len(free)} on an off day that cost nothing"
                 events.append(
                     Event(
-                        delta=weight * on_day,
-                        detail=(
-                            f"{competition.name}: {on_day}/{len(matches)} matches "
-                            f"({share:.0f}%) on {competition.preferred_weekday.capitalize()}"
-                        ),
+                        delta=weight * rewarded,
+                        detail=detail,
                         # Only the rewarded matches; the report badges the rest.
-                        match_keys=tuple(m.key for m in on_day_matches),
+                        match_keys=tuple(m.key for m in [*on_day_matches, *free]),
                     )
                 )
+
+        return ConstraintResult(
+            self.id, "soft", total, count, events, achieved=count, opportunities=opportunities
+        )
+
+
+@dataclass
+class OffDayLayout:
+    """A small bonus for a round with its configured off-day matches: exactly
+    `off_day_matches` of them, spread over the off days, the rest of the round
+    on the preferred weekday (#249)."""
+
+    delta_scope: ClassVar[str | None] = "round"
+    competitions: list[Competition]
+    id: str = "off_day_layout"
+    kind: str = "soft"
+    weight: float = 4.0
+
+    def evaluate(self, index: ScheduleIndex, ctx: EvalContext) -> ConstraintResult:
+        total = 0.0
+        count = 0
+        opportunities = 0
+        events: list[Event] = []
+
+        for competition in self.competitions:
+            layout = competition.round_layout
+            if layout is None or not layout.off_days or not layout.off_day_matches:
+                continue
+            weight = competition.weights.get("off_day_layout", self.weight)
+            matches = index.by_competition.get(competition.id, [])
+            in_round: dict[int, int] = {}
+            for m in matches:
+                if not m.moved:
+                    in_round[m.round_index] = in_round.get(m.round_index, 0) + 1
+            spread = min(len(layout.off_days), layout.off_day_matches)
+            for round_index, (off, main) in sorted(_off_and_main(matches, competition).items()):
+                opportunities += 1
+                if (
+                    len(off) != layout.off_day_matches
+                    or len({m.date.weekday() for m in off}) < spread
+                    or not main
+                    or len(off) + len(main) != in_round[round_index]
+                ):
+                    continue
+                total += weight
+                count += 1
+                if ctx.detail:
+                    days = " and ".join(sorted({f"{m.date:%A}" for m in off}))
+                    events.append(
+                        Event(
+                            delta=weight,
+                            detail=(
+                                f"{competition.name} round {round_index + 1}: "
+                                f"{len(off)} matches on {days}"
+                            ),
+                            match_keys=tuple(m.key for m in off),
+                        )
+                    )
 
         return ConstraintResult(
             self.id, "soft", total, count, events, achieved=count, opportunities=opportunities
@@ -1064,124 +1161,66 @@ class RivalryFixtureOnDate:
 
 
 @dataclass
-class TvTimeSpread:
-    """Reward a round following `Competition.tv_time_spread` — most matches at
-    the primary kickoff time, one early, one late — and penalise two
-    competitions colliding on the same date and time.
+class KickoffsApart:
+    """Penalise two leagues kicking off close together on one day (#247).
 
-    Kickoff times are assigned after dates are fixed
-    (`rounds/kickoff.py::assign_kickoff_times`) rather than searched, so
-    matches without one are skipped — during annealing, that is all of them.
+    Each pair of matches from different leagues whose kickoffs are less than
+    `kickoffs_apart_minutes` apart costs the weight, up to
+    `kickoffs_apart_daily_cap` points a day. A match without a kickoff is
+    ignored, which during annealing is all of them: the search cannot act on
+    this rule, only the kickoff assignment can, and only where it has a free
+    choice of slot.
     """
 
     delta_scope: ClassVar[str | None] = "kickoff"
     competitions: list[Competition]
-    id: str = "tv_time_spread"
+    id: str = "kickoffs_apart"
     kind: str = "soft"
-    weight: float = 3.0
-    collision_weight: float = 2.0
-    # Leagues whose rounds are unknown: still scored for collisions, not for
-    # round shaping (#85).
-    unshaped_competitions: frozenset[str] = frozenset()
-    _spread_by_competition: dict[str, TvTimeSpreadConfig] = field(default_factory=dict, init=False)
-    _weight_by_competition: dict[str, float] = field(default_factory=dict, init=False)
-    _collision_weight_by_competition: dict[str, float] = field(default_factory=dict, init=False)
-
-    def __post_init__(self) -> None:
-        for competition in self.competitions:
-            if competition.tv_time_spread is None:
-                continue
-            self._spread_by_competition[competition.id] = competition.tv_time_spread
-            self._weight_by_competition[competition.id] = competition.weights.get(
-                "tv_time_spread", self.weight
-            )
-            self._collision_weight_by_competition[competition.id] = competition.weights.get(
-                "tv_time_spread_collision", self.collision_weight
-            )
+    weight: float = 1.0
 
     def evaluate(self, index: ScheduleIndex, ctx: EvalContext) -> ConstraintResult:
-        if not self._spread_by_competition:
-            return ConstraintResult(self.id, "soft", 0.0, 0, [])
-
         total = 0.0
         count = 0
         events: list[Event] = []
+        by_id = {c.id: c for c in self.competitions}
 
-        rounds: dict[tuple[str, int], list[Match]] = {}
-        for match in index.matches:
-            if (
-                match.kickoff_time is None
-                or match.competition_id not in self._spread_by_competition
-                or match.competition_id in self.unshaped_competitions
-            ):
+        for day, matches in index.by_date.items():
+            timed = [
+                (m, minutes(m.kickoff_time))
+                for m in matches
+                if m.kickoff_time is not None and m.competition_id in by_id
+            ]
+            pairs: list[tuple[Match, Match, float]] = []
+            cap = 0.0
+            for i, (first, at) in enumerate(timed):
+                for second, other in timed[i + 1 :]:
+                    if first.competition_id == second.competition_id:
+                        continue
+                    leagues = by_id[first.competition_id], by_id[second.competition_id]
+                    if abs(at - other) >= max(c.kickoffs_apart_minutes for c in leagues):
+                        continue
+                    weight = max(c.weights.get("kickoffs_apart", self.weight) for c in leagues)
+                    cap = max(cap, *(c.kickoffs_apart_daily_cap for c in leagues))
+                    pairs.append((first, second, weight))
+            if not pairs:
                 continue
-            rounds.setdefault((match.competition_id, match.round_index), []).append(match)
-
-        for (competition_id, round_index), round_matches in rounds.items():
-            spread = self._spread_by_competition[competition_id]
-            weight = self._weight_by_competition[competition_id]
-            competition = ctx.world.competition(competition_id)
-            preferred = WEEKDAYS.index(competition.preferred_weekday)
-            on_day = [m for m in round_matches if m.date.weekday() == preferred]
-            if not on_day:
-                continue
-
-            has_early = any(m.kickoff_time == spread.early_kickoff_time for m in on_day)
-            has_late = any(m.kickoff_time == spread.late_kickoff_time for m in on_day)
-            primary_count = sum(1 for m in on_day if m.kickoff_time == spread.primary_kickoff_time)
-            expected_primary = len(on_day) if len(on_day) < 2 else len(on_day) - 2
-            shaped = primary_count == expected_primary and (
-                len(on_day) < 2 or (has_early and has_late)
-            )
-            if not shaped:
-                continue
-
-            total += weight
-            count += 1
+            penalty = min(cap, math.fsum(w for _, _, w in pairs))
+            total -= penalty
+            count += len(pairs)
             if ctx.detail:
+                shown = ", ".join(
+                    f"{ctx.world.team_label(a.home_team)} at {a.kickoff_time} and "
+                    f"{ctx.world.team_label(b.home_team)} at {b.kickoff_time}"
+                    for a, b, _ in pairs[:3]
+                )
+                more = f" and {len(pairs) - 3} more" if len(pairs) > 3 else ""
                 events.append(
                     Event(
-                        delta=weight,
-                        detail=(
-                            f"{competition.name} round {round_index + 1}: {primary_count} at "
-                            f"{spread.primary_kickoff_time}, 1 at {spread.early_kickoff_time}, "
-                            f"1 at {spread.late_kickoff_time}"
-                            if len(on_day) >= 2
-                            else f"{competition.name} round {round_index + 1}: "
-                            f"{len(on_day)} match on {competition.preferred_weekday.capitalize()}"
-                        ),
-                        match_keys=tuple(m.key for m in on_day),
+                        delta=-penalty,
+                        detail=f"Kickoffs close together on {day}: {shown}{more}",
+                        match_keys=tuple(dict.fromkeys(m.key for p in pairs for m in p[:2])),
                     )
                 )
-
-        for day, matches_on_date in index.by_date.items():
-            by_slot: dict[str, list[Match]] = {}
-            for m in matches_on_date:
-                if m.kickoff_time is not None:
-                    by_slot.setdefault(m.kickoff_time, []).append(m)
-            for kickoff_time, slot_matches in by_slot.items():
-                competitions_in_slot = {m.competition_id for m in slot_matches}
-                if len(competitions_in_slot) < 2:
-                    continue
-                configured = [
-                    cid
-                    for cid in competitions_in_slot
-                    if cid in self._collision_weight_by_competition
-                ]
-                if not configured:
-                    continue
-                weight = max(self._collision_weight_by_competition[cid] for cid in configured)
-                total -= weight
-                count += 1
-                if ctx.detail:
-                    names = sorted(ctx.world.competition(cid).name for cid in competitions_in_slot)
-                    events.append(
-                        Event(
-                            delta=-weight,
-                            detail=f"{' / '.join(names)} both kick off at {kickoff_time} on {day}",
-                            match_keys=tuple(m.key for m in slot_matches),
-                        )
-                    )
 
         return ConstraintResult(self.id, "soft", total, count, events)
 
@@ -1308,5 +1347,6 @@ __all__ = [
     "ScheduleStability",
     "SeasonStartFinish",
     "SoftVenuePreference",
-    "TvTimeSpread",
+    "KickoffsApart",
+    "OffDayLayout",
 ]

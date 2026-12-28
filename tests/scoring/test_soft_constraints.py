@@ -8,8 +8,7 @@ import factories as f
 import pytest
 
 from terminliste.external_schedule import drop_round_rules
-from terminliste.model.schema import StartFinishExemption
-from terminliste.model.schema import TvTimeSpread as TvTimeSpreadConfig
+from terminliste.model.schema import RoundLayout, StartFinishExemption
 from terminliste.scoring.base import EvalContext, evaluate
 from terminliste.scoring.registry import build_constraints
 from terminliste.scoring.soft import (
@@ -19,14 +18,15 @@ from terminliste.scoring.soft import (
     GrassSeasonEdge,
     HomeAwayBalance,
     HomeAwayBreaks,
+    KickoffsApart,
     LateKickoffLongTravel,
+    OffDayLayout,
     PreferredWeekday,
     RematchGap,
     RestComfort,
     RivalryFixtureOnDate,
     SeasonStartFinish,
     SoftVenuePreference,
-    TvTimeSpread,
     calendar_order,
 )
 
@@ -715,135 +715,125 @@ def test_rivalry_fixture_on_date_rewards_the_right_pairing_and_home_side():
     )
 
 
-# -- tv_time_spread (issue espenhk/espenhk-hobby-projects#76) ----------------------------------------------
+# -- off-day layout and kickoffs apart (#247, #249) -------------------------
 
 
-def _tv_spread_world():
+def _layout_world():
     v = f.venue("v1")
     teams = [f.team(f"t{i}", f"c{i}", "v1") for i in range(1, 9)]
     clubs = [f.club(f"c{i}", [teams[i - 1]]) for i in range(1, 9)]
-    spread = TvTimeSpreadConfig(
-        primary_kickoff_time="17:00", early_kickoff_time="14:30", late_kickoff_time="19:15"
-    )
     comp = f.competition(
         "comp",
         [t.id for t in teams],
         preferred_weekday="sunday",
-        tv_time_spread=spread,
-        weights={"tv_time_spread": 3.0},
+        round_layout=RoundLayout(off_days={"friday": "19:00", "monday": "19:00"}),
+        weights={"preferred_weekday": 4.0, "off_day_layout": 3.0},
     )
     world = f.world(clubs, [v], [comp])
     season = f.season(competitions=["comp"])
     return world, season, comp
 
 
-def test_tv_time_spread_rewards_a_correctly_shaped_round():
-    world, season, comp = _tv_spread_world()
-    constraint = TvTimeSpread(competitions=[comp])
-    sunday = date(2026, 6, 7)
-    matches = [
-        f.match("comp", "t1", "t2", sunday, "v1", kickoff_time="14:30"),
-        f.match("comp", "t3", "t4", sunday, "v1", kickoff_time="19:15"),
-        f.match("comp", "t5", "t6", sunday, "v1", kickoff_time="17:00"),
-        f.match("comp", "t7", "t8", sunday, "v1", kickoff_time="17:00"),
+def _layout_round(*days: int, **kwargs):
+    """A round 0 with one match on each of the given days of June 2026 (7 is a Sunday)."""
+    return [
+        f.match("comp", f"t{2 * i + 1}", f"t{2 * i + 2}", date(2026, 6, day), "v1", **kwargs)
+        for i, day in enumerate(days)
     ]
-    result = evaluate(matches, [constraint], _ctx(world, season))
-    assert result.result("tv_time_spread").total == 3.0
-    assert result.result("tv_time_spread").count == 1
 
 
-def test_tv_time_spread_does_not_reward_a_round_missing_the_early_or_late_slot():
-    world, season, comp = _tv_spread_world()
-    constraint = TvTimeSpread(competitions=[comp])
-    sunday = date(2026, 6, 7)
-    # A fixed requirement or similar override could bump the early match to
-    # primary instead — no early slot left, so the round is not shaped.
-    matches = [
-        f.match("comp", "t1", "t2", sunday, "v1", kickoff_time="17:00"),
-        f.match("comp", "t3", "t4", sunday, "v1", kickoff_time="19:15"),
-        f.match("comp", "t5", "t6", sunday, "v1", kickoff_time="17:00"),
-        f.match("comp", "t7", "t8", sunday, "v1", kickoff_time="17:00"),
-    ]
-    result = evaluate(matches, [constraint], _ctx(world, season))
-    assert result.result("tv_time_spread").total == 0.0
+def _layout_score(matches):
+    world, season, comp = _layout_world()
+    rules = [PreferredWeekday(competitions=[comp]), OffDayLayout(competitions=[comp])]
+    return evaluate(matches, rules, _ctx(world, season))
 
 
-def test_tv_time_spread_rewards_a_single_on_day_match_at_the_primary_time():
-    world, season, comp = _tv_spread_world()
-    constraint = TvTimeSpread(competitions=[comp])
-    sunday = date(2026, 6, 7)
-    # `kickoff.py::_tv_time_spread_assignments` gives a round's lone
-    # preferred-weekday match the primary time — no room for an early/late
-    # split — and this is the shaped state, not a miss.
-    matches = [f.match("comp", "t1", "t2", sunday, "v1", kickoff_time="17:00")]
-    result = evaluate(matches, [constraint], _ctx(world, season))
-    assert result.result("tv_time_spread").total == 3.0
-    assert result.result("tv_time_spread").count == 1
+def test_a_friday_and_a_monday_match_are_free_and_earn_the_bonus():
+    spread = _layout_score(_layout_round(5, 7, 7, 8))
+    together = _layout_score(_layout_round(7, 7, 7, 7))
+
+    assert spread.result("preferred_weekday").total == 16.0
+    assert spread.result("off_day_layout").total == 3.0
+    assert spread.soft_total == together.soft_total + 3.0
 
 
-def test_tv_time_spread_is_silent_when_not_configured():
-    v = f.venue("v1")
-    t1, t2 = f.team("t1", "c1", "v1"), f.team("t2", "c2", "v1")
-    clubs = [f.club("c1", [t1]), f.club("c2", [t2])]
-    comp = f.competition("comp", ["t1", "t2"], preferred_weekday="sunday")
-    world = f.world(clubs, [v], [comp])
-    season = f.season(competitions=["comp"])
-    constraint = TvTimeSpread(competitions=[comp])
+def test_only_two_off_day_matches_of_a_round_are_free():
+    score = _layout_score(_layout_round(5, 5, 7, 8))
 
-    matches = [f.match("comp", "t1", "t2", date(2026, 6, 7), "v1", kickoff_time="17:00")]
-    result = evaluate(matches, [constraint], _ctx(world, season))
-    assert result.result("tv_time_spread").total == 0.0
-    assert result.result("tv_time_spread").count == 0
+    assert score.result("preferred_weekday").total == 12.0
+    assert score.result("off_day_layout").total == 0.0
 
 
-def test_tv_time_spread_is_silent_before_kickoff_times_are_assigned():
-    world, season, comp = _tv_spread_world()
-    constraint = TvTimeSpread(competitions=[comp])
-    sunday = date(2026, 6, 7)
-    matches = [
-        f.match("comp", "t1", "t2", sunday, "v1"),
-        f.match("comp", "t3", "t4", sunday, "v1"),
-    ]
-    result = evaluate(matches, [constraint], _ctx(world, season))
-    assert result.result("tv_time_spread").total == 0.0
-    assert result.result("tv_time_spread").count == 0
+@pytest.mark.parametrize(
+    "days",
+    [(5, 5, 7, 7), (8, 7, 7, 7), (5, 6, 7, 8)],
+    ids=["both on Friday", "one only", "a Saturday too"],
+)
+def test_only_the_configured_layout_earns_the_bonus(days):
+    assert _layout_score(_layout_round(*days)).result("off_day_layout").total == 0.0
 
 
-def test_tv_time_spread_penalises_a_collision_with_another_competition():
-    v = f.venue("v1")
-    t1, t2 = f.team("t1", "c1", "v1"), f.team("t2", "c2", "v1")
-    t3, t4 = f.team("t3", "c3", "v1"), f.team("t4", "c4", "v1")
-    clubs = [f.club("c1", [t1]), f.club("c2", [t2]), f.club("c3", [t3]), f.club("c4", [t4])]
-    spread = TvTimeSpreadConfig(primary_kickoff_time="17:00")
-    elite = f.competition(
-        "elite",
-        ["t1", "t2"],
-        preferred_weekday="sunday",
-        tv_time_spread=spread,
-        # Zero out the shape reward so this test isolates the collision
-        # penalty — elite's lone match is otherwise correctly shaped
-        # (primary time) and would earn its own reward too.
-        weights={"tv_time_spread": 0.0, "tv_time_spread_collision": 2.0},
+def test_off_days_are_not_free_in_a_round_with_nothing_on_the_main_day():
+    assert _layout_score(_layout_round(5, 8)).result("preferred_weekday").total == 0.0
+
+
+def test_unknown_rounds_make_no_off_day_match_free():
+    world, season, comp = _layout_world()
+    kept = drop_round_rules(
+        [PreferredWeekday(competitions=[comp]), OffDayLayout(competitions=[comp])],
+        frozenset({"comp"}),
     )
-    topp = f.competition("topp", ["t3", "t4"], preferred_weekday="sunday")
-    world = f.world(clubs, [v], [elite, topp])
-    season = f.season(competitions=["elite", "topp"])
-    constraint = TvTimeSpread(competitions=[elite, topp])
 
-    sunday = date(2026, 6, 7)
-    matches = [
-        f.match("elite", "t1", "t2", sunday, "v1", kickoff_time="17:00"),
-        f.match("topp", "t3", "t4", sunday, "v1", kickoff_time="17:00"),
-    ]
-    result = evaluate(matches, [constraint], _ctx(world, season))
-    assert result.result("tv_time_spread").total == -2.0
+    score = evaluate(_layout_round(5, 7, 7, 8), kept, _ctx(world, season))
 
-    clear = [
-        f.match("elite", "t1", "t2", sunday, "v1", kickoff_time="17:00"),
-        f.match("topp", "t3", "t4", sunday, "v1", kickoff_time="18:00"),
+    assert [r.constraint_id for r in score.results] == ["preferred_weekday"]
+    assert score.result("preferred_weekday").total == 8.0
+
+
+def _two_leagues(*kickoffs: tuple[str, str | None], cap: float = 3.0):
+    v = f.venue("v1")
+    teams = [f.team(f"t{i}", f"c{i}", "v1") for i in range(12)]
+    clubs = [f.club(f"c{i}", [t]) for i, t in enumerate(teams)]
+    comps = [
+        f.competition(name, [t.id for t in teams[start : start + 6]]).model_copy(
+            update={"kickoffs_apart_daily_cap": cap}
+        )
+        for name, start in (("elite", 0), ("topp", 6))
     ]
-    result = evaluate(clear, [constraint], _ctx(world, season))
-    assert result.result("tv_time_spread").total == 0.0
+    world = f.world(clubs, [v], comps)
+    used = {"elite": 0, "topp": 6}
+    matches = []
+    for league, kickoff in kickoffs:
+        first = used[league]
+        used[league] += 2
+        matches.append(
+            f.match(
+                league, f"t{first}", f"t{first + 1}", date(2026, 6, 7), "v1", kickoff_time=kickoff
+            )
+        )
+    ctx = _ctx(world, f.season(competitions=["elite", "topp"]))
+    return evaluate(matches, [KickoffsApart(competitions=comps)], ctx).result("kickoffs_apart")
+
+
+def test_one_overlapping_kickoff_costs_the_weight():
+    clear = _two_leagues(("elite", "17:00"), ("topp", "19:00"))
+    overlapping = _two_leagues(("elite", "17:00"), ("topp", "18:59"))
+
+    assert (clear.total, overlapping.total) == (0.0, -1.0)
+
+
+def test_one_league_alone_and_untimed_matches_cost_nothing():
+    result = _two_leagues(("elite", "17:00"), ("elite", "17:00"), ("topp", None))
+
+    assert (result.total, result.count) == (0.0, 0)
+
+
+def test_the_cost_of_a_day_is_capped():
+    games = [("elite", "17:00")] * 3 + [("topp", "17:00")] * 3
+
+    result = _two_leagues(*games)
+
+    assert (result.total, result.count) == (-3.0, 9)
 
 
 # -- fixed_requirement_preferred ------------------------------------------

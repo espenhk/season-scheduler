@@ -680,6 +680,77 @@ class FinalRoundSameSlot:
 
 
 @dataclass
+class MainDayLayout:
+    """A round's matches on the league's preferred weekday kick off in the shape
+    of `RoundLayout.main_day_fault` (#249).
+
+    The final round keeps its shared kickoff, a match a requirement gives a
+    kickoff keeps that, and a moved match is outside the shape, the day it left
+    being excused what that match would have given it. A day is not
+    judged when any of its matches lacks a kickoff, as a published list may, or
+    is `frozen`: already announced in a re-plan.
+    """
+
+    delta_scope: ClassVar[str | None] = "kickoff"
+    competitions: list[Competition]
+    requirements: list[FixedRequirement] = field(default_factory=list)
+    frozen: frozenset[str] = frozenset()
+    id: str = "main_day_layout"
+    kind: str = "hard"
+    weight: float = 1.0
+
+    def evaluate(self, index: ScheduleIndex, ctx: EvalContext) -> ConstraintResult:
+        count = 0
+        penalty = 0.0
+        events: list[Event] = []
+        own_kickoff = {
+            (r.competition, r.home_team, r.date)
+            for r in self.requirements
+            if r.kickoff_time is not None
+        }
+
+        for competition in self.competitions:
+            layout = competition.round_layout
+            if layout is None:
+                continue
+            preferred = WEEKDAYS.index(competition.preferred_weekday)
+            days: dict[tuple[int, date], list[Match]] = {}
+            moved: dict[int, int] = {}
+            for m in index.by_competition.get(competition.id, ()):
+                if m.moved:
+                    moved[m.round_index] = moved.get(m.round_index, 0) + 1
+                elif (
+                    m.round_index != competition.rounds - 1
+                    and m.date.weekday() == preferred
+                    and (competition.id, m.home_team, m.date) not in own_kickoff
+                ):
+                    days.setdefault((m.round_index, m.date), []).append(m)
+
+            for (round_index, day), matches in sorted(days.items()):
+                if any(m.kickoff_time is None or m.key in self.frozen for m in matches):
+                    continue
+                fault = layout.main_day_fault(
+                    [m.kickoff_time or "" for m in matches], moved.get(round_index, 0)
+                )
+                if fault is None:
+                    continue
+                count += 1
+                penalty -= self.weight
+                if ctx.detail:
+                    events.append(
+                        Event(
+                            delta=-self.weight,
+                            detail=(
+                                f"{competition.name} round {round_index + 1} on {day}: {fault}"
+                            ),
+                            match_keys=tuple(m.key for m in matches),
+                        )
+                    )
+
+        return ConstraintResult(self.id, "hard", penalty, count, events)
+
+
+@dataclass
 class FullRoundOnDate:
     """Every team in a competition has a match on a named date — May 16 in
     Eliteserien is a full round, not just the marquee fixtures
@@ -831,6 +902,7 @@ __all__: list[str] = [
     "FixedRoundDates",
     "FullRoundOnDate",
     "LegOrdering",
+    "MainDayLayout",
     "MinRestDays",
     "OneMatchPerTeamPerDay",
     "ReserveDateUnused",

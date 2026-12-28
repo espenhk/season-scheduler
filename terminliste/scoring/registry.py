@@ -27,6 +27,7 @@ from .hard import (
     FixedRoundDates,
     FullRoundOnDate,
     LegOrdering,
+    MainDayLayout,
     MinRestDays,
     OneMatchPerTeamPerDay,
     ReserveDateUnused,
@@ -43,7 +44,9 @@ from .soft import (
     HomeAwayBalance,
     HomeAwayBreaks,
     HomeBetweenEuropeanLegs,
+    KickoffsApart,
     LateKickoffLongTravel,
+    OffDayLayout,
     PreferredWeekday,
     RematchGap,
     RestComfort,
@@ -51,7 +54,6 @@ from .soft import (
     ScheduleStability,
     SeasonStartFinish,
     SoftVenuePreference,
-    TvTimeSpread,
 )
 
 
@@ -97,6 +99,12 @@ def build_constraints(
         constraints.append(FixedRoundDates(competitions=competitions))
     if any(c.day_quota for c in competitions):
         constraints.append(RoundDayQuota(competitions=competitions))
+    if any(c.round_layout for c in competitions):
+        constraints.append(
+            MainDayLayout(
+                competitions=competitions, requirements=season.fixed_requirements, frozen=frozen
+            )
+        )
     if season.reserve_dates:
         constraints.append(ReserveDateUnused())
     commitments = commitments or CommitmentSet()
@@ -128,7 +136,8 @@ def build_constraints(
             GrassAwayRoundOne(competitions=competitions),
             GrassSeasonEdge(competitions=competitions),
             LateKickoffLongTravel(competitions=competitions),
-            TvTimeSpread(competitions=competitions),
+            OffDayLayout(competitions=competitions),
+            KickoffsApart(competitions=competitions),
         ]
     )
     ties = qualifying_ties(commitments)
@@ -198,8 +207,10 @@ CONSTRAINT_DESCRIPTIONS: dict[str, str] = {
     "grass_season_edge": "Home matches on grass stay clear of the coldest weeks of the season; the good period is shorter further north.",
     "late_kickoff_long_travel": "Away teams with a long trip avoid late Sunday kickoffs.",
     "rivalry_fixture_on_date": "A fixed yearly pairing is played on its date, with the home side alternating from year to year.",
+    "main_day_layout": "A round's matches on its main day kick off early, at the main time and late: from four matches, one late, at least one early and more at the main time than early.",
+    "off_day_layout": "A round has its matches on other days, one on each.",
+    "kickoffs_apart": "The two leagues do not kick off close together. No solver searches kickoff times: only the choice of slot for a match with no set time can follow this.",
     "higher_risk_match_day": "A higher-risk match keeps off the weekdays listed for it.",
-    "tv_time_spread": "A round's matches on the main day are spread over an early, a main and a late kickoff time, clear of other leagues' kickoffs.",
     "schedule_stability": "When a schedule is revised, matches keep the dates they had.",
 }
 
@@ -239,8 +250,10 @@ RULE_NAMES: dict[str, str] = {
     "grass_season_edge": "Grass pitch at season edges",
     "late_kickoff_long_travel": "Late kickoff on long trips",
     "rivalry_fixture_on_date": "Rivalry fixture date",
+    "main_day_layout": "Main-day kickoff layout",
+    "off_day_layout": "Matches on other days",
+    "kickoffs_apart": "Kickoffs apart",
     "higher_risk_match_day": "Higher-risk match day",
-    "tv_time_spread": "TV kickoff spread",
     "schedule_stability": "Schedule stability",
 }
 
@@ -280,8 +293,10 @@ BADGE_LABELS: dict[str, str] = {
     "grass_season_edge": "cold grass",
     "late_kickoff_long_travel": "late + long trip",
     "rivalry_fixture_on_date": "rivalry date",
+    "main_day_layout": "kickoff layout",
+    "off_day_layout": "off-day layout",
+    "kickoffs_apart": "kickoffs clash",
     "higher_risk_match_day": "higher-risk day",
-    "tv_time_spread": "TV slots",
     "schedule_stability": "moved",
 }
 
@@ -303,6 +318,7 @@ def describe(constraint_id: str, leagues: Iterable[Competition] = ()) -> str:
 # report one (#34).
 COVERAGE_UNITS: dict[str, str] = {
     "preferred_weekday": "matches",
+    "off_day_layout": "rounds",
     "consecutive_home_days": "home matches of two-team clubs",
     "rest_comfort": "gaps",
     "home_between_european_legs": "matches between European legs",

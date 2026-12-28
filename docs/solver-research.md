@@ -54,7 +54,7 @@ The rules live in `scoring/registry.py` as objects. Hard rules include rest
 days, blackouts, venue double-booking, `club_home_clash` (a club's two teams are
 never both at home on one day), leg ordering, and cup and UEFA commitments. Soft
 rules are weighted and signed, and many are about dates rather than rounds:
-preferred weekday, rest comfort, TV kickoff spread, grass pitches at the cold
+preferred weekday, rest comfort, matches on other days, grass pitches at the cold
 ends of the season. The rule that justifies the project is
 `consecutive_home_days`: a dual club's two teams at home on back-to-back days.
 

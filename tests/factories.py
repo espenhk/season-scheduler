@@ -25,9 +25,9 @@ from terminliste.model.schema import (
     MainTournamentRound,
     Match,
     RivalryFixture,
+    RoundLayout,
     Season,
     Team,
-    TvTimeSpread,
     Venue,
 )
 from terminliste.rounds.commitments import Commitment, CommitmentSet
@@ -101,7 +101,7 @@ def competition(
     end: date | None = None,
     final_round_kickoff_time: str = "18:00",
     kickoff_slots: list[str] | None = None,
-    tv_time_spread: TvTimeSpread | None = None,
+    round_layout: RoundLayout | None = None,
     phases: list | None = None,
     playoff_rounds: list | None = None,
     fixed_round_dates: list | None = None,
@@ -137,7 +137,7 @@ def competition(
         end=end,
         final_round_kickoff_time=final_round_kickoff_time,
         kickoff_slots=kickoff_slots or ["14:00", "18:00", "20:00"],
-        tv_time_spread=tv_time_spread,
+        round_layout=round_layout,
         phases=phases or [],
         playoff_rounds=playoff_rounds or [],
         fixed_round_dates=fixed_round_dates or [],

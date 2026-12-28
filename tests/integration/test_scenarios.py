@@ -10,6 +10,7 @@ import pytest
 
 from terminliste.contingency import ContingencyPlan, ContingencyPlanner, Fallback
 from terminliste.frame import build_season_frame
+from terminliste.model.schema import RoundLayout
 from terminliste.model.travel import ApiTravelModel
 from terminliste.report.render import write_json
 from terminliste.rounds.commitments import CommitmentSet
@@ -27,6 +28,8 @@ LATER_SUN = date(2026, 9, 6)
 class _Travel:
     def hours(self, a, b):
         return 1.0
+
+    road_hours = hours
 
 
 def _node(node_id, *, on_win=None, offset, win_p=0.5, rest=3):
@@ -107,6 +110,35 @@ def test_a_broken_fallback_shows_up_as_a_failing_rule_and_a_failed_worst_case(ti
     assert [rule for rule, _, _ in report.top_failing] == ["cup_round_conflict"]
     assert not report.worst_case.feasible
     assert report.min_points < report.base_points
+
+
+def test_a_fallback_off_the_main_day_leaves_the_round_layout_unbroken():
+    teams = [f.team(f"t{i}", f"c{i}", f"v{i}") for i in range(1, 9)]
+    clubs = [f.club(f"c{i}", [t]) for i, t in enumerate(teams, start=1)]
+    league = f.competition(
+        "league", [t.id for t in teams], min_rest_days=3, round_layout=RoundLayout()
+    )
+    world = f.world(clubs, [f.venue(f"v{i}") for i in range(1, 9)], [league])
+    season = f.season(competitions=["league"])
+    tree = OutcomeTree("t1")
+    tree.add(_node("t1/cup/r1", offset=0), root=True)
+    tree.finalize()
+    commitments = CommitmentSet(tree.commitments(hard_threshold=0.9))
+    matches = [
+        f.match("league", f"t{i}", f"t{i + 1}", SUN, f"v{i}", kickoff_time=kickoff)
+        for i, kickoff in zip((1, 3, 5, 7), ("19:15", "14:00", "17:00", "17:00"), strict=True)
+    ]
+    ctx = EvalContext(world=world, season=season, travel=_Travel())
+    base = evaluate(matches, build_constraints(world, season, [league], commitments), ctx)
+    later = Fallback(SUN + timedelta(days=10), "v1", "19:15", ("t1/cup/r1",), "next_free_slot")
+    plan = ContingencyPlan(fallbacks={matches[0].key: later})
+    evaluator = ScenarioEvaluator(world, season, [league], [tree], commitments, ctx)
+
+    report = evaluator.evaluate(matches, plan, base, count=50)
+
+    assert report.max_moves == 1
+    assert report.feasible_share == pytest.approx(1.0)
+    assert report.top_failing == []
 
 
 def test_sampling_is_seeded_and_deterministic(tiny):

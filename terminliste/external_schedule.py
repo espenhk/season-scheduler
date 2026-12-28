@@ -12,8 +12,8 @@ pair meets, which is what `leg_ordering` checks — by original round instead fo
 pair with a moved match. A match is moved only when its row says so (`moved`) or
 the caller lists it (`rearranged`), never because of its date (#186). `round_index` comes from
 grouping a league's dates into matchdays in which every team plays once; the
-rules in `ROUND_KEYED_RULES`, the round shaping of `tv_time_spread` and the
-contingency planner's final-round exemption read it, so a league whose dates
+rules in `ROUND_KEYED_RULES`, the free off-day matches of `preferred_weekday` and
+the contingency planner's final-round exemption read it, so a league whose dates
 do not group that way is scored without them (`drop_round_rules`) rather than
 on a guess.
 """
@@ -32,13 +32,15 @@ from .model.schema import Match
 from .scoring.base import Constraint
 
 # Rules that read `Match.round_index` themselves and are dropped outright for
-# a league with unknown rounds; `tv_time_spread` is kept for its collision
-# penalty but loses its round shaping.
+# a league with unknown rounds; `preferred_weekday` is kept without its free
+# off-day matches.
 ROUND_KEYED_RULES = (
     "final_round_same_slot",
     "fixed_round_dates",
     "round_day_quota",
     "grass_away_round_one",
+    "main_day_layout",
+    "off_day_layout",
     "rematch_gap",
 )
 # Rules built on `ContingencyPlanner`, which reads it to exempt a league's
@@ -169,8 +171,8 @@ def drop_round_rules(
     for constraint in constraints:
         if constraint.id in PLANNER_RULES:
             constraint.planner.ignore_rounds_of(competition_ids)
-        if constraint.id == "tv_time_spread":
-            # Its collision penalty is keyed by date and time, so it stays.
+        if constraint.id == "preferred_weekday":
+            # Still scored by the day; only the free off-day matches need rounds.
             kept.append(
                 replace(
                     constraint,
@@ -467,8 +469,8 @@ def _assign_rounds(entries: list[RawEntry], world: World) -> _Rounds:
         rounds.unknown.add(competition_id)
         note = (
             f"{competition.name}: rounds unknown ({problem}), so the round-keyed rules are not "
-            f"scored for it — {', '.join(ROUND_KEYED_RULES)}, and the round shaping of "
-            f"tv_time_spread — and the final-round exemption in "
+            f"scored for it — {', '.join(ROUND_KEYED_RULES)}, and the free off-day matches "
+            f"of preferred_weekday — and the final-round exemption in "
             f"{' and '.join(PLANNER_RULES)} is not applied. Add a valid `round` column to score them."
         )
         rounds.notes.append(note)
