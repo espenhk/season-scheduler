@@ -33,6 +33,9 @@ SOLVER_NAMES = ("local", "cpsat", "local+cpsat", "alns")
 DEFAULT_TOP_N = SolveRequest.top_n
 DEFAULT_TOP_N_EACH = 1
 
+# A note about two options, capturing the later one's number.
+_PAIR = re.compile(r"\boptions \d+ and (\d+)\b")
+
 # (solver name, its result or None, status, message) for each requested solver.
 Outcome = tuple[str, SolverResult | None, str, str]
 
@@ -83,7 +86,10 @@ def _count(text: str) -> int:
     except ValueError:
         number = 0
     if number < 1:
-        raise ValueError(f"--top-n counts must be whole numbers of at least 1, got {text!r}")
+        raise ValueError(
+            f"--top-n counts must be whole numbers of at least 1, got {text!r}; "
+            "give one number, or solver=count pairs such as local=3,cpsat=1"
+        )
     return number
 
 
@@ -131,11 +137,17 @@ def solve_many(
 
 
 def _keep_best(result: SolverResult, count: int) -> SolverResult:
-    """`result` with only its first `count` options, and without the notes on the others."""
+    """`result` with only its first `count` options, and without the notes on the others,
+    including a warning about a pair of options (alns) unless both are kept."""
     dropped = tuple(f"{c.label}:" for c in result.candidates[count:])
     if dropped:
         result.candidates = result.candidates[:count]
-        result.notes = [n for n in result.notes if not str(n).startswith(dropped)]
+        result.notes = [
+            n
+            for n in result.notes
+            if not str(n).startswith(dropped)
+            and all(int(second) <= count for second in _PAIR.findall(str(n)))
+        ]
     return result
 
 

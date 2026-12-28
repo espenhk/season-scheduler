@@ -363,6 +363,8 @@ def test_top_n_is_a_number_or_a_count_per_solver(value, names, expected):
         ("alns=2", "not being run"),
         ("local=2,cpsat", "not solver=count"),
         ("local=2,local=3", "twice"),
+        ("local:2", "solver=count"),
+        ("3,4", "solver=count"),
     ],
 )
 def test_a_bad_top_n_is_refused(value, message):
@@ -422,3 +424,25 @@ def test_a_numbered_name_still_picks_a_lone_option(tmp_path):
     by_label = load_schedule(tmp_path / "s.json", world, "local-b")
     by_number = load_schedule(tmp_path / "s.json", world, "local-b 1")
     assert by_label.matches == by_number.matches
+
+
+class _ClosePair:
+    """Local search warning about its first two options, as alns does."""
+
+    name = "alns"
+
+    def solve(self, request):
+        result = get_scheduler("local").solve(request)
+        result.solver = self.name
+        result.notes.append(
+            Note("alns: options 1 and 2 are now closer than the 5% diversity bar", "warning")
+        )
+        return result
+
+
+@pytest.mark.parametrize(("count", "warned"), [(1, False), (2, True)])
+def test_a_warning_about_two_options_needs_both_kept(count, warned):
+    _, _, request = _request()
+    result = solve_many(["alns"], request, lambda _: _ClosePair(), keep={"alns": count})
+
+    assert any("diversity bar" in str(n) for n in result.notes) == warned

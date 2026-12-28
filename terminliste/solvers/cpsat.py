@@ -789,13 +789,13 @@ class CpSatScheduler:
                 label=start.label or f"start {position + 1}", start_points=start.score.points
             )
             self.start_outcomes.append(outcome)
+            # Not the start's own label, which the hybrid reuses for its re-ranked options (#230).
+            name = f"annealed option {position + 1}"
             kept = replace(start)
             results.append(kept)
             fixtures, reason = start_fixtures(start, request.competitions)
             if fixtures is None:
-                notes.append(
-                    info(f"{outcome.label}: kept as it was, not representable as hints — {reason}")
-                )
+                notes.append(info(f"{name}: kept as it was, not representable as hints — {reason}"))
                 continue
             # Every slot stays open: the start may sit in one the allowance filter would drop.
             problem = _Problem(
@@ -812,7 +812,7 @@ class CpSatScheduler:
             if hints.skipped:
                 notes.append(
                     info(
-                        f"{outcome.label}: {len(hints.skipped)} of {hints.total} matches left unhinted, "
+                        f"{name}: {len(hints.skipped)} of {hints.total} matches left unhinted, "
                         f"e.g. {hints.skipped[0]}"
                     )
                 )
@@ -822,9 +822,7 @@ class CpSatScheduler:
                 left / self.settings.min_pass_budget_s + self.settings.pass_count_slack
             )
             if affordable < 1:
-                notes.append(
-                    info(f"{outcome.label}: kept as it was, the budget left no time for CP-SAT")
-                )
+                notes.append(info(f"{name}: kept as it was, the budget left no time for CP-SAT"))
                 continue
             deadline = now + left / _pass_divisor(len(starts) - position, affordable)
             found = _run_pass(
@@ -834,13 +832,13 @@ class CpSatScheduler:
             if hints.fallbacks:
                 notes.append(
                     info(
-                        f"{outcome.label}: the hint could not be completed in {hints.fallbacks} of "
+                        f"{name}: the hint could not be completed in {hints.fallbacks} of "
                         f"{hints.solves} hinted solve(s); those ran from a partial hint with no "
                         "bound, so CP-SAT may have left the start"
                     )
                 )
             if found is None or isinstance(found, _Failure):
-                notes.append(info(f"{outcome.label}: kept as it was, CP-SAT found no schedule"))
+                notes.append(info(f"{name}: kept as it was, CP-SAT found no schedule"))
                 continue
             _, matches, plans = found
             matches.sort(key=lambda m: (m.date, m.competition_id, m.home_team))
