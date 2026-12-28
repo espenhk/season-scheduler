@@ -37,7 +37,7 @@ def render_landing(world: World, site_dir: Path, seasons: list[str]) -> Path:
     html = env.get_template("landing.html.j2").render(
         cards=cards,
         # CSS built from the data's colours, as in the report.
-        palette_css=Markup(payload.palette_css({}, _competition_colors(world))),
+        palette_css=Markup(payload.palette_css({}, _chip_colors(world, cards))),
         repo_url=REPO_URL,
         page_url=PAGE_URL,
         description="Proposed season fixture lists, scored against their rules.",
@@ -45,6 +45,10 @@ def render_landing(world: World, site_dir: Path, seasons: list[str]) -> Path:
     path = site_dir / "index.html"
     path.write_text(_drop_indentation(html), encoding="utf-8")
     return path
+
+
+def _chip_colors(world: World, cards: list[dict]) -> dict[str, dict]:
+    return _competition_colors(world) if any(card["leagues"] for card in cards) else {}
 
 
 def _card(world: World, season_id: str, json_path: Path) -> dict:
