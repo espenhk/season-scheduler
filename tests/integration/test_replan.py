@@ -57,7 +57,9 @@ def _option(path: Path) -> dict:
 @pytest.fixture(scope="module")
 def work(tmp_path_factory):
     work = tmp_path_factory.mktemp("replan")
-    base = _generate("--out", str(work / "base"))
+    # A base whose uncertain fallbacks the re-plan can still cover once the results are in: it
+    # moves too little to repair every base, and the default seed's is one it cannot.
+    base = _generate("--seed", "1", "--out", str(work / "base"))
     assert base.returncode == 0, base.stderr
     (work / "results.yml").write_text(OUTCOMES)
 

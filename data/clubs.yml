@@ -8,19 +8,18 @@
 # Brann, Molde, Rosenborg, Vålerenga). Those pairs drive the club-level rules:
 # never both home on the same day, but back-to-back home days are a bonus.
 #
-# Lillestrøm SK and LSK Kvinner are separate clubs that share Åråsen Stadion —
-# the venue rule binds them even though the club rule does not.
+# `home_venue` is the ground a team used most in NFF's 2026 fixture export
+# (baselines/raw/); single matches elsewhere are recorded per match in the
+# baseline CSV. Where a club's two teams name one venue, that venue can host only
+# one of them a day. Rosenborg's two teams do not, and neither do Lillestrøm SK
+# and LSK Kvinner (#134).
 #
 # verified: false. The 22-club, 28-team roster and each club's city match the
 # team tables of Wikipedia's 2026 Eliteserien and 2026 Toppserien pages (read
 # 2026-12-10). Still unconfirmed:
 #   - official club names and short names, which those tables abbreviate;
 #   - `color`, a best-effort primary kit colour adjusted so that clubs sharing a
-#     hue stay distinguishable in the report;
-#   - two home venues the same tables contradict: they list LSK Kvinner at
-#     Strømmen Stadion (not Åråsen) and Rosenborg's women at Koteng Arena (not
-#     Lerkendal). Left as modelled, because moving them removes the shared-venue
-#     coupling described above and needs two new venues with coordinates.
+#     hue stay distinguishable in the report.
 verified: false
 sources:
   - "https://en.wikipedia.org/wiki/2026_Eliteserien (team and stadium table; read 2026-12-10)"
@@ -71,7 +70,8 @@ clubs:
     color: "#000000"
     teams:
       - {id: rosenborg_m, gender: men, level: senior, home_venue: lerkendal_stadion}
-      - {id: rosenborg_w, gender: women, level: senior, home_venue: lerkendal_stadion}
+      # NFF 2026: 7 of 11 home matches at Koteng Arena, 4 at Lerkendal.
+      - {id: rosenborg_w, gender: women, level: senior, home_venue: koteng_arena}
 
   - id: valerenga
     name: Vålerenga Fotball
@@ -194,7 +194,9 @@ clubs:
     city: Lillestrøm
     color: "#003da5"
     teams:
-      - {id: lsk_kvinner_w, gender: women, level: senior, home_venue: araasen_stadion}
+      # NFF 2026: 5 home matches at Strømmen, 4 in LSK-hallen, 2 at Rolvsrud, none
+      # at Åråsen.
+      - {id: lsk_kvinner_w, gender: women, level: senior, home_venue: strommen_stadion}
 
   - id: roa
     name: Røa IL
