@@ -212,3 +212,24 @@ def _launch_chromium(playwright):
         return playwright.chromium.launch(executable_path=executable), ""
     except sync_api.Error as exc:
         return None, f"Chromium could not be launched: {exc}"
+
+
+# The four solvers' page, one option each. Local search stands in for each backend, under its
+# name: the page's size does not depend on who placed the matches, and CI's report suite has no
+# OR-Tools.
+STUBBED = """
+import sys, cli
+real = cli.get_scheduler
+
+class Stub:
+    def __init__(self, name):
+        self.name = name
+
+    def solve(self, request):
+        result = real("local").solve(request)
+        result.solver = self.name
+        return result
+
+cli.get_scheduler = lambda name, _overrides=None: Stub(name)
+sys.exit(cli.main(sys.argv[1:]))
+"""

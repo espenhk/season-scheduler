@@ -151,3 +151,8 @@ def test_main_runs_publish_web_and_returns_its_status(monkeypatch):
     assert pages.main() == 3
     assert calls[0][1] == str(REPO / "scripts" / "publish_web.py")
     assert calls[0][2:] == DEFAULT
+
+
+@pytest.mark.parametrize(("value", "left_out"), [("", False), ("1", False), ("0", True)])
+def test_the_published_list_is_on_unless_turned_off(value, left_out):
+    assert ("--no-baseline" in pages.publish_args({**PUSH, "BASELINE": value})) is left_out

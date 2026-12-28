@@ -185,6 +185,7 @@
       uid: uid, key: m.c + '-' + m.d + '-' + m.h + '-' + m.a, venueId: m.v || '',
       kind: 'league', date: m.d, time: m.t || '', comp: m.c, roundNo: m.r,
       clubs: [home.club, away.club], teams: [m.h, m.a], home: home, away: away, versus: '', round: '',
+      window: m.p || null, moved: !!m.mv,
       venue: groundLabel(m.h, m.v || DATA.teams[m.h].venue)
     }, m.f, notes, groups);
   }
@@ -274,6 +275,7 @@
       (fx.time ? ' ' + fx.time : '');
     var parts = [when, matchupText(fx)];
     if (fx.venue) parts.push(fx.venue);
+    if (assumed(fx)) parts.push(assumedWords(fx));
     if (fx.movedFrom) parts.push('moved from ' + longDateUnpadded(fx.movedFrom).slice(0, -5) + ', a change of ' + signed(fx.moveDelta) + ' points');
     var text = parts.join(', ') + '. ' + comp + (fx.kind === 'league' ? ' round ' + fx.roundNo : ', ' + fx.round) + '.';
     if (fx.broken) text += ' Breaks a hard rule.';
@@ -310,6 +312,20 @@
     if (!fx.movedFrom) return null;
     var node = el('span', 'moved-tag', 'moved from ' + shortDate(fx.movedFrom) + ' · ' + signed(fx.moveDelta) + ' pts');
     node.title = 'Originally ' + longDate(fx.movedFrom) + '; soft points the move changes';
+    return node;
+  }
+
+  // A published list's match with no published day, drawn on an assumed one (#228); a ticked move replaces it.
+  function assumed(fx) { return !!fx.window && !fx.movedFrom; }
+
+  function assumedWords(fx) {
+    return 'day assumed: none published, the window is ' + shortDate(fx.window[0]) + ' to ' + shortDate(fx.window[1]);
+  }
+
+  function assumedTag(fx) {
+    if (!assumed(fx)) return null;
+    var node = el('span', 'prov-tag', 'day assumed');
+    node.title = assumedWords(fx);
     return node;
   }
 
@@ -552,7 +568,7 @@
         append(visual, el('span', 'vs', versusText(fx)));
       }
     }
-    append(visual, movedTag(fx));
+    append(visual, movedTag(fx), assumedTag(fx));
     return append(card, fixtureControl('fx-main', visual, fixtureSentence(fx)), flagBox(fx));
   }
 
@@ -560,7 +576,8 @@
   function detailLine(fx) {
     var teams = fx.away ? fx.home.full + ' v ' + fx.away.full : fx.home.full + ' ' + versusText(fx);
     // The control's sentence already says all of this, so speech skips the visible copy.
-    var line = append(el('span', 'fx-detail'), el('b', '', teams), document.createTextNode(fx.venue ? ' · ' + fx.venue : ''));
+    var where = (fx.venue ? ' · ' + fx.venue : '') + (assumed(fx) ? ' · ' + assumedWords(fx) : '');
+    var line = append(el('span', 'fx-detail'), el('b', '', teams), document.createTextNode(where));
     line.setAttribute('aria-hidden', 'true');
     return line;
   }
@@ -621,7 +638,10 @@
     }
     var moved = movedTag(fx);
     if (moved) append(visual, space(), moved);
-    append(team, visual, el('span', 'sr-only', matchupText(fx) + (moved ? ', moved from ' + longDate(fx.movedFrom) : '')));
+    var guess = assumedTag(fx);
+    if (guess) append(visual, space(), guess);
+    append(team, visual, el('span', 'sr-only', matchupText(fx) + (moved ? ', moved from ' + longDate(fx.movedFrom) : '') +
+      (guess ? ', ' + assumedWords(fx) : '')));
     return append(
       row,
       el('td', 'fx-time', fx.time || '–'),
@@ -654,7 +674,7 @@
       }
     }
     if (fx.time) main.appendChild(el('span', 'd', fx.time));
-    append(main, movedTag(fx));
+    append(main, movedTag(fx), assumedTag(fx));
     return append(row, main, el('span', 'sr-only', fixtureSentence(fx)), flagBox(fx));
   }
 
@@ -669,6 +689,7 @@
   function ghostSentence(move) {
     var fx = move.fx;
     return 'Possible move: ' + fx.home.full + ' v ' + fx.away.full + ' may move here from ' + longDateUnpadded(fx.date).slice(0, -5) +
+      (assumed(fx) ? ' (an assumed day)' : '') +
       ', ' + percent(move.p) + ' chance, ' + move.triggers.map(function (t) { return lowerFirst(t.sentence); }).join(' or ') + '.';
   }
 
@@ -690,7 +711,7 @@
     var why = move.triggers.map(function (t) { return lowerFirst(t.sentence); }).join(' or ');
     var body = append(
       el('span', 'ghost-body'), visual,
-      el('span', 'ghost-when', 'may move here from ' + shortDate(fx.date) + ' · ' + percent(move.p)),
+      el('span', 'ghost-when', 'may move here from ' + shortDate(fx.date) + (assumed(fx) ? ' (assumed)' : '') + ' · ' + percent(move.p)),
       el('span', 'ghost-why', why)
     );
     body.setAttribute('aria-hidden', 'true');
@@ -1274,7 +1295,9 @@
       // One tab stop for the whole calendar; the arrow keys walk the days (#41).
       button.tabIndex = -1;
       var ghosts = ctx.ghostsOn(iso);
+      var guesses = shownToday.filter(function (uid) { return assumed(ctx.fx[uid]); }).length;
       var label = longDateUnpadded(iso) + (maybes[iso] ? ' (a team may play, if it advances)' : '') +
+        (guesses ? ' (' + plural(guesses, 'game', 'games') + ' on an assumed day)' : '') +
         (ghosts.length ? ' (' + plural(ghosts.length, 'game', 'games') + ' may move here)' : '') +
         (comps.length ? ': ' + comps.map(function (c) {
           return DATA.competitions[c.comp].name + ' ' + c.n;
@@ -1305,6 +1328,12 @@
         maybeMark.setAttribute('aria-hidden', 'true');
         maybeMark.title = 'A team plays here only if it advances';
         button.appendChild(maybeMark);
+      }
+      if (guesses) {
+        var guessMark = el('span', 'cal-prov', '≈');
+        guessMark.setAttribute('aria-hidden', 'true');
+        guessMark.title = plural(guesses, 'game', 'games') + ' on an assumed day: none published';
+        button.appendChild(guessMark);
       }
       if (ghosts.length) {
         var moveMark = el('span', 'cal-move', '↷');
@@ -1611,7 +1640,7 @@
       append(el('span', 'tl-top'), competitionTag(fx), venue),
       el('span', 'tl-opp', opponentText(fx, teamId)),
       el('span', 'tl-gap', (fx.time ? fx.time + ' · ' : '') + gapText),
-      movedTag(fx)
+      movedTag(fx), assumedTag(fx)
     );
     return append(card, fixtureControl('tl-main', visual, fixtureSentence(fx) + ' ' + gapText + '.'), flagBox(fx));
   }
@@ -3149,11 +3178,18 @@
   }
 
   // A venue is written only where it differs from the home team's own ground, as the loader defaults it.
-  function csvText(fixtures) {
-    var rows = [CSV_HEADER].concat(fixtures.map(function (fx) {
+  // A published list also carries what re-scoring it needs: round, kickoff, moved, and which days are assumed.
+  function csvText(fixtures, published) {
+    var header = published
+      ? CSV_HEADER.concat('round', 'kickoff_time', 'moved', 'provisional', 'window_start', 'window_end')
+      : CSV_HEADER;
+    var rows = [header].concat(fixtures.map(function (fx) {
       // A team with alternates gets its own ground written too: left blank, a closed day would read as another.
       var home = DATA.teams[fx.teams[0]];
-      return [fx.comp, fx.date, fx.teams[0], fx.teams[1], fx.venueId || (fx.kind === 'league' && home.alt ? home.venue : '')];
+      var row = [fx.comp, fx.date, fx.teams[0], fx.teams[1], fx.venueId || (fx.kind === 'league' && home.alt ? home.venue : '')];
+      if (!published) return row;
+      return row.concat(String(fx.roundNo), fx.time, fx.moved ? 'true' : '',
+        assumed(fx) ? ['true', fx.window[0], fx.window[1]] : ['', '', '']);
     }));
     return rows.map(function (row) { return row.map(csvField).join(','); }).join('\r\n') + '\r\n';
   }
@@ -3212,8 +3248,9 @@
       var day = Date.UTC(+fx.date.slice(0, 4), +fx.date.slice(5, 7) - 1, +fx.date.slice(8, 10));
       lines.push('DTSTART;VALUE=DATE:' + icsDate(day), 'DTEND;VALUE=DATE:' + icsDate(day + 86400000));
     }
-    lines.push('SUMMARY:' + icsText(summary));
-    lines.push('DESCRIPTION:' + icsText(comp + ', ' + (fx.kind === 'league' ? 'round ' + fx.roundNo : fx.round)));
+    lines.push('SUMMARY:' + icsText(summary + (assumed(fx) ? ' (day assumed)' : '')));
+    lines.push('DESCRIPTION:' + icsText(comp + ', ' + (fx.kind === 'league' ? 'round ' + fx.roundNo : fx.round) +
+      (assumed(fx) ? ', ' + assumedWords(fx) : '')));
     var ground = DATA.venues[fx.venueId] || fx.venue;
     if (ground) lines.push('LOCATION:' + icsText(ground));
     lines.push('END:VEVENT');
@@ -3252,7 +3289,8 @@
 
   Option.prototype.exportFileName = function (extension) {
     var state = this.state;
-    var slug = [DATA.export.season, 'option-' + (DATA.options.indexOf(this.data) + 1), state.club, state.team]
+    var which = this.data.published ? 'published-list' : 'option-' + (DATA.options.indexOf(this.data) + 1);
+    var slug = [DATA.export.season, which, state.club, state.team]
       .filter(Boolean).join('-');
     return slug + '.' + extension;
   };
@@ -3275,7 +3313,7 @@
     var name;
     if (kind === 'csv') {
       name = this.exportFileName('csv');
-      download(name, 'text/csv', csvText(exportFixtures(this, ['league'])));
+      download(name, 'text/csv', csvText(exportFixtures(this, ['league']), this.data.published));
     } else {
       name = this.exportFileName('ics');
       var title = DATA.export.season + ' ' + scope.text;

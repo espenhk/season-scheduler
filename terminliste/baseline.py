@@ -54,6 +54,7 @@ from .scoring.base import (
     evaluate,
 )
 from .scoring.registry import build_constraints
+from .solvers.base import Candidate
 
 # Soft rules scored from rounds and match order, not from which day of its round
 # a match is played.
@@ -64,6 +65,11 @@ DAY_INDEPENDENT_RULES = (
     "rematch_gap",
     "season_start_finish",
 )
+
+
+# How a published list is tagged where solver options name their solver (#228).
+BASELINE_SOLVER = "baseline"
+DEFAULT_LABEL = "NFF published list"
 
 
 class BaselineError(Exception):
@@ -94,6 +100,8 @@ class BaselineSource:
     notes: str = ""
     # Matches played outside their round's slot (#186).
     rearranged: frozenset[MatchRef] = frozenset()
+    # What the season report calls the list (#228).
+    label: str = DEFAULT_LABEL
 
 
 @dataclass(frozen=True)
@@ -108,6 +116,17 @@ class BaselineEvaluation:
     provisional: dict[str, tuple[date, date]] = field(default_factory=dict)
     # Rule id -> (violations or events, points) resting on those assumed days.
     on_assumed_days: dict[str, tuple[int, float]] = field(default_factory=dict)
+    # What it was scored with, so the season report can plan its fallbacks (#228).
+    constraints: list[Constraint] = field(default_factory=list)
+
+
+@dataclass
+class PublishedList:
+    """A published list beside the solver options in a season report: compared,
+    never ranked and never an input to a solver (#228)."""
+
+    candidate: Candidate
+    evaluation: BaselineEvaluation
 
 
 def assumed_day_share(
@@ -250,6 +269,7 @@ def load_baseline(sidecar_path: Path) -> BaselineSource:
         rearranged=frozenset(
             _match_ref(entry, sidecar_path) for entry in raw.get("rearranged_matches") or []
         ),
+        label=str(raw.get("label") or DEFAULT_LABEL),
     )
 
 
@@ -329,6 +349,7 @@ def evaluate_baseline(source: BaselineSource, world: World) -> BaselineEvaluatio
         score=score,
         provisional=schedule.provisional,
         on_assumed_days=on_assumed_days,
+        constraints=constraints,
     )
 
 
@@ -364,7 +385,7 @@ def _json_payload(evaluation: BaselineEvaluation) -> dict:
     provisional = evaluation.provisional
     extra = {}
     if provisional:
-        assumed, published = _assumed_totals(evaluation)
+        assumed, published = assumed_totals(evaluation)
         extra = {
             "provisional_matches": len(provisional),
             "provisional_hard_violations": assumed,
@@ -448,7 +469,7 @@ def _markdown(evaluation: BaselineEvaluation, world: World) -> str:
     hard_line = f"- **Hard violations:** {score.hard_violations}"
     soft_line = f"- **Soft score:** {score.soft_total:.1f}"
     if evaluation.provisional:
-        assumed, published = _assumed_totals(evaluation)
+        assumed, published = assumed_totals(evaluation)
         hard_line += (
             f": {score.hard_violations - assumed} on any day in the published windows, "
             f"{assumed} only on our assumed day"
@@ -523,7 +544,7 @@ def _markdown(evaluation: BaselineEvaluation, world: World) -> str:
     return "\n".join(lines)
 
 
-def _assumed_totals(evaluation: BaselineEvaluation) -> tuple[int, float]:
+def assumed_totals(evaluation: BaselineEvaluation) -> tuple[int, float]:
     """(hard violations resting on assumed days, soft total from published ones)."""
     score, shares = evaluation.score, evaluation.on_assumed_days
     hard = sum(shares[r.constraint_id][0] for r in score.hard_results())
@@ -531,9 +552,31 @@ def _assumed_totals(evaluation: BaselineEvaluation) -> tuple[int, float]:
     return hard, score.soft_total - soft
 
 
-def _provisional_section(evaluation: BaselineEvaluation) -> list[str]:
+def assumed_rows(evaluation: BaselineEvaluation) -> list[tuple[str, bool, str, str]]:
+    """(rule id, counts violations, figure over all days, figure resting on assumed
+    ones) for every rule with something resting on them: hard violations first,
+    then soft rules, then the soft total under the id ""."""
     score, shares = evaluation.score, evaluation.on_assumed_days
-    lines = [
+    rows = []
+    for result in score.hard_results():
+        if result.count:
+            count = shares[result.constraint_id][0]
+            rows.append((result.constraint_id, True, str(result.count), str(count)))
+    for result in sorted(score.soft_results(), key=lambda r: r.constraint_id):
+        count, points = shares[result.constraint_id]
+        if count:
+            rows.append((result.constraint_id, False, f"{result.total:.1f}", f"{points:.1f}"))
+    on_assumed = score.soft_total - assumed_totals(evaluation)[1]
+    rows.append(("", False, f"{score.soft_total:.1f}", f"{on_assumed:.1f}"))
+    return rows
+
+
+def _provisional_section(evaluation: BaselineEvaluation) -> list[str]:
+    rows = []
+    for rule_id, violations, total, assumed in assumed_rows(evaluation):
+        name = f"`{rule_id}`" if rule_id else "Soft score"
+        rows.append(f"| {name}{' (violations)' if violations else ''} | {total} | {assumed} |")
+    return [
         "## Provisional days",
         "",
         f"{len(evaluation.provisional)} of {len(evaluation.matches)} matches have no published "
@@ -542,27 +585,21 @@ def _provisional_section(evaluation: BaselineEvaluation) -> list[str]:
         "",
         "| Rule | All | Rests on assumed days |",
         "| --- | ---: | ---: |",
+        *rows,
+        "",
     ]
-    for result in score.hard_results():
-        if result.count:
-            count = shares[result.constraint_id][0]
-            lines.append(f"| `{result.constraint_id}` (violations) | {result.count} | {count} |")
-    for result in sorted(score.soft_results(), key=lambda r: r.constraint_id):
-        count, points = shares[result.constraint_id]
-        if count:
-            lines.append(f"| `{result.constraint_id}` | {result.total:.1f} | {points:.1f} |")
-    on_assumed = score.soft_total - _assumed_totals(evaluation)[1]
-    lines.append(f"| Soft score | {score.soft_total:.1f} | {on_assumed:.1f} |")
-    lines.append("")
-    return lines
 
 
 __all__ = [
+    "BASELINE_SOLVER",
     "BaselineError",
     "BaselineEvaluation",
     "BaselineSource",
     "DAY_INDEPENDENT_RULES",
+    "PublishedList",
     "assumed_day_share",
+    "assumed_rows",
+    "assumed_totals",
     "discover_baselines",
     "evaluate_baseline",
     "load_baseline",

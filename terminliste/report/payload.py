@@ -14,7 +14,9 @@ Wire shapes, one per fixture kind (short keys: league matches dominate the size)
                                          home/away team, venue if not the home team's own
                                          ground, f=badges, q=quiet rewards (below), g=where
                                          the match goes if a later round is reached, x=no
-                                         fallback (below)
+                                         fallback (below), p=[first, last] day of the
+                                         published window of a match on an assumed day,
+                                         mv=moved out of its round's slot (published list only)
     cup       {k: "cup", d, c, n, t, vt, vl}
     european  {k: "eu",  d, c, n, t, vt, vl, o}
               round name, team, venue type (home/away/neutral/unknown), venue label,
@@ -297,6 +299,10 @@ def league_entry_wire(
     }
     if entry.get("kickoff_time"):
         wire["t"] = entry["kickoff_time"]
+    if entry.get("moved"):
+        wire["mv"] = 1
+    if entry.get("window"):
+        wire["p"] = [day.isoformat() for day in entry["window"]]
     if entry["venue_id"] != teams[entry["home_team"]]["venue"]:
         wire["v"] = entry["venue_id"]
     shown = [
@@ -367,6 +373,7 @@ def option_wire(
     full: bool,
     move_triggers: list[str] | None = None,
     alternatives: dict | None = None,
+    published: bool = False,
 ) -> dict:
     """Everything one option's views need on top of the shared tables and
     shared entries."""
@@ -381,6 +388,7 @@ def option_wire(
     }
     return {
         **({"alternatives": alternatives} if alternatives else {}),
+        **({"published": 1} if published else {}),
         "matches": matches,
         "notes": notes.notes,
         "groups": groups.notes,

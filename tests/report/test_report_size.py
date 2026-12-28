@@ -2,7 +2,8 @@
 
 The 2026 season and the newest one are built for real (a one-second search is enough: the
 page's size depends on the fixtures and their badges, not on how well they were placed), and the
-newest one once more as a four-solver comparison (#230), and the pages measured. The limits, in `terminliste/report/limits.py`, are a sanity ceiling
+newest one once more as a four-solver comparison (#230), each with the published list's
+tab (#228), and the pages measured. The limits, in `terminliste/report/limits.py`, are a sanity ceiling
 against runaway growth, such as an accidental per-fixture duplication, not a target.
 
 Live nodes are counted for every option in its default view and in the busiest one, the
@@ -20,6 +21,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from report_support import STUBBED
 
 from terminliste.model.loader import load_world
 from terminliste.report.limits import MAX_BYTES, MAX_GZIP_BYTES, MAX_NODES
@@ -29,27 +31,6 @@ SEASONS = sorted({"2026", load_world(ROOT / "data").latest_season_id()})
 VIEWPORTS = {"desktop": {"width": 1280, "height": 900}, "phone": {"width": 390, "height": 844}}
 BUSIEST = "combined-list"
 COUNT = "document.querySelectorAll('*').length"
-
-
-# The four solvers' page, one option each. Local search stands in for each backend, under its
-# name: the page's size does not depend on who placed the matches, and CI's report suite has no
-# OR-Tools.
-STUBBED = """
-import sys, cli
-real = cli.get_scheduler
-
-class Stub:
-    def __init__(self, name):
-        self.name = name
-
-    def solve(self, request):
-        result = real("local").solve(request)
-        result.solver = self.name
-        return result
-
-cli.get_scheduler = lambda name, _overrides=None: Stub(name)
-sys.exit(cli.main(sys.argv[1:]))
-"""
 
 
 @pytest.fixture(
@@ -75,6 +56,8 @@ def season_page(request, tmp_path_factory):
             "42",
             "--time-budget",
             "1",
+            # As the Pages build has it (#228).
+            "--with-baseline",
             "--out",
             str(out),
         ],
@@ -89,7 +72,7 @@ def node_counts(browser, url: str) -> dict[tuple[int, str, str], int]:
     """Live nodes by (option, viewport, view)."""
     counts = {}
     for device, viewport in VIEWPORTS.items():
-        page = browser.new_page(viewport=viewport)
+        page = browser.new_page(viewport=viewport, reduced_motion="reduce")
         page.goto(url)
         tabs = page.locator(".tab")
         options = tabs.count()

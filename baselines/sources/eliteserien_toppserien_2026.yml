@@ -8,6 +8,7 @@
 id: eliteserien_toppserien_2026
 name: "2026 Eliteserien + Toppserien — played season"
 season: 2026
+label: "Played season"
 schedule_file: eliteserien_toppserien_2026.csv
 
 competitions:
