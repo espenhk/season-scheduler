@@ -12,7 +12,7 @@ import pytest
 from test_solver_contract import HAS_ORTOOLS, _cpsat_request, _get_scheduler, _small_world
 
 from terminliste.model.calendar import build_calendar
-from terminliste.model.schema import DatedNote
+from terminliste.model.schema import DatedNote, VenueBlackout
 from terminliste.model.travel import ApiTravelModel
 from terminliste.scoring.base import EvalContext
 from terminliste.scoring.registry import build_constraints
@@ -242,3 +242,32 @@ def test_a_failure_owed_to_the_diversity_cap_is_not_learned_as_a_conflict():
     assert not stats.hard_violation_counts
     if again is None:
         assert any("distinct enough" in n for n in notes), notes
+
+
+@pytest.mark.parametrize("closed_side", ["home_team", "away_team"])
+def test_a_closed_ground_leaves_level_one_only_the_other_orientation(closed_side):
+    """A blackout closes one orientation of a pairing, unlike a team's commitment (#231)."""
+    problem = _problem()
+    men = problem.by_id["men"]
+    fixture = men.round_fixtures[0][0]
+    closed = getattr(fixture, closed_side)
+    venue = problem.world.team(closed).home_venue
+    _, season, _ = _small_world()
+    days = men.slots[0].days
+    problem = _problem(
+        _request(
+            season.model_copy(
+                update={"venue_blackouts": [VenueBlackout(venue=venue, date=d) for d in days]}
+            )
+        )
+    )
+    men = problem.by_id["men"]
+    other = fixture.away_team if closed == fixture.home_team else fixture.home_team
+
+    def status(host):
+        return _level_one_status(
+            problem, lambda built: [built.x[("men", 0, 0)], _hosts(built, men, host, 0)]
+        )[0]
+
+    assert status(closed) == "INFEASIBLE"
+    assert status(other) in ("OPTIMAL", "FEASIBLE")

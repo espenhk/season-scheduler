@@ -1479,9 +1479,7 @@ def _build_level_one(cp_model, problem: _Problem, cuts, tried) -> _LevelOne:
                             days = tuple(d for d in days if d == day_pin)
                         if days:
                             continue
-                        model.AddBoolOr(
-                            [var.Not(), (keep.Not() if kept else keep).Not()]
-                        ).OnlyEnforceIf(
+                        model.AddBoolOr([var.Not(), keep.Not() if kept else keep]).OnlyEnforceIf(
                             _blocker_literals(problem, assume, lg, h, a, slot, pin_ids.get(day_pin))
                         )
 
