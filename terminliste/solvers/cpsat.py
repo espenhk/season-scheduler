@@ -461,6 +461,8 @@ class _Placed:
     # the group's flip literal switches one item's days on and the other's off.
     flip_group: object | None = None
     orientation: int = 0
+    # A match a re-plan keeps where it was moved to (#186).
+    moved: bool = False
 
     @property
     def key(self) -> str:
@@ -1027,7 +1029,7 @@ def _place_replan(problem: _Problem, notes: list[str] | None = None):
                     f"no day for {fixture.home_team} v {fixture.away_team} in {lg.id} round "
                     f"{fixture.round_index + 1} that clears the blackouts and hard commitments"
                 )
-            placed.append(_Placed(len(placed), fixture, lg, old.venue, slot, days))
+            placed.append(_Placed(len(placed), fixture, lg, old.venue, slot, days, moved=old.moved))
     return placed, None
 
 
@@ -1621,6 +1623,19 @@ def _build_level_one(cp_model, problem: _Problem, cuts, tried) -> _LevelOne:
                 model.Add(sum(window) <= 2 + broken)
                 model.Add(sum(window) >= 1 - broken)
                 terms.append((-_scaled(break_weight), broken))
+
+        # Two home or two away to open, or the same side first and last (#189).
+        start_finish = prices.rule("season_start_finish")
+        for team in lg.teams if start_finish else ():
+            weight = prices.team("season_start_finish", team)
+            if not weight or team in start_finish.exempt or lg.rounds < 2:
+                continue
+            for other in dict.fromkeys((1, lg.rounds - 1)):
+                pair = home(lg, team, 0), home(lg, team, other)
+                same = model.NewBoolVar(f"startfinish_{team}_{other}")
+                model.Add(sum(pair) <= 1 + same)
+                model.Add(sum(pair) >= 1 - same)
+                terms.append((-_scaled(weight), same))
 
         # Home/away drift within each half of the season.
         balance_weight = prices.competition("home_away_balance", competition)
@@ -2248,6 +2263,7 @@ def _extract(solver, placed: list[_Placed], days) -> list[Match]:
                 round_index=f.round_index,
                 date=chosen,
                 venue=item.venue,
+                moved=item.moved,
             )
         )
     return matches

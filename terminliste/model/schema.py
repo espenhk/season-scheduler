@@ -811,6 +811,13 @@ class FixedRequirement(BaseModel):
         return _validate_hh_mm(v)
 
 
+class StartFinishExemption(BaseModel):
+    """A team excused from `season_start_finish`, e.g. for pitch work (#189)."""
+
+    team: str
+    reason: str = Field(min_length=1)
+
+
 class Season(BaseModel):
     # Coerced to str so `id: 2026` in YAML — the natural way to write it —
     # loads without ceremony.
@@ -845,6 +852,7 @@ class Season(BaseModel):
     extra_round_slots: list[ExtraRoundSlot] = Field(default_factory=list)
     contingency_policy: ContingencyPolicy = Field(default_factory=ContingencyPolicy)
     reserve_dates: list[ReserveDate] = Field(default_factory=list)
+    start_finish_exemptions: list[StartFinishExemption] = Field(default_factory=list)
 
     @cached_property
     def reserve_date_set(self) -> frozenset[date]:
@@ -953,9 +961,13 @@ class Match(BaseModel):
     home_team: str
     away_team: str
     leg: int
+    # The original round: a match keeps it when it is moved.
     round_index: int
     date: date
     venue: str
+    # Played outside its round's slot. Set by whatever moves the match, or given
+    # by the source of an external schedule; never worked out from the date (#186).
+    moved: bool = False
 
     # Not searched — filled in by `assign_kickoff_times` once dates are fixed,
     # so it is `None` on a freshly built `Match`.

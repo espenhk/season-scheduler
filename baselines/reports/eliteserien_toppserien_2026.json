@@ -7,16 +7,14 @@
   "coverage": "complete",
   "num_matches": 372,
   "feasible": false,
-  "hard_violations": 90,
+  "hard_violations": 8,
   "expected_hard_violations": [
-    "blackout_dates (1): Kristiansund v Vålerenga (round 26) was played on Monday 9 November, the first day of the men's 9-17 Nov FIFA window. That window is confirmed in data/seasons/2026.yml, so this one is not a data error but a question for the rule: should the window's first day be exempt (#131)?",
-    "leg_ordering (75): legs for an external schedule are assigned by the order each pair meets, not by round number, so these are real properties of the played calendar (#132, #117). 70 Eliteserien: round 12 (all eight matches) was played on 24-25 October, after round 24, so first meetings end on 25 October while later second meetings had already been played. 2 more Eliteserien remain even with round 12 moved back into July: Tromsø v Brann (round 17, played 29 April, after Brann v Tromsø in round 2) and Start v Bodø/Glimt (round 8, played 20 May, after Bodø/Glimt v Start on 30 April). 3 Toppserien: round 14 was played in April (28-29 April), which makes Vålerenga v Stabæk (29 April), Haugesund v Brann (round 7, 15 May) and Molde v Rosenborg (round 8, 26 May) second meetings before the first leg ends (Bodø/Glimt v Molde, round 9, was played on 8 August, so the first leg ends then).",
-    "reserve_date_unused (5): four rearranged matches were played on dates data/seasons/2026.yml reserves for postponements: Sarpsborg 08 v Bodø/Glimt and Tromsø v Lillestrøm on 15 April, Bodø/Glimt v HamKam and Lillestrøm v Viking on 22 July; the rule counts any match on them (#133). The fifth is not a rearrangement: Vålerenga v Hønefoss (women) on 19 August is the opening midweek match of round 13 (19-22 August). The reserve dates are this project's own placeholders (verified: false, none is a published NFF reserve date), and this one clashes with a normal round date (#133).",
+    "blackout_dates (1): Kristiansund v Vålerenga (round 26) was played on Monday 9 November, the first day of the men's 9-17 Nov FIFA window. It was not planned there: the match was set for 7 November and postponed for illness (see `rearranged_matches`). The rule stays strict, first day included, since FIFA requires players released no later than that Monday morning (docs/nff-scheduling-rules.md), so this is a known exception of the played season (#131).",
     "cup_round_conflict (1): Viking plays Eliteserien round 20 on Friday 4 September, one rest day after the men's NM Cupen round 1 on 2 September (data/competitions/cup_men_2027.yml); the rule asks for two. This is a real property of the calendar: Brodd v Viking 1-3 was played on 2 September 2026 at 18:00 in round 1 (Wikipedia, '2026-27 Norwegian Football Cup', first round; also per review).",
-    "contingency_coverage (8): eight matches have no valid fallback date if a later round is reached. Six are round 8 matches on 8-10 May and the cup final on 9 May (the triggers are per team: each match lists both of its clubs' 'final' triggers); the real calendar did move two round 8 matches (Aalesund v Brann and Start v Bodø/Glimt) to 20 May around it. Two are round 24 matches on 17 October, HamKam v Bodø/Glimt and Viking v Fredrikstad, if the away or home club reaches the Europa League league phase (Bodø/Glimt, Viking). These two come from the same moved round as the leg_ordering violations: Sunday 18 October would be a valid fallback, rejected only because leg 1 ends on 25 October after round 12 moved to 24-25 October. All eight are hypothetical: the baseline is scored without known cup or UEFA results, as `cli.py score` does. The rule is a generator preference, not a property a published list has to meet."
+    "contingency_coverage (6): six round 8 matches on 8-10 May have no valid fallback date if the clubs reach the cup final on 9 May (the triggers are per team: each match lists both of its clubs' 'final' triggers); the real calendar did move two other round 8 matches (Aalesund v Brann and Start v Bodø/Glimt) to 20 May around it. All six are hypothetical: the baseline is scored without known cup or UEFA results, as `cli.py score` does. The rule is a generator preference, not a property a published list has to meet."
   ],
-  "soft_total": 99.2,
-  "points": 0.0,
+  "soft_total": 70.02,
+  "points": 2.7,
   "coverage_warnings": [
     "NM Cupen 2026/27 (menn): Round 2 override for FK Bodø/Glimt falls on blackout date Thu 1 Oct",
     "NM Cupen 2026/27 (menn): Round 2 override for KFUM Oslo falls on blackout date Wed 30 Sep",
@@ -62,8 +60,8 @@
     {
       "constraint": "contingency_coverage",
       "kind": "hard",
-      "total": -8.0,
-      "count": 8
+      "total": -6.0,
+      "count": 6
     },
     {
       "constraint": "cup_round_conflict",
@@ -80,7 +78,7 @@
     {
       "constraint": "expected_disruption",
       "kind": "soft",
-      "total": -71.93,
+      "total": -45.12,
       "count": 10
     },
     {
@@ -134,8 +132,8 @@
     {
       "constraint": "leg_ordering",
       "kind": "hard",
-      "total": -75.0,
-      "count": 75
+      "total": 0.0,
+      "count": 0
     },
     {
       "constraint": "min_rest_days",
@@ -158,8 +156,8 @@
     {
       "constraint": "reserve_date_unused",
       "kind": "hard",
-      "total": -5.0,
-      "count": 5
+      "total": 0.0,
+      "count": 0
     },
     {
       "constraint": "rest_comfort",
@@ -172,6 +170,12 @@
       "kind": "soft",
       "total": 20.0,
       "count": 1
+    },
+    {
+      "constraint": "season_start_finish",
+      "kind": "soft",
+      "total": -56.0,
+      "count": 7
     },
     {
       "constraint": "soft_venue_preference",
@@ -623,7 +627,8 @@
       "leg": 1,
       "home": "sarpsborg08_m",
       "away": "bodo_glimt_m",
-      "venue": "sarpsborg_stadion"
+      "venue": "sarpsborg_stadion",
+      "moved": true
     },
     {
       "date": "2026-04-15",
@@ -632,7 +637,8 @@
       "leg": 1,
       "home": "tromso_m",
       "away": "lillestrom_m",
-      "venue": "romssa_arena"
+      "venue": "romssa_arena",
+      "moved": true
     },
     {
       "date": "2026-04-18",
@@ -836,10 +842,11 @@
       "date": "2026-04-28",
       "competition": "toppserien_2026",
       "round": 14,
-      "leg": 1,
+      "leg": 2,
       "home": "brann_w",
       "away": "haugesund_w",
-      "venue": "brann_stadion"
+      "venue": "brann_stadion",
+      "moved": true
     },
     {
       "date": "2026-04-29",
@@ -848,16 +855,18 @@
       "leg": 2,
       "home": "tromso_m",
       "away": "brann_m",
-      "venue": "romssa_arena"
+      "venue": "romssa_arena",
+      "moved": true
     },
     {
       "date": "2026-04-29",
       "competition": "toppserien_2026",
       "round": 14,
-      "leg": 1,
+      "leg": 2,
       "home": "rosenborg_w",
       "away": "molde_w",
-      "venue": "lerkendal_stadion"
+      "venue": "lerkendal_stadion",
+      "moved": true
     },
     {
       "date": "2026-04-29",
@@ -866,16 +875,18 @@
       "leg": 2,
       "home": "valerenga_w",
       "away": "stabak_w",
-      "venue": "intility_arena"
+      "venue": "intility_arena",
+      "moved": true
     },
     {
       "date": "2026-04-30",
       "competition": "eliteserien_2026",
       "round": 18,
-      "leg": 1,
+      "leg": 2,
       "home": "bodo_glimt_m",
       "away": "start_m",
-      "venue": "aspmyra_stadion"
+      "venue": "aspmyra_stadion",
+      "moved": true
     },
     {
       "date": "2026-05-01",
@@ -1133,7 +1144,7 @@
       "date": "2026-05-15",
       "competition": "toppserien_2026",
       "round": 7,
-      "leg": 2,
+      "leg": 1,
       "home": "haugesund_w",
       "away": "brann_w",
       "venue": "haugesund_stadion"
@@ -1244,7 +1255,8 @@
       "leg": 1,
       "home": "aalesund_m",
       "away": "brann_m",
-      "venue": "color_line_stadion"
+      "venue": "color_line_stadion",
+      "moved": true
     },
     {
       "date": "2026-05-20",
@@ -1253,16 +1265,18 @@
       "leg": 1,
       "home": "lillestrom_m",
       "away": "kristiansund_m",
-      "venue": "araasen_stadion"
+      "venue": "araasen_stadion",
+      "moved": true
     },
     {
       "date": "2026-05-20",
       "competition": "eliteserien_2026",
       "round": 8,
-      "leg": 2,
+      "leg": 1,
       "home": "start_m",
       "away": "bodo_glimt_m",
-      "venue": "sor_arena"
+      "venue": "sor_arena",
+      "moved": true
     },
     {
       "date": "2026-05-24",
@@ -1358,7 +1372,7 @@
       "date": "2026-05-26",
       "competition": "toppserien_2026",
       "round": 8,
-      "leg": 2,
+      "leg": 1,
       "home": "molde_w",
       "away": "rosenborg_w",
       "venue": "aker_stadion"
@@ -1757,7 +1771,8 @@
       "leg": 1,
       "home": "bodo_glimt_m",
       "away": "hamkam_m",
-      "venue": "aspmyra_stadion"
+      "venue": "aspmyra_stadion",
+      "moved": true
     },
     {
       "date": "2026-07-22",
@@ -1766,7 +1781,8 @@
       "leg": 1,
       "home": "lillestrom_m",
       "away": "viking_m",
-      "venue": "araasen_stadion"
+      "venue": "araasen_stadion",
+      "moved": true
     },
     {
       "date": "2026-07-25",
@@ -1889,7 +1905,7 @@
       "date": "2026-08-02",
       "competition": "eliteserien_2026",
       "round": 16,
-      "leg": 1,
+      "leg": 2,
       "home": "kfum_oslo_m",
       "away": "kristiansund_m",
       "venue": "kfum_arena"
@@ -1925,7 +1941,7 @@
       "date": "2026-08-08",
       "competition": "eliteserien_2026",
       "round": 17,
-      "leg": 1,
+      "leg": 2,
       "home": "valerenga_m",
       "away": "bodo_glimt_m",
       "venue": "intility_arena"
@@ -1946,7 +1962,8 @@
       "leg": 1,
       "home": "bodo_glimt_w",
       "away": "molde_w",
-      "venue": "aspmyra_stadion"
+      "venue": "aspmyra_stadion",
+      "moved": true
     },
     {
       "date": "2026-08-09",
@@ -2276,7 +2293,7 @@
       "date": "2026-09-05",
       "competition": "eliteserien_2026",
       "round": 20,
-      "leg": 1,
+      "leg": 2,
       "home": "brann_m",
       "away": "lillestrom_m",
       "venue": "brann_stadion"
@@ -2285,7 +2302,7 @@
       "date": "2026-09-05",
       "competition": "eliteserien_2026",
       "round": 20,
-      "leg": 1,
+      "leg": 2,
       "home": "rosenborg_m",
       "away": "hamkam_m",
       "venue": "lerkendal_stadion"
@@ -2528,7 +2545,7 @@
       "date": "2026-09-20",
       "competition": "eliteserien_2026",
       "round": 22,
-      "leg": 1,
+      "leg": 2,
       "home": "sandefjord_m",
       "away": "start_m",
       "venue": "jotun_arena"
@@ -2708,7 +2725,7 @@
       "date": "2026-10-11",
       "competition": "eliteserien_2026",
       "round": 23,
-      "leg": 1,
+      "leg": 2,
       "home": "aalesund_m",
       "away": "sarpsborg08_m",
       "venue": "color_line_stadion"
@@ -2888,19 +2905,21 @@
       "date": "2026-10-24",
       "competition": "eliteserien_2026",
       "round": 12,
-      "leg": 2,
+      "leg": 1,
       "home": "bodo_glimt_m",
       "away": "valerenga_m",
-      "venue": "aspmyra_stadion"
+      "venue": "aspmyra_stadion",
+      "moved": true
     },
     {
       "date": "2026-10-24",
       "competition": "eliteserien_2026",
       "round": 12,
-      "leg": 2,
+      "leg": 1,
       "home": "hamkam_m",
       "away": "rosenborg_m",
-      "venue": "briskeby_arena"
+      "venue": "briskeby_arena",
+      "moved": true
     },
     {
       "date": "2026-10-24",
@@ -2951,19 +2970,21 @@
       "date": "2026-10-25",
       "competition": "eliteserien_2026",
       "round": 12,
-      "leg": 2,
+      "leg": 1,
       "home": "kristiansund_m",
       "away": "kfum_oslo_m",
-      "venue": "kristiansund_stadion"
+      "venue": "kristiansund_stadion",
+      "moved": true
     },
     {
       "date": "2026-10-25",
       "competition": "eliteserien_2026",
       "round": 12,
-      "leg": 2,
+      "leg": 1,
       "home": "lillestrom_m",
       "away": "brann_m",
-      "venue": "araasen_stadion"
+      "venue": "araasen_stadion",
+      "moved": true
     },
     {
       "date": "2026-10-25",
@@ -2972,25 +2993,28 @@
       "leg": 1,
       "home": "molde_m",
       "away": "fredrikstad_m",
-      "venue": "aker_stadion"
+      "venue": "aker_stadion",
+      "moved": true
     },
     {
       "date": "2026-10-25",
       "competition": "eliteserien_2026",
       "round": 12,
-      "leg": 2,
+      "leg": 1,
       "home": "sarpsborg08_m",
       "away": "aalesund_m",
-      "venue": "sarpsborg_stadion"
+      "venue": "sarpsborg_stadion",
+      "moved": true
     },
     {
       "date": "2026-10-25",
       "competition": "eliteserien_2026",
       "round": 12,
-      "leg": 2,
+      "leg": 1,
       "home": "start_m",
       "away": "sandefjord_m",
-      "venue": "sor_arena"
+      "venue": "sor_arena",
+      "moved": true
     },
     {
       "date": "2026-10-25",
@@ -2999,7 +3023,8 @@
       "leg": 1,
       "home": "viking_m",
       "away": "tromso_m",
-      "venue": "sr_bank_arena"
+      "venue": "sr_bank_arena",
+      "moved": true
     },
     {
       "date": "2026-10-30",
@@ -3251,7 +3276,8 @@
       "leg": 2,
       "home": "kristiansund_m",
       "away": "valerenga_m",
-      "venue": "kristiansund_stadion"
+      "venue": "kristiansund_stadion",
+      "moved": true
     },
     {
       "date": "2026-11-20",

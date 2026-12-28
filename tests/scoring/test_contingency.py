@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import date, timedelta
 
 import factories as f
+import pytest
 
 from terminliste.contingency import ContingencyPlan, ContingencyPlanner, Fallback
 from terminliste.model.schema import ContingencyPolicy, ReserveDate, VenueBlackout
@@ -352,6 +353,34 @@ def test_a_fixture_on_a_reserve_date_is_a_hard_violation():
 
     assert evaluate(on_reserve, [ReserveDateUnused()], ctx).hard_violations == 1
     assert evaluate(off_reserve, [ReserveDateUnused()], ctx).hard_violations == 0
+    moved = [f.match("league", "t1", "t2", reserve, "v1", moved=True)]
+    assert evaluate(moved, [ReserveDateUnused()], ctx).hard_violations == 0
+
+
+@pytest.mark.parametrize("moved", [False, True])
+def test_a_moved_match_sets_no_leg_bound_for_a_fallback(moved):
+    planner, _, _ = _planner([_maybe("t1", THU, "a")])
+    first = f.match("league", "t3", "t4", date(2026, 9, 20), "v3", moved=moved)
+    second = f.match("league", "t1", "t2", SUN, "v1", leg=2)
+    index = ScheduleIndex([first, second])
+
+    reason = planner.invalid_reason(
+        second, date(2026, 8, 22), (), index, planner.leg_bounds_of(index)
+    )
+
+    assert reason == (None if moved else "before the previous leg ends")
+
+
+def test_a_moved_match_needs_no_leg_order_for_its_own_fallback():
+    planner, _, _ = _planner([_maybe("t1", THU, "a")])
+    first = f.match("league", "t3", "t4", date(2026, 9, 20), "v3")
+    second = f.match("league", "t1", "t2", SUN, "v1", leg=2, moved=True)
+    index = ScheduleIndex([first, second])
+
+    assert (
+        planner.invalid_reason(second, date(2026, 8, 22), (), index, planner.leg_bounds_of(index))
+        is None
+    )
 
 
 def test_the_plan_serialises_every_trigger_as_a_move():
