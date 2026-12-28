@@ -469,7 +469,7 @@ class Competition(BaseModel):
     comfortable_rest_days: int = 5
     weights: dict[str, float] = Field(default_factory=dict)
     # Road hours home from which a late Sunday kickoff is penalised (#137).
-    long_travel_hours: float = 3.0
+    long_travel_hours: float = 4.0
 
     # The whole final round plays at this one time, so no team gains an edge
     # from kicking off after its rivals. Forced by `resolve_round_pins` and

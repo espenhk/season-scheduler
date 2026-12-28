@@ -99,4 +99,4 @@ weights:
 comfortable_rest_days: 5
 
 # A late Sunday kickoff is penalised when the away trip home by road is this long.
-long_travel_hours: 3.0
+long_travel_hours: 4.0

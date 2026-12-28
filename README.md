@@ -777,7 +777,7 @@ by travel time, capped at an 8h default), `home_away_breaks`,
 shifted by latitude),
 `late_kickoff_long_travel` (penalises a late Sunday kickoff for an away team
 with a long trip home by road — `long_travel_hours` in each competition's YAML,
-3h in both leagues; `late_from` is tunable in code),
+4h in both leagues; `late_from` is tunable in code),
 `rivalry_fixture_on_date` (a fixed annual pairing, home side alternating by
 year — `Season.rivalry_fixtures`; Bodø/Glimt vs Tromsø IL on May 16),
 `schedule_stability` (only in a re-plan, #13: a fixture off the date it had in
