@@ -104,6 +104,8 @@ class Destination:
     kickoff_time: str | None
     triggers: tuple[str, ...]
     probability: float
+    # The fallback's `residual_risk` (#262).
+    risk: float = 0.0
 
 
 class MoveIndex:
@@ -147,6 +149,7 @@ class MoveIndex:
                         fallback.kickoff_time,
                         tuple(triggers),
                         self.probability(triggers),
+                        fallback.residual_risk,
                     )
                 )
             entry.moves.sort(key=lambda d: (d.to_date, KIND_ORDER.index(d.kind)))
@@ -209,6 +212,7 @@ def contingency_view(
                     "to": day_label(move.to_date),
                     "shift": shift_text((move.to_date - match.date).days),
                     "kind": KIND_LABELS[move.kind],
+                    "risk": _risk_text(move.risk),
                     "triggers": [
                         {
                             "team": index.trigger_team(t),
@@ -235,12 +239,19 @@ def _percent(probability: float) -> int:
     return math.floor(100 * probability + 0.5)
 
 
+def _risk_text(risk: float) -> str:
+    """The JSON's `residual_risk` as a percentage, or "" where the date is clear."""
+    if not round(risk, 4):
+        return ""
+    return str(_percent(risk)) + "%" if _percent(risk) else "<1%"
+
+
 def moves_wire(index: MoveIndex) -> tuple[list[str], dict[str, dict]]:
     """The page's data for the move badges and ghost fixtures: the trigger
     sentences, and per fixture key its entry for the match wire. A destination
     is `{d, k, t, p, h?, v?}`: date, kind (an index into `KIND_ORDER`), triggers
     as `[trigger index, forcing date]`, whole percent chance one is reached,
-    and the kickoff (empty when none is set) and venue when they differ from
+    `r` the chance the date still clashes when there is one, and the kickoff (empty when none is set) and venue when they differ from
     the match's own. An uncovered match is `{x: {t, p}}`."""
     triggers: list[str] = []
     slot: dict[str, int] = {}
@@ -281,6 +292,8 @@ def moves_wire(index: MoveIndex) -> tuple[list[str], dict[str, dict]]:
                 item["h"] = move.kickoff_time or ""
             if move.venue != match.venue:
                 item["v"] = move.venue
+            if risk := _risk_text(move.risk):
+                item["r"] = risk
             destinations.append(item)
         wire[match.key] = {"g": destinations}
     return triggers, wire

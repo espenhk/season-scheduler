@@ -938,6 +938,7 @@
   .section-list:not(:has(> details:not([hidden]))) { display: none; }
   .section-list > details { margin: 0; }
   .contingency-table { margin: 4px 0 8px; }
+  .cont-risk { display: inline-block; font-size: 12px; font-weight: 700; color: var(--warn-ink); }
   .cont-link { color: var(--accent); font-weight: 600; }
   .cont-chips { display: flex; flex-wrap: wrap; gap: 4px; margin: 0; padding: 0; list-style: none; }
   .cont-chip { font-size: 12px; padding: 0 8px; border-radius: 9px; background: var(--move-tint); color: var(--move-ink); border: 1px dashed var(--move-line); }
@@ -1748,8 +1749,8 @@
   {% if option.robustness %}
   {% set rb = option.robustness %}
   <details class="season-part robustness">
-    <summary>Robustness — does the plan hold if teams advance? ({{ rb.feasible_pct }}% of outcomes feasible)</summary>
-    <p class="desc">{{ rb.report.outcomes }} {{ rb.mode }} cup and European outcomes, each re-scored with its fallback moves applied: {{ rb.feasible_pct }}% stay feasible. Moves per outcome: expected {{ '%.1f'|format(rb.report.expected_moves) }}, at most {{ rb.report.max_moves }}. Points: mean {{ '%.0f'|format(rb.report.mean_points) }}, lowest {{ '%.0f'|format(rb.report.min_points) }}, base plan {{ '%.0f'|format(rb.report.base_points) }}.</p>
+    <summary>Robustness — does the plan hold if teams advance? ({% if rb.mode == 'sampled' %}about {{ rb.feasible_pct }}% of {{ rb.report.outcomes }} sampled outcomes{% else %}{{ rb.feasible_pct }}% of outcomes{% endif %} feasible)</summary>
+    <p class="desc">{{ rb.report.outcomes }} {{ rb.mode }} cup and European outcomes, each re-scored with its fallback moves applied: {{ 'about ' if rb.mode == 'sampled' }}{{ rb.feasible_pct }}% stay feasible{% if rb.mode == 'sampled' %} (a sample, so the figure can be a few points off){% endif %}. Moves per outcome: expected {{ '%.1f'|format(rb.report.expected_moves) }}, at most {{ rb.report.max_moves }}. Points: mean {{ '%.0f'|format(rb.report.mean_points) }}, lowest {{ '%.0f'|format(rb.report.min_points) }}, base plan {{ '%.0f'|format(rb.report.base_points) }}.</p>
     {% if rb.worst %}
     <p class="desc">Worst case, every team goes as far as it can ({{ rb.worst.moves }} move{{ '' if rb.worst.moves == 1 else 's' }}): {% if rb.worst.feasible %}feasible{% else %}{{ rb.worst.violations }} hard violation{{ '' if rb.worst.violations == 1 else 's' }} ({{ rb.worst.rules|join(', ') }}){% endif %}, {{ rb.worst.points }}/100.</p>
     {% endif %}
@@ -1810,7 +1811,7 @@
           <td class="cont-day" data-label="To">{{ row.to }}</td>
           <td class="cont-day" data-label="Shift">{{ row.shift }}</td>
           <td class="cont-if" data-label="If"><ul class="cont-chips">{% for t in row.triggers %}<li class="cont-chip">{{ t.team }}: {{ t.round }} <b>{{ t.pct }}%</b></li>{% endfor %}</ul></td>
-          <td data-label="Kind">{{ row.kind }}</td>
+          <td data-label="Kind">{{ row.kind }}{% if row.risk %} <span class="cont-risk">⚠ may still clash in {{ row.risk }} of outcomes</span>{% endif %}</td>
         </tr>
       {% endfor %}
       </tbody>

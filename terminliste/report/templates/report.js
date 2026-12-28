@@ -228,6 +228,7 @@
     fx.moves = (m.g || []).map(function (g) {
       return {
         fx: fx, to: g.d, kind: g.k, p: g.p, triggers: decode(g.t),
+        risk: g.r || '',
         time: g.h === undefined ? fx.time : g.h, venueId: g.v || fx.venueId, venue: g.v ? groundLabel(fx.teams[0], g.v) : fx.venue
       };
     });
@@ -546,6 +547,7 @@
       var text = percent(move.p) + ' chance';
       if (fx.moves.length === 1) text += ' · ' + flagPoints(flag) + ' expected';
       append(tip, chanceLine(move.p, text));
+      if (move.risk) tip.appendChild(el('span', 'tt-detail', '⚠ That date may still clash in ' + move.risk + ' of outcomes.'));
     });
     if (fx.moves.length > 1) append(tip, el('span', 'tt-detail', flagPoints(flag) + ' expected in all'));
   }
@@ -1939,7 +1941,8 @@
       } else {
         var move = item.move;
         row = groundRow('maybe', move.to, shortDate(move.to), el('span', '', 'May be needed: ' + matchupText(move.fx) +
-          ', moving from ' + shortDate(move.fx.date) + ' (' + percent(move.p) + ' chance)'));
+          ', moving from ' + shortDate(move.fx.date) + ' (' + percent(move.p) + ' chance)' +
+          (move.risk ? '; may still clash in ' + move.risk + ' of outcomes' : '')));
       }
       list.appendChild(row);
     });

@@ -2808,7 +2808,11 @@ def test_the_report_lists_each_contingency_move_with_its_triggers_and_the_robust
     match = f.match("elite", "a_m", "opp_m", date(2026, 8, 23), "va")
     node = "a_m/cup/r2"
     plan = ContingencyPlan(
-        fallbacks={match.key: Fallback(date(2026, 9, 2), "va", None, (node,), "reserve_date")}
+        fallbacks={
+            match.key: Fallback(
+                date(2026, 9, 2), "va", None, (node,), "reserve_date", residual_risk=0.125
+            )
+        }
     )
     commitments = f.commitment_set(
         f.commitment(
@@ -2847,7 +2851,10 @@ def test_the_report_lists_each_contingency_move_with_its_triggers_and_the_robust
         and "+10 days" in html
         and "reserve date" in html
     )
-    assert "80% of outcomes feasible" in html
+    assert "about 80% of 10 sampled outcomes feasible" in html
+    assert "may still clash in 13% of outcomes" in html
+    ((fallback,),) = [m["g"] for m in _report_data(html)["options"][0]["matches"]]
+    assert fallback["r"] == "13%"
     assert "min_rest_days" in html and "at most 3" in html
     assert _report_data(html)["maybe"] == {
         "2026-08-20": [f"{world.team_label('a_m')}: NM Cup: Round 2, if they advance (p=0.50)"]

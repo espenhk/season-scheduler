@@ -51,6 +51,8 @@ misleads them, **low** is polish.
 | 20 | Robustness listed rules by their ids | Robustness | low | By name |
 | 21 | Intro described the project before the task | Header | low | Says what to do: pick, open, look up |
 | 22 | Solver names broke mid-word in phone tabs | Tabs | low | A break after "+", smaller text |
+| 23 | A fallback date that may still clash with a later round was not marked (#262) | Contingency moves, move badge, ground view | medium | "may still clash in N% of outcomes", from the JSON's `residual_risk` |
+| 24 | The robustness figure of a sampled run read as exact | Robustness | low | "about N% of M sampled outcomes" |
 
 The comments on #234 are findings 3, 14, 15, 16, 17 and 18.
 
