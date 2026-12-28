@@ -180,6 +180,9 @@ class EuropeanLeg(_DateSpec):
 
 
 EuropeanHomeLeg = Literal["first", "second"]
+# `mini_tournament` is played at one host within days, `knockout` belongs to the
+# tournament proper: neither is a two-legged qualifying tie (#188).
+EuropeanStage = Literal["qualifying", "mini_tournament", "knockout"]
 
 
 class EuropeanTie(BaseModel):
@@ -226,6 +229,8 @@ class EuropeanRound(BaseModel):
     name: str
     first_leg: EuropeanLeg
     second_leg: EuropeanLeg
+    # A play-off round counts as qualifying.
+    stage: EuropeanStage = "qualifying"
     ties: list[EuropeanTie] = Field(default_factory=list)
     note: str = ""
     drop_to_competition: str | None = None

@@ -14,7 +14,7 @@ from datetime import date
 from ..contingency import ContingencyPlanner
 from ..model.loader import World
 from ..model.schema import Competition, Season
-from ..rounds.commitments import CommitmentSet
+from ..rounds.commitments import CommitmentSet, qualifying_ties
 from .base import Constraint
 from .hard import (
     BlackoutDates,
@@ -41,6 +41,7 @@ from .soft import (
     GrassSeasonEdge,
     HomeAwayBalance,
     HomeAwayBreaks,
+    HomeBetweenEuropeanLegs,
     LateKickoffLongTravel,
     PreferredWeekday,
     RematchGap,
@@ -129,6 +130,9 @@ def build_constraints(
             TvTimeSpread(competitions=competitions),
         ]
     )
+    ties = qualifying_ties(commitments)
+    if ties:
+        constraints.append(HomeBetweenEuropeanLegs(competitions=competitions, ties=ties))
     if planner is not None:
         constraints.append(ExpectedDisruption(planner=planner))
 
@@ -175,6 +179,7 @@ CONSTRAINT_DESCRIPTIONS: dict[str, str] = {
     "consecutive_away_days": "A club's two teams away on back-to-back days, within travel range.",
     "home_away_breaks": "Runs of three or more consecutive home or away matches.",
     "home_away_balance": "Home and away spread evenly within each half of the season.",
+    "home_between_european_legs": "A home league match between the legs of a European qualifying or play-off tie, weighted by the chance the tie is played.",
     "season_start_finish": "A team does not open with two home or two away matches, or open and close the season on the same side.",
     "rematch_gap": "Two teams do not meet again too soon, and the further apart their meetings the better.",
     "rest_comfort": "Rest gaps at or above the comfortable target, not just the legal minimum.",
@@ -214,6 +219,7 @@ RULE_NAMES: dict[str, str] = {
     "consecutive_away_days": "Back-to-back away days",
     "home_away_breaks": "Long home or away runs",
     "home_away_balance": "Home and away balance",
+    "home_between_european_legs": "Home between European legs",
     "season_start_finish": "Season start and finish",
     "rematch_gap": "Distance between meetings",
     "rest_comfort": "Comfortable rest",
@@ -253,6 +259,7 @@ BADGE_LABELS: dict[str, str] = {
     "consecutive_away_days": "away pair",
     "home_away_breaks": "long run",
     "home_away_balance": "imbalance",
+    "home_between_european_legs": "home between legs",
     "season_start_finish": "start/finish",
     "rematch_gap": "quick rematch",
     "rest_comfort": "short rest",
@@ -284,6 +291,7 @@ COVERAGE_UNITS: dict[str, str] = {
     "preferred_weekday": "matches",
     "consecutive_home_days": "home matches of two-team clubs",
     "rest_comfort": "gaps",
+    "home_between_european_legs": "matches between European legs",
     "rematch_gap": "rematches",
     "home_away_balance": "team half-seasons",
     "season_start_finish": "season starts and finishes",

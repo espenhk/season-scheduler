@@ -81,6 +81,7 @@ weights:
   rematch_gap: 8.0  # per round under the minimum
   rematch_gap_reward: 1.0  # most one pair can earn, reached a full leg apart
   home_away_balance: 6.0
+  home_between_european_legs: 10.0
   rest_comfort: 3.0
   soft_venue_preference: 5.0
   grass_season_edge: 1.5
