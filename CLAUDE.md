@@ -175,3 +175,6 @@ fixes one issue or several.
 
 All PRs are merged using squash-merge to keep the main branch history clean
 and linear.
+
+A merged PR's branch is deleted (GitHub's "Automatically delete head branches"
+setting), so start new work on a new branch from `main` rather than reusing one.
