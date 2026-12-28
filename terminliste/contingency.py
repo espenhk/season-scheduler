@@ -20,7 +20,7 @@ from .model.grounds import Grounds
 from .model.loader import World
 from .model.schema import WEEKDAYS, Competition, FallbackKind, Match, Season
 from .model.slots import reserved_by_frame
-from .rounds.commitments import CommitmentSet
+from .rounds.commitments import CommitmentSet, is_hard
 
 if TYPE_CHECKING:
     from .scoring.base import ScheduleIndex
@@ -44,6 +44,8 @@ class Fallback:
     kickoff_time: str | None
     trigger_node_ids: tuple[str, ...]
     kind: FallbackKind
+    # `ContingencyPlanner.residual_risk` of `date` (#262).
+    residual_risk: float = 0.0
 
 
 @dataclass(frozen=True)
@@ -87,6 +89,7 @@ class ContingencyPlan:
                     "kind": move.kind,
                     "venue": self.fallbacks[move.match_key].venue,
                     "kickoff_time": self.fallbacks[move.match_key].kickoff_time,
+                    "residual_risk": round(self.fallbacks[move.match_key].residual_risk, 4),
                 }
                 for move in self.moves(matches)
             ],
@@ -294,6 +297,7 @@ class ContingencyPlanner:
             for team_id in commitments.team_ids
         }
         self._candidate_days: dict[tuple[date, str], tuple[date, ...]] = {}
+        self._risk: dict[tuple[str, str, date, tuple[str, ...]], float] = {}
         self._node_team: dict[str, str] = {}
         self._node_exclusive: dict[str, frozenset[str]] = {}
         self._node_probability: dict[str, float] = {}
@@ -435,6 +439,14 @@ class ContingencyPlanner:
                 if other_node not in excluded and abs(ordinal - other_ordinal) - 1 < rest:
                     return f"too close to {label} of {team_id}, which comes with {node_id}"
 
+        # One branch or another, as with two league phases: a date no contingent
+        # commitment blocks alone can still be certain to be taken (#262).
+        for team_id in (match.home_team, match.away_team):
+            if triggers and is_hard(
+                self._team_risk(team_id, day, triggers), self.policy.hard_threshold
+            ):
+                return f"too close to a round {team_id} is sure to play, in one branch or another"
+
         if any(m.key != match.key for m in index.by_venue_date.get((ground, day), ())):
             return "venue already booked"
         for sibling in self._siblings.get(match.home_team, ()):
@@ -450,6 +462,43 @@ class ContingencyPlanner:
             if following is not None and day >= following[0]:
                 return "after the next leg starts"
         return None
+
+    def residual_risk(self, match: Match, day: date, triggers: tuple[str, ...]) -> float:
+        """Chance that a fallback on `day`, when needed, is too close to a cup or
+        European date either team only maybe reaches (#262).
+
+        Teams count as independent. Depends on no other match, so it is
+        remembered for good.
+        """
+        key = (match.home_team, match.away_team, day, triggers)
+        found = self._risk.get(key)
+        if found is None:
+            found = self._risk[key] = combined_probability(
+                self._team_risk(team_id, day, triggers)
+                for team_id in (match.home_team, match.away_team)
+            )
+        return found
+
+    def _team_risk(self, team_id: str, day: date, triggers: tuple[str, ...]) -> float:
+        """Chance `team_id` plays too close to `day` in a round that can come
+        together with one of `triggers`."""
+        ordinal = day.toordinal()
+        return self._reach_probability(
+            {
+                node_id
+                for other, rest, node_id, _ in self._clash_flat.get(team_id, ())
+                if abs(ordinal - other) - 1 < rest and self._co_triggerable(triggers, (node_id,))
+            }
+        )
+
+    def _reach_probability(self, nodes: set[str]) -> float:
+        """Chance one team reaches any of `nodes`: exclusive branches add up, a
+        round that comes with a likelier one adds nothing."""
+        counted: list[str] = []
+        for node_id in sorted(nodes, key=lambda n: (-self._node_probability[n], n)):
+            if all(other in self._node_exclusive[node_id] for other in counted):
+                counted.append(node_id)
+        return min(1.0, math.fsum(self._node_probability[n] for n in counted))
 
     def _over_day_quota(
         self, match: Match, day: date, competition: Competition, index: ScheduleIndex
@@ -547,9 +596,8 @@ class ContingencyPlanner:
         return [d for d in days if d.weekday() in (5, 6) and d not in self._reserve_capacity]
 
     def footprint(self, exposed: list[tuple[Match, tuple[str, ...]]]) -> PlanFootprint:
-        """The `PlanFootprint` of planning and checking `exposed`. A superset of
-        what `invalid_reason` reads on any candidate date, since the plan stops
-        at the first valid one."""
+        """The `PlanFootprint` of planning and checking `exposed`: what
+        `invalid_reason` reads on any candidate date."""
         team_days: dict[str, set[date]] = {}
         venue_days: set[tuple[str, date]] = set()
         home_days: set[tuple[str, date]] = set()
@@ -643,12 +691,19 @@ class ContingencyPlanner:
     def _pick(
         self, match, triggers, index, leg_bounds, chosen, on_reserve, cache=None
     ) -> Fallback | None:
+        """The first valid date, in order of preference, that is clear of what
+        either team may yet reach; else the valid date least likely to be lost to
+        it (#262)."""
+        best: Fallback | None = None
         for kind in self.policy.fallback_kinds:
             for day in self._candidates(match, kind):
+                risk = self.residual_risk(match, day, triggers)
+                if best is not None and risk >= best.residual_risk:
+                    continue
                 if self._reason(match, day, triggers, index, leg_bounds, cache) is not None:
                     continue
                 ground = self.grounds.at(match.home_team, day, match.venue)
-                fallback = Fallback(day, ground, match.kickoff_time, triggers, kind)
+                fallback = Fallback(day, ground, match.kickoff_time, triggers, kind, risk)
                 if kind == "reserve_date" and (
                     self._reserve_load([*on_reserve.get(day, ()), fallback])
                     > self._reserve_capacity[day]
@@ -658,8 +713,10 @@ class ContingencyPlanner:
                     self._clash((match, fallback), other) for other in chosen.near(match, fallback)
                 ):
                     continue
-                return fallback
-        return None
+                if not risk:
+                    return fallback
+                best = fallback
+        return best
 
     # -- checking -------------------------------------------------------------
 
@@ -735,10 +792,13 @@ class ContingencyPlanner:
 
     def move_cost(self, match: Match, fallback: Fallback | None) -> float:
         """The cost of the move; a match with no fallback is priced as the
-        worst kind at the full horizon."""
+        worst kind at the full horizon, and so is the share of a fallback's
+        outcomes in which its date is lost (#262)."""
+        worst = max(KIND_COST.values()) + DAY_COST * self.policy.max_fallback_days
         if fallback is None:
-            return max(KIND_COST.values()) + DAY_COST * self.policy.max_fallback_days
-        return KIND_COST[fallback.kind] + DAY_COST * abs((fallback.date - match.date).days)
+            return worst
+        cost = KIND_COST[fallback.kind] + DAY_COST * abs((fallback.date - match.date).days)
+        return cost + fallback.residual_risk * (worst - cost)
 
 
 def plan_for(matches: list[Match], constraints: list[Any]) -> ContingencyPlan | None:

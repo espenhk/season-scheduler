@@ -8,7 +8,7 @@ import factories as f
 import pytest
 
 from terminliste.external_schedule import drop_round_rules
-from terminliste.model.schema import RoundLayout, StartFinishExemption
+from terminliste.model.schema import StartFinishExemption
 from terminliste.scoring.base import EvalContext, evaluate
 from terminliste.scoring.registry import build_constraints
 from terminliste.scoring.soft import (
@@ -726,7 +726,7 @@ def _layout_world():
         "comp",
         [t.id for t in teams],
         preferred_weekday="sunday",
-        round_layout=RoundLayout(off_days={"friday": "19:00", "monday": "19:00"}),
+        round_layout=f.round_layout(off_days={"friday": "19:00", "monday": "19:00"}),
         weights={"preferred_weekday": 4.0, "off_day_layout": 3.0},
     )
     world = f.world(clubs, [v], [comp])

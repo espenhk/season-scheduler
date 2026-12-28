@@ -43,6 +43,7 @@ VALUES: dict[str, Settled] = {
         "SINTEF's 2017 description of NFF's list, for European qualifiers",
     ),
     "rounds_per_pairing": Settled(2, REQUIREMENT),
+    "final_round_kickoff_time": Settled("14:00", OWNER, "28 Dec 2026"),
     "long_travel_hours": Settled(4.0, OWNER),
     "min_rematch_gap_rounds": Settled(4, OWNER, "NFF states no number"),
     "byte_limits": Settled((5_000_000, 900_000), OWNER),

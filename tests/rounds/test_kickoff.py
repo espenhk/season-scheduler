@@ -7,7 +7,7 @@ from datetime import date
 import factories as f
 import pytest
 
-from terminliste.model.schema import FixedRequirement, RoundLayout
+from terminliste.model.schema import FixedRequirement
 from terminliste.rounds.kickoff import assign_kickoff_times, final_round_index
 
 
@@ -63,7 +63,9 @@ SUNDAY = date(2026, 6, 7)
 
 
 def _league(**kwargs):
-    kwargs.setdefault("round_layout", RoundLayout(off_days={"friday": "19:00", "monday": "19:00"}))
+    kwargs.setdefault(
+        "round_layout", f.round_layout(off_days={"friday": "19:00", "monday": "19:00"})
+    )
     return f.competition("comp", [f"t{i}" for i in range(1, 17)], **kwargs)
 
 
@@ -111,7 +113,7 @@ def test_assignment_does_not_depend_on_the_order_of_the_matches():
 
 
 def test_off_day_matches_kick_off_at_their_days_time():
-    layout = RoundLayout(off_days={"friday": "19:00", "monday": "12:00"})
+    layout = f.round_layout(off_days={"friday": "19:00", "monday": "12:00"})
     comp = _league(round_layout=layout, kickoff_slots=["11:00"])
     friday, saturday, monday = date(2026, 6, 5), date(2026, 6, 6), date(2026, 6, 8)
     matches = _round(3, friday)
