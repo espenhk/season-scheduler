@@ -29,20 +29,20 @@ misleads them, **low** is polish.
 
 | # | Problem | Where | Severity | Fix |
 |---|---|---|---|---|
-| 1 | No overview: the options' differences have to be read out of a long table | Top of page | high | One card per option: score, band, broken hard rules by name, up to four numbers that differ, what it leads and trails on, "Open this schedule" |
+| 1 | No overview: the options' differences have to be read out of a long table | Top of page | high | One card per option: score, band, broken hard rules by name, the headline numbers, the share of sampled cup and European outcomes it holds in, what it leads and trails on, "Open this schedule" |
 | 2 | Order was title, notes, rules, solver tables, comparison, tabs, scorecard, calendar | Whole page | high | Title, notes, cards, comparison, solver runs, coverage notes, then the chosen option |
 | 3 | Comparison 1.9 screens on desktop, 4.5–5 on a phone, never foldable | Comparison | high | Folds everywhere; starts folded on a phone; the cards keep the headline numbers visible |
 | 4 | Its column summaries made the header tall, and were repeated below it on a phone | Comparison | low | Moved to the cards |
 | 5 | Four solver tables (a screen) before the comparison | Multi-solver page | medium | Folded under "Solvers side by side: run time and search effort" |
-| 6 | Rules list reachable only at the top | Everywhere | high | A dialog, opened by a button fixed in the corner; `#rule-<id>` in a link opens it at that rule |
+| 6 | Rules list reachable only at the top | Everywhere | high | A dialog, opened by a button fixed in the corner (with the filters folded it opens at the highlighted rule); `#rule-<id>` in a link opens it at that rule. At rest the list is a folded section at the foot, so the browser's find and print reach it |
 | 7 | A rule's badge or figure did not lead to its value | Badges, scorecard, comparison, hard-rule names | high | Rule names are links to their entry; a highlighted rule has "Rule and value" in the sticky bar |
 | 8 | A rule's entry did not say where to find its matches | Rules list | medium | "Show its N matches in the schedule" highlights them |
 | 9 | "Project default" was only implied by the absence of a tag | Rules list | low | Every rule shows its origin |
 | 10 | No view of one ground, nor closed days beside matches | Schedule | high | "Ground" view: matches, possible fallback dates, the ground's closures and season-wide ones, collisions marked; alternate grounds listed where the match is |
 | 11 | No men/women filter without a club | Filters | high | "Teams: Both / Men / Women" switch; old `team=` links still work |
-| 12 | Rounds were listed by number although they are not played in that order: the first "Round 1" shown was in May, after "Round 8" in March | Rounds view and season strip | medium | Listed in playing order, numbers kept |
+| 12 | Rounds were listed by number although they are not played in that order: the first "Round 1" shown was in May, after "Round 8" in March | Rounds view and season strip | medium | Listed by date, numbers kept, with a line saying so (owner's choice) |
 | 13 | View names long and wrapping to two rows on desktop ("Combined · calendar"); "Calendar" beside "Month" on a phone | Sticky bar | medium | Rounds, Month, Weeks, List, Club, Ground, with the long name as a tooltip |
-| 14 | Targets 32 px in the bar, 22 px pills and 30 px selects with filters open | Phone sticky bar | high | 44 px on phones and touch screens; open filters lie over the page, so the bar stays the same height |
+| 14 | Targets 32 px in the bar, 22 px pills and 30 px selects with filters open | Phone sticky bar | high | 44 px on phones and touch screens. On touch screens up to 1024 px and narrow windows the filters fold behind a button and lie over the page; a phone names the active filters in the bar, so it is no taller than before |
 | 15 | Fairness bars cut names, so a club's men's and women's teams read alike | Fairness | high | Names wrap |
 | 16 | Fallback-date table overflows at about 601–640 px | Contingency moves | medium | Tables turn into cards up to 700 px |
 | 17 | Dimmed fallback-day cards at 4.39:1 contrast | Calendar | medium | No dimming; the dashed edge marks them |
@@ -61,6 +61,6 @@ The comments on #234 are findings 3, 14, 15, 16, 17 and 18.
 | Problem | Why not now |
 |---|---|
 | The month view's jump buttons take about half a phone screen | They must not scroll sideways (#227), and a different control changes how that view is used |
-| The four-solver page is at about 19,000 of the 20,000-node limit; each option repeats its legend and scorecard | Within the limit. Sharing one legend across options is a change of its own |
+| The four-solver page is at about 19,000 elements; each option repeats its legend and scorecard | Within the limit, which the owner raised to 25,000. Building a tab's folded sections when opened is a change of its own |
 | Events at a ground that have no date yet are not in the ground view | They are not in the season data; the view links to `docs/stadium-events-<year>.md` |
 | "Contingency moves" and "soft points" are still the page's own words | Used across the CLI and README; renaming them is a wider change |

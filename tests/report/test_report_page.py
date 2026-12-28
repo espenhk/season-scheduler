@@ -635,6 +635,7 @@ def test_a_click_without_pointer_type_still_shows_the_tooltip_first_on_a_no_hove
     assert page.input_value(".lens-select") == PAIR
 
     # Enter (detail 0) selects at once.
+    page.click("#panel-1 .filters-toggle")
     page.click(".lens-clear")
     badge = _club_a_men(_view(page, "combined-calendar"), ".fx").locator(
         f'.flag[data-rule="{PAIR}"]'
@@ -687,8 +688,9 @@ def test_the_bar_stays_in_view_and_summarises_the_selected_option(short_page):
 def test_the_bar_controls_drive_the_view_club_and_rule_filters_and_chips_clear_them(short_page):
     _show_cups_and_europe(short_page)
     page = short_page
-    page.evaluate("window.scrollTo(0, document.documentElement.scrollHeight)")
     _view(page, "combined-calendar")
+    # Well into the schedule; the page goes on below it with the run's notes and the rules.
+    page.evaluate("document.querySelector('#panel-1 .view-pane:not([hidden])').scrollIntoView()")
     page.select_option("#panel-1 .club-select", "club_b")
     page.select_option("#panel-1 .lens-select", PAIR)
     assert _rect(page, "#panel-1 .controls")["top"] == 0
@@ -790,12 +792,14 @@ def test_the_phone_bar_stays_compact_collapses_its_filters_and_never_overflows(t
     assert fields.is_visible()
     page.check("#panel-1 .lens-only")
     assert not fields.is_visible() and "1" in toggle.inner_text()
-    assert page.locator("#panel-1 .lens-clear").is_visible()
+    # The bar names the filter; its chip is with the fields.
+    assert page.locator("#panel-1 .bar-active").inner_text() == "Back-to-back home days (only)"
     assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
 
+    toggle.tap()
     page.tap("#panel-1 .lens-clear")
     assert page.input_value("#panel-1 .lens-select") == ""
-    assert page.evaluate("document.activeElement.classList.contains('filters-toggle')")
+    assert page.locator("#panel-1 .bar-active").is_hidden()
 
 
 def test_focus_and_anchors_leave_room_for_the_bar(page):
@@ -834,10 +838,14 @@ def test_phone_filters_close_after_a_change_a_real_scroll_and_escape(touch_page)
     fields = page.locator("#panel-1 .bar-fields")
 
     _open_phone_filters(page)
-    page.select_option("#panel-1 .club-select", "club_b")
-    assert not fields.is_visible() and toggle.get_attribute("aria-expanded") == "false"
-    assert page.locator("#panel-1 .club-clear").is_visible()
-    assert page.evaluate("document.activeElement.classList.contains('filters-toggle')")
+    page.select_option("#panel-1 .club-select", "club_a")
+    page.wait_for_timeout(100)
+    # Still open, so Women can be picked next.
+    assert fields.is_visible()
+    page.tap('#panel-1 .gender-btn[data-gender="women"]')
+    assert fields.is_visible() and page.locator("#panel-1 .club-clear").is_visible()
+    toggle.tap()
+    assert not fields.is_visible()
 
     # A small nudge (e.g. focus scrolling) keeps it open; a real scroll closes it.
     toggle.tap()
@@ -2144,10 +2152,11 @@ def test_a_phone_counts_the_competitions_switched_on_and_its_clear_chip_resets_t
     assert page.text_content("#panel-1 .filters-toggle") == "Filters"
     _open_filters(page)
     page.click('#panel-1 .kind-btn[data-kind="cup"]')
-    page.click("#panel-1 .filters-toggle")  # close, so the chip is in the bar
     assert page.text_content("#panel-1 .filters-toggle") == "Filters 1"
+    assert page.text_content("#panel-1 .bar-active") == "Leagues + Cups"
     chip = page.locator("#panel-1 .kind-clear")
     assert chip.is_visible() and chip.text_content().strip() == "Shown: Leagues + Cups ×"
+    page.click("#panel-1 .filters-toggle")
     # The option label is whole, not cut off with an ellipsis.
     label_fits = page.evaluate(
         """() => { const o = document.querySelector('#panel-1 .bar-opt');
@@ -2155,6 +2164,7 @@ def test_a_phone_counts_the_competitions_switched_on_and_its_clear_chip_resets_t
           return r.getBoundingClientRect().width <= o.clientWidth + 0.5; }"""
     )
     assert label_fits
+    _open_filters(page)
     chip.click()
     assert page.locator("#panel-1 .kind-clear").is_hidden()
     _open_filters(page)

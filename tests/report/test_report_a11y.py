@@ -16,7 +16,14 @@ axe_api = pytest.importorskip("axe_playwright_python.sync_playwright")
 
 from report_support import DAY, control_label  # noqa: E402
 
-VIEWS = ("by-competition", "month-calendar", "combined-calendar", "combined-list", "club-timeline")
+VIEWS = (
+    "by-competition",
+    "month-calendar",
+    "combined-calendar",
+    "combined-list",
+    "club-timeline",
+    "ground",
+)
 VIEWPORTS = {"desktop": {"width": 1280, "height": 900}, "phone": {"width": 390, "height": 844}}
 
 
@@ -112,10 +119,15 @@ def _walk_the_page(page, club="club_a"):
                 _open_filters(page, panel)
                 page.select_option(f"{panel} .club-select", club)
                 body.locator(".tl-main").first.click()
+            elif view == "ground":
+                body.locator(".ground-select").select_option(index=1)
             found += _violations(page, f"{panel} {view}")
         page.click(f"{panel} .legend-toggle")
         found += _violations(page, f"{panel} legend")
         page.click(f"{panel} .legend-toggle")
+        page.click(".rules-open")
+        found += _violations(page, f"{panel} rules dialog")
+        page.click(".rules-close")
     return found
 
 
@@ -306,7 +318,6 @@ def test_the_competitions_reset_chip_name_holds_its_visible_text(browser, rules_
     page = _open(browser, rules_url, viewport="phone")
     _open_filters(page, "#panel-1")
     page.locator('#panel-1 .kind-btn[data-kind="cup"]').click()
-    page.locator("#panel-1 .filters-toggle").click()  # the chip shows once the filters fold away
     chip = page.locator("#panel-1 .kind-clear")
     assert chip.is_visible()
     _assert_name_holds_visible_text(chip)

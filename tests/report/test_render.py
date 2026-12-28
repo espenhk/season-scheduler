@@ -2167,7 +2167,7 @@ def test_the_top_score_is_marked_and_the_option_with_hard_violations_is_weakest_
     assert [cell["text"] for cell in hard["cells"]] == ["0", str(bad.score.hard_violations)]
     assert [cell["best"] for cell in hard["cells"]] == [True, False]
     assert comparison["columns"][0]["summary"].startswith("Leads on Hard-rule violations")
-    assert "trails on Hard-rule violations (" in comparison["columns"][1]["summary"]
+    assert "rails on Hard-rule violations (" in comparison["columns"][1]["summary"]
 
 
 def test_three_options_get_three_columns_and_a_tie_for_the_top_is_tagged_on_each():
@@ -2248,6 +2248,7 @@ def test_the_page_shows_the_comparison_above_the_tabs_for_several_options():
     assert rendered.count('class="cmp-open" data-option="') == 2
     assert rendered.count('class="card-open" data-option="') == 2
     assert rendered.index('class="overview"') < rendered.index('class="compare"')
+    assert rendered.count("cup and European outcomes: not computed") == 2
     assert "Compare the 2 options" in rendered
 
 
@@ -2268,7 +2269,7 @@ def test_option_summaries_name_only_gaps_big_enough_to_matter_and_say_how_big():
 
 def test_option_summaries_name_hard_violation_gaps_by_their_count_first():
     summaries = _option_summaries([("Comfortable rest", [5.0, 5.0, -5.0])], [0, 0, 2])
-    assert summaries[0] == "Close to the best on every rule."
+    assert summaries[0] == "Behind on no rule."
     assert summaries[2] == "Trails on Hard-rule violations (2 more), Comfortable rest (−10 pts)."
 
 

@@ -724,10 +724,9 @@ def _fixture_diff(world: World, baseline: list[Match], other: list[Match]) -> di
     }
 
 
-# A lead or trail is named in an option's summary only when its gap is at least
-# this share of the table's largest gap, so rows that barely separate the
-# options stay out of the summary.
-_SUMMARY_GAP_SHARE = 0.10
+# A lead or trail is named from this many soft points; a fixed figure, so a weak
+# option cannot widen what counts as level for the others.
+_SUMMARY_GAP = 10.0
 # Per option and per side (leads, trails), so the summary stays a line or two.
 _SUMMARY_NAMES = 3
 
@@ -754,7 +753,8 @@ def _gaps(numbers: list[float | None]) -> list[float | None]:
 def _option_summaries(
     soft: list[tuple[str, list[float | None]]], hard_counts: list[int]
 ) -> list[str]:
-    """One summary per option: the rules it leads on and trails on, by how much.
+    """One summary per option: the rules it leads on and trails on, by how much; one with
+    no gap that large names where it trails most.
 
     `soft` is (rule name, soft points per option); `hard_counts` the hard-rule
     violations per option. Hard-rule gaps are counted, not weighed, and are
@@ -762,8 +762,6 @@ def _option_summaries(
     """
     count = len(hard_counts)
     soft_gaps = [(name, _gaps(numbers)) for name, numbers in soft]
-    largest = max((abs(g) for _, gaps in soft_gaps for g in gaps if g is not None), default=0.0)
-    threshold = _SUMMARY_GAP_SHARE * largest
     hard = _gaps([-c for c in hard_counts])  # fewer violations is a lead
     summaries = []
     for i in range(count):
@@ -776,7 +774,7 @@ def _option_summaries(
                 trails.append(((0, 0.0), f"Hard-rule violations ({int(-hard[i])} more)"))
         for name, gaps in soft_gaps:
             gap = gaps[i]
-            if not gap or abs(gap) < threshold:
+            if not gap or abs(gap) < _SUMMARY_GAP:
                 continue
             text = f"{name} ({_gap_text(gap)})"
             if gap > 0:
@@ -791,7 +789,11 @@ def _option_summaries(
         if trail_names:
             pieces.append("trails on " + ", ".join(trail_names))
         if not pieces:
-            summaries.append("Close to the best on every rule.")
+            behind = sorted((gaps[i], name) for name, gaps in soft_gaps if (gaps[i] or 0) < 0)
+            worst = ", ".join(f"{name} ({_gap_text(gap)})" for gap, name in behind[:2])
+            summaries.append(
+                f"No large gaps; trails most on {worst}." if behind else "Behind on no rule."
+            )
             continue
         sentence = "; ".join(pieces)
         summaries.append(sentence[0].upper() + sentence[1:] + ".")
@@ -954,7 +956,10 @@ def _comparison_view(
     soft_rows.sort(key=lambda entry: (-entry[0], entry[1]["label"]))
     quiet.sort()
 
-    sections = [{"title": "Overall", "rows": [score_row, fixture_row][: 2 if diffs else 1]}]
+    soft_totals = [option["soft_total"] for option in options]
+    soft_row = row("Soft points", soft_totals, [f"{total:.0f}" for total in soft_totals])
+    overall = [score_row, soft_row] + ([fixture_row] if diffs else [])
+    sections = [{"title": "Overall", "rows": overall}]
     sections += _published_rows(candidates, evaluations, solved)
     if headline_rows:
         sections.append({"title": "Headline numbers", "rows": headline_rows})
@@ -1001,43 +1006,30 @@ def _comparison_view(
 
 # -- the overview cards a reader chooses from (#234) ------------------------------
 
-_CARD_NUMBERS = 4
-# Shown even where the options agree, so a card never stands on the score alone.
-_CARD_MINIMUM = 3
+
+def _holds_up(option: dict) -> dict:
+    """The share of cup and European outcomes the option stays feasible in, the
+    number each card shows after the headline ones."""
+    robustness = option["robustness"]
+    if not robustness:
+        why = "not computed for a published list" if option["published"] else "not computed"
+        return {"value": "—", "label": f"cup and European outcomes: {why}"}
+    about = "about " if robustness["mode"] == "sampled" else ""
+    return {
+        "value": f"{about}{robustness['feasible_pct']}%",
+        "label": f"holds in this share of {robustness['report'].outcomes} {robustness['mode']} "
+        "cup and European outcomes",
+    }
 
 
 def _overview(options: list[dict], comparison: dict | None) -> list[dict] | None:
-    """One card per option, or None with one option. A card's numbers are those that
-    differ between the options, topped up with level ones to `_CARD_MINIMUM`."""
+    """One card per option, or None with one option."""
     if comparison is None:
         return None
     labels: dict[str, str] = {}
     for option in options:
         for headline in option["headlines"]:
             labels.setdefault(headline["rule"], headline["label"])
-    numbers = [
-        (
-            label,
-            [
-                {h["rule"]: h["value"] for h in option["headlines"]}.get(rule_id, "—")
-                for option in options
-            ],
-        )
-        for rule_id, label in labels.items()
-    ]
-    numbers.append(("soft points", [f"{option['soft_total']:.0f}" for option in options]))
-    numbers.append(
-        (
-            "matches that may move",
-            [
-                str(option["contingency"]["moves"]) if option["contingency"] else "—"
-                for option in options
-            ],
-        )
-    )
-    differ = [entry for entry in numbers if len(set(entry[1])) > 1]
-    level = [entry for entry in numbers if len(set(entry[1])) == 1]
-    chosen = (differ + level[: max(0, _CARD_MINIMUM - len(differ))])[:_CARD_NUMBERS]
     return [
         {
             "label": option["label"],
@@ -1049,10 +1041,20 @@ def _overview(options: list[dict], comparison: dict | None) -> list[dict] | None
             "band": option["band"],
             "hard_violations": option["hard_violations"],
             "hard_broken": option["hard_broken"],
-            "numbers": [{"label": label, "value": values[i]} for label, values in chosen],
+            "numbers": [
+                {
+                    "label": label,
+                    "value": {h["rule"]: h["value"] for h in option["headlines"]}.get(rule_id, "—"),
+                }
+                for rule_id, label in labels.items()
+            ]
+            + [_holds_up(option)],
+            "assumed_weekday": bool(
+                option["published"] and (option["published"]["split"] or {}).get("weekday_assumed")
+            ),
             "summary": column["summary"],
         }
-        for i, (option, column) in enumerate(zip(options, comparison["columns"], strict=True))
+        for option, column in zip(options, comparison["columns"], strict=True)
     ]
 
 

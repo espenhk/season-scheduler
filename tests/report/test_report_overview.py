@@ -10,7 +10,7 @@ from datetime import date
 import pytest
 from report_support import _base_matches, _report_url
 
-from terminliste.model.schema import VenueBlackout, VenueBlackoutRange
+from terminliste.model.schema import GlobalBlackoutRange, VenueBlackout, VenueBlackoutRange
 
 pytest.importorskip("playwright.sync_api")
 
@@ -26,6 +26,14 @@ def closed_url(tmp_path_factory):
         closures={
             "venue_blackouts": [
                 VenueBlackout(venue="vb", date=date(2026, 6, 13), reason="Pitch relaid")
+            ],
+            "global_blackout_ranges": [
+                GlobalBlackoutRange(
+                    start=date(2026, 7, 1),
+                    end=date(2026, 7, 10),
+                    reason="World Cup break",
+                    competitions=["topp"],
+                )
             ],
             "venue_blackout_ranges": [
                 VenueBlackoutRange(
@@ -71,7 +79,7 @@ def _dialog_entry(page, rule):
 def test_an_overview_card_opens_its_schedule_under_the_bar(page):
     cards = page.locator(".card")
     assert cards.count() == 2
-    assert "soft points" in cards.first.inner_text()
+    assert "cup and European outcomes" in cards.first.inner_text()
     cards.nth(1).locator(".card-open").click()
     assert page.get_attribute("#tab-2", "aria-selected") == "true"
     # Scrolled to the schedule: the bar is at the top, as far as the short page allows.
@@ -167,4 +175,49 @@ def test_the_bar_targets_are_full_size_on_a_phone_with_the_filters_open(browser,
     )
     assert heights and min(heights) >= 43.5
     assert page.locator("#panel-1 .controls").bounding_box()["height"] == closed
+    page.close()
+
+
+def test_a_break_for_one_league_names_it(page):
+    rows = _ground(page, "va")
+    text = [" ".join(row.split()) for row in rows.all_inner_texts()]
+    closed = next(row for row in text if "World Cup break" in row)
+    assert "No topp matches anywhere:" in closed and "No league matches" not in closed
+
+
+def test_showing_a_rules_matches_goes_to_the_first_of_them(page):
+    page.click(".rules-open")
+    page.locator(f"#rule-{PAIR} .lens-link").click()
+    flashed = page.locator("#panel-1 .view-pane:not([hidden]) .flash").first
+    flashed.wait_for()
+    assert "lens-hit" in flashed.get_attribute("class")
+    assert f"rule={PAIR}" in page.url
+
+
+def test_the_rules_are_in_the_page_between_uses_of_the_dialog(page):
+    body = "document.querySelector('.rules-body').parentElement.className"
+    assert page.evaluate(body) == "rules-page"
+    page.click(".rules-open")
+    assert page.evaluate(body) == "rules-dialog"
+    page.keyboard.press("Escape")
+    page.wait_for_function(f"() => {body} === 'rules-page'")
+
+
+@pytest.mark.parametrize(
+    "width,height,most", [(390, 844, 111), (601, 900, 359), (844, 390, 221), (768, 1024, 289)]
+)
+def test_the_bar_is_no_taller_on_a_touch_screen_with_a_club_and_a_rule(
+    browser, closed_url, width, height, most
+):
+    # The heights of the bar before the targets grew to 44 px (#234).
+    page = _open(browser, closed_url, width=width, has_touch=True)
+    page.set_viewport_size({"width": width, "height": height})
+    page.goto(closed_url + f"#option=1&view=combined-list&club=club_a&rule={PAIR}")
+    page.reload()
+    assert page.locator("#panel-1 .filters-toggle").inner_text() == "Filters 2"
+    assert page.locator("#panel-1 .controls").bounding_box()["height"] <= most
+    # The corner button is the way to the highlighted rule's value.
+    page.click(".rules-open")
+    _dialog_entry(page, PAIR)
+    assert page.problems == []
     page.close()

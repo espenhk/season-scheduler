@@ -249,7 +249,7 @@ def _risk_text(risk: float) -> str:
 def moves_wire(index: MoveIndex) -> tuple[list[str], dict[str, dict]]:
     """The page's data for the move badges and ghost fixtures: the trigger
     sentences, and per fixture key its entry for the match wire. A destination
-    is `{d, k, t, p, h?, v?}`: date, kind (an index into `KIND_ORDER`), triggers
+    is `{d, k, t, p, h?, v?, r?}`: date, kind (an index into `KIND_ORDER`), triggers
     as `[trigger index, forcing date]`, whole percent chance one is reached,
     `r` the chance the date still clashes when there is one, and the kickoff (empty when none is set) and venue when they differ from
     the match's own. An uncovered match is `{x: {t, p}}`."""

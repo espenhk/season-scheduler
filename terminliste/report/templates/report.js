@@ -407,6 +407,8 @@
   var HOVER_NONE = window.matchMedia('(hover: none)').matches;
   // The width below which the page is laid out for a phone (matches the stylesheet's phone rules).
   var PHONE = window.matchMedia('(max-width: 600px)');
+  // Where the bar's filters fold behind a button (matches the stylesheet's folded-bar rules).
+  var FOLDED = window.matchMedia('(max-width: 760px), (pointer: coarse) and (max-width: 1024px)');
   var flagTip = null;
   var flagTipOwner = null;
 
@@ -1118,6 +1120,7 @@
     var head = el('summary', 'comp-head');
     append(head, el('h4', 'comp-name', view.name), el('span', 'meta', view.meta));
     section.appendChild(head);
+    if (view.kind === 'league') section.appendChild(el('p', 'round-order', 'Listed by date; a round’s number comes from the draw, not the calendar.'));
     rounds.forEach(function (round) {
       section.appendChild(roundBlock(
         ctx,
@@ -1845,7 +1848,9 @@
   function closureWords(c) {
     if (!c.all) return 'Closed: ';
     var who = c.gender ? (c.gender === 'women' ? 'women’s ' : 'men’s ') : '';
-    return 'No ' + who + 'league matches anywhere: ';
+    // One that shuts out a single competition names it.
+    var names = c.comps.map(function (id) { return (DATA.competitions[id] || { name: id }).name; });
+    return 'No ' + (names.length ? names.join(' or ') + ' matches' : who + 'league matches') + ' anywhere: ';
   }
 
   function groundPicker(ctx, ground) {
@@ -2897,7 +2902,16 @@
     } else {
       this.markLens(this.activeBody());
       this.renderLensUi();
+      syncHash();
     }
+  };
+
+  // Brings the lens rule's first match shown into view, or the calendar's top without one.
+  Option.prototype.showRuleMatches = function () {
+    var ctx = this.context();
+    var hits = this.fx.filter(function (f) { return ctx.show(f) && ctx.matches(f); }).sort(byDateThenUid);
+    if (hits.length) this.reveal(hits[0].uid);
+    else this.showCalendar();
   };
 
   Option.prototype.activeBody = function () {
@@ -2986,6 +3000,9 @@
     kindChip.setAttribute('aria-label', 'Shown: ' + kindsText(state.kinds) + ', reset competitions shown to ' + kindsText(DEFAULT_KINDS));
     var count = (state.club ? 1 : 0) + (state.gender ? 1 : 0) + (stats ? 1 : 0) + (changedKinds ? 1 : 0);
     this.panel.querySelector('.filters-toggle').textContent = count ? 'Filters ' + count : 'Filters';
+    var active = [state.club ? clubName : '', state.gender, lensName, changedKinds ? kindsText(state.kinds) : ''].filter(Boolean);
+    this.panel.querySelector('.bar-active').textContent = active.join(' · ');
+    this.panel.querySelector('.controls').classList.toggle('has-filters', !!count);
   };
 
   Option.prototype.renderLensUi = function () {
@@ -3365,11 +3382,19 @@
   // whatever the reader is looking at; closing it puts them back there (#234).
 
   var rulesDialog = document.getElementById('rules');
+  var rulesPage = document.querySelector('.rules-page');
+  var rulesBody = rulesPage.querySelector('.rules-body');
+
+  // Back to the page, where the browser's find and print reach it.
+  function shelveRules() {
+    rulesBody.querySelectorAll('.rule-entry-actions').forEach(function (box) { box.hidden = true; });
+    rulesPage.appendChild(rulesBody);
+  }
 
   function ruleEntryActions() {
     var opt = option(current);
     var stats = opt.ruleStats();
-    rulesDialog.querySelectorAll('.rule-entry[data-entry]').forEach(function (entry) {
+    rulesBody.querySelectorAll('.rule-entry[data-entry]').forEach(function (entry) {
       var id = entry.getAttribute('data-entry');
       var box = entry.querySelector('.rule-entry-actions');
       box.textContent = '';
@@ -3381,8 +3406,8 @@
       button.addEventListener('click', function () {
         rulesDialog.close();
         opt.setLens(id);
-        opt.showCalendar();
         panels[current].querySelector('.view-btn[aria-checked="true"]').focus({ preventScroll: true });
+        opt.showRuleMatches();
       });
       box.appendChild(button);
     });
@@ -3390,6 +3415,7 @@
 
   function openRules(ruleId) {
     hideFlagTip();
+    rulesDialog.appendChild(rulesBody);
     ruleEntryActions();
     if (!rulesDialog.open) rulesDialog.showModal();
     var entry = ruleId ? rulesDialog.querySelector('[id="rule-' + ruleId + '"]') : null;
@@ -3402,7 +3428,17 @@
     }
   }
 
-  document.querySelector('.rules-open').addEventListener('click', function () { openRules(''); });
+  // With the filters folded this is the way from a highlighted rule to its value.
+  document.querySelector('.rules-open').addEventListener('click', function () {
+    openRules(FOLDED.matches ? option(current).state.rule : '');
+  });
+  rulesDialog.addEventListener('close', shelveRules);
+  window.addEventListener('beforeprint', function () {
+    if (!rulesDialog.open) return;
+    rulesDialog.close();
+    shelveRules();
+    rulesPage.open = true;
+  });
   rulesDialog.addEventListener('click', function (e) {
     // The backdrop is the dialog element itself; its content covers the rest.
     if (e.target === rulesDialog || e.target.closest('.rules-close')) rulesDialog.close();
@@ -4073,8 +4109,13 @@
   document.addEventListener('change', function (e) {
     var bar = e.target.closest ? e.target.closest('.controls.filters-open') : null;
     if (!bar || !bar.querySelector('.bar-fields').contains(e.target)) return;
-    // Picking a rule is what enables "Only show matching", so the fields stay open for it.
-    if (!e.target.classList.contains('lens-select')) setFilters(bar, false);
+    // A club is often followed by men or women, and a rule by "Only matching".
+    if (e.target.classList.contains('lens-only-box')) setFilters(bar, false);
+    // The redraw may move the page; that is not the reader scrolling away.
+    else filtersOpenAt = window.pageYOffset;
+  });
+  document.addEventListener('click', function (e) {
+    if (e.target.closest && e.target.closest('.filters-open .kind-btn')) filtersOpenAt = window.pageYOffset;
   });
   window.addEventListener('scroll', function () {
     var bar = document.querySelector('.controls.filters-open');
