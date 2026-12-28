@@ -6,7 +6,10 @@ import json
 from datetime import date
 from pathlib import Path
 
+import pytest
+
 import cli
+from terminliste.frame import build_season_frame
 from terminliste.model.loader import load_world
 
 DATA_ROOT = Path(__file__).resolve().parent.parent.parent / "data"
@@ -48,6 +51,27 @@ def test_easter_sunday_is_discouraged_and_23_june_is_open():
     assert not _blocked(world, season, "eliteserien_2027", date(2027, 6, 23))
 
 
+def test_the_cup_winner_slot_splits_a_third_placed_clubs_entry():
+    frame, _ = build_season_frame(*_frame())
+    tree = frame.uefa_trees["rosenborg_m"]
+    europa = "rosenborg_m/europa_league_2027/q3"
+    conference = "rosenborg_m/conference_league_2027/q2"
+    assert tree.probabilities[europa] + tree.probabilities[conference] == pytest.approx(1.0)
+    assert not tree.co_occur(europa, conference)
+
+
+def test_cup_results_already_played_cut_the_eliminated_clubs():
+    frame, _ = build_season_frame(*_frame())
+    assert "rosenborg_m/cup_men_2027/r4" not in frame.cup_trees["rosenborg_m"].nodes
+    assert frame.cup_trees["brann_m"].probabilities["brann_m/cup_men_2027/r4"] == 1.0
+
+
+def test_lillestrom_is_not_at_home_while_the_pitch_is_laid():
+    world, season = _frame()
+    blocked = season.venue_blacked_out_dates[world.team("lillestrom_m").home_venue]
+    assert {date(2027, 3, 12), date(2027, 3, 22)} <= set(blocked)
+
+
 def test_the_leagues_keep_their_report_colours():
     world = load_world(DATA_ROOT)
     for league in ("eliteserien", "toppserien"):
@@ -57,7 +81,7 @@ def test_the_leagues_keep_their_report_colours():
 
 def test_a_short_run_finds_a_schedule_with_no_hard_violations(tmp_path):
     argv = ["generate", "--season", "2027", "--seed", "42", "--iterations", "20000"]
-    argv += ["--restarts", "1", "--workers", "1", "--top-n", "1", "--scenarios", "0"]
+    argv += ["--restarts", "4", "--workers", "1", "--top-n", "1", "--scenarios", "0"]
     assert cli.main([*argv, "--require-feasible", "--out", str(tmp_path)]) == 0
     option = json.loads((tmp_path / "2027.json").read_text(encoding="utf-8"))["options"][0]
     assert option["hard_violations"] == 0

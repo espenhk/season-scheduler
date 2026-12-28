@@ -1,0 +1,76 @@
+# 2027-28 UEFA Europa League qualifying (#192).
+#
+# Entry rounds: Norway is 14th in UEFA's ranking for 2027/28: champion to the
+# Champions League play-off, runner-up to the second qualifying round, third and
+# fourth to the Conference League second qualifying round, cup winner to the
+# Europa League third qualifying round
+# (https://en.wikipedia.org/wiki/2027%E2%80%9328_UEFA_Champions_League and
+# https://en.wikipedia.org/wiki/2027%E2%80%9328_UEFA_Conference_League, read
+# 2026-12-28). Final 2026 table: Bodø/Glimt, Viking, Rosenborg, Lillestrøm,
+# Tromsø (https://en.wikipedia.org/wiki/2026_Eliteserien).
+#
+# The cup winner is known only on 29 May 2027, so the Europa League places are
+# conditional (`entry_probability`), from NM win chances per club as of
+# 13 December 2026 (https://gemaka.no/nm-menn-2027/): Bodø/Glimt or Viking
+# (already in the Champions League, so third-placed Rosenborg takes the place)
+# 57.9 %, Molde 10.2, Tromsø 9.6, Brann 7.3, Lillestrøm 3.9. Clubs at 3.2 %
+# and below are left out. Once the final is played, set
+# `known_outcomes.<team>.europa_league_2027.q3_entry` to won or lost in
+# data/seasons/2027.yml.
+#
+# verified: false. Leg dates are UEFA's published calendar (https://www.uefa.com/news-media/news/02ac-225ba8d42cdc-cf6fed58f858-1000--2027-european-football-calendar-dates-for-all-uefa-competiti/, read
+# 2026-12-28); windows where it names two days. Opponents and home/away are undrawn.
+id: europa_league_2027
+name: UEFA Europa League qualifying
+short_name: "EL(q)"
+season: 2027
+gender: men
+format: european
+movable: false
+
+color: "#908030"
+
+team_count: 6
+teams:
+  - viking_m
+  - rosenborg_m
+  - molde_m
+  - tromso_m
+  - brann_m
+  - lillestrom_m
+
+min_rest_days: 2
+matchday_weekdays: [thursday]
+
+european_rounds:
+  - id: q3
+    name: Third qualifying round
+    first_leg:
+      forced_date: 2027-08-05
+    second_leg:
+      forced_date: 2027-08-12
+    drop_to_competition: conference_league_2027
+    drop_to_round: playoff
+    ties:
+      - {team: viking_m}
+      - {team: rosenborg_m, entry_probability: 0.579, otherwise_competition: conference_league_2027, otherwise_round: q2}
+      - {team: molde_m, entry_probability: 0.102}
+      - {team: tromso_m, entry_probability: 0.096, otherwise_competition: conference_league_2027, otherwise_round: q2}
+      - {team: brann_m, entry_probability: 0.073}
+      - {team: lillestrom_m, entry_probability: 0.039, otherwise_competition: conference_league_2027, otherwise_round: q2}
+
+  - id: playoff
+    name: Play-off round
+    first_leg:
+      forced_date: 2027-08-19
+    second_leg:
+      forced_date: 2027-08-26
+    on_win_main: europa_league_main_2027
+    on_loss_main: conference_league_main_2027
+    ties:
+      - {team: viking_m}
+      - {team: rosenborg_m}
+      - {team: molde_m}
+      - {team: tromso_m}
+      - {team: brann_m}
+      - {team: lillestrom_m}

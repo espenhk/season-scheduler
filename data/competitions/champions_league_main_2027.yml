@@ -1,0 +1,115 @@
+# 2027-28 UEFA Champions League, the main tournament (#192).
+#
+# verified: false. League-phase dates to December 2027 are UEFA's published
+# calendar; January 2028 onwards is from
+# https://en.wikipedia.org/wiki/2027%E2%80%9328_UEFA_Champions_League where it
+# gives a date (read 2026-12-28), else projected from the 2026-27 pattern.
+# Advance probabilities are placeholders. See champions_league_main_2026.yml for
+# the shape.
+id: champions_league_main_2027
+name: UEFA Champions League
+short_name: "CL"
+season: 2027
+gender: men
+format: european
+movable: false
+is_main_tournament: true
+
+color: "#006048"
+
+team_count: 0
+teams: []
+
+min_rest_days: 2
+matchday_weekdays: [tuesday, wednesday]
+
+league_phase_matchdays:
+  - id: md1
+    name: Matchday 1
+    window_start: 2027-09-08
+    window_end: 2027-09-09
+    granularity: week
+  - id: md2
+    name: Matchday 2
+    window_start: 2027-10-12
+    window_end: 2027-10-13
+    granularity: week
+  - id: md3
+    name: Matchday 3
+    window_start: 2027-10-26
+    window_end: 2027-10-27
+    granularity: week
+  - id: md4
+    name: Matchday 4
+    window_start: 2027-11-02
+    window_end: 2027-11-03
+    granularity: week
+  - id: md5
+    name: Matchday 5
+    window_start: 2027-11-23
+    window_end: 2027-11-24
+    granularity: week
+  - id: md6
+    name: Matchday 6
+    window_start: 2027-12-07
+    window_end: 2027-12-08
+    granularity: week
+  - id: md7
+    name: Matchday 7
+    window_start: 2028-01-18
+    window_end: 2028-01-19
+    granularity: week
+  - id: md8
+    name: Matchday 8
+    forced_date: 2028-01-26
+
+knockout_rounds:
+  - id: playoff
+    name: Knockout phase play-offs
+    first_leg:
+      window_start: 2028-02-15
+      window_end: 2028-02-16
+      granularity: week
+    second_leg:
+      window_start: 2028-02-22
+      window_end: 2028-02-23
+      granularity: week
+
+  - id: round_of_16
+    name: Round of 16
+    first_leg:
+      window_start: 2028-03-07
+      window_end: 2028-03-08
+      granularity: week
+    second_leg:
+      window_start: 2028-03-14
+      window_end: 2028-03-15
+      granularity: week
+
+  - id: quarterfinal
+    name: Quarter-final
+    first_leg:
+      window_start: 2028-04-04
+      window_end: 2028-04-05
+      granularity: week
+    second_leg:
+      window_start: 2028-04-11
+      window_end: 2028-04-12
+      granularity: week
+
+  - id: semifinal
+    name: Semi-final
+    first_leg:
+      window_start: 2028-04-25
+      window_end: 2028-04-26
+      granularity: week
+    second_leg:
+      window_start: 2028-05-02
+      window_end: 2028-05-03
+      granularity: week
+
+  - id: final
+    name: Final
+    first_leg:
+      forced_date: 2028-05-27
+    venue_name: 'neutral venue'

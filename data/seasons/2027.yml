@@ -1,5 +1,4 @@
-# The 2027 frame (#191): leagues only. Cup and European commitments are added
-# under #192. Dates come from the calendar frame (season limits, international
+# The 2027 frame (#191) and the cup and European commitments (#192). League dates come from the calendar frame (season limits, international
 # windows, breaks, holidays), never from where NFF placed matches.
 id: 2027
 year: 2027
@@ -13,6 +12,74 @@ end: 2027-12-04
 competitions:
   - eliteserien_2027
   - toppserien_2027
+
+# The 2026-27 cups' remaining rounds (their earlier rounds are in the past) and
+# the 2027-28 editions.
+cup_competitions:
+  - cup_men_2027
+  - cup_women_2027
+  - cup_men_2028
+  - cup_women_2028
+
+# The rest of the 2026-27 UEFA season, then 2027-28 qualifying and main
+# tournaments.
+european_competitions:
+  - europe_spring_2027_men
+  - europe_spring_2027_women
+  - champions_league_2027
+  - europa_league_2027
+  - conference_league_2027
+  - champions_league_main_2027
+  - europa_league_main_2027
+  - conference_league_main_2027
+  - womens_champions_league_2027
+  - womens_europa_cup_2027
+  - womens_champions_league_main_2027
+
+# 2026-27 cup results already played, as of 28 December 2026. Rosenborg,
+# Kristiansund, Sandefjord and Vålerenga lost in the men's third round, and
+# Viking - KFUM and Sandnes Ulf - Bodø/Glimt are still to be played
+# (https://www.fotball.no/turneringer/nm-menn/2027/nm-menn-disse-er-klare-for-4.-runde).
+# Hønefoss, Bodø/Glimt and Røa went out of the women's cup in round 2; Lyn's tie
+# is on 25 February
+# (https://www.fotball.no/turneringer/nm-kvinner/2026/nm-kvinner-slik-spilles-3.-runde).
+# Arna-Bjørnar and Åsane, promoted or yet to play round 2, are not in the
+# 2026-27 women's cup file.
+known_outcomes:
+  aalesund_m: {cup_men_2027: {r3: won}}
+  bodo_glimt_m: {cup_men_2027: {r3: reached}}
+  brann_m: {cup_men_2027: {r3: won}}
+  fredrikstad_m: {cup_men_2027: {r3: won}}
+  hamkam_m: {cup_men_2027: {r3: won}}
+  kfum_oslo_m: {cup_men_2027: {r3: reached}}
+  kristiansund_m: {cup_men_2027: {r3: lost}}
+  lillestrom_m: {cup_men_2027: {r3: won}}
+  molde_m: {cup_men_2027: {r3: won}}
+  rosenborg_m: {cup_men_2027: {r3: lost}}
+  sandefjord_m: {cup_men_2027: {r3: lost}}
+  sarpsborg08_m: {cup_men_2027: {r3: won}}
+  start_m: {cup_men_2027: {r3: won}}
+  tromso_m: {cup_men_2027: {r3: won}}
+  valerenga_m: {cup_men_2027: {r3: lost}}
+  viking_m: {cup_men_2027: {r3: reached}}
+  aalesund_w: {cup_women_2027: {r2: won}}
+  bodo_glimt_w: {cup_women_2027: {r2: lost}}
+  brann_w: {cup_women_2027: {r2: won}}
+  haugesund_w: {cup_women_2027: {r2: won}}
+  honefoss_w: {cup_women_2027: {r2: lost}}
+  lsk_kvinner_w: {cup_women_2027: {r2: won}}
+  lyn_w: {cup_women_2027: {r2: reached}}
+  molde_w: {cup_women_2027: {r2: won}}
+  roa_w: {cup_women_2027: {r2: lost}}
+  rosenborg_w: {cup_women_2027: {r2: won}}
+  stabak_w: {cup_women_2027: {r2: won}}
+  valerenga_w: {cup_women_2027: {r2: won}}
+
+# Åråsen gets a new pitch, so Lillestrøm open away (NFF's 2027 Eliteserien
+# article); the two opening rounds are 12-22 March. verified: false — an
+# assumption: no date for the pitch being ready is published (#192).
+venue_blackout_ranges:
+  - {venue: araasen_stadion, start: 2027-03-12, end: 2027-03-22, reason: "New pitch being laid"}
 
 # Easter Sunday is 28 March 2027. It is discouraged rather than closed, and
 # 23 June is open (docs/nff-scheduling-rules.md).
@@ -120,8 +187,8 @@ rivalry_fixtures:
 # midweeks give room to bring matches forward for clubs in Europe. Easter Monday
 # (29 March) is inside the men's window and before Toppserien starts, and Whit
 # Monday is 17 May. The midweek dates are this project's own, clear of the FIFA
-# windows, breaks, the men's cup dates and, for the men, UEFA qualifying. They are not cleared against the
-# women's cup or UEFA dates: 1 September has women's UEFA qualifying second legs.
+# windows, breaks, the men's cup dates and, for the men, UEFA qualifying. The solver
+# keeps a club clear of its own cup and UEFA dates, so a candidate may meet some.
 # `verified: false` because none is a published round.
 extra_round_slots:
   - {date: 2027-05-06, kind: holiday, reason: "Kristi himmelfartsdag (Ascension Day)"}
@@ -130,19 +197,20 @@ extra_round_slots:
   - {date: 2027-05-26, kind: midweek, reason: "Midweek round", verified: false}
   - {date: 2027-06-02, kind: midweek, reason: "Midweek round", verified: false}
   - {date: 2027-06-23, kind: midweek, competitions: [eliteserien_2027], reason: "Midweek round", verified: false}
-  - {date: 2027-05-12, kind: midweek, competitions: [toppserien_2027], reason: "Midweek round", verified: false}
   - {date: 2027-08-04, kind: midweek, competitions: [toppserien_2027], reason: "Midweek round", verified: false}
   - {date: 2027-08-18, kind: midweek, competitions: [toppserien_2027], reason: "Midweek round", verified: false}
   - {date: 2027-09-01, kind: midweek, reason: "Midweek round", verified: false}
   - {date: 2027-09-15, kind: midweek, reason: "Midweek round", verified: false}
   - {date: 2027-10-20, kind: midweek, reason: "Midweek round", verified: false}
 
-# Catch-up midweeks kept free of league fixtures (#9), this project's own.
+# Catch-up midweeks kept free of league fixtures (#9), this project's own, on
+# weeks without a UEFA date for a Norwegian club where the calendar allows:
+# 14 April only meets the Champions League quarter-final, which is unlikely to
+# concern a Norwegian club.
 reserve_dates:
   - {date: 2027-04-14, reason: "Catch-up midweek", verified: false}
+  - {date: 2027-05-12, reason: "Catch-up midweek", verified: false}
   - {date: 2027-05-19, reason: "Catch-up midweek", verified: false}
-  - {date: 2027-07-21, reason: "Catch-up midweek", verified: false}
-  - {date: 2027-09-08, reason: "Catch-up midweek", verified: false}
-  - {date: 2027-10-13, reason: "Catch-up midweek", verified: false}
-  - {date: 2027-11-03, reason: "Catch-up midweek", verified: false}
-  - {date: 2027-11-24, reason: "Catch-up midweek", verified: false}
+  - {date: 2027-10-06, reason: "Catch-up midweek", verified: false}
+  - {date: 2027-11-17, reason: "Catch-up midweek", verified: false}
+  - {date: 2027-12-01, reason: "Catch-up midweek", verified: false}

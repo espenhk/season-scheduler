@@ -1,0 +1,81 @@
+# The 2027-28 Norwegian Football Cup (NM menn) (#192). See cup_men_2027.yml for
+# the shape of this file.
+#
+# verified: false. No round date is published as far as was found (read
+# 2026-12-28); each is projected from the 2026-27 edition: rounds 1-3 in the
+# third week of August, mid-September and late October, round 4 on the first
+# Sunday of March, quarter- and semi-finals on Wednesdays in April and May, the
+# final on the last Saturday of May. 20-23 August has no league round in NFF's
+# 2027 Eliteserien frame.
+id: cup_men_2028
+name: NM Cupen 2027/28 (menn)
+short_name: "NM27/28(m)"
+season: 2028
+gender: men
+format: cup
+
+# NM cup family colour, as the 2025/26 edition's (#36).
+color: "#e82850"
+
+movable: false
+
+# The men's top flight of 2027, the clubs this project tracks.
+team_count: 16
+teams:
+  - bodo_glimt_m
+  - brann_m
+  - fredrikstad_m
+  - hamkam_m
+  - haugesund_m
+  - kfum_oslo_m
+  - kristiansund_m
+  - lillestrom_m
+  - molde_m
+  - rosenborg_m
+  - sandefjord_m
+  - sarpsborg08_m
+  - stromsgodset_m
+  - tromso_m
+  - valerenga_m
+  - viking_m
+
+min_rest_days: 2
+
+cup_rounds:
+  - id: r1
+    name: Round 1
+    advance_probability: 0.85
+    forced_date: 2027-08-21
+    note: 'Projected.'
+  - id: r2
+    name: Round 2
+    advance_probability: 0.85
+    forced_date: 2027-09-15
+    note: 'Projected.'
+  - id: r3
+    name: Round 3
+    advance_probability: 0.85
+    forced_date: 2027-10-27
+    note: 'Projected.'
+  - id: r4
+    name: Round 4
+    forced_date: 2028-03-05
+    note: 'Projected.'
+  - id: qf
+    name: Quarter-final
+    preferred_weekday: wednesday
+    window_start: 2028-04-17
+    window_end: 2028-04-23
+    granularity: week
+    note: 'Projected.'
+  - id: sf
+    name: Semi-final
+    preferred_weekday: wednesday
+    window_start: 2028-05-08
+    window_end: 2028-05-14
+    granularity: week
+    note: 'Projected.'
+  - id: final
+    name: Final
+    forced_date: 2028-05-27
+    note: 'Projected.'

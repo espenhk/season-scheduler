@@ -35,9 +35,11 @@ To rebuild an older season, run the workflow by hand with its `season` input.
 
 ### The 2027 season
 
-`data/seasons/2027.yml` holds the leagues only; cup and European commitments are not on file
-yet (#192). It is built from the calendar frame (season limits, FIFA windows, breaks,
-holidays), not from where NFF placed matches (#191). Toppserien stops from 7 June to the
+`data/seasons/2027.yml` is built from the calendar frame (season limits, FIFA windows, breaks,
+holidays), not from where NFF placed matches (#191). It lists the rest of the 2026-27 cups and
+UEFA competitions, both 2027-28 editions, the cup results already played (`known_outcomes`) and
+a blackout of Åråsen for Lillestrøm's first two rounds; many dates and all the odds are
+projections or estimates, marked in the data files (#192). Toppserien stops from 7 June to the
 Women's World Cup final on 25 July, longer than NFF's own break. Easter Sunday is
 discouraged rather than closed and 23 June is open. The midweek round slots and reserve
 dates are this project's own, not published NFF dates.
@@ -587,7 +589,11 @@ phase (`on_loss_main`; `on_win_main` for a win) or ends the run. Each node gets
 (0.85 for the early rounds against lower divisions in the shipped cup files)
 and `Competition.advance_probability` (default 0.5) for everything else,
 including main-tournament stages. A tie marked `reached: true` (or a team in
-`CupRound.reached_teams`) is certain, and so is every round before it.
+`CupRound.reached_teams`) is certain, and so is every round before it. A tie with
+`entry_probability` below 1 is a place the team does not have yet, such as the cup winner's
+(#192): a dateless node ahead of the round leads to it, or to `otherwise_competition` /
+`otherwise_round`. Results already played go in the season's `known_outcomes`, in the format of
+`--outcomes`, which adds to it.
 
 The tree yields one `Commitment(team_id, date, min_rest_days, label, source,
 node_id, reached_probability, exclusive_with, hard)` per cup round or UEFA leg.
