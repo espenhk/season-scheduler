@@ -1622,6 +1622,19 @@ def _build_level_one(cp_model, problem: _Problem, cuts, tried) -> _LevelOne:
                 model.Add(sum(window) >= 1 - broken)
                 terms.append((-_scaled(break_weight), broken))
 
+        # Two home or two away to open, or the same side first and last (#189).
+        start_finish = prices.rule("season_start_finish")
+        for team in lg.teams if start_finish else ():
+            weight = prices.team("season_start_finish", team)
+            if not weight or team in start_finish.exempt or lg.rounds < 2:
+                continue
+            for other in dict.fromkeys((1, lg.rounds - 1)):
+                pair = home(lg, team, 0), home(lg, team, other)
+                same = model.NewBoolVar(f"startfinish_{team}_{other}")
+                model.Add(sum(pair) <= 1 + same)
+                model.Add(sum(pair) >= 1 - same)
+                terms.append((-_scaled(weight), same))
+
         # Home/away drift within each half of the season.
         balance_weight = prices.competition("home_away_balance", competition)
         midpoint = lg.rounds // 2

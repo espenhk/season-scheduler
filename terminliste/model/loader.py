@@ -402,6 +402,12 @@ def validate_world(world: World) -> list[str]:
         errors.extend(_validate_full_round_requirements(world, season))
         errors.extend(_validate_rivalry_fixtures(world, season))
         errors.extend(_validate_reserve_dates(season))
+        for exemption in season.start_finish_exemptions:
+            if exemption.team not in world.teams:
+                errors.append(
+                    f"season {season.id!r} has a start/finish exemption for unknown team "
+                    f"{exemption.team!r}"
+                )
         errors.extend(_validate_calendar_capacity(world, season))
 
     for override in world.travel_overrides:

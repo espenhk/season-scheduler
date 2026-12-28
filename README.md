@@ -771,7 +771,10 @@ commitments" above.
 penalty negative), and shown ranked in the report:
 `preferred_weekday`, `consecutive_home_days`, `consecutive_away_days` (scaled
 by travel time, capped at an 8h default), `home_away_breaks`,
-`home_away_balance`, `rest_comfort`, `soft_venue_preference`,
+`home_away_balance`, `season_start_finish` (a team should not open with two
+home or two away matches, nor open and close the season on the same side;
+`Season.start_finish_exemptions` excuses a team, with a reason),
+`rest_comfort`, `soft_venue_preference`,
 `grass_away_round_one` (grass-pitch clubs reward playing away in round 1),
 `grass_season_edge` (grass-venue home matches outside mid-April to mid-November,
 shifted by latitude),
@@ -804,7 +807,8 @@ generated schedule.
 
 **What CP-SAT optimises** (`--solver cpsat`). Soft rules in its objective:
 `preferred_weekday`, `consecutive_home_days`, `home_away_breaks`,
-`home_away_balance`, `rest_comfort`, `soft_venue_preference`,
+`home_away_balance`, `season_start_finish`, `rest_comfort`,
+`soft_venue_preference`,
 `grass_away_round_one`, `grass_season_edge`, `fixed_requirement_preferred`,
 `rivalry_fixture_on_date`, `expected_disruption` (steering away from days near a
 commitment a team only maybe reaches; the fallbacks are planned after solving)

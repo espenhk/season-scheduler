@@ -640,8 +640,8 @@ class _SubSolver:
     def _orientation_terms(self, option: _Option, flexible: dict[int, object]):
         """The rules the day model has no terms for: back-to-back away days of a club's teams
         (the scorer's `consecutive_away_days`), and, where orientation is free, runs of three home
-        or away matches, the half-season balance and the grass club's away opener. The last
-        three are priced as in CP-SAT's Level 1, over the matches of the teams a flip touches."""
+        or away matches, the season's start and finish, the half-season balance and the grass
+        club's away opener. The last four are priced as in CP-SAT's Level 1, over the matches of the teams a flip touches."""
         problem, prices = self.problem, self.problem.prices
 
         def terms(model, flips, placed, days):
@@ -675,6 +675,16 @@ class _SubSolver:
                     model.Add(sum(host[k : k + 3]) <= 2 + broken)
                     model.Add(sum(host[k : k + 3]) >= 1 - broken)
                     found.append((-_scaled(breaks), broken))
+                start_finish = prices.rule("season_start_finish")
+                edge = prices.team("season_start_finish", team)
+                if edge and team not in start_finish.exempt and len(order) >= 2:
+                    for k in dict.fromkeys((1, len(order) - 1)):
+                        if not (is_open[0] or is_open[k]):
+                            continue
+                        same = model.NewBoolVar(f"alns_startfinish_{team}_{k}")
+                        model.Add(host[0] + host[k] <= 1 + same)
+                        model.Add(host[0] + host[k] >= 1 - same)
+                        found.append((-_scaled(edge), same))
                 balance = prices.team("home_away_balance", team)
                 midpoint = len(order) // 2
                 for first, last in ((0, midpoint), (midpoint, len(order))):
