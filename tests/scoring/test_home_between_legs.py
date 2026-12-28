@@ -9,7 +9,7 @@ import pytest
 
 from terminliste.frame import build_season_frame
 from terminliste.replan import settle_frame
-from terminliste.rounds.commitments import qualifying_ties
+from terminliste.rounds.commitments import CommitmentSet, qualifying_ties
 from terminliste.scoring.base import EvalContext, evaluate
 from terminliste.scoring.registry import build_constraints
 from terminliste.scoring.soft import HomeBetweenEuropeanLegs
@@ -125,7 +125,9 @@ def test_the_rule_is_only_built_when_there_is_a_qualifying_tie(world, season):
         return {c.id for c in build_constraints(world, season, competitions, commitments)}
 
     assert "home_between_european_legs" in ids(frame.commitments)
-    assert "home_between_european_legs" not in ids(frame.commitments.only("cup"))
+    assert "home_between_european_legs" not in ids(
+        CommitmentSet(c for c in frame.commitments if c.source == "cup")
+    )
 
 
 def test_a_surviving_leg_still_carries_the_whole_tie():
