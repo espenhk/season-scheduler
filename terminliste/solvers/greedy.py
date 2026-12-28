@@ -24,6 +24,7 @@ from ..model.calendar import (
     build_calendar,
     calendars_by_competition,
 )
+from ..model.grounds import Grounds
 from ..model.loader import World
 from ..model.schema import WEEKDAYS, Competition, Fixture, Match, Season
 from ..model.slots import RoundSlot
@@ -556,6 +557,7 @@ def build_initial_schedule(
     align_home_teams_to_requirements(season, planned)
 
     state = PlacementState()
+    grounds = Grounds(world, season)
     matches: list[Match] = []
     pinned: set[str] = set()
 
@@ -585,7 +587,6 @@ def build_initial_schedule(
                 f"{short_date(requirement.date, season.year)} lies outside every round slot; "
                 f"the match is placed there regardless of its round's slot"
             )
-        venue = world.team(fixture.home_team).home_venue
         match = Match(
             competition_id=fixture.competition_id,
             home_team=fixture.home_team,
@@ -593,7 +594,7 @@ def build_initial_schedule(
             leg=fixture.leg,
             round_index=fixture.round_index,
             date=requirement.date,
-            venue=venue,
+            venue=grounds.of(fixture.home_team, requirement.date),
         )
         matches.append(match)
         state.place(world, match)
@@ -608,7 +609,6 @@ def build_initial_schedule(
             pin_date = round_pins.get((plan.competition.id, fixture.round_index))
             if pin_date is None:
                 continue
-            venue = world.team(fixture.home_team).home_venue
             match = Match(
                 competition_id=fixture.competition_id,
                 home_team=fixture.home_team,
@@ -616,7 +616,7 @@ def build_initial_schedule(
                 leg=fixture.leg,
                 round_index=fixture.round_index,
                 date=pin_date,
-                venue=venue,
+                venue=grounds.of(fixture.home_team, pin_date),
             )
             matches.append(match)
             state.place(world, match)
@@ -643,6 +643,7 @@ def build_initial_schedule(
             state,
             rng,
             commitments,
+            grounds,
         )
         matches.append(match)
         state.place(world, match)
@@ -685,9 +686,9 @@ def _place_fixture(
     state: PlacementState,
     rng: random.Random,
     commitments: CommitmentSet,
+    grounds: Grounds,
 ) -> Match:
     competition = plan.competition
-    venue = world.team(fixture.home_team).home_venue
     # A blocked day stays a candidate (at `_BLOCKED` cost) so a match never
     # leaves its slot, even when the slot has no clean day for it.
     window = list(plan.slots[fixture.round_index].days)
@@ -702,7 +703,7 @@ def _place_fixture(
             calendar,
             competition,
             fixture,
-            venue,
+            grounds.of(fixture.home_team, day),
             day,
             anchor,
             preferred_weekday,
@@ -728,7 +729,7 @@ def _place_fixture(
         leg=fixture.leg,
         round_index=fixture.round_index,
         date=best_day,
-        venue=venue,
+        venue=grounds.of(fixture.home_team, best_day),
     )
 
 

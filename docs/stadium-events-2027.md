@@ -94,8 +94,8 @@ A check of the research, not input to our plan. Of NFF's 372 matches, two meet a
   match per ground and day.
 - **Rosenborg v Vålerenga (women), round 6, 29-30 May,** listed at Koteng Arena during the
   Jentecup. The cup's own page says it pauses for Rosenborg's Toppserien match *at Lerkendal* that
-  weekend. Our data has one home ground per team, so our plan has no Rosenborg women's home match
-  on 28-30 May.
+  weekend. Our data gives them Lerkendal as an alternate on those days (#244), so our
+  plan may have them at home there then.
 
 NFF's own Toppserien match list also has Rosenborg's women at Lerkendal on 4 April and 16 October,
 where our copy of the list has Koteng Arena.
