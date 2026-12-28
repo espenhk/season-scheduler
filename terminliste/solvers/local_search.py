@@ -5,7 +5,8 @@ rescoring, and keeping the change if it helped (or, early on, sometimes even if
 it did not — that is what lets it climb out of a local optimum).
 
 Rounds sit in fixed slots chosen up front (`slot_planner.py`), so no move can
-take a match out of its round's slot (#7). Six move operators span different
+take a match out of its round's slot (#7); only a finished re-plan may, for a
+match left without a fallback (#220). Six move operators span different
 scales:
 
 * `shift_day` moves one match to another day of its round's slot — fine.
@@ -54,6 +55,7 @@ from concurrent.futures import FIRST_COMPLETED, ProcessPoolExecutor, wait
 from dataclasses import asdict, dataclass, field, replace
 from datetime import date
 
+from ..alternatives import apply_moves, repair_uncovered
 from ..contingency import plan_for
 from ..model.calendar import SeasonCalendar, build_calendar, calendars_by_competition
 from ..model.schema import WEEKDAYS, Match
@@ -284,7 +286,10 @@ class LocalSearchScheduler:
             total_iterations += polish_iterations
             overall_stats += polish_stats
 
-        # Polishing can lift a later pick above an earlier one.
+        if replan is not None:
+            _move_uncovered(chosen, request, notes)
+
+        # Polishing and re-plan moves can lift a later pick above an earlier one.
         chosen.sort(key=lambda c: c.score.sort_key)
         for position, candidate in enumerate(chosen, start=1):
             candidate.label = f"Option {position}"
@@ -618,6 +623,43 @@ def _polish_candidates(
             info(f"polish phase refined {improved} of {len(chosen)} shortlisted candidate(s)")
         )
     return total_iterations, stats
+
+
+def _move_uncovered(chosen: list[Candidate], request: SolveRequest, notes: list[str]) -> None:
+    """A revision may have a match that no day of its slot leaves a fallback for,
+    which no annealing move can repair: move it out of the slot (#220)."""
+    replan = request.replan
+    moved = 0
+    for candidate in chosen:
+        moves = repair_uncovered(
+            request.world,
+            request.season,
+            request.competitions,
+            request.commitments,
+            request.constraints,
+            request.ctx,
+            candidate.matches,
+            replan.pinned_keys,
+            replan.freeze_before,
+        )
+        if not moves:
+            continue
+        matches = apply_moves(candidate.matches, moves)
+        matches.sort(key=lambda m: (m.date, m.competition_id, m.home_team))
+        candidate.matches = assign_kickoff_times(
+            matches, request.competitions, request.season.fixed_requirements, _kickoffs(request)
+        )
+        candidate.score = evaluate(
+            candidate.matches, request.constraints, _with_detail(request.ctx)
+        )
+        moved += 1
+    if moved:
+        notes.append(
+            info(
+                f"{moved} option(s) moved a match out of its round's slot, "
+                "as no day in the slot left it a fallback date"
+            )
+        )
 
 
 def _with_detail(ctx: EvalContext) -> EvalContext:

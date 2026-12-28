@@ -760,6 +760,12 @@ reused as they are.
   fixed, so it returns one option. The soft `schedule_stability` rule
   (`-10` per fixture off its old date, only present in a re-plan) keeps what the
   new frame does not touch where it was.
+- A match can be left with no valid fallback on any day of its slot (a certain
+  European date now rules out the days it used to fall back to). The local and
+  `alns` solvers then move that one match out of the slot, to the nearest date
+  (a weekend, reserve date, extra slot or "NFF move" midweek) that lifts the
+  violation and breaks no other hard rule. It comes out marked `moved`, so a
+  later revision keeps it there (#220).
 - The CLI, the report ("Changes since the input schedule") and the JSON
   (`replan`) list the matches moved (from, to), the contingent rounds the results
   made certain or ruled out, and the number of fallback dates before and after.

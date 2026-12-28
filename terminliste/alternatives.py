@@ -1,10 +1,11 @@
-"""Other dates for the league match between two European qualifying legs (#193).
+"""Single matches moved on their own to a date outside their round's slot.
 
-For each two-legged qualifying or play-off tie, the match a team plays between
-the legs could be moved on its own: both teams move, the rest of its round
-stays. The best date breaks no hard rule the schedule does not already break
-and costs the least soft score. Computed on a finished schedule, which is left
-untouched.
+Both teams move and the rest of the round stays. A date must break no hard rule
+the schedule does not already break. Computed on a finished schedule, which is
+left untouched. Two callers: the other dates for a league match between two
+European qualifying legs, the one costing the least soft score (#193), and a
+re-plan's way out for a match no slot day gives a fallback, the nearest one
+(#220).
 """
 
 from __future__ import annotations
@@ -15,7 +16,7 @@ from datetime import date, timedelta
 from itertools import combinations
 from typing import Any
 
-from .contingency import ContingencyPlanner
+from .contingency import ContingencyPlanner, plan_for
 from .model.loader import World
 from .model.schema import Competition, Match, Season
 from .rounds.commitments import CommitmentSet, TwoLeggedTie, qualifying_ties
@@ -163,7 +164,11 @@ class _Finder:
     def _score(self, moves: dict[str, date]) -> Score:
         return evaluate(apply_moves(self.matches, moves), self.constraints, self.ctx)
 
-    def best_date(self, match: Match) -> tuple[date | None, Score | None, str | None]:
+    def best_date(
+        self, match: Match, nearest: bool = False
+    ) -> tuple[date | None, Score | None, str | None]:
+        """The valid date with the best soft score. With `nearest`, the closest
+        one that also lowers the number of hard violations."""
         if match.key in self.frozen or (self.earliest and match.date < self.earliest):
             return None, None, "the match is frozen by the re-plan"
         if not self.planner.movable(match):
@@ -180,8 +185,13 @@ class _Finder:
                 broken = self._new_violations(score)
                 if broken:
                     reason = f"breaks {', '.join(broken)}"
+                elif nearest and score.hard_violations >= self.base.hard_violations:
+                    reason = "still no fallback"
                 else:
-                    rank = (-score.soft_total, abs((day - match.date).days), day)
+                    distance = abs((day - match.date).days)
+                    rank = (-score.soft_total, distance, day)
+                    if nearest:
+                        rank = (distance, -score.soft_total, day)
                     if best is None or rank < best[0]:
                         best = (rank, day, score)
                     continue
@@ -221,6 +231,38 @@ def _category(reason: str) -> str:
     if reason.endswith("is at home the same day"):
         return "the club's other team is at home"
     return reason
+
+
+def repair_uncovered(
+    world: World,
+    season: Season,
+    competitions: list[Competition],
+    commitments: CommitmentSet,
+    constraints: list[Constraint],
+    ctx: EvalContext,
+    matches: list[Match],
+    pinned: frozenset[str],
+    earliest: date | None = None,
+) -> dict[str, date]:
+    """Match key -> new date for each match left without a fallback that a move
+    out of its round's slot fixes; `pinned` matches stay."""
+    moves: dict[str, date] = {}
+    while True:
+        current = apply_moves(matches, moves)
+        plan = plan_for(current, constraints)
+        if plan is None or not plan.uncovered:
+            return moves
+        finder = _Finder(
+            world, season, competitions, commitments, constraints, ctx, current, pinned, earliest
+        )
+        by_key = {m.key: m for m in current}
+        for key in plan.uncovered:
+            day = finder.best_date(by_key[key], nearest=True)[0]
+            if day is not None:
+                moves[key] = day
+                break
+        else:
+            return moves
 
 
 def find_move_alternatives(
@@ -272,4 +314,4 @@ def find_move_alternatives(
     return found
 
 
-__all__ = ["MoveAlternative", "apply_moves", "find_move_alternatives"]
+__all__ = ["MoveAlternative", "apply_moves", "find_move_alternatives", "repair_uncovered"]
