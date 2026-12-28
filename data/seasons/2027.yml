@@ -237,6 +237,16 @@ rivalry_fixtures:
       The northern Norway derby on the national-day round; Tromsø host it in odd
       years.
 
+# Fixtures that cost points on the listed weekdays (#246). In August 2026 the
+# police had this one moved from Saturday to Sunday:
+# http://www.fotball.no/turneringer/eliteserien/2026/endringer-i-kampoppsettet-for-runde-17-i-eliteserien/
+higher_risk_matches:
+  - home_team: lillestrom_m
+    away_team: rosenborg_m
+    avoid_weekdays: [saturday]
+    both_ways: true
+    reason: "Police advice (2026): earlier meetings led to disorder"
+
 # Single-day round candidates beyond the Fri-Mon weekends (#6). The April and May
 # midweeks give room to bring matches forward for clubs in Europe. Easter Monday
 # (29 March) is inside the men's window and before Toppserien starts, and Whit

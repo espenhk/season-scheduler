@@ -84,6 +84,7 @@ weights:
   home_between_european_legs: 10.0
   rest_comfort: 3.0
   soft_venue_preference: 5.0
+  higher_risk_match_day: 10.0
   grass_season_edge: 1.5
 
 # Rest beyond the hard minimum that we would like every team to get.

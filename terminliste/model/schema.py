@@ -865,6 +865,33 @@ class StartFinishExemption(BaseModel):
     reason: str = Field(min_length=1)
 
 
+class HigherRiskPairing(BaseModel):
+    """A fixture that should not be played on certain weekdays, e.g. on police
+    advice (#246)."""
+
+    home_team: str
+    away_team: str
+    avoid_weekdays: list[str] = Field(min_length=1)
+    # Either team at home; false limits it to `home_team` hosting.
+    both_ways: bool = True
+    reason: str = Field(min_length=1)
+
+    @field_validator("avoid_weekdays")
+    @classmethod
+    def _are_weekdays(cls, v: list[str]) -> list[str]:
+        days = [day.lower() for day in v]
+        unknown = [day for day in days if day not in WEEKDAYS]
+        if unknown:
+            raise ValueError(f"unknown weekday(s) {unknown}; use one of {list(WEEKDAYS)}")
+        return days
+
+    @property
+    def orientations(self) -> list[tuple[str, str]]:
+        """Every (home, away) it covers."""
+        listed = [(self.home_team, self.away_team)]
+        return listed + [(self.away_team, self.home_team)] if self.both_ways else listed
+
+
 class Season(BaseModel):
     # Coerced to str so `id: 2026` in YAML — the natural way to write it —
     # loads without ceremony.
@@ -896,6 +923,7 @@ class Season(BaseModel):
     fixed_requirements: list[FixedRequirement] = Field(default_factory=list)
     full_round_requirements: list[FullRoundRequirement] = Field(default_factory=list)
     rivalry_fixtures: list[RivalryFixture] = Field(default_factory=list)
+    higher_risk_matches: list[HigherRiskPairing] = Field(default_factory=list)
     extra_round_slots: list[ExtraRoundSlot] = Field(default_factory=list)
     contingency_policy: ContingencyPolicy = Field(default_factory=ContingencyPolicy)
     reserve_dates: list[ReserveDate] = Field(default_factory=list)

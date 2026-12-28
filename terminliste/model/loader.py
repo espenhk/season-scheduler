@@ -401,6 +401,7 @@ def validate_world(world: World) -> list[str]:
         errors.extend(_validate_fixed_requirements(world, season))
         errors.extend(_validate_full_round_requirements(world, season))
         errors.extend(_validate_rivalry_fixtures(world, season))
+        errors.extend(_validate_higher_risk_matches(world, season))
         errors.extend(_validate_reserve_dates(season))
         for exemption in season.start_finish_exemptions:
             if exemption.team not in world.teams:
@@ -864,6 +865,27 @@ def _validate_full_round_requirements(world: World, season: Season) -> list[str]
                 f"{requirement.date}, which falls inside a global blackout range — these cannot "
                 f"both hold"
             )
+    return errors
+
+
+def _validate_higher_risk_matches(world: World, season: Season) -> list[str]:
+    errors: list[str] = []
+    seen: set[tuple[str, str]] = set()
+    leagues = [world.competitions[c] for c in season.competitions if c in world.competitions]
+    for pairing in season.higher_risk_matches:
+        home, away = pairing.home_team, pairing.away_team
+        label = f"season {season.id!r} higher-risk match {home!r} v {away!r}"
+        unknown = [t for t in (home, away) if t not in world.teams]
+        if unknown:
+            errors.extend(f"{label} names unknown team {t!r}" for t in unknown)
+            continue
+        if home == away:
+            errors.append(f"{label} pairs a team with itself")
+        elif not any(home in c.teams and away in c.teams for c in leagues):
+            errors.append(f"{label}: the two teams share no league this season")
+        if seen.intersection(pairing.orientations):
+            errors.append(f"{label} is listed twice")
+        seen.update(pairing.orientations)
     return errors
 
 
