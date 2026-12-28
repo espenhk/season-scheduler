@@ -17,6 +17,9 @@
 # one of them a day. Rosenborg's two teams do not, and neither do Lillestrøm SK
 # and LSK Kvinner (#134).
 #
+# Verified for 2027 (#229): NFF's match lists (read 2026-12-28) give every 2027 team
+# the ground named here, except HamKam (see briskeby_arena in venues.yml).
+#
 # verified: false. The 2026 roster and each club's city match the team tables of
 # Wikipedia's 2026 Eliteserien and 2026 Toppserien pages (read 2026-12-10); the
 # 2027 team lists match NFF's 2027 fixture articles (read 2026-12-28). Still
@@ -30,6 +33,8 @@ sources:
   - "https://en.wikipedia.org/wiki/2026_Toppserien (team and stadium table; read 2026-12-10)"
   - "https://www.fotball.no/turneringer/eliteserien/2026/slik-spilles-eliteserien-2027/ (team list; read 2026-12-28)"
   - "https://www.fotball.no/turneringer/toppserien/2026/slik-spilles-toppserien-2027/ (team list; read 2026-12-28)"
+  - "https://www.fotball.no/fotballdata/turnering/hjem/?fiksId=213161&underside=kamper (Eliteserien 2027 grounds; read 2026-12-28)"
+  - "https://www.fotball.no/fotballdata/turnering/hjem/?fiksId=213138&underside=kamper (Toppserien 2027 grounds; read 2026-12-28)"
 
 clubs:
   # -- clubs with both a men's and a women's senior team ---------------------
@@ -76,7 +81,7 @@ clubs:
     color: "#000000"
     teams:
       - {id: rosenborg_m, gender: men, level: senior, home_venue: lerkendal_stadion}
-      # NFF 2026: 7 of 11 home matches at Koteng Arena, 4 at Lerkendal.
+      # NFF 2026: 7 of 11 home matches at Koteng Arena, 4 at Lerkendal; 2027: 9 and 2.
       - {id: rosenborg_w, gender: women, level: senior, home_venue: koteng_arena}
 
   - id: valerenga
