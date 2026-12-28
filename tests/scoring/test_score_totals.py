@@ -1,11 +1,4 @@
-"""`evaluate` totals a schedule's soft score the same on every Python version (#154).
-
-The builtin `sum` of floats is compensated from Python 3.12, so a plain `sum`
-of the per-rule totals differs from 3.11 in the last bit; `evaluate` uses
-`math.fsum`. Full-precision pins below were taken on 3.11.18, 3.12.3 and
-3.13.18; CI runs one interpreter, so they hold on the others by construction
-of `fsum`, not by CI.
-"""
+"""`evaluate` totals a schedule's soft score with `math.fsum`, exactly rounded (#154)."""
 
 from __future__ import annotations
 
@@ -31,7 +24,7 @@ class _Fixed:
 
 
 def test_ten_tenths_total_exactly_one():
-    # Plain `sum` gives 0.9999999999999999 on 3.11 and 1.0 on 3.12+.
+    # Naive left-to-right addition gives 0.9999999999999999.
     score = evaluate([], [_Fixed(0.1) for _ in range(10)], EvalContext(None, None, None))
     assert repr(score.soft_total) == "1.0"
 
