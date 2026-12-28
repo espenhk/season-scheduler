@@ -172,6 +172,12 @@
     return fx;
   }
 
+  // A team's alternate ground is named as one (#244).
+  function groundLabel(teamId, venueId) {
+    var alternate = (DATA.teams[teamId].alt || []).indexOf(venueId) !== -1;
+    return DATA.venues[venueId] + (alternate ? ' (alternate ground)' : '');
+  }
+
   function leagueFixture(uid, m, notes, groups) {
     var home = side(m.h, 'square');
     var away = side(m.a, 'diamond');
@@ -179,7 +185,7 @@
       uid: uid, key: m.c + '-' + m.d + '-' + m.h + '-' + m.a, venueId: m.v || '',
       kind: 'league', date: m.d, time: m.t || '', comp: m.c, roundNo: m.r,
       clubs: [home.club, away.club], teams: [m.h, m.a], home: home, away: away, versus: '', round: '',
-      venue: DATA.venues[m.v || DATA.teams[m.h].venue]
+      venue: groundLabel(m.h, m.v || DATA.teams[m.h].venue)
     }, m.f, notes, groups);
   }
 
@@ -206,7 +212,7 @@
     fx.moves = (m.g || []).map(function (g) {
       return {
         fx: fx, to: g.d, kind: g.k, p: g.p, triggers: decode(g.t),
-        time: g.h === undefined ? fx.time : g.h, venue: g.v ? DATA.venues[g.v] : fx.venue
+        time: g.h === undefined ? fx.time : g.h, venueId: g.v || fx.venueId, venue: g.v ? groundLabel(fx.teams[0], g.v) : fx.venue
       };
     });
     fx.noFallback = m.x ? { p: m.x.p, triggers: decode(m.x.t) } : null;
@@ -1990,7 +1996,7 @@
     if (!this.altIndex) {
       var index = this.altIndex = {};
       ((this.data.alternatives || {}).moves || []).forEach(function (row) {
-        index[row[0]] = { to: row[1], delta: row[2], rules: row[3], clashes: row[4] };
+        index[row[0]] = { to: row[1], delta: row[2], rules: row[3], clashes: row[4], venue: row[5] };
       });
     }
     return this.altIndex;
@@ -2017,7 +2023,7 @@
   };
 
   // What a fixture carries that depends on the day it is played.
-  var ON_DATE = ['date', 'moves', 'noFallback', 'flags', 'rules', 'delta', 'broken', 'tint'];
+  var ON_DATE = ['date', 'venue', 'venueId', 'moves', 'noFallback', 'flags', 'rules', 'delta', 'broken', 'tint'];
 
   // Brings the fixtures in line with the ticks and drops what was worked out from the old dates.
   Option.prototype.applyMoves = function () {
@@ -2035,6 +2041,10 @@
         fx.movedFrom = fx.date;
         fx.moveDelta = moves[fx.uid].delta;
         fx.date = moves[fx.uid].to;
+        if (moves[fx.uid].venue) {
+          fx.venueId = moves[fx.uid].venue;
+          fx.venue = groundLabel(fx.teams[0], fx.venueId);
+        }
         fx.moves = [];
         fx.noFallback = null;
         fx.flags = [];
@@ -3141,7 +3151,9 @@
   // A venue is written only where it differs from the home team's own ground, as the loader defaults it.
   function csvText(fixtures) {
     var rows = [CSV_HEADER].concat(fixtures.map(function (fx) {
-      return [fx.comp, fx.date, fx.teams[0], fx.teams[1], fx.venueId];
+      // A team with alternates gets its own ground written too: left blank, a closed day would read as another.
+      var home = DATA.teams[fx.teams[0]];
+      return [fx.comp, fx.date, fx.teams[0], fx.teams[1], fx.venueId || (fx.kind === 'league' && home.alt ? home.venue : '')];
     }));
     return rows.map(function (row) { return row.map(csvField).join(','); }).join('\r\n') + '\r\n';
   }
@@ -3202,7 +3214,8 @@
     }
     lines.push('SUMMARY:' + icsText(summary));
     lines.push('DESCRIPTION:' + icsText(comp + ', ' + (fx.kind === 'league' ? 'round ' + fx.roundNo : fx.round)));
-    if (fx.venue) lines.push('LOCATION:' + icsText(fx.venue));
+    var ground = DATA.venues[fx.venueId] || fx.venue;
+    if (ground) lines.push('LOCATION:' + icsText(ground));
     lines.push('END:VEVENT');
     return lines;
   }

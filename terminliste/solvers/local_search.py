@@ -60,6 +60,7 @@ from datetime import date
 from ..alternatives import apply_moves, repair_stuck
 from ..contingency import plan_for
 from ..model.calendar import SeasonCalendar, build_calendar, calendars_by_competition
+from ..model.grounds import Grounds
 from ..model.schema import WEEKDAYS, Match
 from ..model.slots import RoundSlot
 from ..rounds.kickoff import assign_kickoff_times, away_road_hours
@@ -364,7 +365,15 @@ def _run_restart(
     slot_plans = request.slot_plans
     try:
         if replan is not None:
-            initial, pinned, pin_warnings = list(replan.reference), set(replan.pinned_keys), []
+            pinned, pin_warnings = set(replan.pinned_keys), []
+            grounds = Grounds(request.world, request.season)
+            # An open match whose ground has since closed moves to an open one (#244).
+            initial = [
+                m.model_copy(update={"venue": grounds.at(m.home_team, m.date, m.venue)})
+                if m.key not in pinned and grounds.closed(m.venue, m.date)
+                else m
+                for m in replan.reference
+            ]
         else:
             initial, pinned, pin_warnings = build_initial_schedule(
                 request.world,
@@ -397,7 +406,10 @@ def _run_restart(
     ]
 
     domains = DayDomains(
-        by_competition, request.commitments, replan.freeze_before if replan else None
+        by_competition,
+        request.commitments,
+        replan.freeze_before if replan else None,
+        Grounds(request.world, request.season),
     )
     stuck = domains.empty_fixtures([m for m in working if m.key not in pinned])
     stuck_note = (
@@ -689,7 +701,7 @@ def _move_stuck(chosen: list[Candidate], request: SolveRequest, notes: list[str]
                 notes.append(error(line))
         if not moves:
             continue
-        matches = apply_moves(candidate.matches, moves)
+        matches = apply_moves(candidate.matches, moves, Grounds(request.world, request.season))
         matches.sort(key=lambda m: (m.date, m.competition_id, m.home_team))
         candidate.matches = assign_kickoff_times(
             matches,
@@ -987,8 +999,12 @@ class _MoveSet:
         self._live = live
         self._base_weights = base_weights or LocalSearchSettings().operator_base_weights
         replan = request.replan
+        self._grounds = Grounds(request.world, request.season)
         self._domains = DayDomains(
-            calendars, request.commitments, replan.freeze_before if replan else None
+            calendars,
+            request.commitments,
+            replan.freeze_before if replan else None,
+            self._grounds,
         )
         # The coarse and partial moves reshuffle rounds and teams, which a
         # revision must not (#13); a zero base weight switches one off (#99).
@@ -1154,7 +1170,7 @@ class _MoveSet:
         if live is None:
             return self._neighbours_ok_scan(index, day)
         match = self._matches[index]
-        venue = match.venue
+        venue = self._grounds.at(match.home_team, day, match.venue)
         club = self._club_of[match.home_team]
         for other in live.by_date.get(day, ()):
             if other is not match and (
@@ -1184,7 +1200,8 @@ class _MoveSet:
         """`_neighbours_ok` by scanning every match: for a move set without a
         live index, and what the indexed check is tested against."""
         match = self._matches[index]
-        home, away, venue = match.home_team, match.away_team, match.venue
+        home, away = match.home_team, match.away_team
+        venue = self._grounds.at(home, day, match.venue)
         club = self._club_of[home]
         own_gap = self._gap_of(match)
         for i, other in enumerate(self._matches):
@@ -1228,6 +1245,7 @@ class _MoveSet:
 
         snapshot = [_snap(index, match)]
         match.date = rng.choice(options)
+        match.venue = self._grounds.at(match.home_team, match.date, match.venue)
         return snapshot
 
     # -- medium: exchange two rounds' slots within a leg ---------------------
@@ -1257,6 +1275,7 @@ class _MoveSet:
                     return self._abort(snapshot)
                 snapshot.append(_snap(index, match))
                 match.date = _carry_over(match.date, source, target)
+                match.venue = self._grounds.at(match.home_team, match.date, match.venue)
                 match.slot = target
                 if not self._date_ok(
                     match.home_team, match.away_team, match.venue, competition_id, match.date
@@ -1311,6 +1330,7 @@ class _MoveSet:
             match.round_index = round_index
             match.slot = target
             match.date = _carry_over(match.date, source, target)
+            match.venue = self._grounds.at(match.home_team, match.date, match.venue)
         renumbered = self._renumbered
         self._reindex_rounds()
         self._renumbered = renumbered
@@ -1382,7 +1402,7 @@ class _MoveSet:
         ]
         for target in (match, mirror):
             target.home_team, target.away_team = target.away_team, target.home_team
-            target.venue = self._world.team(target.home_team).home_venue
+            target.venue = self._grounds.of(target.home_team, target.date)
             if not self._calendars[target.competition_id].is_allowed(target.date, target.venue):
                 return self._abort(snapshot)
         return snapshot
@@ -1412,7 +1432,7 @@ class _MoveSet:
             snapshot.append(_snap(index, match))
             match.home_team = _swap(match.home_team, team_a, team_b)
             match.away_team = _swap(match.away_team, team_a, team_b)
-            match.venue = self._world.team(match.home_team).home_venue
+            match.venue = self._grounds.of(match.home_team, match.date)
             if not self._date_ok(
                 match.home_team, match.away_team, match.venue, competition_id, match.date
             ):

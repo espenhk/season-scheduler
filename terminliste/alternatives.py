@@ -18,6 +18,7 @@ from itertools import combinations
 from typing import Any
 
 from .contingency import ContingencyPlanner, plan_for
+from .model.grounds import Grounds
 from .model.loader import World
 from .model.schema import Competition, Match, Season
 from .rounds.commitments import CommitmentSet, TwoLeggedTie, qualifying_ties
@@ -48,6 +49,8 @@ class MoveAlternative:
     rules: dict[str, float] = field(default_factory=dict)
     reason: str | None = None
     collides_with: dict[str, tuple[str, ...]] = field(default_factory=dict)
+    # The ground on `to_date`, where it is not the match's own (#244).
+    to_venue: str | None = None
 
     def to_dict(self) -> dict[str, Any]:
         m, tie = self.match, self.tie
@@ -60,6 +63,7 @@ class MoveAlternative:
             "from": m.date.isoformat(),
             "to": self.to_date.isoformat() if self.to_date else None,
             "venue": m.venue,
+            **({"to_venue": self.to_venue} if self.to_venue else {}),
             "kickoff_time": m.kickoff_time,
             "tie": {
                 "team": tie.team_id,
@@ -78,13 +82,19 @@ class MoveAlternative:
         }
 
 
-def apply_moves(matches: list[Match], moves: dict[str, date]) -> list[Match]:
+def apply_moves(
+    matches: list[Match], moves: dict[str, date], grounds: Grounds | None = None
+) -> list[Match]:
     """A copy of `matches` with each match in `moves` (key -> date) moved there;
-    it keeps its round and counts as moved (#186)."""
-    return [
-        m.model_copy(update={"date": moves[m.key], "moved": True}) if m.key in moves else m
-        for m in matches
-    ]
+    it keeps its round and counts as moved (#186). With `grounds`, a team with
+    alternates plays where the new day allows (#244)."""
+
+    def moved(m: Match) -> Match:
+        day = moves[m.key]
+        ground = grounds.at(m.home_team, day, m.venue) if grounds else m.venue
+        return m.model_copy(update={"date": day, "venue": ground, "moved": True})
+
+    return [moved(m) if m.key in moves else m for m in matches]
 
 
 @dataclass(frozen=True)
@@ -197,7 +207,8 @@ class _Finder:
         )
 
     def _score(self, moves: dict[str, date]) -> Score:
-        return evaluate(apply_moves(self.matches, moves), self.constraints, self.ctx)
+        moved = apply_moves(self.matches, moves, self.planner.grounds)
+        return evaluate(moved, self.constraints, self.ctx)
 
     def best_date(
         self, match: Match, notice: _Notice | None = None
@@ -299,7 +310,7 @@ def repair_stuck(
     published = published or {}
     moves: dict[str, date] = {}
     while True:
-        current = apply_moves(matches, moves)
+        current = apply_moves(matches, moves, Grounds(world, season))
         forced = _forced(current, constraints)
         stuck: dict[str, str] = {}
         if not forced:
@@ -400,7 +411,18 @@ def find_move_alternatives(
             continue
         day, score, reason = finder.best_date(match)
         total, rules = finder.deltas(score) if score else (0.0, {})
-        best[match.key] = MoveAlternative(match, tie, day, total, rules, reason)
+        ground = (
+            finder.planner.grounds.at(match.home_team, day, match.venue) if day else match.venue
+        )
+        best[match.key] = MoveAlternative(
+            match,
+            tie,
+            day,
+            total,
+            rules,
+            reason,
+            to_venue=ground if ground != match.venue else None,
+        )
         if day is not None:
             moves[match.key] = day
 

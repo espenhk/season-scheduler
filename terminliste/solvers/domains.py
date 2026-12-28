@@ -14,6 +14,7 @@ from collections.abc import Sequence
 from datetime import date
 
 from ..model.calendar import SeasonCalendar
+from ..model.grounds import Grounds
 from ..model.slots import RoundSlot
 from ..rounds.commitments import CommitmentSet
 
@@ -24,8 +25,10 @@ class DayDomains:
         calendars: dict[str, SeasonCalendar],
         commitments: CommitmentSet,
         earliest: date | None = None,
+        grounds: Grounds | None = None,
     ) -> None:
         self._calendars = calendars
+        self._grounds = grounds
         self._commitments = commitments
         self._earliest = earliest
         self._allowed: dict[tuple[str, str, str, str, date], bool] = {}
@@ -39,6 +42,8 @@ class DayDomains:
         key = (competition_id, home, away, venue, day)
         cached = self._allowed.get(key)
         if cached is None:
+            if self._grounds is not None:
+                venue = self._grounds.at(home, day, venue)
             commitments = self._commitments
             cached = (
                 (self._earliest is None or day >= self._earliest)

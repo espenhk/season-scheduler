@@ -29,6 +29,7 @@ from markupsafe import Markup
 from ..display import short_date
 from ..frame import build_playoff_weeks
 from ..model.calendar import SeasonCalendar, build_calendar, calendars_by_competition
+from ..model.grounds import Grounds
 from ..model.loader import World
 from ..model.schema import WEEKDAYS, Competition, Match, Season
 from ..rounds.commitments import CommitmentSet
@@ -188,6 +189,7 @@ def render_report(
             competitions,
             payload.rule_table(rule_ids, hard_ids, _leagues(world), frozenset(_INVERSE_RULES)),
             dual_club_ids,
+            Grounds(world, season),
         ),
         "export": {"season": season.id},
         "tint": {"good": TINT_GOOD, "cost": TINT_COST},

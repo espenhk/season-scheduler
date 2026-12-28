@@ -630,6 +630,15 @@ class _Builder:
             if not verified:
                 label += f", {UNVERIFIED}"
             lines += self.grouped_dates((label, row[0]) for row in group)
+        # Where a team goes instead when its own ground is one of the above (#244).
+        for team_id, venues in sorted(season.alternate_venues.items()):
+            if team_id in self.world.teams:
+                grounds = " or ".join(self.venue_name(v) for v in venues)
+                home = self.venue_name(self.world.team(team_id).home_venue)
+                lines.append(
+                    f"{self.world.team_label(team_id)} plays at {grounds} on days "
+                    f"{home} is unavailable"
+                )
         return lines
 
     def discouraged_lines(self) -> list[str]:
