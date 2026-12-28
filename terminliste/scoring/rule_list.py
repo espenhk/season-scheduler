@@ -179,6 +179,19 @@ def _marked(text: str, origin: Origin) -> str:
     return f"{text} [{'; '.join(parts)}]" if parts else text
 
 
+def _stages(competition: Competition) -> list[tuple[str, bool]]:
+    """(name, is it European qualifying) for each kind of round the competition has."""
+    if competition.is_main_tournament:
+        return [(f"{competition.name} main tournament", False)]
+    qualifying = [r.stage != "knockout" for r in competition.european_rounds]
+    if any(qualifying) and not all(qualifying):
+        return [
+            (f"{competition.name} (qualifying rounds)", True),
+            (f"{competition.name} (later rounds)", False),
+        ]
+    return [(competition.name, bool(qualifying) and all(qualifying))]
+
+
 class _Builder:
     def __init__(self, world: World, season: Season, commitments: CommitmentSet) -> None:
         self.world = world
@@ -405,15 +418,11 @@ class _Builder:
         grouped: dict[tuple[int, Origin], list[str]] = {}
         for competition_id in competition_ids:
             competition = self.world.competition(competition_id)
-            # SINTEF's two days cover qualifiers, not the main tournaments.
-            qualifier = competition.format == "european" and not competition.is_main_tournament
-            origin = value_origin(
-                "european_min_rest_days" if qualifier else "", competition.min_rest_days
-            )
-            name = competition.name
-            if competition.is_main_tournament:
-                name += " main tournament"
-            grouped.setdefault((competition.min_rest_days, origin), []).append(name)
+            for name, qualifier in _stages(competition):
+                # SINTEF's two days cover qualifiers, not the main tournaments.
+                key = "european_min_rest_days" if qualifier else ""
+                origin = value_origin(key, competition.min_rest_days)
+                grouped.setdefault((competition.min_rest_days, origin), []).append(name)
         return [
             _marked(f"{days} days off around: {_join(names)}", origin)
             for (days, origin), names in grouped.items()
@@ -637,6 +646,7 @@ class _Builder:
             ),
             ("Reserve dates (kept free for moved matches)", "", self.reserve_lines()),
             ("Chances of going further in the cups and Europe", "", self.chance_lines()),
+            ("Results already known", "", self.result_lines()),
         ]
         return Section(
             "Calendar",
@@ -652,7 +662,7 @@ class _Builder:
         """How likely a team is to reach each cup or European round; equal lines merged."""
         season = self.season
         grouped: dict[str, list[str]] = {}
-        ties: list[str] = []
+        ties: dict[str, list[str]] = {}
         for competition_id in (*season.cup_competitions, *season.european_competitions):
             competition = self.world.competition(competition_id)
             rounds: list[CupRound | MainTournamentRound] = [
@@ -671,21 +681,38 @@ class _Builder:
                 grouped.setdefault(text, []).append(competition.name)
             for round_ in competition.european_rounds:
                 for tie in round_.ties:
-                    odds = []
                     # Only ties that differ from "sure to be in it, even chance to win".
-                    entry = getattr(tie, "entry_probability", 1.0)
-                    if entry != 1.0:
-                        odds.append(f"{_percent(entry)} to be in it")
+                    at = f"{competition.name} {round_.name}"
+                    if tie.entry_probability != 1.0:
+                        odds = f"{_percent(tie.entry_probability)} to be in {at}"
+                        ties.setdefault(self.team(tie.team), []).append(odds)
                     if tie.win_probability != 0.5:
-                        odds.append(f"{_percent(tie.win_probability)} to win it")
-                    if odds:
-                        ties.append(
-                            f"{self.team(tie.team)}, {competition.name} {round_.name}: {_join(odds)}"
-                        )
+                        odds = f"{_percent(tie.win_probability)} to win {at}"
+                        ties.setdefault(self.team(tie.team), []).append(odds)
         lines = [f"{_join(names)}: {text}" for text, names in grouped.items()]
         if season.european_competitions:
             lines.append("A European tie is an even chance unless listed here")
-            lines += ties
+            lines += [f"{team}: {'; '.join(odds)}" for team, odds in ties.items()]
+        return lines
+
+    def result_lines(self) -> list[str]:
+        """Results already known when the season was written, one line per round and result."""
+        grouped: dict[tuple[str, str, str], list[str]] = {}
+        for team_id, competitions in self.season.known_outcomes.items():
+            for competition_id, rounds in competitions.items():
+                for round_id, result in rounds.items():
+                    key = (competition_id, round_id, result)
+                    grouped.setdefault(key, []).append(self.team(team_id))
+        wording = {"won": "won", "lost": "went out", "reached": "are in it, not yet played"}
+        lines = []
+        for (competition_id, round_id, result), teams in grouped.items():
+            competition = self.world.competition(competition_id)
+            names = {r.id: r.name for r in competition.cup_rounds}
+            names.update({r.id: r.name for r in competition.european_rounds})
+            name = names.get(round_id, round_id)
+            lines.append(
+                f"{competition.name}, {name} — {wording.get(result, result)}: {_join(teams)}"
+            )
         return lines
 
     # -- constants ----------------------------------------------------------

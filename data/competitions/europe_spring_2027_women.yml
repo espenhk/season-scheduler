@@ -1,0 +1,68 @@
+# What is left of the 2026-27 UEFA Women's Europa Cup for Norwegian clubs in
+# spring 2027 (#192): Brann, quarter-final against Torreense. Vålerenga went out
+# in the second qualifying round and Rosenborg in the round of 16
+# (https://en.wikipedia.org/wiki/2026%E2%80%9327_UEFA_Women%27s_Europa_Cup, read
+# 2026-12-28). No Norwegian club is left in the Champions League.
+#
+# verified: false. Dates are UEFA's published calendar
+# (https://www.uefa.com/news-media/news/02ac-225ba8d42cdc-cf6fed58f858-1000--2027-european-football-calendar-dates-for-all-uefa-competiti/);
+# the win probabilities are this project's own estimates.
+id: europe_spring_2027_women
+name: UEFA 2026/27 spring (women)
+short_name: "UEFA26/27(k)"
+season: 2027
+gender: women
+format: european
+movable: false
+
+color: "#887860"
+
+team_count: 1
+teams:
+  - brann_w
+
+min_rest_days: 2
+matchday_weekdays: [tuesday, wednesday, thursday]
+
+european_rounds:
+  - id: uwec_qf
+    name: Europa Cup quarter-final
+    stage: knockout
+    first_leg:
+      window_start: 2027-02-03
+      window_end: 2027-02-04
+      granularity: week
+    second_leg:
+      window_start: 2027-02-10
+      window_end: 2027-02-11
+      granularity: week
+    ties:
+      - {team: brann_w, reached: true, win_probability: 0.8}
+
+  - id: uwec_sf
+    name: Europa Cup semi-final
+    stage: knockout
+    first_leg:
+      window_start: 2027-03-23
+      window_end: 2027-03-24
+      granularity: week
+    second_leg:
+      window_start: 2027-03-31
+      window_end: 2027-04-01
+      granularity: week
+    ties:
+      - {team: brann_w, win_probability: 0.55}
+
+  - id: uwec_final
+    name: Europa Cup final
+    stage: knockout
+    first_leg:
+      window_start: 2027-05-01
+      window_end: 2027-05-02
+      granularity: week
+    second_leg:
+      window_start: 2027-05-08
+      window_end: 2027-05-09
+      granularity: week
+    ties:
+      - {team: brann_w}

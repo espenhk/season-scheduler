@@ -21,7 +21,12 @@ from .model.schema import WEEKDAYS, Competition, Gender, Season, Weekday
 from .rounds.commitments import Commitment, CommitmentSet
 from .rounds.cup_schedule import CupSchedule, build_cup_trees, schedule_cups
 from .rounds.european_schedule import commitments_from_trees, resolve_european_trees
-from .rounds.known_outcomes import KnownOutcomes, apply_known_outcomes, check_outcomes
+from .rounds.known_outcomes import (
+    KnownOutcomes,
+    apply_known_outcomes,
+    check_outcomes,
+    merge_outcomes,
+)
 from .rounds.outcome_tree import OutcomeTree
 
 # Fri-Mon is the span a league round occupies, so a cup date inside it
@@ -292,7 +297,7 @@ def build_season_frame(
     frame = SeasonFrame(playoff_weeks=build_playoff_weeks(leagues))
     warnings: list[str] = []
     threshold = season.contingency_policy.hard_threshold
-    outcomes = outcomes or {}
+    outcomes = merge_outcomes(season.known_outcomes, outcomes)
     if season.european_competitions:
         competitions = [world.competition(c) for c in season.european_competitions]
         trees, warnings = resolve_european_trees(competitions, season)

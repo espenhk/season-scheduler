@@ -121,18 +121,30 @@ def test_changing_any_weight_changes_the_list(world, season_id):
     assert not unchanged
 
 
-def test_two_free_days_are_a_requirement_for_qualifiers_only(world):
-    season = world.season("2026")
+@pytest.mark.parametrize("season_id", SEASONS)
+def test_two_free_days_are_a_requirement_for_qualifiers_only(world, season_id):
+    season = world.season(season_id)
     entry = next(
         e
         for s in build_rule_list(world, season).sections
         for e in s.entries
         if e.rule_id == "european_commitment_conflict"
     )
-    marked = " ".join(line for line in entry.lines if REQUIREMENT in line)
+    marked = [
+        name
+        for line in entry.lines
+        if REQUIREMENT in line
+        for name in line.split(": ", 1)[1].split(" [")[0].split(", ")
+    ]
+    assert marked
     for competition_id in season.european_competitions:
         competition = world.competition(competition_id)
-        if competition.is_main_tournament:
-            assert f"{competition.name} main tournament" not in marked
-        else:
+        stages = [r.stage != "knockout" for r in competition.european_rounds]
+        if competition.is_main_tournament or not any(stages):
+            assert not any(name.startswith(f"{competition.name} main") for name in marked)
+            assert competition.name not in marked
+        elif all(stages):
             assert competition.name in marked
+        else:
+            assert f"{competition.name} (qualifying rounds)" in marked
+            assert f"{competition.name} (later rounds)" not in marked
