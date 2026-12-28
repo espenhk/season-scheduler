@@ -406,7 +406,7 @@ class ContingencyPlanner:
             if day in index.home_dates_by_team.get(sibling, ()):
                 return f"{sibling} is at home the same day"
 
-        if leg_bounds is not None:
+        if leg_bounds is not None and not match.moved:
             bounds = leg_bounds.get(match.competition_id, {})
             previous = bounds.get(match.leg - 1)
             if previous is not None and day <= previous[1]:
@@ -527,7 +527,8 @@ class ContingencyPlanner:
         for competition_id, matches in index.by_competition.items():
             legs = by_leg.setdefault(competition_id, {})
             for m in matches:
-                legs.setdefault(m.leg, []).append(m.date)
+                if not m.moved:
+                    legs.setdefault(m.leg, []).append(m.date)
         return {
             competition_id: {leg: (min(days), max(days)) for leg, days in legs.items()}
             for competition_id, legs in by_leg.items()

@@ -275,7 +275,8 @@ class LegOrdering:
 
     The round generator guarantees this in round order; this guards the
     calendar, where a stretched round window could let a late first-leg match
-    slip past an early second-leg one.
+    slip past an early second-leg one. A moved match counts in its original
+    round, so its date is not compared (#132).
     """
 
     delta_scope: ClassVar[str | None] = "competition"
@@ -301,6 +302,7 @@ class LegOrdering:
 
         for competition_id, matches in index.by_competition.items():
             last_of_leg: dict[int, date] = {}
+            matches = [m for m in matches if not m.moved]
             for match in matches:
                 current = last_of_leg.get(match.leg)
                 if current is None or match.date > current:
@@ -515,7 +517,8 @@ class CommitmentConflict:
 
 @dataclass
 class ReserveDateUnused:
-    """No league fixture on a reserve date: those are kept for fallbacks (#9)."""
+    """No league fixture on a reserve date: those are kept for fallbacks (#9).
+    A moved match may use one, which is what they are held for (#133)."""
 
     id: str = "reserve_date_unused"
     kind: str = "hard"
@@ -526,6 +529,8 @@ class ReserveDateUnused:
         events: list[Event] = []
         for day in sorted(ctx.season.reserve_date_set):
             for match in index.by_date.get(day, ()):
+                if match.moved:
+                    continue
                 count += 1
                 if ctx.detail:
                     events.append(

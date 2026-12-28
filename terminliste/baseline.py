@@ -26,11 +26,17 @@ from __future__ import annotations
 
 import json
 from dataclasses import dataclass, field
+from datetime import date
 from pathlib import Path
 
 import yaml
 
-from .external_schedule import ExternalScheduleError, drop_round_rules, load_schedule
+from .external_schedule import (
+    ExternalScheduleError,
+    MatchRef,
+    drop_round_rules,
+    load_schedule,
+)
 from .frame import build_season_frame
 from .model.loader import World
 from .model.schema import Match
@@ -67,6 +73,8 @@ class BaselineSource:
     contains: str = ""
     expected_hard_violations: list[str] = field(default_factory=list)
     notes: str = ""
+    # Matches played outside their round's slot (#186).
+    rearranged: frozenset[MatchRef] = frozenset()
 
 
 @dataclass(frozen=True)
@@ -124,7 +132,12 @@ def load_baseline(sidecar_path: Path) -> BaselineSource:
     # A scalar string (a forgotten leading "- ") passes the presence check
     # above and then iterates character by character, turning one sentence
     # into dozens of one-letter bullets.
-    for list_field in ("sources", "expected_hard_violations", "competitions"):
+    for list_field in (
+        "sources",
+        "expected_hard_violations",
+        "competitions",
+        "rearranged_matches",
+    ):
         value = raw.get(list_field)
         if value is not None and not isinstance(value, list):
             raise BaselineError(
@@ -152,6 +165,37 @@ def load_baseline(sidecar_path: Path) -> BaselineSource:
         contains=str(raw.get("contains", "")),
         expected_hard_violations=[str(e) for e in raw.get("expected_hard_violations", [])],
         notes=str(raw.get("notes", "")),
+        rearranged=frozenset(
+            _match_ref(entry, sidecar_path) for entry in raw.get("rearranged_matches") or []
+        ),
+    )
+
+
+def rearranged_beside(schedule_path: Path) -> frozenset[MatchRef]:
+    """`rearranged_matches` of the sidecar describing `schedule_path`, so scoring
+    a baseline's file directly reads it as the baseline does (#186)."""
+    schedule_path = Path(schedule_path)
+    sidecar = schedule_path.with_suffix(".yml")
+    if not sidecar.is_file():
+        return frozenset()
+    try:
+        raw = yaml.safe_load(sidecar.read_text(encoding="utf-8"))
+    except yaml.YAMLError:
+        return frozenset()
+    if not isinstance(raw, dict) or raw.get("schedule_file") != schedule_path.name:
+        return frozenset()
+    return load_baseline(sidecar).rearranged
+
+
+def _match_ref(entry: object, sidecar_path: Path) -> MatchRef:
+    if isinstance(entry, dict):
+        competition, day = entry.get("competition"), entry.get("date")
+        home, away = entry.get("home_team"), entry.get("away_team")
+        if competition and isinstance(day, date) and home and away:
+            return str(competition), day, str(home), str(away)
+    raise BaselineError(
+        f"{sidecar_path}: each of 'rearranged_matches' needs competition, date "
+        f"(YYYY-MM-DD), home_team and away_team, got {entry!r}"
     )
 
 
@@ -173,7 +217,7 @@ def evaluate_baseline(source: BaselineSource, world: World) -> BaselineEvaluatio
     constraints = build_constraints(world, season, competitions, frame.commitments)
 
     try:
-        schedule = load_schedule(source.schedule_path, world)
+        schedule = load_schedule(source.schedule_path, world, rearranged=source.rearranged)
     except ExternalScheduleError as exc:
         raise BaselineError(f"{source.id}: {exc}") from None
     matches = schedule.matches
@@ -256,6 +300,7 @@ def _json_payload(evaluation: BaselineEvaluation) -> dict:
                 "home": m.home_team,
                 "away": m.away_team,
                 "venue": m.venue,
+                **({"moved": True} if m.moved else {}),
             }
             for m in sorted(
                 evaluation.matches, key=lambda m: (m.date, m.competition_id, m.home_team)

@@ -373,6 +373,52 @@ def test_delta_matches_full_evaluation_in_a_replan(state, seed):
     assert displaced
 
 
+def test_delta_matches_full_evaluation_with_moved_matches(state):
+    request, working, pinned, calendars = state
+    working = _copy(working)
+    for match in working[::9]:
+        match.moved = True
+    request, working, pinned, calendars = _as_replan((request, working, pinned, calendars))
+    scorer = DeltaScorer(working, request.constraints, request.ctx)
+    moves = ls._MoveSet(working, pinned, request, calendars, live=scorer.live)
+    rng = random.Random(23)
+
+    _assert_agrees(scorer, working, request)
+    steps = 0
+    while steps < 150:
+        undo = _raw_move(working, rng, moves)
+        if not undo:
+            continue
+        steps += 1
+        cost, broken = scorer.propose([entry[0] for entry in undo], prune=False)
+        full = ls._cost(working, request.constraints, request.ctx)
+        assert broken == full.hard_ids
+        assert cost == pytest.approx(full.cost)
+        if rng.random() < 0.5:
+            scorer.accept()
+        else:
+            ls._restore(working, undo)
+            scorer.reject()
+        _assert_agrees(scorer, working, request)
+
+
+def test_a_fresh_searchs_moves_never_touch_a_moved_match(state):
+    request, working, pinned, calendars = state
+    working = _copy(working)
+    for match in working[::9]:
+        match.moved = True
+    moved = {i: ls._snap(i, m) for i, m in enumerate(working) if m.moved}
+    moves = ls._MoveSet(working, pinned, request, calendars)
+    rng = random.Random(5)
+
+    applied = 0
+    while applied < 600:
+        if moves.apply(rng) is not None:
+            applied += 1
+
+    assert {i: ls._snap(i, working[i]) for i in moved} == moved
+
+
 def test_a_replans_moves_never_touch_a_frozen_match(state):
     request, working, pinned, calendars = _as_replan(state)
     working = _copy(working)

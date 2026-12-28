@@ -197,7 +197,6 @@ extra_round_slots:
 reserve_dates:
   - {date: 2026-04-15, reason: "Catch-up midweek", verified: false}
   - {date: 2026-07-22, reason: "Catch-up midweek", verified: false}
-  - {date: 2026-08-19, reason: "Catch-up midweek", verified: false}
   - {date: 2026-09-09, reason: "Catch-up midweek", verified: false}
   - {date: 2026-10-14, reason: "Catch-up midweek", verified: false}
   - {date: 2026-11-04, reason: "Catch-up midweek", verified: false}

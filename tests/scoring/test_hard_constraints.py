@@ -11,6 +11,7 @@ from __future__ import annotations
 from datetime import date
 
 import factories as f
+import pytest
 
 from terminliste.scoring.base import EvalContext, evaluate
 from terminliste.scoring.hard import (
@@ -330,6 +331,47 @@ def test_leg_ordering_fires_on_a_same_day_tie():
     ]
     result = evaluate(one_day_later, [LegOrdering()], _ctx(world, season))
     assert result.hard_violations == 0
+
+
+@pytest.mark.parametrize(
+    ("first_day", "second_day", "moved_leg"),
+    [
+        # A first meeting postponed past the second, and a second brought forward.
+        (date(2026, 9, 1), date(2026, 6, 10), 1),
+        (date(2026, 6, 5), date(2026, 4, 1), 2),
+    ],
+)
+def test_leg_ordering_judges_a_moved_match_by_its_original_round(first_day, second_day, moved_leg):
+    teams = [f.team(f"t{i}", f"c{i}", "v1") for i in (1, 2)]
+    comp = f.competition("comp", ["t1", "t2"], rounds_per_pairing=2)
+    clubs = [f.club(f"c{i}", [t]) for i, t in enumerate(teams, start=1)]
+    world = f.world(clubs, [f.venue("v1")], [comp])
+    season = f.season(competitions=["comp"])
+
+    def violations(moved: int | None) -> int:
+        matches = [
+            f.match("comp", "t1", "t2", first_day, "v1", moved=moved == 1),
+            f.match("comp", "t2", "t1", second_day, "v1", leg=2, round_index=1, moved=moved == 2),
+        ]
+        return evaluate(matches, [LegOrdering()], _ctx(world, season)).hard_violations
+
+    assert violations(None) == 1
+    assert violations(moved_leg) == 0
+
+
+@pytest.mark.parametrize("moved", [False, True])
+def test_blackout_dates_makes_no_exception_for_a_moved_match(moved):
+    from terminliste.model.schema import GlobalBlackoutRange
+
+    teams = [f.team(f"t{i}", f"c{i}", "v") for i in (1, 2)]
+    comp = f.competition("comp", ["t1", "t2"])
+    world = f.world([f.club(f"c{i + 1}", [t]) for i, t in enumerate(teams)], [f.venue("v")], [comp])
+    window = GlobalBlackoutRange(start=date(2026, 11, 9), end=date(2026, 11, 17), reason="FIFA")
+    season = f.season(competitions=["comp"], global_blackout_ranges=[window])
+
+    first_day = [f.match("comp", "t1", "t2", date(2026, 11, 9), "v", moved=moved)]
+
+    assert evaluate(first_day, [BlackoutDates()], _ctx(world, season)).hard_violations == 1
 
 
 # -- fixed_requirement --------------------------------------------------

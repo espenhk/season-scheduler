@@ -2075,6 +2075,7 @@ def write_json(
                         "venue": m.venue,
                         "kickoff_time": m.kickoff_time,
                         **({"locked": True} if m.key in locked else {}),
+                        **({"moved": True} if m.moved else {}),
                     }
                     for m in candidate.matches
                 ],

@@ -451,6 +451,27 @@ Solvers place matches only on their slot's days; `match_window_days` does not
 widen the search. A hard fixed requirement dated outside every slot is the one
 exception, and is reported as a warning.
 
+### Moved matches
+
+A match is **moved** when it is played outside its round's slot: postponed,
+brought forward, or part of a round played out of order (a later round that is
+merely pushed back, keeping its place in the order, is not) (#186). `Match.moved` says so
+and `Match.round_index` stays the original round. It is never inferred from a
+date: a schedule file says so (`moved` column or key, which `generate`'s JSON
+writes back), or a baseline sidecar lists the match under `rearranged_matches`.
+What the hard rules make of it:
+
+- `leg_ordering` and the leg order a fallback must respect leave its date out,
+  so it counts in its original round. Legs of a pair with a moved match are
+  numbered by original round, when the file gives rounds.
+- `reserve_date_unused` allows it on a reserve date.
+- `blackout_dates` makes no exception. FIFA windows are blocked from the first
+  day, since players must be released by that Monday morning (#131).
+
+A re-plan keeps a moved match on its date and ignores that date when working
+out its round's slot, unless the whole round moved. No search move touches a
+moved match.
+
 ### Second-half round order
 
 Every first meeting is played before any second meeting (`leg_ordering`), and a
@@ -603,7 +624,7 @@ forward only, within `max_fallback_days` after the base date. A fallback must be
 scenario where its trigger is reached: rest against the team's other matches
 and hard commitments, plus every commitment that can come along with the
 trigger, one match per day, blackouts, venue booking, a dual club's home
-clash and leg order. Final-round matches and matches pinned by a hard
+clash and leg order (moved matches aside). Final-round matches and matches pinned by a hard
 requirement get no fallback. Reserve dates are kept free of league fixtures
 (`reserve_date_unused`, and the calendar never offers them), each hosts at most
 `capacity` displaced matches, and a cup round counts at most half its alive
@@ -647,15 +668,15 @@ A fixture list is revised as results arrive, but a match already played or
 announced must not move. `generate --from-schedule FILE` revises an existing
 schedule instead of starting fresh: a previous `generate`'s JSON (`--from-option
 "Option 2"` picks an option, the first by default), or a CSV/JSON in the
-`score` format with a `round` column added. `leg`, `kickoff_time` and `locked`
-columns are read when present. The file must be a complete season of the
+`score` format with a `round` column added. `leg`, `kickoff_time`, `locked` and
+`moved` columns are read when present. The file must be a complete season of the
 season's leagues, since the fixtures it names (round, leg, who is at home) are
 reused as they are.
 
 - `--freeze-before DATE` freezes every match strictly before `DATE`; a row
   with `locked: true` is frozen wherever it falls (the output JSON writes the
   flag back, so a later revision keeps it). Frozen matches keep their date,
-  venue, kickoff time and home side, and the CLI refuses to write a result in
+  venue, kickoff time and home side (a `moved` match is frozen too), and the CLI refuses to write a result in
   which one differs. A round keeps the slot its matches sit in, so a round the
   freeze date cuts through keeps its days, but its open matches may not take
   one before `DATE`.
@@ -786,8 +807,8 @@ date — `Season.full_round_requirements`; May 16 in Eliteserien),
 `fixed_round_dates` (a round whose date TV has fixed is played entirely on
 that date — `Competition.fixed_round_dates`), `round_day_quota` (no weekday
 hosts more matches of one round than `Competition.day_quota` allows),
-`reserve_date_unused` (no league fixture on a `Season.reserve_dates` day;
-those stay free for fallbacks), and the two fallback-plan rules, in force
+`reserve_date_unused` (no league fixture on a `Season.reserve_dates` day unless
+it was moved there; those stay free for fallbacks), and the two fallback-plan rules, in force
 when any cup or UEFA commitment is contingent — `contingency_coverage` (every
 match a possible later round could displace has a valid fallback date) and
 `contingency_collision` (two fallbacks share a team, venue or club date only

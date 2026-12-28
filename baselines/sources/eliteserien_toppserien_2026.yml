@@ -30,15 +30,60 @@ sources:
   - "NFF (fotball.no) calendar export for Toppserien 2026 (tournament 206119): https://www.fotball.no/footballapi/Calendar/DownloadTournamentExcelCalendar?tournamentId=206119 — all 132 matches. Committed as baselines/raw/nff_toppserien_2026.md."
   - "Cross-check: TheSportsDB eventsround.php, league 4358 (Eliteserien) rounds 1-30 and league 5208 (Toppserien) rounds 1-22, season 2026, all 372 matches. Eliteserien agrees with NFF on every round, date and kickoff time (using its UTC timestamp converted to Oslo time). Toppserien agrees on 116 of 118 finished matches: LSK v Rosenborg (15 Aug) and Molde v LSK (22 Aug) are finished there at 15:00 local against NFF's 14:00. Of the 14 matches it still lists as not started, rounds 7-11 (5 matches) agree and 9 differ on time, 4 of them also on date. NFF's values are kept: a fresh re-scrape of NFF's export matched the committed raw table on all 132 rows, and second sources confirm the four date differences."
 
+# Matches played outside their round's slot (#186): postponed, brought forward or in a
+# round played out of order. The scorer never infers this from dates. The list was made
+# by comparing each match's date in the NFF export with the rest of its round, then
+# checked against what NFF had published, as given per group.
+rearranged_matches:
+  # Eliteserien rounds 1, 2, 8 and 11. NFF's list of 19 December 2025 has them inside
+  # their round (15 March; 22 March, two; 10 May, two; 29 May), the NFF export on a
+  # later date: that difference is the only evidence here, no notice of a reason was
+  # found. The same list says round 8 matches of cup finalists will be moved.
+  # https://www.fotball.no/turneringer/eliteserien/2025/slik-spilles-eliteserien-2026/
+  - {competition: eliteserien_2026, date: 2026-04-15, home_team: sarpsborg08_m, away_team: bodo_glimt_m}
+  - {competition: eliteserien_2026, date: 2026-05-20, home_team: lillestrom_m, away_team: kristiansund_m}
+  - {competition: eliteserien_2026, date: 2026-07-22, home_team: bodo_glimt_m, away_team: hamkam_m}
+  - {competition: eliteserien_2026, date: 2026-05-20, home_team: aalesund_m, away_team: brann_m}
+  - {competition: eliteserien_2026, date: 2026-05-20, home_team: start_m, away_team: bodo_glimt_m}
+  - {competition: eliteserien_2026, date: 2026-07-22, home_team: lillestrom_m, away_team: viking_m}
+  # Eliteserien rounds 15, 17 and 18. The same list of 19 December 2025 gives these dates
+  # under "Flyttet på grunn av E-cup" (moved for European cup matches).
+  - {competition: eliteserien_2026, date: 2026-04-15, home_team: tromso_m, away_team: lillestrom_m}
+  - {competition: eliteserien_2026, date: 2026-04-29, home_team: tromso_m, away_team: brann_m}
+  - {competition: eliteserien_2026, date: 2026-04-30, home_team: bodo_glimt_m, away_team: start_m}
+  # Eliteserien round 12, the whole round. NFF, 7 May 2026: moved from 5 July to
+  # 25 October, so it is played after round 24.
+  # https://www.fotball.no/turneringer/eliteserien/2026/runde-12-i-eliteserien-flyttes-til-25.-oktober
+  - {competition: eliteserien_2026, date: 2026-10-24, home_team: bodo_glimt_m, away_team: valerenga_m}
+  - {competition: eliteserien_2026, date: 2026-10-24, home_team: hamkam_m, away_team: rosenborg_m}
+  - {competition: eliteserien_2026, date: 2026-10-25, home_team: kristiansund_m, away_team: kfum_oslo_m}
+  - {competition: eliteserien_2026, date: 2026-10-25, home_team: lillestrom_m, away_team: brann_m}
+  - {competition: eliteserien_2026, date: 2026-10-25, home_team: molde_m, away_team: fredrikstad_m}
+  - {competition: eliteserien_2026, date: 2026-10-25, home_team: sarpsborg08_m, away_team: aalesund_m}
+  - {competition: eliteserien_2026, date: 2026-10-25, home_team: start_m, away_team: sandefjord_m}
+  - {competition: eliteserien_2026, date: 2026-10-25, home_team: viking_m, away_team: tromso_m}
+  # Eliteserien round 26. NFF, 6 November 2026: postponed under § 11-5 of its match
+  # regulations, 12 Vålerenga players being ill, from 7 to 9 November, which is the
+  # first day of a FIFA window (#131).
+  # https://www.fotball.no/turneringer/eliteserien/2026/kristiansund---valerenga-utsatt/
+  - {competition: eliteserien_2026, date: 2026-11-09, home_team: kristiansund_m, away_team: valerenga_m}
+  # Toppserien round 14. NFF's list of 19 December 2025 marks these three "Flyttet til
+  # 28. april" / "29. april", under European cup moves.
+  # https://www.fotball.no/turneringer/toppserien/2025/slik-spilles-toppserien-2026/
+  - {competition: toppserien_2026, date: 2026-04-28, home_team: brann_w, away_team: haugesund_w}
+  - {competition: toppserien_2026, date: 2026-04-29, home_team: rosenborg_w, away_team: molde_w}
+  - {competition: toppserien_2026, date: 2026-04-29, home_team: valerenga_w, away_team: stabak_w}
+  # Toppserien round 9. The same Toppserien list has it on 30 May, the NFF export on
+  # 8 August. No NFF notice giving a reason was found.
+  - {competition: toppserien_2026, date: 2026-08-08, home_team: bodo_glimt_w, away_team: molde_w}
+
 # Hard violations the full season breaks under our rules. Each is a finding
 # about the real schedule or about `data/`, not a data error in this CSV; the
 # count is a ceiling that tests/integration/test_baselines.py enforces.
 expected_hard_violations:
-  - "blackout_dates (1): Kristiansund v Vålerenga (round 26) was played on Monday 9 November, the first day of the men's 9-17 Nov FIFA window. That window is confirmed in data/seasons/2026.yml, so this one is not a data error but a question for the rule: should the window's first day be exempt (#131)?"
-  - "leg_ordering (75): legs for an external schedule are assigned by the order each pair meets, not by round number, so these are real properties of the played calendar (#132, #117). 70 Eliteserien: round 12 (all eight matches) was played on 24-25 October, after round 24, so first meetings end on 25 October while later second meetings had already been played. 2 more Eliteserien remain even with round 12 moved back into July: Tromsø v Brann (round 17, played 29 April, after Brann v Tromsø in round 2) and Start v Bodø/Glimt (round 8, played 20 May, after Bodø/Glimt v Start on 30 April). 3 Toppserien: round 14 was played in April (28-29 April), which makes Vålerenga v Stabæk (29 April), Haugesund v Brann (round 7, 15 May) and Molde v Rosenborg (round 8, 26 May) second meetings before the first leg ends (Bodø/Glimt v Molde, round 9, was played on 8 August, so the first leg ends then)."
-  - "reserve_date_unused (5): four rearranged matches were played on dates data/seasons/2026.yml reserves for postponements: Sarpsborg 08 v Bodø/Glimt and Tromsø v Lillestrøm on 15 April, Bodø/Glimt v HamKam and Lillestrøm v Viking on 22 July; the rule counts any match on them (#133). The fifth is not a rearrangement: Vålerenga v Hønefoss (women) on 19 August is the opening midweek match of round 13 (19-22 August). The reserve dates are this project's own placeholders (verified: false, none is a published NFF reserve date), and this one clashes with a normal round date (#133)."
+  - "blackout_dates (1): Kristiansund v Vålerenga (round 26) was played on Monday 9 November, the first day of the men's 9-17 Nov FIFA window. It was not planned there: the match was set for 7 November and postponed for illness (see `rearranged_matches`). The rule stays strict, first day included, since FIFA requires players released no later than that Monday morning (docs/nff-scheduling-rules.md), so this is a known exception of the played season (#131)."
   - "cup_round_conflict (1): Viking plays Eliteserien round 20 on Friday 4 September, one rest day after the men's NM Cupen round 1 on 2 September (data/competitions/cup_men_2027.yml); the rule asks for two. This is a real property of the calendar: Brodd v Viking 1-3 was played on 2 September 2026 at 18:00 in round 1 (Wikipedia, '2026-27 Norwegian Football Cup', first round; also per review)."
-  - "contingency_coverage (8): eight matches have no valid fallback date if a later round is reached. Six are round 8 matches on 8-10 May and the cup final on 9 May (the triggers are per team: each match lists both of its clubs' 'final' triggers); the real calendar did move two round 8 matches (Aalesund v Brann and Start v Bodø/Glimt) to 20 May around it. Two are round 24 matches on 17 October, HamKam v Bodø/Glimt and Viking v Fredrikstad, if the away or home club reaches the Europa League league phase (Bodø/Glimt, Viking). These two come from the same moved round as the leg_ordering violations: Sunday 18 October would be a valid fallback, rejected only because leg 1 ends on 25 October after round 12 moved to 24-25 October. All eight are hypothetical: the baseline is scored without known cup or UEFA results, as `cli.py score` does. The rule is a generator preference, not a property a published list has to meet."
+  - "contingency_coverage (6): six round 8 matches on 8-10 May have no valid fallback date if the clubs reach the cup final on 9 May (the triggers are per team: each match lists both of its clubs' 'final' triggers); the real calendar did move two other round 8 matches (Aalesund v Brann and Start v Bodø/Glimt) to 20 May around it. All six are hypothetical: the baseline is scored without known cup or UEFA results, as `cli.py score` does. The rule is a generator preference, not a property a published list has to meet."
 
 notes: |
   Both lists were read through a page-scraping service from fotball.no's
@@ -50,7 +95,7 @@ notes: |
 
   Matches played out of round order are kept under their original round
   number with the date actually played (loader requirement: each team plays
-  once per round, which holds). See baselines/README.md for the list.
+  once per round, which holds). `rearranged_matches` lists them.
 
   Venues: each row's ground is NFF's `Bane` column mapped to a
   data/venues.yml id, so every match is scored where it was played. It differs

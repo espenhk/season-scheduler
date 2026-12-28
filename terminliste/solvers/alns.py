@@ -122,12 +122,15 @@ class _Option:
                 date=m.date,
                 venue=m.venue,
                 slot=candidate.round_slots.get((m.competition_id, m.round_index)),
+                moved=m.moved,
             )
             for m in candidate.matches
         ]
         _assign_missing_slots(self.working, slot_plans)
         pinned_keys = request.replan.pinned_keys if request.replan else set()
-        self.pinned = frozenset(i for i, m in enumerate(self.working) if m.key in pinned_keys)
+        self.pinned = frozenset(
+            i for i, m in enumerate(self.working) if m.moved or m.key in pinned_keys
+        )
         self.scorer = DeltaScorer(self.working, request.constraints, request.ctx)
         self.accepted = 0
         self.refresh(request)

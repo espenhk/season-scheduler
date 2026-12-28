@@ -70,10 +70,12 @@ class LiveIndex(ScheduleIndex):
         self.away_venues: dict[str, dict[date, str]] = {}
         for match in matches:
             self.away_venues.setdefault(match.away_team, {})[match.date] = match.venue
-        # Leg is fixed per match, so these partitions never change.
+        # Leg and `moved` are fixed per match, so these partitions never change.
+        # Moved matches are left out: leg order does not read their date (#132).
         self.by_leg: dict[tuple[str, int], list] = {}
         for match in matches:
-            self.by_leg.setdefault((match.competition_id, match.leg), []).append(match)
+            if not match.moved:
+                self.by_leg.setdefault((match.competition_id, match.leg), []).append(match)
         # Round membership follows `round_index`, which a partial move rewrites (#99).
         self.by_round: dict[tuple[str, int], list] = {}
         for match in matches:
