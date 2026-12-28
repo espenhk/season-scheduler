@@ -258,6 +258,7 @@ def resolve_team_tree(
                 on_loss=target_id(loss_target),
                 win_probability=tie.win_probability if tie else 0.5,
                 known_reached=tie.reached if tie else False,
+                qualifying_tie=round_.stage == "qualifying",
             )
         )
         for target in (win_target, loss_target):

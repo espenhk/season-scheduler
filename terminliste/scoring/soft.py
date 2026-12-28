@@ -18,6 +18,7 @@ from typing import ClassVar
 from ..contingency import ContingencyPlanner
 from ..model.schema import WEEKDAYS, Competition, Match, RivalryFixture
 from ..model.schema import TvTimeSpread as TvTimeSpreadConfig
+from ..rounds.commitments import TwoLeggedTie
 from .base import ConstraintResult, EvalContext, Event, ScheduleIndex
 
 # Per unit of probability-weighted move cost; also prices CP-SAT's steering
@@ -249,6 +250,69 @@ class ConsecutiveAwayDays:
                             )
 
         return ConstraintResult(self.id, "soft", total, count, events)
+
+
+@dataclass
+class HomeBetweenEuropeanLegs:
+    """Reward a home league match between the legs of a European qualifying
+    tie, so the team travels abroad only once in the two weeks (#188).
+
+    The weight is scaled by the chance the tie is played; alternative ties are
+    mutually exclusive, so their rewards add up to the expected value.
+    """
+
+    delta_scope: ClassVar[str | None] = "team"
+    competitions: list[Competition]
+    ties: list[TwoLeggedTie]
+    id: str = "home_between_european_legs"
+    kind: str = "soft"
+    weight: float = 10.0
+    _weight_by_team: dict[str, float] = field(default_factory=dict, init=False)
+    _ties_by_team: dict[str, list[TwoLeggedTie]] = field(default_factory=dict, init=False)
+
+    def __post_init__(self) -> None:
+        self._weight_by_team = _weights_by_team(
+            self.competitions, "home_between_european_legs", self.weight
+        )
+        for tie in self.ties:
+            self._ties_by_team.setdefault(tie.team_id, []).append(tie)
+
+    def reward(self, tie: TwoLeggedTie) -> float:
+        """What one home match between the legs of `tie` earns."""
+        return self._weight_by_team.get(tie.team_id, self.weight) * tie.probability
+
+    def evaluate(self, index: ScheduleIndex, ctx: EvalContext) -> ConstraintResult:
+        total = 0.0
+        count = 0
+        opportunities = 0
+        events: list[Event] = []
+
+        for team_id, matches in index.by_team.items():
+            for tie in self._ties_by_team.get(team_id, ()):
+                for match in tie.matches_between(matches):
+                    opportunities += 1
+                    if match.home_team != team_id:
+                        continue
+                    delta = self.reward(tie)
+                    total += delta
+                    count += 1
+                    if ctx.detail:
+                        events.append(
+                            Event(
+                                delta=delta,
+                                detail=(
+                                    f"{ctx.world.team_label(team_id)} at home on {match.date}, "
+                                    f"between the legs of {tie.name} "
+                                    f"(p={tie.probability:.2f})"
+                                ),
+                                match_keys=(match.key,),
+                                team_ids=(team_id,),
+                            )
+                        )
+
+        return ConstraintResult(
+            self.id, "soft", total, count, events, achieved=count, opportunities=opportunities
+        )
 
 
 @dataclass
@@ -1047,6 +1111,7 @@ __all__ = [
     "GrassSeasonEdge",
     "HomeAwayBalance",
     "HomeAwayBreaks",
+    "HomeBetweenEuropeanLegs",
     "LateKickoffLongTravel",
     "PreferredWeekday",
     "RestComfort",

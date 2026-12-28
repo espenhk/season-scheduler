@@ -79,6 +79,7 @@ weights:
   home_away_breaks: 8.0
   season_start_finish: 8.0
   home_away_balance: 6.0
+  home_between_european_legs: 10.0
   rest_comfort: 3.0
   soft_venue_preference: 5.0
   grass_season_edge: 1.5

@@ -82,6 +82,7 @@ european_rounds:
 
   - id: r16
     name: Round of 16
+    stage: knockout
     note: >-
       First legs 28/29 October, second legs 10/11 November 2026. The sources put
       Brann on 28 Oct and Rosenborg on 29 Oct; the schema has one date per round,

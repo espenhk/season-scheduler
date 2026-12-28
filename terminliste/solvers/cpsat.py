@@ -1716,6 +1716,14 @@ def _build_level_one(cp_model, problem: _Problem, cuts, tried) -> _LevelOne:
                 lg, home_team, away_team, fixture.date, fixture.weight, f"rival_{fixture.id}"
             )
 
+    between = prices.rule("home_between_european_legs")
+    for tie in between.ties if between else ():
+        lg = _league_of(problem, tie.team_id)
+        for s, slot in enumerate(lg.slots if lg else ()):
+            # Optimistic for a slot straddling a leg; Level 2 prices the day.
+            if any(tie.between(d) for d in slot.days):
+                terms.append((_scaled(between.reward(tie)), home_at(lg, tie.team_id, s)))
+
     edge = prices.rule("grass_season_edge")
     for lg in problem.leagues:
         for team in lg.teams:
@@ -2139,6 +2147,13 @@ def _build_level_two(
                             shortfall * commitment.reached_probability + settings.exposed_day_price
                         )
                         terms.append((-_scaled(penalty), var))
+
+    between = prices.rule("home_between_european_legs")
+    for tie in between.ties if between else ():
+        for (team_id, d), vars_ in home_on_date.items():
+            if team_id == tie.team_id and tie.between(d):
+                reward = _scaled(between.reward(tie))
+                terms.extend((reward, v) for v in vars_)
 
     for club in world.dual_clubs():
         seniors = [t.id for t in club.teams if t.level == "senior"]
