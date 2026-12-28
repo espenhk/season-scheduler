@@ -8,9 +8,17 @@ from pathlib import Path
 import pytest
 
 REPO = Path(__file__).resolve().parents[2]
-_spec = importlib.util.spec_from_file_location("pages_build", REPO / "scripts" / "pages_build.py")
-pages = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(pages)
+
+
+def _script(name):
+    spec = importlib.util.spec_from_file_location(name, REPO / "scripts" / f"{name}.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+pages = _script("pages_build")
+publish_web = _script("publish_web")
 
 URL = "https://live.test/site/"
 # A push: the workflow's inputs expand to empty strings.
@@ -55,6 +63,29 @@ def test_a_bad_time_budget_fails_before_building(minutes, monkeypatch):
     monkeypatch.setenv("TIME_BUDGET_MINUTES", minutes)
     monkeypatch.setattr(pages.subprocess, "run", lambda *a, **kw: pytest.fail("built"))
     assert pages.main() == 2
+
+
+class _Parsed(Exception):
+    pass
+
+
+@pytest.mark.parametrize(
+    "env",
+    [
+        PUSH,
+        {**MANUAL, "ITERATIONS": "500", "SOLVERS": "local,alns", "SEASON": "2026"},
+        {**MANUAL, "ITERATIONS": "0", "TIME_BUDGET_MINUTES": "2.5"},
+    ],
+)
+def test_publish_web_accepts_the_arguments(env, monkeypatch):
+    def stop(_path):
+        raise _Parsed
+
+    # load_world is the first thing after parsing; a rejected option exits before it.
+    monkeypatch.setattr(publish_web, "load_world", stop)
+    monkeypatch.setattr(publish_web.sys, "argv", ["publish_web.py", *pages.publish_args(env)])
+    with pytest.raises(_Parsed):
+        publish_web.main()
 
 
 def test_unknown_variables_are_ignored():

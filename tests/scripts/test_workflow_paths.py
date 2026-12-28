@@ -12,6 +12,7 @@ import re
 import subprocess
 from pathlib import Path
 
+import pytest
 import yaml
 
 REPO = Path(__file__).resolve().parents[2]
@@ -252,6 +253,23 @@ def test_pages_keeps_the_other_seasons_and_takes_a_season_by_hand():
     assert step["env"]["SITE_URL"].startswith("https://")
 
 
+# A repo script run by path or as a module.
+_REPO_SCRIPT = re.compile(r"\bscripts[/.]|\bcli\.py|-m\s+cli\b")
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "python3 scripts/pages_gate.py --x",
+        "python -m scripts.publish_web --season 2026",
+        "python cli.py generate",
+        "poetry run python -m cli generate",
+    ],
+)
+def test_every_way_of_running_a_repo_script_is_noticed(command):
+    assert _REPO_SCRIPT.search(command)
+
+
 def test_pages_calls_repo_scripts_without_flags_or_inline_logic():
     # The workflow is main's and the scripts are the tested commit's, so any flag or logic here can
     # outrun them (#209). The one flag is for commits that predate the entry point.
@@ -259,7 +277,7 @@ def test_pages_calls_repo_scripts_without_flags_or_inline_logic():
         [line.strip() for line in step["run"].splitlines() if not line.strip().startswith("#")]
         for job in _publish()["jobs"].values()
         for step in job["steps"]
-        if re.search(r"scripts/|cli\.py", step.get("run", ""))
+        if _REPO_SCRIPT.search(step.get("run", ""))
     ]
     assert runs == [
         ["python3 scripts/pages_gate.py"],
