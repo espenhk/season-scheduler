@@ -7,7 +7,7 @@ Toppserien (women) 2026 — six clubs field a team in both, which is the
 coupling this project exists to handle well.
 
 The latest generated season reports are published at
-<https://espenhk.github.io/season-scheduler/> (a landing page linking `/<season>/`), rebuilt by CI after the tests pass on a merge to
+<https://espenhk.github.io/season-scheduler/> (a landing page with a card per season, linking `/<season>/`, in the report's style), rebuilt by CI after the tests pass on a merge to
 `main` (docs-only merges skip it; see `scripts/publish_web.py`) with a fixed iteration count, so the
 same seed reproduces the same page; the seeds and iteration count are in the
 report's "How this schedule was generated" section and the JSON twin.
