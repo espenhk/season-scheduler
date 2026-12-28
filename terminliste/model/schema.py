@@ -966,9 +966,13 @@ class Match(BaseModel):
     home_team: str
     away_team: str
     leg: int
+    # The original round: a match keeps it when it is moved.
     round_index: int
     date: date
     venue: str
+    # Played outside its round's slot. Set by whatever moves the match, or given
+    # by the source of an external schedule; never worked out from the date (#186).
+    moved: bool = False
 
     # Not searched — filled in by `assign_kickoff_times` once dates are fixed,
     # so it is `None` on a freshly built `Match`.
