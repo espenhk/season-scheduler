@@ -226,6 +226,11 @@ def test_season_start_finish_penalises_each_unbalanced_end(sequence, total):
     assert _t0_sequence(sequence).total == total
 
 
+def test_season_start_finish_charges_a_two_match_season_once():
+    result = _t0_sequence("HH")
+    assert (result.total, result.count, result.opportunities) == (-8.0, 1, 1)
+
+
 def test_season_start_finish_skips_an_exempt_team():
     result = _t0_sequence("AAHA", exempt=frozenset({"t0"}))
     assert (result.total, result.count, result.opportunities) == (0.0, 0, 0)
@@ -334,6 +339,56 @@ def test_soft_venue_preference_penalises_discouraged_dates_only():
     elsewhere = [f.match("comp", "t1", "t2", discouraged_day.replace(day=5), "v1")]
     result = evaluate(elsewhere, [constraint], _ctx(world, season))
     assert result.result("soft_venue_preference").total == 0.0
+
+
+def test_soft_venue_preference_charges_a_range_like_a_date_up_to_both_edges():
+    from terminliste.model.schema import DiscouragedRange
+
+    v = f.venue("v1")
+    t1, t2 = f.team("t1", "c1", "v1"), f.team("t2", "c2", "v1")
+    clubs = [f.club("c1", [t1]), f.club("c2", [t2])]
+    comp = f.competition("comp", ["t1", "t2"], weights={"soft_venue_preference": 5.0})
+    world = f.world(clubs, [v], [comp])
+    season = f.season(
+        competitions=["comp"],
+        discouraged_ranges=[
+            DiscouragedRange(start=date(2026, 7, 6), end=date(2026, 7, 26), reason="holiday")
+        ],
+    )
+    constraint = SoftVenuePreference(competitions=[comp])
+
+    for day, expected in [(5, 0.0), (6, -5.0), (26, -5.0), (27, 0.0)]:
+        matches = [f.match("comp", "t1", "t2", date(2026, 7, day), "v1")]
+        result = evaluate(matches, [constraint], _ctx(world, season))
+        assert result.result("soft_venue_preference").total == expected
+
+    matches = [f.match("comp", "t1", "t2", date(2026, 7, 6), "v1")]
+    result = evaluate(matches, [constraint], _ctx(world, season))
+    (event,) = result.result("soft_venue_preference").events
+    assert event.detail.endswith("holiday (2026-07-06 to 2026-07-26)")
+
+
+@pytest.mark.parametrize("scope", [{"gender": "women"}, {"competitions": ["women"]}])
+def test_soft_venue_preference_range_is_scoped_to_its_competitions(scope):
+    from terminliste.model.schema import DiscouragedRange
+
+    v = f.venue("v1")
+    t1, t2 = f.team("t1", "c1", "v1"), f.team("t2", "c2", "v1")
+    clubs = [f.club("c1", [t1]), f.club("c2", [t2])]
+    men = f.competition("men", ["t1", "t2"], gender="men")
+    women = f.competition("women", ["t1", "t2"], gender="women")
+    world = f.world(clubs, [v], [men, women])
+    day = date(2026, 7, 11)
+    season = f.season(
+        competitions=["men", "women"],
+        discouraged_ranges=[DiscouragedRange(start=day, end=day, **scope)],
+    )
+    constraint = SoftVenuePreference(competitions=[men, women])
+
+    matches = [f.match(c, "t1", "t2", day, "v1") for c in ("men", "women")]
+    result = evaluate(matches, [constraint], _ctx(world, season))
+    assert result.result("soft_venue_preference").count == 1
+    assert result.result("soft_venue_preference").events[0].match_keys == (matches[1].key,)
 
 
 # -- grass_away_round_one --------------------------------------------------

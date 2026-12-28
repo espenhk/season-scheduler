@@ -266,15 +266,6 @@ def test_a_run_with_zero_iterations_shows_no_iteration_count(tmp_path, capsys):
     ] == 0
 
 
-def test_slot_overview_says_whose_plan_it_shows(tmp_path):
-    world, season, request = _request()
-    result = solve_many(["local", "b"], request, _factory)
-    assert result.slot_plans_solver == "local"
-
-    render_report(world, season, result, tmp_path / "s.html")
-    assert "Slots planned by local" in (tmp_path / "s.html").read_text()
-
-
 def test_unavailable_solver_heading_has_no_time(tmp_path):
     world, season, request = _request()
     result = solve_many(["cpsat", "local"], request, _factory)

@@ -45,6 +45,7 @@ from .base import (
     SolverUnavailableError,
     divergence,
     info,
+    plans_with_slots,
     resolve_slot_plans,
 )
 from .cpsat import _build_level_two, _complete_hint, _forced_day, _Meter, _Placed, _Problem, _scaled
@@ -231,6 +232,7 @@ class AlnsScheduler:
             option.candidate.contingency_plan = plan_for(
                 option.candidate.matches, request.constraints
             )
+            option.candidate.slot_plans = plans_with_slots(slot_plans, option.candidate.round_slots)
         result.candidates.sort(key=lambda c: c.score.sort_key)
         for position, candidate in enumerate(result.candidates, start=1):
             candidate.label = f"Option {position}"
@@ -676,7 +678,7 @@ class _SubSolver:
                 start_finish = prices.rule("season_start_finish")
                 edge = prices.team("season_start_finish", team)
                 if edge and team not in start_finish.exempt and len(order) >= 2:
-                    for k in (1, len(order) - 1):
+                    for k in dict.fromkeys((1, len(order) - 1)):
                         if not (is_open[0] or is_open[k]):
                             continue
                         same = model.NewBoolVar(f"alns_startfinish_{team}_{k}")

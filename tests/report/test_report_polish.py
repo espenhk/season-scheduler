@@ -7,6 +7,8 @@ import pytest
 
 pytest.importorskip("playwright.sync_api")
 
+from report_support import _base_matches, _report_url  # noqa: E402
+
 DESKTOP = {"width": 1440, "height": 900}
 PHONE = {"width": 390, "height": 844}
 
@@ -101,3 +103,14 @@ def test_print_starts_the_fixtures_on_a_new_page_and_repeats_table_headers(brows
     )
     page.close()
     assert styles == {"before": "page", "thead": "table-header-group"}
+
+
+def test_the_coverage_notes_are_folded_on_screen_and_printed_in_full(browser, tmp_path_factory):
+    url = _report_url(tmp_path_factory, _base_matches(), warnings=["a coverage gap"])
+    page = _open(browser, url, DESKTOP)
+    note = page.get_by_text("a coverage gap")
+    on_screen = note.is_visible()
+    page.emulate_media(media="print")
+    printed = note.is_visible()
+    page.close()
+    assert (on_screen, printed) == (False, True)

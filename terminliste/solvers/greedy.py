@@ -384,7 +384,7 @@ def align_home_teams_to_requirements(season: Season, planned: list[PlannedCompet
     whose slot holds its date.
 
     The round-robin generator has no reason to put e.g. Brann at home on
-    May 16. Flips the fixture and its season mirror, keeping every pairing
+    May 16. Flips the fixture and the pair's other meeting, keeping every pairing
     meeting home once and away once. Two required teams due at home in one
     round cannot meet each other, so one is relabelled away from the other
     first.
@@ -450,8 +450,8 @@ def _separate_required_teams(plan: PlannedCompetition, needs: list[tuple[str, in
 def _ensure_home_in_round(plan: PlannedCompetition, team_id: str, round_index: int) -> None:
     """Make `team_id` the home side of its `round_index` fixture.
 
-    Flips the season mirror alongside it: flipping only one leg would leave
-    the pair meeting twice at the same ground.
+    Flips the pair's other meeting, whichever round holds it: flipping only one
+    would leave the pair meeting twice at the same ground.
     """
     fixture = next(
         (
@@ -465,7 +465,7 @@ def _ensure_home_in_round(plan: PlannedCompetition, team_id: str, round_index: i
         return
 
     pair = {fixture.home_team, fixture.away_team}
-    mirror = next(
+    other = next(
         (
             f
             for f in plan.fixtures
@@ -473,7 +473,7 @@ def _ensure_home_in_round(plan: PlannedCompetition, team_id: str, round_index: i
         ),
         None,
     )
-    for target in (f for f in (fixture, mirror) if f is not None):
+    for target in (f for f in (fixture, other) if f is not None):
         index = plan.fixtures.index(target)
         plan.fixtures[index] = target.model_copy(
             update={"home_team": target.away_team, "away_team": target.home_team}

@@ -652,14 +652,9 @@ class _DateRangeNote(BaseModel):
         return [self.start + timedelta(days=i) for i in range((self.end - self.start).days + 1)]
 
 
-class GlobalBlackoutRange(_DateRangeNote):
-    """A closed span of dates off-limits season-wide — holiday periods, FIFA
-    international breaks. `Season.blacked_out_dates` expands it into the same
-    date->reason mapping every global-blackout consumer reads.
-
-    With `gender` and/or `competitions` set it blocks only matching
-    competitions (men's and women's FIFA windows differ), and is read through
-    `Season.scoped_blackout_dates` instead."""
+class _ScopedRange(_DateRangeNote):
+    """A range that `gender` and/or `competitions` can narrow to matching
+    competitions; with neither set it applies to all."""
 
     gender: Gender | None = None
     competitions: list[str] = Field(default_factory=list)
@@ -672,6 +667,20 @@ class GlobalBlackoutRange(_DateRangeNote):
         if self.gender is not None and competition.gender != self.gender:
             return False
         return not self.competitions or competition.id in self.competitions
+
+
+class GlobalBlackoutRange(_ScopedRange):
+    """A closed span of dates off-limits season-wide — holiday periods, FIFA
+    international breaks. `Season.blacked_out_dates` expands it into the same
+    date->reason mapping every global-blackout consumer reads.
+
+    A scoped one (men's and women's FIFA windows differ) is read through
+    `Season.scoped_blackout_dates` instead."""
+
+
+class DiscouragedRange(_ScopedRange):
+    """A closed span of dates that are legal but discouraged, read through
+    `Season.discouraged_dates_for` (#184)."""
 
 
 class VenueBlackoutRange(_DateRangeNote):
@@ -833,6 +842,7 @@ class Season(BaseModel):
     european_competitions: list[str] = Field(default_factory=list)
     global_blackouts: list[DatedNote] = Field(default_factory=list)
     discouraged_dates: list[DatedNote] = Field(default_factory=list)
+    discouraged_ranges: list[DiscouragedRange] = Field(default_factory=list)
     venue_blackouts: list[VenueBlackout] = Field(default_factory=list)
     global_blackout_ranges: list[GlobalBlackoutRange] = Field(default_factory=list)
     venue_blackout_ranges: list[VenueBlackoutRange] = Field(default_factory=list)
@@ -876,6 +886,33 @@ class Season(BaseModel):
             if excluded.is_scoped and excluded.applies_to(competition):
                 for day in excluded.dates:
                     result[day] = excluded.reason
+        return result
+
+    @cached_property
+    def _discouraged_by_competition(self) -> dict[str | None, dict[date, str]]:
+        return {}
+
+    def discouraged_dates_for(self, competition: Competition | None) -> dict[date, str]:
+        """Dates discouraged for `competition`, mapped to the reason to report;
+        `None` gets only what applies to every competition.
+
+        Cached because `SoftVenuePreference` reads it in the annealer's inner
+        loop.
+        """
+        key = competition.id if competition is not None else None
+        cached = self._discouraged_by_competition.get(key)
+        if cached is not None:
+            return cached
+        result: dict[date, str] = {}
+        for period in self.discouraged_ranges:
+            if period.is_scoped and (competition is None or not period.applies_to(competition)):
+                continue
+            label = f"{period.reason or 'discouraged period'} ({period.start} to {period.end})"
+            for day in period.dates:
+                result[day] = label
+        for note in self.discouraged_dates:
+            result[note.date] = note.reason
+        self._discouraged_by_competition[key] = result
         return result
 
     @cached_property

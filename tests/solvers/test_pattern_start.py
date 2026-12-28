@@ -166,20 +166,27 @@ def test_a_forced_clash_outweighs_the_adjacencies_sharing_its_positions(
         squeezed[competition.id] = replace(plan, chosen=[only, *plan.chosen[1:]])
     request = make_request(slot_plans=squeezed)
     objective = _build_objective(request, squeezed, list(competitions))
-    assert any(v < -1000 for row in objective.pair.values() for v in row.values())
+
+    patterns = {c.id: _pattern(c) for c in competitions}
+    league_of = {t: c.id for c in competitions for t in c.teams}
+    for club in world.dual_clubs():
+        sides = [(league_of[t.id], t.id) for t in club.teams if t.id in league_of]
+        if len(sides) < 2:
+            continue
+        a, b = sorted(sides)
+        row = objective.pair[(a, b)]
+        for p, home_p in enumerate(patterns[a[0]].home):
+            for q, home_q in enumerate(patterns[b[0]].home):
+                if 0 in home_p and 0 in home_q:
+                    assert row[(p, q)] < -1000, club.name
 
     orders = _solve_heuristic(objective, 1, seed=1)[0]
-    patterns = {c.id: _pattern(c) for c in competitions}
-    position = {
-        (league, team): i for league, order in orders.items() for i, team in enumerate(order)
-    }
     for club in world.dual_clubs():
         at_home = [
-            league.id
-            for league in competitions
-            for team in club.teams
-            if team.id in league.teams
-            and position[(league.id, team.id)] in patterns[league.id].home[0]
+            league_of[t.id]
+            for t in club.teams
+            if t.id in league_of
+            and 0 in patterns[league_of[t.id]].home[orders[league_of[t.id]].index(t.id)]
         ]
         assert len(at_home) < 2, club.name
 

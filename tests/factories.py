@@ -340,6 +340,7 @@ def season(
     full_round_requirements: list[FullRoundRequirement] | None = None,
     rivalry_fixtures: list[RivalryFixture] | None = None,
     discouraged_dates=None,
+    discouraged_ranges=None,
     extra_round_slots=None,
     start: date = date(2026, 1, 1),
     end: date = date(2026, 12, 31),
@@ -364,6 +365,7 @@ def season(
         rivalry_fixtures=rivalry_fixtures or [],
         **({"contingency_policy": contingency_policy} if contingency_policy is not None else {}),
         discouraged_dates=discouraged_dates or [],
+        discouraged_ranges=discouraged_ranges or [],
         extra_round_slots=extra_round_slots or [],
         reserve_dates=reserve_dates or [],
     )

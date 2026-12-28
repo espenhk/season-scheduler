@@ -157,7 +157,7 @@ and 3 in Toppserien. Matches moved forward for Europe can break the halves by da
 | `venue_double_booking`, `club_home_clash` (hard) | Avoiding clashes is stated; an absolute ban is not | Keep. The 2027 Rosenborg v Molde "dobbeltoppgjør" is a back-to-back home weekend, which `consecutive_home_days` already rewards |
 | `consecutive_home_days` 25, `consecutive_away_days` 15 | Coordination is stated; back-to-back weekends are not | Project choice |
 | `grass_away_round_one` 4, `grass_season_edge` 1.5 | Weak: pitches must be playable all season. Pitch work is handled per club | Keep low; use venue blackouts for real pitch work |
-| `season_start_finish` 8 | Stated (2017 and 2027) | Weight is ours |
+| `season_start_finish` 8 | Start/finish stated (2017); double start partly inferred (2027) | Weight is ours |
 | `preferred_weekday` 4 | TFK stated Saturday as Toppserien's match day in 2023 [TS23]; nothing for Eliteserien | Keep |
 | `tv_time_spread` | TV wishes are stated; no pattern is | Project choice |
 | `late_kickoff_long_travel` 6, 8 h travel limit | Silent | Project choice |

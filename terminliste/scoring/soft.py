@@ -425,10 +425,11 @@ class SeasonStartFinish:
             if weight is None or team_id in self.exempt or len(matches) < 2:
                 continue
             first = matches[0]
-            for other, what in (
-                (matches[1], "opens the season with two {} matches"),
-                (matches[-1], "opens and closes the season {}"),
-            ):
+            ends = [(matches[1], "opens the season with two {} matches")]
+            # With two matches the finish is the same pair as the start.
+            if len(matches) > 2:
+                ends.append((matches[-1], "opens and closes the season {}"))
+            for other, what in ends:
                 opportunities += 1
                 is_home = first.home_team == team_id
                 if (other.home_team == team_id) != is_home:
@@ -545,8 +546,7 @@ class SoftVenuePreference:
             )
 
     def evaluate(self, index: ScheduleIndex, ctx: EvalContext) -> ConstraintResult:
-        discouraged = {d.date: d.reason for d in ctx.season.discouraged_dates}
-        if not discouraged:
+        if not (ctx.season.discouraged_dates or ctx.season.discouraged_ranges):
             return ConstraintResult(self.id, "soft", 0.0, 0, [])
 
         total = 0.0
@@ -554,7 +554,8 @@ class SoftVenuePreference:
         events: list[Event] = []
 
         for match in index.matches:
-            reason = discouraged.get(match.date)
+            competition = ctx.world.competitions.get(match.competition_id)
+            reason = ctx.season.discouraged_dates_for(competition).get(match.date)
             if reason is None:
                 continue
             weight = self._weight_by_competition.get(match.competition_id, self.weight)

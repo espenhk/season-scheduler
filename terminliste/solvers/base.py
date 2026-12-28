@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from collections import Counter
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date
 from typing import Protocol
 
@@ -131,6 +131,8 @@ class Candidate:
     # Each round's slot, keyed by (competition_id, round_index), so the
     # day-within-slot step can read it without re-deriving it from dates.
     round_slots: dict[tuple[str, int], RoundSlot] = field(default_factory=dict)
+    # Each league's slot plan with this option's own slots chosen (#119).
+    slot_plans: dict[str, SlotPlan] = field(default_factory=dict)
     # Fallback dates for matches a later cup or UEFA round may displace (#9);
     # None when the season has no contingent commitments.
     contingency_plan: ContingencyPlan | None = None
@@ -206,9 +208,8 @@ class SolverResult:
     elapsed_s: float = 0.0
     notes: list[str] = field(default_factory=list)
     search_stats: SearchStats = field(default_factory=SearchStats)
+    # The planner's own plan; an option's slots are on its `Candidate` (#119).
     slot_plans: dict[str, SlotPlan] = field(default_factory=dict)
-    # Which solver `slot_plans` came from in a multi-solver run (#119).
-    slot_plans_solver: str = ""
     # One entry per requested solver; empty for a single-solver run.
     runs: list[SolverRun] = field(default_factory=list)
     # The inputs that reproduce this run: the base `--seed` and the requested
@@ -264,6 +265,19 @@ class SolveRequest:
     # constructor argument because it is an input of one solve, like `replan`, so one scheduler
     # object serves many requests (the benchmark and grid rigs reuse them).
     starts: list[Candidate] = field(default_factory=list)
+
+
+def plans_with_slots(
+    plans: dict[str, SlotPlan], round_slots: dict[tuple[str, int], RoundSlot]
+) -> dict[str, SlotPlan]:
+    """`plans` with each round's chosen slot replaced by the one in `round_slots`."""
+    return {
+        league: replace(
+            plan,
+            chosen=[round_slots.get((league, r), slot) for r, slot in enumerate(plan.chosen)],
+        )
+        for league, plan in plans.items()
+    }
 
 
 def resolve_slot_plans(request: SolveRequest, calendar: SeasonCalendar) -> dict[str, SlotPlan]:

@@ -8,14 +8,17 @@ import random
 import sys
 from collections import Counter
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from test_search_speedups import _request
 
-from terminliste.solvers import LocalSearchScheduler, get_scheduler
+from terminliste.rounds.round_robin import generate_fixtures
+from terminliste.solvers import LocalSearchScheduler, get_scheduler, greedy
 from terminliste.solvers import local_search as ls
 from terminliste.solvers.base import Candidate, divergence
 from terminliste.solvers.settings import LocalSearchSettings
+from terminliste.solvers.warm_start import start_fixtures
 
 _BENCH = Path(__file__).resolve().parents[2] / "scripts" / "bench_scoring.py"
 _OFF = {"operator_base_weights": (0.55, 0.20, 0.15, 0.10, 0.0, 0.0), "random_draw_share": 0.0}
@@ -297,3 +300,106 @@ def test_the_swap_diagnosis_script_counts_proposals_on_the_small_world(capsys):
     module.main(["--world", "small", "--seeds", "1", "--iterations", "300", "--restarts", "1"])
     out = capsys.readouterr().out
     assert "| proposed |" in out and "refused before #148" in out
+
+
+def _leg_in_date_order(matches, competition_id: str, leg: int) -> list[frozenset]:
+    """Each round's pairings, the leg's rounds in the order they are played."""
+    rounds: dict[int, list] = {}
+    for match in matches:
+        if match.competition_id == competition_id and match.leg == leg:
+            rounds.setdefault(match.round_index, []).append(match)
+    ordered = sorted(rounds.values(), key=lambda ms: min(m.date for m in ms))
+    return [frozenset(frozenset((m.home_team, m.away_team)) for m in ms) for ms in ordered]
+
+
+def test_a_generated_schedule_need_not_mirror_its_second_half():
+    scheduler = LocalSearchScheduler(restarts=1, workers=1)
+    result = scheduler.solve(_request(seed=7, iterations=2_000, time_budget_s=1.0))
+    matches = result.candidates[0].matches
+    _assert_valid_double_round_robin(
+        [
+            ls.WorkingMatch(**{f: getattr(m, f) for f in ls.WorkingMatch.__slots__ if f != "slot"})
+            for m in matches
+        ]
+    )
+    competitions = {m.competition_id for m in matches}
+    assert any(
+        _leg_in_date_order(matches, c, 1) != _leg_in_date_order(matches, c, 2) for c in competitions
+    )
+
+    # CP-SAT starts from this order, not the mirrored draw's.
+    fixtures, reason = start_fixtures(result.candidates[0], _request().competitions)
+    assert fixtures is not None, reason
+    for competition_id, league in fixtures.items():
+        for leg in (1, 2):
+            renumbered: dict[int, set] = {}
+            for f in league:
+                if f.leg == leg:
+                    renumbered.setdefault(f.round_index, set()).add(
+                        frozenset((f.home_team, f.away_team))
+                    )
+            assert [frozenset(renumbered[r]) for r in sorted(renumbered)] == _leg_in_date_order(
+                matches, competition_id, leg
+            )
+
+
+def test_round_reorders_and_orientation_flips_keep_the_reverse_fixtures(state):
+    request, working, pinned, calendars = state
+    working = [ls.WorkingMatch(**{f: getattr(m, f) for f in m.__slots__}) for m in working]
+    moves = ls._MoveSet(
+        working, pinned, request, calendars, base_weights=(0.0, 0.5, 0.5, 0.0, 0.0, 0.0)
+    )
+    rng = random.Random(4)
+    applied = Counter()
+    for _ in range(600):
+        if moves.apply(rng) is not None:
+            applied[moves.last_operator] += 1
+    assert applied[1] > 20 and applied[2] > 20
+    _assert_valid_double_round_robin(working)
+
+
+def test_flip_orientation_finds_the_other_meeting_in_any_round(state):
+    request, working, _, calendars = state
+    working = [ls.WorkingMatch(**{f: getattr(m, f) for f in m.__slots__}) for m in working]
+    # Reverse each second leg's round numbers, so pairs no longer meet again N rounds later.
+    second: dict[str, set[int]] = {}
+    for m in working:
+        if m.leg == 2:
+            second.setdefault(m.competition_id, set()).add(m.round_index)
+    for m in working:
+        if m.leg == 2:
+            rounds = second[m.competition_id]
+            m.round_index = min(rounds) + max(rounds) - m.round_index
+    moves = ls._MoveSet(working, set(), request, calendars)
+
+    rng = random.Random(4)
+    off_pattern = 0
+    for _ in range(200):
+        undo = moves._flip_orientation(rng)
+        if undo is None:
+            continue
+        first, other = (working[entry[0]] for entry in undo)
+        assert (first.home_team, first.away_team) == (other.away_team, other.home_team)
+        assert {first.leg, other.leg} == {1, 2}
+        gap = abs(first.round_index - other.round_index)
+        off_pattern += gap != len(second[first.competition_id])
+        ls._restore(working, undo)
+    assert off_pattern > 20
+
+
+def test_the_greedy_home_repair_flips_the_pairs_other_meeting_in_any_round():
+    teams = [f"t{i}" for i in range(6)]
+    fixtures = generate_fixtures("c", teams)
+    # Reverse the second leg's round order, so no pair meets again N rounds later.
+    fixtures = [
+        f.model_copy(update={"round_index": 14 - f.round_index}) if f.leg == 2 else f
+        for f in fixtures
+    ]
+    plan = SimpleNamespace(fixtures=list(fixtures))
+    away_team = fixtures[0].away_team
+
+    greedy._ensure_home_in_round(plan, away_team, 0)
+
+    ordered = [(f.home_team, f.away_team) for f in plan.fixtures]
+    assert (away_team, fixtures[0].home_team) == ordered[0]
+    assert len(set(ordered)) == len(ordered) == len(teams) * (len(teams) - 1)
