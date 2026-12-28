@@ -32,9 +32,7 @@ def _cards(world, site: Path, seasons: list[str]) -> dict[str, str]:
     """Each season's card as visible text plus its link targets."""
     page = render_landing(world, site, seasons).read_text(encoding="utf-8")
     cards = re.findall(r'<li class="card" id="season-([^"]+)">(.*?)</li>', page, re.S)
-    return {
-        season: " ".join(re.sub(r"<(?!a )[^>]*>", " ", body).split()) for season, body in cards
-    }
+    return {season: " ".join(re.sub(r"<(?!a )[^>]*>", " ", body).split()) for season, body in cards}
 
 
 def _run(points: float, violations: int = 0) -> dict:
@@ -118,4 +116,6 @@ def test_the_json_records_when_it_was_built(world, tmp_path):
     path = write_json(
         SolverResult(candidates=[], solver="local"), tmp_path / "2027.json", generated_at=stamp
     )
-    assert json.loads(path.read_text(encoding="utf-8"))["generated_at"] == "2026-12-28T10:05:00+00:00"
+    assert (
+        json.loads(path.read_text(encoding="utf-8"))["generated_at"] == "2026-12-28T10:05:00+00:00"
+    )
