@@ -1,4 +1,5 @@
-# Venues used by the 2026 Eliteserien and Toppserien clubs.
+# Venues used by the 2026 Eliteserien and Toppserien clubs: each team's primary
+# ground, plus the other grounds a 2026 league match was played on.
 #
 # verified: false. Names, capacities and surfaces were checked on 2026-12-10
 # against the stadium tables of Wikipedia's 2026 Eliteserien and 2026
@@ -9,8 +10,9 @@
 #     "Sparebanken Norge Arena Kristiansand" and "Lyse Arena" and ESPN as
 #     "Sparebanken Sor Arena" and "Viking Stadion";
 #   - the capacities of the Toppserien-only grounds beyond that one table.
-# The same tables put LSK Kvinner at Strømmen Stadion and Rosenborg's women at
-# Koteng Arena, neither of which is a venue here — see clubs.yml.
+# The grounds after "Other grounds" below are named in NFF's 2026 Toppserien
+# export (baselines/raw/nff_toppserien_2026.md); each notes where its facts
+# come from.
 verified: false
 sources:
   - "https://en.wikipedia.org/wiki/2026_Eliteserien (stadium table: arena, turf, capacity; read 2026-12-10)"
@@ -184,4 +186,66 @@ venues:
     lat: 59.9070
     lon: 10.5760
     capacity: 4938
+    surface: artificial
+
+  # Other grounds used in the 2026 Toppserien (#134). Coordinates are unchecked
+  # against a survey source; capacities feed no rule.
+  # Coordinates: https://no.wikipedia.org/wiki/Koteng_Arena; turf, capacity:
+  # https://no.wikipedia.org/wiki/Toppserien_2026 (both read 2026-12-27).
+  - id: koteng_arena
+    name: Koteng Arena
+    city: Trondheim
+    lat: 63.4452
+    lon: 10.4517
+    capacity: 607
+    surface: artificial
+
+  # https://no.wikipedia.org/wiki/Str%C3%B8mmen_stadion (read 2026-12-27).
+  - id: strommen_stadion
+    name: Strømmen Stadion
+    city: Strømmen
+    lat: 59.9397
+    lon: 11.0035
+    capacity: 2000
+    surface: artificial
+
+  # Indoor hall. Coordinates: Entur geocoder (OpenStreetMap), read 2026-12-27.
+  # The capacity is a placeholder: no source found.
+  - id: lsk_hallen
+    name: LSK-hallen
+    city: Lillestrøm
+    lat: 59.9612
+    lon: 11.0703
+    capacity: 1000
+    surface: artificial
+
+  # The artificial pitch at Rolvsrud. Coordinates and capacity are the
+  # stadium's: https://no.wikipedia.org/wiki/Rolvsrud_Stadion and
+  # https://www.nordicstadiums.com/rolvsrud-stadion/ (read 2026-12-27).
+  - id: rolvsrud_kunstgress
+    name: Rolvsrud kunstgress
+    city: Lørenskog
+    lat: 59.9244
+    lon: 10.9478
+    capacity: 2000
+    surface: artificial
+
+  # The ground Stabæk left in May 2026:
+  # https://no.wikipedia.org/wiki/Nadderud_stadion (read 2026-12-27).
+  - id: gamle_nadderud
+    name: Gamle Nadderud Stadion
+    city: Bærum
+    lat: 59.9211
+    lon: 10.5811
+    capacity: 4542
+    surface: artificial
+
+  # Coordinates: Entur geocoder (OpenStreetMap); capacity, turf:
+  # https://www.asanefotball.no/om-klubben/om-stadion (both read 2026-12-27).
+  - id: aasane_arena
+    name: Åsane Arena
+    city: Bergen
+    lat: 60.4698
+    lon: 5.3146
+    capacity: 3300
     surface: artificial

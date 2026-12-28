@@ -98,26 +98,23 @@ jobs:
           poetry install --only "$groups"
 
       - name: Build season schedule report
+        # This file is main's, the scripts are the tested commit's: pass environment variables only,
+        # which scripts/pages_build.py turns into flags and defaults (#209).
         env:
-          # Runs after a push have no inputs, so they fall back to these defaults. 150000 moves
-          # reaches a feasible schedule locally in under a minute (#160).
-          ITERATIONS: ${{ github.event_name == 'workflow_run' && 150000 || inputs.iterations }}
-          TIME_BUDGET_MINUTES: ${{ inputs.time_budget_minutes || 1 }}
-          SOLVERS: ${{ inputs.solvers || 'local' }}
-          # Empty, as after a push, means the newest season.
+          # The inputs are empty after a push.
+          ITERATIONS: ${{ inputs.iterations }}
+          TIME_BUDGET_MINUTES: ${{ inputs.time_budget_minutes }}
+          SOLVERS: ${{ inputs.solvers }}
           SEASON: ${{ inputs.season }}
           # A deploy replaces the whole site, so the other seasons are copied from the live one.
           SITE_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/
         run: |
-          site_args=(--keep-from "$SITE_URL")
-          if [ -n "$SEASON" ]; then site_args+=(--season "$SEASON"); fi
-          budget_s=$(python -c "import os, sys; m = float(os.environ['TIME_BUDGET_MINUTES']); sys.exit('time_budget_minutes must be > 0') if m <= 0 else print(m * 60)")
-          if [ "$ITERATIONS" != "0" ]; then
-            echo "Generating with $ITERATIONS iterations per solver ($SOLVERS)"
-            poetry run python scripts/publish_web.py --iterations "$ITERATIONS" --solver "$SOLVERS" "${site_args[@]}"
+          if [ -f scripts/pages_build.py ]; then
+            poetry run python scripts/pages_build.py
           else
-            echo "Generating with a ${budget_s}s time budget per solver ($SOLVERS), not reproducible"
-            poetry run python scripts/publish_web.py --time-budget "$budget_s" --solver "$SOLVERS" "${site_args[@]}"
+            # Only commits older than the entry point get here, and all of them take this flag.
+            echo "::notice::no scripts/pages_build.py at $SHA: default build, inputs ignored"
+            poetry run python scripts/publish_web.py --iterations 150000
           fi
 
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0

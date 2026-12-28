@@ -16,9 +16,10 @@ To convert files fetched elsewhere instead, pass one or more to `--from-file`
 
 Either way the job is the same: match each fixture's team names against
 `data/clubs.yml` for the target competition and write rows in the format
-`external_schedule.py` expects, venue left blank so the loader falls back to
-each home team's registered one. Each row carries the source's round number
-and its kickoff in Norwegian local time, blank where the source has neither.
+`external_schedule.py` expects. Each row carries the source's round number, its
+kickoff in Norwegian local time and its ground as a `data/venues.yml` id, blank
+where the source has none; a blank or unknown ground is scored at the home
+team's registered venue.
 Matching is the part worth automating — an
 API rarely spells a club the way `data/clubs.yml` does ("FK Bodø/Glimt" vs
 "Bodø/Glimt") — and doing it by hand for ~450 fixtures is the tedium this
@@ -91,6 +92,17 @@ _CLUB_ALIASES = {
     "roa fotball elite": "roa",
 }
 
+# Ground names no normalization reaches, mapped to the venue id they mean.
+_VENUE_ALIASES = {
+    "briskeby": "briskeby_arena",
+    "gamle nadderud stadion": "gamle_nadderud",
+    "lyse arena": "sr_bank_arena",
+    "nye nadderud stadion": "nadderud_stadion",
+    "sarpsborg st kg": "sarpsborg_stadion",
+    "sparebanken norge arena kristiansand": "sor_arena",
+    "strommen stadion kg": "strommen_stadion",
+}
+
 # Below this length, "is it a substring of the API name" stops meaning "is it
 # probably the same club" — "Åsane" contains "san", Sandefjord's short_name.
 _MIN_FUZZY_CANDIDATE_LEN = 5
@@ -108,6 +120,7 @@ class RawFixture:
     round_number: int | None = None
     # HH:MM, local time.
     kickoff_time: str | None = None
+    venue_name: str | None = None
 
 
 @dataclass
@@ -210,6 +223,15 @@ def resolve_team(world: World, team_ids: list[str], api_name: str) -> tuple[str 
     return None, False
 
 
+def resolve_venue(world: World, name: str) -> str | None:
+    """The `data/venues.yml` id a source's ground name means, or None."""
+    # NFF appends directions to some grounds, in parentheses.
+    key = _normalize(re.sub(r"\(.*?\)", "", name))
+    if key in _VENUE_ALIASES:
+        return _VENUE_ALIASES[key]
+    return next((v.id for v in world.venues.values() if _normalize(v.name) == key), None)
+
+
 def _parse_thesportsdb(payload: dict) -> list[RawFixture]:
     fixtures = []
     for raw in payload.get("events") or []:
@@ -230,6 +252,7 @@ def _parse_thesportsdb(payload: dict) -> list[RawFixture]:
                 away_name=away,
                 round_number=_round_number(raw.get("intRound")),
                 kickoff_time=kickoff,
+                venue_name=raw.get("strVenue") or None,
             )
         )
     return fixtures
@@ -286,6 +309,7 @@ def _parse_api_football(payload: dict) -> list[RawFixture]:
                 away_name=away,
                 round_number=_round_number((row.get("league") or {}).get("round")),
                 kickoff_time=kickoff.strftime("%H:%M") if time_set else None,
+                venue_name=((row.get("fixture") or {}).get("venue") or {}).get("name"),
             )
         )
     return fixtures
@@ -297,6 +321,7 @@ _NFF_COLUMNS = {
     "tid": "time",
     "hjemmelag": "home",
     "bortelag": "away",
+    "bane": "venue",
 }
 
 
@@ -332,6 +357,7 @@ def _parse_nff(payload: dict) -> list[RawFixture]:
                 away_name=row["away"],
                 round_number=_round_number(row["round"]),
                 kickoff_time=f"{int(clock[1]):02d}:{clock[2]}" if clock else None,
+                venue_name=row.get("venue") or None,
             )
         )
     return fixtures
@@ -402,13 +428,20 @@ def convert(
             )
             round_number = None
 
+        venue_id = resolve_venue(world, fixture.venue_name) if fixture.venue_name else None
+        if fixture.venue_name and venue_id is None:
+            problems.append(
+                f"{fixture.event_date}: {home_id} v {away_id} at unknown ground "
+                f"{fixture.venue_name!r} — venue left blank"
+            )
+
         rows.append(
             {
                 "competition": competition_id,
                 "date": fixture.event_date.isoformat(),
                 "home_team": home_id,
                 "away_team": away_id,
-                "venue": "",
+                "venue": venue_id or "",
                 "round": "" if round_number is None else str(round_number),
                 "kickoff_time": fixture.kickoff_time or "",
             }
