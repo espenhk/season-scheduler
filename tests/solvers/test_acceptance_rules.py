@@ -22,7 +22,7 @@ from terminliste.solvers.settings import LocalSearchSettings
 # Metropolis test, the cooling, an RNG draw in `_anneal`) or when something the pinned settings
 # cannot pin does (the restarts' starting schedule, #140). To print a new one:
 #   python -c "import sys; sys.path[:0]=['tests','tests/solvers','.']; import test_acceptance_rules as t; print(t.default_digest())"
-_DEFAULT_DIGEST = "05a007aebb6f61bda84acbb00707b80a25ce2c20afa6cb2fb652754b4614e35d"
+_DEFAULT_DIGEST = "731be6df4edf4f238c798ecb256ce8828d4486ff6b5b688b24a48c7e3cf08c58"
 
 
 _PINNED = {

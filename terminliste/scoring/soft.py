@@ -11,6 +11,7 @@ more Sundays, or more back-to-back home weekends — is a data edit.
 from __future__ import annotations
 
 import math
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 from typing import ClassVar
@@ -510,6 +511,128 @@ class SeasonStartFinish:
                             team_ids=(team_id,),
                         )
                     )
+
+        return ConstraintResult(
+            self.id,
+            "soft",
+            total,
+            count,
+            events,
+            achieved=opportunities - count,
+            opportunities=opportunities,
+        )
+
+
+def round_day(matches: Sequence[Match]) -> date | None:
+    """The day a round is played: the middle one of its matches still in their
+    slot, or None when every match has been moved."""
+    days = sorted(m.date for m in matches if not m.moved)
+    return days[(len(days) - 1) // 2] if days else None
+
+
+def calendar_order(days: Mapping[int, date | None]) -> tuple[int, ...]:
+    """Round indexes in the order they are played. A round with no day of its own
+    stays behind the round numbered before it."""
+    placed: dict[int, date] = {}
+    latest = date.min
+    for round_index in sorted(days):
+        latest = days[round_index] or latest
+        placed[round_index] = latest
+    return tuple(sorted(placed, key=lambda r: (placed[r], r)))
+
+
+@dataclass
+class RematchGap:
+    """The distance between a pair's meetings, in rounds as scheduled (#190).
+    Penalises each round short of the competition's minimum and rewards distance
+    above it.
+
+    A round's number names its pairings, not its place in the calendar, so the
+    distance is read off the calendar order. A moved match keeps the place of the
+    round it belongs to.
+
+    The reward saturates at one leg's length: with legs kept apart the mean gap is
+    fixed, so only a capped reward prefers one schedule over another.
+    """
+
+    delta_scope: ClassVar[str | None] = "calendar"
+    competitions: list[Competition]
+    id: str = "rematch_gap"
+    kind: str = "soft"
+    # Per round short of the minimum.
+    weight: float = 8.0
+    # The most one pair of meetings can earn.
+    reward_weight: float = 1.0
+    _by_competition: dict[str, Competition] = field(default_factory=dict, init=False)
+
+    def __post_init__(self) -> None:
+        self._by_competition = {c.id: c for c in self.competitions}
+
+    def evaluate(self, index: ScheduleIndex, ctx: EvalContext) -> ConstraintResult:
+        total = 0.0
+        count = 0
+        opportunities = 0
+        events: list[Event] = []
+        rewards: dict[str, float] = {}
+
+        for competition_id, matches in index.by_competition.items():
+            competition = self._by_competition.get(competition_id)
+            if competition is None:
+                continue
+            by_round: dict[int, list[Match]] = {}
+            pairs: dict[tuple[str, ...], list[Match]] = {}
+            for match in matches:
+                by_round.setdefault(match.round_index, []).append(match)
+                pairs.setdefault(tuple(sorted((match.home_team, match.away_team))), []).append(
+                    match
+                )
+            order = calendar_order({r: round_day(ms) for r, ms in by_round.items()})
+            # The round numbers present, dealt out in playing order, so a schedule
+            # holding only some rounds keeps the holes between them.
+            position = dict(zip(order, sorted(by_round), strict=True))
+
+            minimum = competition.min_rematch_gap_rounds
+            penalty = competition.weights.get("rematch_gap", self.weight)
+            reward = competition.weights.get("rematch_gap_reward", self.reward_weight)
+            span = competition.rounds // competition.rounds_per_pairing - minimum
+            for (team_id, other), meetings in pairs.items():
+                meetings = sorted(meetings, key=lambda m: position[m.round_index])
+                for first, second in zip(meetings, meetings[1:], strict=False):
+                    opportunities += 1
+                    gap = position[second.round_index] - position[first.round_index]
+                    if gap >= minimum:
+                        if span > 0:
+                            earned = reward * min(gap - minimum, span) / span
+                            total += earned
+                            rewards[competition_id] = rewards.get(competition_id, 0.0) + earned
+                        continue
+                    short = penalty * (minimum - gap)
+                    total -= short
+                    count += 1
+                    if ctx.detail:
+                        events.append(
+                            Event(
+                                delta=-short,
+                                detail=(
+                                    f"{ctx.world.team_label(team_id)} and "
+                                    f"{ctx.world.team_label(other)} meet again after {gap} "
+                                    f"round(s), under the minimum of {minimum}"
+                                ),
+                                match_keys=(second.key,),
+                                team_ids=(team_id, other),
+                            )
+                        )
+
+        if ctx.detail:
+            # One line per league: an event per pair would swamp the report.
+            events.extend(
+                Event(
+                    delta=earned,
+                    detail=f"{self._by_competition[cid].name}: distance between meetings",
+                )
+                for cid, earned in sorted(rewards.items())
+                if earned
+            )
 
         return ConstraintResult(
             self.id,
@@ -1114,6 +1237,7 @@ __all__ = [
     "HomeBetweenEuropeanLegs",
     "LateKickoffLongTravel",
     "PreferredWeekday",
+    "RematchGap",
     "RestComfort",
     "RivalryFixtureOnDate",
     "ScheduleStability",

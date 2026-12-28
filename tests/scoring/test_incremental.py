@@ -20,6 +20,7 @@ from terminliste.model.schema import FixedRequirement, FixedRoundDate
 from terminliste.scoring.base import EvalContext, ScheduleIndex
 from terminliste.scoring.hard import FixedDateRequirement, FixedRoundDates, RoundDayQuota
 from terminliste.scoring.incremental import DeltaScorer
+from terminliste.scoring.soft import calendar_order, round_day
 from terminliste.solvers import local_search as ls
 
 _BENCH = Path(__file__).resolve().parents[2] / "scripts" / "bench_scoring.py"
@@ -208,6 +209,52 @@ def test_delta_matches_full_evaluation_on_random_move_sequences(state, seed):
     assert violations > 20
     assert {"fixed_round_dates", "round_day_quota", "contingency_coverage"} & hard_seen
     assert replans, "the fallback plan was never recomputed"
+
+
+def test_round_swaps_move_the_rematch_gap_and_delta_scoring_follows(state):
+    request, working, pinned, calendars = state
+    working = _copy(working)
+    (ci, rule) = next((i, c) for i, c in enumerate(request.constraints) if c.id == "rematch_gap")
+    scorer = DeltaScorer(working, request.constraints, request.ctx)
+    moves = ls._MoveSet(working, pinned, request, calendars, live=scorer.live)
+    rng = random.Random(7)
+
+    values, shortest = set(), 0
+    steps = 0
+    while steps < 200:
+        undo = moves._swap_rounds(rng)
+        if not undo:
+            continue
+        steps += 1
+        scorer.propose([entry[0] for entry in undo])
+        if rng.random() < 0.8:
+            scorer.accept()
+        else:
+            ls._restore(working, undo)
+            scorer.reject()
+        full = rule.evaluate(ScheduleIndex(working), request.ctx)
+        assert scorer._total[ci] == pytest.approx(full.total, abs=1e-6)
+        assert scorer._count[ci] == full.count
+        values.add(round(full.total, 3))
+        shortest = max(shortest, full.count)
+    _assert_agrees(scorer, working, request)
+    assert len(values) > 10 and shortest > 0
+
+    # Numbering the rounds in playing order, as `local+cpsat` does, changes nothing.
+    by_round: dict = {}
+    for match in working:
+        by_round.setdefault((match.competition_id, match.round_index), []).append(match)
+    renumbered = _copy(working)
+    for competition_id in {c for c, _ in by_round}:
+        days = {r: round_day(ms) for (c, r), ms in by_round.items() if c == competition_id}
+        new_index = {old: new for new, old in enumerate(calendar_order(days))}
+        for match in renumbered:
+            if match.competition_id == competition_id:
+                match.round_index = new_index[match.round_index]
+    assert [m.round_index for m in renumbered] != [m.round_index for m in working]
+    relabelled = rule.evaluate(ScheduleIndex(renumbered), request.ctx)
+    full = rule.evaluate(ScheduleIndex(working), request.ctx)
+    assert (relabelled.total, relabelled.count) == (pytest.approx(full.total), full.count)
 
 
 @pytest.fixture(scope="module")
@@ -470,7 +517,15 @@ def test_every_declared_scope_is_exercised_and_resync_is_a_noop(state):
     working = _copy(working)
     scorer = DeltaScorer(working, request.constraints, request.ctx)
     scopes = {getattr(c, "delta_scope", None) for c in request.constraints}
-    assert {"team", "club", "venue_date", "match", "competition", "contingency"} <= scopes
+    assert {
+        "team",
+        "club",
+        "venue_date",
+        "match",
+        "competition",
+        "calendar",
+        "contingency",
+    } <= scopes
 
     before = scorer.cost
     scorer.resync()

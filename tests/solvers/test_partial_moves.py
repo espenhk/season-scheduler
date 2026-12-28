@@ -7,6 +7,7 @@ import importlib.util
 import random
 import sys
 from collections import Counter
+from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -130,7 +131,7 @@ def test_a_run_with_the_partial_moves_and_the_random_draw_off_is_pinned_to_its_o
     fingerprint = sorted(sorted((m.key, str(m.date)) for m in c.matches) for c in result.candidates)
     # Change the hash only when the four-operator search is meant to change.
     assert hashlib.sha256(repr(fingerprint).encode()).hexdigest() == (
-        "c0c2a10e5c73457928708b7e5c7bfa9fcc2edadfc71ee9e6117cc2469f00871d"
+        "de97a91cc0e2864f137356e397ff530c146a6c4563a968ab211095d56ff0d66e"
     )
 
 
@@ -192,7 +193,6 @@ def test_settings_validate_the_six_weights_and_the_draw_share():
 
 def _small_moves(**request_changes):
     """A `_MoveSet` that draws only `swap_teams`, on the small two-league world."""
-    from dataclasses import replace
 
     from terminliste.model.calendar import build_calendar
     from terminliste.solvers.bench import small_request
@@ -263,7 +263,6 @@ def test_swap_teams_leaves_a_hard_fixed_requirement_match_alone():
 
 
 def test_a_restart_hands_the_polish_phase_the_keys_its_pinned_matches_have_after_team_swaps():
-    from dataclasses import replace
 
     from terminliste.model.calendar import build_calendar, calendars_by_competition
     from terminliste.solvers.base import resolve_slot_plans
@@ -314,7 +313,10 @@ def _leg_in_date_order(matches, competition_id: str, leg: int) -> list[frozenset
 
 def test_a_generated_schedule_need_not_mirror_its_second_half():
     scheduler = LocalSearchScheduler(restarts=1, workers=1)
-    result = scheduler.solve(_request(seed=7, iterations=2_000, time_budget_s=1.0))
+    request = _request(seed=7, iterations=2_000, time_budget_s=1.0)
+    # `rematch_gap`'s reward is highest for a mirrored order, which a world this small keeps.
+    rules = [c for c in request.constraints if c.id != "rematch_gap"]
+    result = scheduler.solve(replace(request, constraints=rules))
     matches = result.candidates[0].matches
     _assert_valid_double_round_robin(
         [
