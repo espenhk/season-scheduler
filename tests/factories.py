@@ -348,6 +348,7 @@ def season(
     contingency_policy=None,
     reserve_dates=None,
     move_midweeks=None,
+    higher_risk_matches=None,
 ) -> Season:
     return Season(
         id=id,
@@ -370,6 +371,7 @@ def season(
         extra_round_slots=extra_round_slots or [],
         reserve_dates=reserve_dates or [],
         move_midweeks=move_midweeks or [],
+        higher_risk_matches=higher_risk_matches or [],
     )
 
 

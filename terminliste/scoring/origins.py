@@ -52,12 +52,18 @@ VALUES: dict[str, Settled] = {
     "reschedule_notice_weight": Settled(
         20.0, ASSUMED, "28 Dec 2026: the owner asked for the reward, not its size"
     ),
+    "higher_risk_match_day": Settled(10.0, ASSUMED, "28 Dec 2026"),
 }
 
 # The rule itself, whatever its weight.
 RULES: dict[str, Origin] = {
     "one_match_per_team_per_day": Origin(REQUIREMENT),
     "final_round_same_slot": Origin(REQUIREMENT),
+    "higher_risk_match_day": Origin(
+        OWNER,
+        "28 Dec 2026, after the police had Lillestrøm v Rosenborg moved off a Saturday in "
+        "August 2026",
+    ),
     "home_away_breaks": Origin(REQUIREMENT, "NFF minimises three in a row; the weight is ours"),
     "season_start_finish": Origin(
         REQUIREMENT,

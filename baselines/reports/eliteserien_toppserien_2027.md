@@ -91,6 +91,7 @@ Those hard violations are known and explained in the sidecar (an artefact of the
 | `home_away_balance` | -12.0 | 2 |
 | `season_start_finish` | 0.0 | 0 |
 | `tv_time_spread` | 0.0 | 0 |
+| `higher_risk_match_day` | 0.0 | 0 |
 | `home_between_european_legs` | 15.5 | 4 |
 | `rivalry_fixture_on_date` | 20.0 | 1 |
 | `grass_away_round_one` | 24.0 | 6 |
