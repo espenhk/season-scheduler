@@ -558,12 +558,28 @@ class _Builder:
         rows += [
             (r.start, r.end, r.venue, r.reason, r.verified) for r in season.venue_blackout_ranges
         ]
-        return [
-            self.calendar_line(
-                "venue", start, end, reason, self.venue_name(venue), verified=verified
-            )
-            for start, end, venue, reason, verified in sorted(rows)
-        ]
+        # Single days of one kind of event at one ground share a line (#235).
+        groups: dict[tuple[str, str, bool], list[tuple[date, date, str, str, bool]]] = {}
+        for row in sorted(rows):
+            start, end, venue, reason, verified = row
+            kind = reason.partition(":")[0]
+            key = (venue, kind if start == end else f"{start} {reason}", verified)
+            groups.setdefault(key, []).append(row)
+        lines = []
+        for (venue, kind, verified), group in groups.items():
+            start, end, _, reason, _ = group[0]
+            if len(group) == 1:
+                lines.append(
+                    self.calendar_line(
+                        "venue", start, end, reason, self.venue_name(venue), verified=verified
+                    )
+                )
+                continue
+            label = f"{kind} — {self.venue_name(venue)}"
+            if not verified:
+                label += f", {UNVERIFIED}"
+            lines += self.grouped_dates((label, row[0]) for row in group)
+        return lines
 
     def discouraged_lines(self) -> list[str]:
         season = self.season

@@ -75,6 +75,16 @@ def test_lillestrom_is_not_at_home_while_the_pitch_is_laid():
     assert date(2027, 4, 4) not in blocked
 
 
+def test_a_ground_is_closed_on_the_days_of_its_events_only():
+    _, season = _frame()
+    closed = season.venue_blacked_out_dates
+    jentecup = {day for day, why in closed["koteng_arena"].items() if "Jentecup" in why}
+    assert jentecup == {date(2027, 5, 28), date(2027, 5, 29), date(2027, 5, 30)}
+    assert date(2027, 4, 11) in closed["color_line_stadion"]
+    assert date(2027, 4, 10) not in closed["color_line_stadion"]
+    assert set(closed["romssa_arena"]) == {date(2027, 3, 21)}
+
+
 def test_the_leagues_keep_their_report_colours():
     world = load_world(DATA_ROOT)
     for league in ("eliteserien", "toppserien"):
