@@ -609,3 +609,23 @@ def test_alns_changes_open_matches_and_never_touches_a_pinned_one(name, base, mo
         assert by_key[key] == next(m for m in spec.reference if m.key == key).model_copy(
             update={"kickoff_time": by_key[key].kickoff_time}
         )
+
+
+@pytest.mark.parametrize("solver_name", SOLVERS)
+def test_a_moved_match_keeps_its_date_and_its_mark(solver_name, base):
+    spec = _spec(base)
+    victim = next(m for m in _open(spec) if m.date >= FREEZE + timedelta(days=20))
+    taken = {m.date for m in base}
+    day = next(d for d in (victim.date + timedelta(days=n) for n in range(1, 60)) if d not in taken)
+    reference = [
+        m.model_copy(update={"date": day, "moved": True}) if m.key == victim.key else m
+        for m in base
+    ]
+    spec = _spec(reference)
+
+    assert victim.key in spec.pinned_keys
+    assert day not in spec.round_dates()[victim.competition_id][victim.round_index]
+    result = _get_scheduler(solver_name).solve(_request(spec))
+
+    kept = {m.key: m for m in result.best.matches}[victim.key]
+    assert (kept.date, kept.moved) == (day, True)

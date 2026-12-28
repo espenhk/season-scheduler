@@ -109,6 +109,8 @@ class WorkingMatch:
     # The slot this match's round sits in. Round swaps rewrite it, so it
     # follows the round rather than its index.
     slot: RoundSlot | None = None
+    # Never mutated by a move, like `kickoff_time`.
+    moved: bool = False
 
     @property
     def key(self) -> str:
@@ -123,6 +125,7 @@ class WorkingMatch:
             round_index=self.round_index,
             date=self.date,
             venue=self.venue,
+            moved=self.moved,
         )
 
 
@@ -381,6 +384,7 @@ def _run_restart(
             date=m.date,
             venue=m.venue,
             slot=slot_plans[m.competition_id].slot_of(m.round_index),
+            moved=m.moved,
         )
         for m in initial
     ]

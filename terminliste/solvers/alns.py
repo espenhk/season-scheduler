@@ -122,6 +122,7 @@ class _Option:
                 date=m.date,
                 venue=m.venue,
                 slot=candidate.round_slots.get((m.competition_id, m.round_index)),
+                moved=m.moved,
             )
             for m in candidate.matches
         ]

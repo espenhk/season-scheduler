@@ -391,6 +391,7 @@ def match(
     leg: int = 1,
     round_index: int = 0,
     kickoff_time: str | None = None,
+    moved: bool = False,
 ) -> Match:
     return Match(
         competition_id=competition_id,
@@ -401,6 +402,7 @@ def match(
         date=day,
         venue=venue_id,
         kickoff_time=kickoff_time,
+        moved=moved,
     )
 
 

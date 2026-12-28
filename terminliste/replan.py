@@ -3,9 +3,9 @@
 A fixture list is published in parts and revised as results come in, but a
 revision must not move a match somebody has already played or planned a trip
 for. A re-plan therefore takes an existing schedule as its reference: every
-fixture keeps its round, leg and orientation, matches before the freeze date
-(and rows marked `locked`) keep their date too, and only the rest is searched.
-Known cup and UEFA results reshape the outcome trees before any of that
+fixture keeps its round, leg and orientation, matches before the freeze date,
+rows marked `locked` and matches already moved out of their round's slot keep
+their date too, and only the rest is searched. Known cup and UEFA results reshape the outcome trees before any of that
 (`rounds/known_outcomes.py`), so a resolved branch stops producing
 contingencies.
 """
@@ -34,7 +34,8 @@ class ReplanSpec:
     """The schedule being revised and which of its matches stay as they are.
 
     `freeze_before` is the first date that may change: a match strictly before
-    it is frozen, and so is any `locked` row. `reference` holds every fixture
+    it is frozen, and so is any `locked` row and any moved match, whose date no
+    round slot can offer. `reference` holds every fixture
     as scheduled, with the kickoff times it came with.
     """
 
@@ -57,7 +58,7 @@ class ReplanSpec:
         frozen = frozenset(
             m.key
             for m in matches
-            if m.key in locked or (freeze_before is not None and m.date < freeze_before)
+            if m.moved or m.key in locked or (freeze_before is not None and m.date < freeze_before)
         )
         return cls(
             reference=matches,
@@ -82,10 +83,12 @@ class ReplanSpec:
         ]
 
     def round_dates(self) -> dict[str, dict[int, tuple[date, ...]]]:
-        """Competition -> round -> the dates its matches were scheduled on."""
+        """Competition -> round -> the dates its matches were scheduled on, moved
+        ones aside: they say nothing about the round's slot."""
         rounds: dict[str, dict[int, set[date]]] = {}
         for m in self.reference:
-            rounds.setdefault(m.competition_id, {}).setdefault(m.round_index, set()).add(m.date)
+            if not m.moved:
+                rounds.setdefault(m.competition_id, {}).setdefault(m.round_index, set()).add(m.date)
         return {
             competition_id: {r: tuple(sorted(days)) for r, days in by_round.items()}
             for competition_id, by_round in rounds.items()
