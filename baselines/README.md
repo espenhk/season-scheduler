@@ -63,13 +63,12 @@ actually played; each match keeps its original NFF round number, so
 postponed and rearranged matches sit outside their round's date window
 (Eliteserien's round 12, for one, was played on 24–25 October, after round 24).
 
-It still breaks hard rules (`expected_hard_violations` in the sidecar says
-which and why): rules the played calendar breaks, and `data/` entries it
-contradicts. The 75 `leg_ordering` violations come from
-postponed and moved rounds (Eliteserien round 12 played on 24–25 October, two
-more Eliteserien matches, and Toppserien round 14 played in April), since
-legs for an external schedule follow the order each pair meets. Those are
-findings, not noise; the follow-ups are #131–#135 and #117.
+The sidecar's `rearranged_matches` lists the matches played outside their
+round's slot; `leg_ordering` judges those by their original round and
+`reserve_date_unused` lets them use a reserve date. It still breaks hard rules
+(`expected_hard_violations` in the sidecar says which and why): rules the played
+calendar breaks, and `data/` entries it contradicts. Those are findings, not
+noise.
 
 ### What worked for sourcing it
 
@@ -117,7 +116,10 @@ findings, not noise; the follow-ups are #131–#135 and #117.
    a fallback API, and `scripts/fetch_real_schedule.py`, which converts
    either one's JSON into this CSV format and does the team-name matching
    for you.
-2. **Write the sidecar.** Copy an existing `<id>.yml`. `id`, `name`,
+2. **Write the sidecar.** List postponed or moved matches under
+   `rearranged_matches` (`competition`, `date` as played, `home_team`,
+   `away_team`); nothing is inferred from the dates, and an entry naming no CSV
+   row is an error. `cli.py score` on the CSV reads the sidecar beside it. Copy an existing `<id>.yml`. `id`, `name`,
    `season`, `schedule_file`, `verified`, `retrieved` and `sources` are
    required; `coverage`, `contains`, `expected_hard_violations` and `notes`
    are optional but are what make the report readable a year later. Set

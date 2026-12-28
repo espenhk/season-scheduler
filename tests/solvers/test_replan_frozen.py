@@ -609,3 +609,47 @@ def test_alns_changes_open_matches_and_never_touches_a_pinned_one(name, base, mo
         assert by_key[key] == next(m for m in spec.reference if m.key == key).model_copy(
             update={"kickoff_time": by_key[key].kickoff_time}
         )
+
+
+@pytest.mark.parametrize("solver_name", SOLVERS)
+def test_a_moved_match_keeps_its_date_and_its_mark(solver_name, base):
+    spec = _spec(base)
+    victim = next(m for m in _open(spec) if m.date >= FREEZE + timedelta(days=20))
+    taken = {m.date for m in base}
+    day = next(d for d in (victim.date + timedelta(days=n) for n in range(1, 60)) if d not in taken)
+    reference = [
+        m.model_copy(update={"date": day, "moved": True}) if m.key == victim.key else m
+        for m in base
+    ]
+    spec = _spec(reference)
+
+    assert victim.key in spec.pinned_keys
+    assert day not in spec.round_dates()[victim.competition_id][victim.round_index]
+    result = _get_scheduler(solver_name).solve(_request(spec))
+
+    kept = {m.key: m for m in result.best.matches}[victim.key]
+    assert (kept.date, kept.moved) == (day, True)
+
+
+@pytest.mark.parametrize("solver_name", SOLVERS)
+def test_a_wholly_moved_round_keeps_its_own_dates(solver_name, base):
+    competition = base[0].competition_id
+    middle = max(m.round_index for m in base if m.competition_id == competition) // 2
+
+    def in_round(m):
+        return m.competition_id == competition and m.round_index == middle
+
+    # Whole weeks past the season's end, so the round's own clashes stay as they were.
+    first = min(m.date for m in base if in_round(m))
+    shift = timedelta(weeks=(max(m.date for m in base) - first).days // 7 + 2)
+    reference = [
+        m.model_copy(update={"date": m.date + shift, "moved": True}) if in_round(m) else m
+        for m in base
+    ]
+    spec = _spec(reference)
+
+    assert spec.round_dates()[competition][middle] == tuple(
+        sorted({m.date + shift for m in base if in_round(m)})
+    )
+    revised = _get_scheduler(solver_name).solve(_request(spec)).best.matches
+    assert check_frozen(spec, revised) == []
