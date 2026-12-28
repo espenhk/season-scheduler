@@ -12,13 +12,13 @@ from __future__ import annotations
 import math
 from bisect import bisect_left
 from collections.abc import Iterable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date, timedelta
 from typing import TYPE_CHECKING, Any
 
 from .model.grounds import Grounds
 from .model.loader import World
-from .model.schema import WEEKDAYS, Competition, FallbackKind, Match, Season
+from .model.schema import WEEKDAYS, Competition, FallbackKind, Match, PairedHomeGround, Season
 from .model.slots import reserved_by_frame
 from .rounds.commitments import CommitmentSet
 
@@ -572,6 +572,13 @@ class ContingencyPlanner:
             )
             for sibling in self._siblings.get(match.home_team, ()):
                 home_days.update((sibling, day) for day in candidates)
+            # A paired fallback's ground reads the other fixture's day (#261).
+            for pair in self.grounds.pairs:
+                if (match.home_team, match.away_team) == (pair.home_team, pair.away_team):
+                    near = team_days.setdefault(pair.with_home_team, set())
+                    for day in candidates:
+                        reach = range(-pair.within_days, pair.within_days + 1)
+                        near.update(day + timedelta(days=n) for n in reach)
             leg_edges.add((match.competition_id, match.leg - 1, "end"))
             leg_edges.add((match.competition_id, match.leg + 1, "start"))
         return PlanFootprint(
@@ -627,7 +634,34 @@ class ContingencyPlanner:
             chosen.add(match, fallback)
             if fallback.kind == "reserve_date":
                 on_reserve.setdefault(fallback.date, []).append(fallback)
+        self._settle_paired(plan, index)
         return plan
+
+    def _settle_paired(self, plan: ContingencyPlan, index: ScheduleIndex) -> None:
+        """Give a paired match's fallback the ground its new day has, against the
+        other fixture's scheduled day (#261). Validity does not turn on it."""
+        for pair in self.grounds.pairs:
+            for match in index.by_team.get(pair.home_team, ()):
+                if (match.home_team, match.away_team) != (pair.home_team, pair.away_team):
+                    continue
+                fallback = plan.fallbacks.get(match.key)
+                if fallback is None:
+                    continue
+                other_day = self._other_day(pair, index)
+                venue = self.grounds.paired(
+                    pair.home_team, pair.away_team, fallback.date, other_day
+                )
+                plan.fallbacks[match.key] = replace(fallback, venue=venue)
+
+    def _other_day(self, pair: PairedHomeGround, index: ScheduleIndex) -> date | None:
+        return next(
+            (
+                m.date
+                for m in index.by_team.get(pair.with_home_team, ())
+                if (m.home_team, m.away_team) == (pair.with_home_team, pair.with_away_team)
+            ),
+            None,
+        )
 
     def _reason(
         self, match, day, triggers, index, leg_bounds, cache: ReasonCache | None

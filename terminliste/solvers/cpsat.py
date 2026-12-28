@@ -957,7 +957,7 @@ def _solve_replan(cp_model, problem: _Problem, started: float, slot_plans) -> So
             slot_plans=slot_plans,
         )
 
-    matches = _extract(solver, built.placed, built.days)
+    matches = _extract(solver, built.placed, built.days, problem.grounds, spec.reference_dates)
     matches.sort(key=lambda m: (m.date, m.competition_id, m.home_team))
     matches = assign_kickoff_times(
         matches,
@@ -1254,7 +1254,7 @@ def _run_pass(
                 )
 
         if status2 in (cp_model.OPTIMAL, cp_model.FEASIBLE):
-            matches = _extract(two, built.placed, built.days)
+            matches = _extract(two, built.placed, built.days, problem.grounds)
             matches, uncovered = _repair_coverage(
                 cp_model,
                 problem,
@@ -1378,7 +1378,7 @@ def _repair_coverage(
         )
         if problem.meter.solve(solver, built.model) not in (cp_model.OPTIMAL, cp_model.FEASIBLE):
             break
-        current = _extract(solver, built.placed, built.days)
+        current = _extract(solver, built.placed, built.days, problem.grounds)
         uncovered = _uncovered(problem, current)
         if len(uncovered) < best[0]:
             best = (len(uncovered), current, uncovered)
@@ -2362,7 +2362,16 @@ def _price_off_days(cp_model, problem: _Problem, model, placed, days, terms) -> 
             terms.append((_scaled(bonus), earned))
 
 
-def _extract(solver, placed: list[_Placed], days) -> list[Match]:
+def _extract(
+    solver,
+    placed: list[_Placed],
+    days,
+    grounds: Grounds,
+    published: dict[str, date] | None = None,
+) -> list[Match]:
+    """The solved schedule. The model takes each ground from the day alone; a
+    paired ground is settled here, in a revision (`published` set) only where one
+    of its two matches left its published day (#261)."""
     matches: list[Match] = []
     for item in placed:
         chosen = next((d for d, var in days[item.index].items() if solver.Value(var)), None)
@@ -2381,7 +2390,10 @@ def _extract(solver, placed: list[_Placed], days) -> list[Match]:
                 moved=item.moved,
             )
         )
-    return matches
+    if published is None:
+        return grounds.settle(matches)
+    changed = {i for i, m in enumerate(matches) if published.get(m.key) != m.date}
+    return grounds.settle(matches, changed)
 
 
 # -- infeasibility reports -------------------------------------------------------

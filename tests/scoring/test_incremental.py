@@ -787,3 +787,47 @@ def test_rejecting_a_move_after_a_team_lost_all_its_away_matches_does_not_crash(
     ls._restore(working, undo)
     scorer.reject()
     _assert_agrees(scorer, working, request)
+
+
+def test_moving_the_other_fixture_flips_a_paired_ground_and_delta_scoring_follows():
+    request, working, pinned, calendars = _load_bench().build_state(seed=3, season_id="2027")
+
+    def find(home, away):
+        return next(i for i, m in enumerate(working) if (m.home_team, m.away_team) == (home, away))
+
+    scorer = DeltaScorer(working, request.constraints, request.ctx)
+    moves = ls._MoveSet(working, pinned, request, calendars, live=scorer.live)
+    grounds = moves._grounds
+    rng = random.Random(5)
+    seen = set()
+    for step in range(60):
+        if step % 2:
+            undo = moves.apply(rng)
+            if not undo:
+                continue
+        else:
+            women, men = find("rosenborg_w", "molde_w"), find("rosenborg_m", "molde_m")
+            mover, anchor = (men, women) if step % 4 else (women, men)
+            offset = rng.choice((-2, -1, 0, 1, 2))
+            undo = [ls._snap(mover, working[mover])]
+            working[mover].date = working[anchor].date + timedelta(days=offset)
+            ls._settle_grounds(grounds, working, undo)
+            paired = abs(offset) == 1 and not grounds.closed(
+                "lerkendal_stadion", working[women].date
+            )
+            expected = (
+                "lerkendal_stadion" if paired else grounds.of("rosenborg_w", working[women].date)
+            )
+            assert working[women].venue == expected
+            seen.add(expected)
+        cost, broken = scorer.propose([entry[0] for entry in undo], prune=False)
+        full = ls._cost(working, request.constraints, request.ctx)
+        assert broken == full.hard_ids
+        assert cost == pytest.approx(full.cost)
+        if rng.random() < 0.5:
+            scorer.accept()
+        else:
+            ls._restore(working, undo)
+            scorer.reject()
+        _assert_agrees(scorer, working, request)
+    assert seen == {"koteng_arena", "lerkendal_stadion"}

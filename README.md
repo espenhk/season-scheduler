@@ -320,8 +320,19 @@ with alternates may not share its `home_venue` with another team, as another
 match there is not a reason to move. A schedule file that names a ground keeps it.
 
 In 2027 Rosenborg's women have Lerkendal, for the youth cup that takes Koteng Arena
-on 28-30 May. NFF's list also puts some of their matches at Lerkendal on open days,
-such as the double weekend with the men; the solvers do not do that.
+on 28-30 May. NFF's list also puts some of their matches at Lerkendal on open days;
+the solvers do that for one double weekend only (#261).
+
+`paired_home_grounds` in a season file names a fixture whose ground depends on the
+date of another. 2027 has one, the owner's choice of 28 Dec 2026: Rosenborg's women
+host Molde at Lerkendal when the men host Molde the day before or after, and not
+otherwise, unless Koteng Arena is closed. It is not a rule for other double
+weekends and does not make this one happen. `Grounds.repair` settles the ground
+once dates are fixed and again when either match moves (greedy, local search, ALNS,
+move alternatives, unnamed rows of a schedule file). CP-SAT models the ground from
+the date alone and settles the pairing on the schedule it returns, which is then
+scored as usual. A fallback entry and a move alternative show the ground of the
+match they move, not of the other one.
 
 ## Data model
 

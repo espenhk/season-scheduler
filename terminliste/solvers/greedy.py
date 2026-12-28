@@ -649,7 +649,7 @@ def build_initial_schedule(
         state.place(world, match)
 
     matches.sort(key=lambda m: (m.date, m.competition_id, m.home_team))
-    return matches, pinned, pin_warnings
+    return grounds.settle(matches), pinned, pin_warnings
 
 
 def pick_fixture_for_requirement(

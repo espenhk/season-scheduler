@@ -964,6 +964,21 @@ def _restore(matches: list[WorkingMatch], snapshot: list[_Snapshot]) -> None:
         match.round_index = round_index
 
 
+def _settle_grounds(
+    grounds: Grounds, matches: list[WorkingMatch], snapshot: list[_Snapshot]
+) -> None:
+    """Move a paired match to its ground after a move touched it or the other
+    fixture (#261), adding it to `snapshot` so scoring and undo see it."""
+    changed = {entry[0] for entry in snapshot}
+    # Cheap enough for every move: most touch no home match of a paired team.
+    if not any(matches[i].home_team in grounds.paired_homes for i in changed):
+        return
+    for i, venue in grounds.repair(matches, changed).items():
+        if i not in changed:
+            snapshot.append(_snap(i, matches[i]))
+        matches[i].venue = venue
+
+
 _OPERATORS = 6
 _MIN_WEIGHT = 0.03
 # Pseudo-improvements spread over the base mix, so a window with few real ones
@@ -1100,6 +1115,12 @@ class _MoveSet:
         roll = rng.random()
         operator = next((i for i, cut in enumerate(self._cuts) if roll < cut), self._last_enabled)
         self.last_operator = operator
+        snapshot = self._operate(operator, rng)
+        if snapshot:
+            _settle_grounds(self._grounds, self._matches, snapshot)
+        return snapshot
+
+    def _operate(self, operator: int, rng: random.Random) -> list[_Snapshot] | None:
         if operator == 0:
             return self._shift_day(rng)
         if operator == 1:

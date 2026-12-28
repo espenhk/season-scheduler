@@ -639,6 +639,17 @@ class _Builder:
                     f"{self.world.team_label(team_id)} plays at {grounds} on days "
                     f"{home} is unavailable"
                 )
+        for pair in season.paired_home_grounds:
+            if pair.home_team not in self.world.teams:
+                continue
+            name = self.world.team_label
+            span = "day" if pair.within_days == 1 else f"{pair.within_days} days"
+            line = (
+                f"{name(pair.home_team)} v {name(pair.away_team)} is played at "
+                f"{self.venue_name(pair.venue)} when {name(pair.with_home_team)} v "
+                f"{name(pair.with_away_team)} is the {span} before or after"
+            )
+            lines.append(_marked(line, Origin(pair.origin, pair.note)))
         return lines
 
     def discouraged_lines(self) -> list[str]:

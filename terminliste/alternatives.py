@@ -87,14 +87,18 @@ def apply_moves(
 ) -> list[Match]:
     """A copy of `matches` with each match in `moves` (key -> date) moved there;
     it keeps its round and counts as moved (#186). With `grounds`, a team with
-    alternates plays where the new day allows (#244)."""
+    alternates plays where the new day allows (#244), and a move of either fixture
+    of a paired ground settles it anew (#261)."""
 
     def moved(m: Match) -> Match:
         day = moves[m.key]
         ground = grounds.at(m.home_team, day, m.venue) if grounds else m.venue
         return m.model_copy(update={"date": day, "venue": ground, "moved": True})
 
-    return [moved(m) if m.key in moves else m for m in matches]
+    result = [moved(m) if m.key in moves else m for m in matches]
+    if grounds is None:
+        return result
+    return grounds.settle(result, {i for i, m in enumerate(matches) if m.key in moves})
 
 
 @dataclass(frozen=True)
@@ -411,9 +415,10 @@ def find_move_alternatives(
             continue
         day, score, reason = finder.best_date(match)
         total, rules = finder.deltas(score) if score else (0.0, {})
-        ground = (
-            finder.planner.grounds.at(match.home_team, day, match.venue) if day else match.venue
-        )
+        ground = match.venue
+        if day:
+            after = apply_moves(finder.matches, {match.key: day}, finder.planner.grounds)
+            ground = next(m.venue for m in after if m.key == match.key)
         best[match.key] = MoveAlternative(
             match,
             tie,
