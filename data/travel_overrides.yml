@@ -24,6 +24,18 @@ overrides:
   - {a: aspmyra_stadion, b: lerkendal_stadion, hours: 10.5, note: "Bodø–Trondheim by train"}
   - {a: aspmyra_stadion, b: intility_arena, hours: null, note: "Bodø–Oslo: ~17h"}
 
+  # Koteng Arena is in Trondheim and Åsane Arena in Bergen, so they take every
+  # value Lerkendal and Brann Stadion have (#134).
+  - {a: romssa_arena, b: koteng_arena, hours: null, note: "Tromsø–Trondheim: ~17h"}
+  - {a: aspmyra_stadion, b: koteng_arena, hours: 10.5, note: "Bodø–Trondheim by train"}
+  - {a: aker_stadion, b: koteng_arena, hours: 4.0, note: "Molde–Trondheim"}
+  - {a: kristiansund_stadion, b: koteng_arena, hours: 3.5, note: "Kristiansund–Trondheim"}
+  - {a: brann_stadion, b: koteng_arena, hours: 14.0, note: "Bergen–Trondheim, no direct route"}
+  - {a: aasane_arena, b: intility_arena, hours: 7.5, note: "Bergen–Oslo by train"}
+  - {a: aasane_arena, b: lerkendal_stadion, hours: 14.0, note: "Bergen–Trondheim, no direct route"}
+  - {a: aasane_arena, b: koteng_arena, hours: 14.0, note: "Bergen–Trondheim, no direct route"}
+  - {a: sr_bank_arena, b: aasane_arena, hours: 5.0, note: "Stavanger–Bergen, ferries"}
+
   # Over the mountains: great-circle badly understates these.
   - {a: brann_stadion, b: intility_arena, hours: 7.5, note: "Bergen–Oslo by train"}
   - {a: brann_stadion, b: lerkendal_stadion, hours: 14.0, note: "Bergen–Trondheim, no direct route"}

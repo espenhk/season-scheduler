@@ -650,3 +650,28 @@ def test_committed_raw_tables_resolve_without_fuzzy_matching(script, world, comp
 
     assert problems == []
     assert len(rows) == len(fixtures)
+
+
+@pytest.mark.parametrize(
+    ("name", "expected"),
+    [
+        ("Koteng Arena", "koteng_arena"),
+        ("Strømmen stadion kg", "strommen_stadion"),
+        ("Gamle Nadderud stadion (inngang fra Haukeveien v/tennisbanen)", "gamle_nadderud"),
+        ("Nye Nadderud stadion", "nadderud_stadion"),
+        ("Somewhere Arena", None),
+    ],
+)
+def test_resolve_venue(script, world, name, expected):
+    assert script.resolve_venue(world, name) == expected
+
+
+def test_convert_keeps_the_ground_and_reports_an_unknown_one(script, world):
+    fixtures = [
+        script.RawFixture(_d("2026-03-14"), "Hamarkameratene", "Viking FK", venue_name="Briskeby"),
+        script.RawFixture(_d("2026-03-15"), "Molde FK", "Viking FK", venue_name="Somewhere Arena"),
+    ]
+    rows, problems = script.convert(world, "eliteserien_2026", fixtures, allow_fuzzy=False)
+    assert [row["venue"] for row in rows] == ["briskeby_arena", ""]
+    assert len(problems) == 1
+    assert "Somewhere Arena" in problems[0]
