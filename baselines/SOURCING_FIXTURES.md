@@ -149,7 +149,7 @@ Toppserien the same way — their docs have a league-search endpoint.
 
 `baselines/sources/*.csv` is a plain CSV with four required columns
 (`competition,date,home_team,away_team`) and three optional ones: `venue`
-(safe to leave blank), `round` (the league's own round number — fill it in,
+(a `data/venues.yml` id; blank means the home team's registered ground), `round` (the league's own round number — fill it in,
 since rounds inferred from dates stop being usable at the first postponed
 match) and `kickoff_time` (local, `HH:MM`). Copying a published fixture list from the official site
 into that shape directly is always available as a last resort, tedious but

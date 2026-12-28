@@ -251,6 +251,33 @@ time" below.
   layer for team and venue reference data. See "Reference-data refresh"
   below.
 
+## Home grounds and shared venues
+
+Each team's `home_venue` in `data/clubs.yml` is the ground it used most in
+NFF's 2026 fixture lists (`baselines/raw/`); a match played elsewhere carries
+its own venue in the baseline CSV and is scored there.
+
+Five clubs' men's and women's teams name the same ground, so the model lets it
+host only one of them on a day (`venue_double_booking`):
+
+| Club | Shared ground |
+| --- | --- |
+| Aalesund | Color Line Stadion |
+| Bodø/Glimt | Aspmyra Stadion |
+| Brann | Brann Stadion |
+| Molde | Aker Stadion |
+| Vålerenga | Intility Arena |
+
+Rosenborg is the sixth two-team club but shares no ground: the men play at
+Lerkendal, the women mostly at Koteng Arena (7 of 11 home matches in 2026).
+Lillestrøm SK (Åråsen) and LSK Kvinner (mostly Strømmen) are separate clubs
+that share nothing (#134).
+
+A shared ground is not what ties a club's two teams together:
+`club_home_clash` still keeps them from both being at home on one day, and
+`consecutive_home_days` still rewards back-to-back home days, whichever grounds
+they use.
+
 ## Data model
 
 ```
@@ -927,7 +954,7 @@ refresh-travel-times` asks [OSRM](https://project-osrm.org)'s free public
 routing API for the driving time and distance between every venue pair in a
 single `table` request (`terminliste/refdata/travel_client.py`; the demo server
 asks for about one request per second, and a route call per pair would need
-210). `terminliste/refdata/travel_refresh.py` writes the result to
+hundreds). `terminliste/refdata/travel_refresh.py` writes the result to
 **`data/travel_times.yml`**, committed and sorted, with the retrieval date and
 source in its header; each pair is the mean of the two directions. The raw
 response is kept for 30 days in the gitignored `data/.refdata_cache/travel.json`
@@ -948,7 +975,7 @@ flagged unreachable. `travel_overrides.yml` still wins over both, for the rare
 pair the API (or the flight estimate) gets wrong — mountain crossings with no
 direct route, or the far north where nothing short of flying is realistic.
 
-First run (2026-12-17): all 210 pairs routed, none missing; the venue
+Last run (2026-12-27): all 351 pairs routed, none missing; the venue
 coordinates are moved at most 302 m onto a road. Times look plausible
 (Oslo–Bergen 7.8 h, Oslo–Trondheim 7.3 h, Bodø–Tromsø 9.1 h, Tromsø–Stavanger
 32.6 h) and run on OSRM's car profile, which may route over ferries without

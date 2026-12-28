@@ -144,7 +144,7 @@ class ScheduleIndex:
 
     def match_on(self, team_id: str, day: date, *, home: bool | None = None) -> Match | None:
         """The team's match on `day` (optionally only home or away); a linear
-        scan, so for the detail pass rather than the search loop."""
+        scan, so the search loop should call it only on rare days."""
         for match in self.by_team.get(team_id, ()):
             if match.date != day:
                 continue
