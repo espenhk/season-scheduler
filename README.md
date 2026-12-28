@@ -121,6 +121,9 @@ never summed. A solver whose dependency is missing (e.g. OR-Tools) is skipped as
 message; the others still produce options, and the exit code is non-zero only if
 no solver produced any.
 
+`--with-baseline` adds the season's published list from `baselines/sources/` as one
+more option after all the solvers', tagged `solver: baseline` (see "Baselines").
+
 `validate`, `generate` and `score` never touch the network — everything
 about them is exactly as reproducible as the YAML in `data/`.
 `refresh-reference-data` and `refresh-travel-times` are the two commands that
@@ -1033,6 +1036,15 @@ much of each day-level rule rests on those assumed days. A baseline is a
 comparison for our own plan, never planning input. `baselines/README.md` has the
 rules for reading one; `baselines/SOURCING_FIXTURES.md` and
 `scripts/fetch_real_schedule.py` cover sourcing a list.
+
+`generate --with-baseline` shows the season's list in the report as its last tab,
+"NFF published list" or "Played season" (the sidecar's `label`), scored exactly as
+here, with assumed days marked in every view and export (#228). The comparison table
+counts how many fixtures of each solver option fall on its published days, or inside
+its windows. It is never ranked or marked best, no solver sees it, and
+`--from-option` cannot pick it. A season without a list gets a note. Every Pages
+build has it; `publish_web.py --no-baseline` (`BASELINE=0` for `pages_build.py`)
+leaves it off.
 
 ## Reference-data refresh
 

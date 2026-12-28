@@ -38,11 +38,19 @@ import yaml
 PROJECT_ROOT = Path(__file__).resolve().parent
 DATA_ROOT = PROJECT_ROOT / "data"
 SCHEDULES_ROOT = PROJECT_ROOT / "schedules"
+BASELINE_SOURCES = PROJECT_ROOT / "baselines" / "sources"
 
 sys.path.insert(0, str(PROJECT_ROOT))
 
 from terminliste.alternatives import find_move_alternatives  # noqa: E402
-from terminliste.baseline import BaselineError, rearranged_beside  # noqa: E402
+from terminliste.baseline import (  # noqa: E402
+    BASELINE_SOLVER,
+    BaselineError,
+    PublishedList,
+    discover_baselines,
+    evaluate_baseline,
+    rearranged_beside,
+)
 from terminliste.contingency import plan_for  # noqa: E402
 from terminliste.external_schedule import (  # noqa: E402
     ExternalScheduleError,
@@ -246,6 +254,8 @@ def cmd_generate(args: argparse.Namespace) -> int:
     competitions = [world.competition(c) for c in season.competitions]
     outcomes = _load_outcomes_or_exit(args.outcomes)
     frame, frame_warnings = _build_frame_or_exit(world, season, outcomes)
+    # Found before solving so a broken sidecar is reported early; scored only after it.
+    baselines = _find_baselines(season.id) if args.with_baseline else []
     replan = _replan_or_exit(world, competitions, args)
     if replan is not None:
         if (Path(args.out) / f"{season.id}.json").resolve() == Path(args.from_schedule).resolve():
@@ -431,6 +441,8 @@ def cmd_generate(args: argparse.Namespace) -> int:
                     args.seed,
                 )
 
+    published = _published_lists(baselines, world)
+
     out_dir = Path(args.out)
     out_dir.mkdir(parents=True, exist_ok=True)
     html_path = out_dir / f"{season.id}.html"
@@ -448,10 +460,23 @@ def cmd_generate(args: argparse.Namespace) -> int:
         resolved_legs=resolved_legs,
         json_name=json_path.name,
         commitments=commitments,
+        published=published,
     )
-    write_json(result, json_path, replan.locked_keys if replan else frozenset(), season.id)
+    write_json(
+        result,
+        json_path,
+        replan.locked_keys if replan else frozenset(),
+        season.id,
+        published=published,
+    )
 
     _print_summary(result)
+    for entry in published:
+        score = entry.candidate.score
+        print(
+            f"  {entry.candidate.label}: {score.points:.0f}/100 "
+            f"({score.hard_violations} hard violations; comparison only, not ranked)"
+        )
     if replan is not None and result.best is not None and result.best.replan is not None:
         print(f"\nRevision of {args.from_schedule}:")
         for line in result.best.replan.summary_lines(world, season.year):
@@ -461,6 +486,46 @@ def cmd_generate(args: argparse.Namespace) -> int:
         print("FAIL: the best option does not satisfy every hard rule.", file=sys.stderr)
         return 2
     return 0
+
+
+def _warn_no_published_list(exc: Exception) -> None:
+    print(f"WARNING: the report has no published list: {exc}", file=sys.stderr)
+
+
+def _find_baselines(season_id: str) -> list:
+    """The season's published lists, with a note when it has none."""
+    try:
+        found = discover_baselines(BASELINE_SOURCES, season_id)
+    except Exception as exc:
+        _warn_no_published_list(exc)
+        return []
+    if not found:
+        print(
+            f"Note: no published list for season {season_id}; the report has solver options only."
+        )
+    return found
+
+
+def _published_lists(sources, world) -> list[PublishedList]:
+    """Each list scored as `cli.py score` scores it; none reaches a solver (#228).
+    One that fails is left out, so it cannot lose a finished solver run."""
+    published = []
+    for source in sources:
+        try:
+            evaluation = evaluate_baseline(source, world)
+            candidate = Candidate(
+                matches=evaluation.matches,
+                score=evaluation.score,
+                label=source.label,
+                solver=BASELINE_SOLVER,
+                index=1,
+                contingency_plan=plan_for(evaluation.matches, evaluation.constraints),
+            )
+        except Exception as exc:
+            _warn_no_published_list(exc)
+            continue
+        published.append(PublishedList(candidate, evaluation))
+    return published
 
 
 def _load_outcomes_or_exit(path: str | None) -> dict | None:
@@ -603,7 +668,8 @@ def cmd_explain(args: argparse.Namespace) -> int:
         scenarios = (world, season, competitions, frame, ctx)
 
     for option in options:
-        print(f"=== {option['label']} (seed {option.get('seed', '?')}) ===")
+        published = " — published list, comparison only" if option.get("published") else ""
+        print(f"=== {option['label']} (seed {option.get('seed', '?')}){published} ===")
         print(f"  points:          {option.get('points', '?')} / 100")
         print(f"  hard violations: {option['hard_violations']}")
         print(f"  soft total:      {option['soft_total']}")
@@ -1063,6 +1129,14 @@ def build_parser() -> argparse.ArgumentParser:
         help=(
             "YAML of known cup/UEFA results, team -> competition -> round -> won|lost|reached; "
             "a lost round drops the commitments after it, a won or reached one makes it certain"
+        ),
+    )
+    p_generate.add_argument(
+        "--with-baseline",
+        action="store_true",
+        help=(
+            "show the season's published fixture list (baselines/sources/) as a last, unranked "
+            "option beside the solvers'; comparison only, no solver sees it"
         ),
     )
     p_generate.add_argument("--out", default=str(SCHEDULES_ROOT))

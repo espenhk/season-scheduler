@@ -258,6 +258,8 @@ def _parse_json(path: Path, option: str | None = None) -> list[RawEntry]:
 
 
 def _pick_option(options: list, label: str | None, path: Path) -> dict:
+    # A published list in a report's JSON is comparison only, never planning input (#228).
+    options = [o for o in options if o.get("solver") != "baseline"]
     if not options:
         raise ExternalScheduleError(f"{path}: the file holds no options")
     if label is None:

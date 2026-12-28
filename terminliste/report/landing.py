@@ -13,6 +13,7 @@ from pathlib import Path
 from jinja2 import Environment, FileSystemLoader
 from markupsafe import Markup
 
+from ..baseline import BASELINE_SOLVER
 from ..model.loader import World
 from . import payload
 from .render import (
@@ -77,7 +78,12 @@ def _card(world: World, season_id: str, json_path: Path) -> dict:
 
 def _facts(data: dict) -> dict:
     """What a card says about the run."""
-    options = [o for o in data.get("options") or [] if isinstance(o, dict)]
+    # A published list is comparison only: not one of the run's options, nor its best (#228).
+    options = [
+        o
+        for o in data.get("options") or []
+        if isinstance(o, dict) and o.get("solver") != BASELINE_SOLVER
+    ]
     score, hard_violations = _best(options)
     return {
         "options": len(options),

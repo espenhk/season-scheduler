@@ -77,6 +77,7 @@ def _build(
             "--scenarios",
             str(args.scenarios),
             "--require-feasible",
+            *(() if args.no_baseline else ("--with-baseline",)),
             "--out",
             str(out),
         ],
@@ -154,6 +155,11 @@ def main() -> int:
     )
     parser.add_argument(
         "--scenarios", type=int, default=200, help="cup/UEFA outcomes for the robustness section"
+    )
+    parser.add_argument(
+        "--no-baseline",
+        action="store_true",
+        help="leave out the published fixture list, which is otherwise each page's last tab (#228)",
     )
     args = parser.parse_args()
     try:

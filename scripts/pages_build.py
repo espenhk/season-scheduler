@@ -10,6 +10,7 @@ publish_web.py flag. This script comes from the built commit, along with the fla
     TOP_N                options shown per solver: a number or solver=count,...
                          (default 3 for one solver, 1 each for several)
     SEASON               season id (default the newest)
+    BASELINE             0 leaves the published fixture list off the pages (default shown)
     SITE_URL             the live site, which the other seasons are copied from
     JOB_LIMIT_MINUTES    the job's timeout; a time-paced request must fit under it
     GITHUB_EVENT_NAME    set by Actions; anything but workflow_dispatch gets the fixed count
@@ -47,6 +48,8 @@ def publish_args(env: Mapping[str, str]) -> list[str]:
     args = [*pacing, "--solver", solvers]
     if env.get("TOP_N"):
         args += ["--top-n", env["TOP_N"]]
+    if env.get("BASELINE") == "0":
+        args += ["--no-baseline"]
     if env.get("SITE_URL"):
         args += ["--keep-from", env["SITE_URL"]]
     if env.get("SEASON"):

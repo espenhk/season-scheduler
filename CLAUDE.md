@@ -68,7 +68,7 @@ after any change that could move a schedule's score, and note that its
 `--check` mode is asserted by the test suite. Two are committed: the played 2026
 season, and NFF's published 2027 lists, where matches without a published day sit on
 an assumed one marked `provisional`. They are comparisons only, never input to `data/`
-or a solver. `baselines/SOURCING_FIXTURES.md` covers sourcing a list.
+or a solver; the season report can show them beside the solver options. `baselines/SOURCING_FIXTURES.md` covers sourcing a list.
 Club/venue data in `data/` is marked `verified: false` — assembled from web
 search rather than a fetchable source, so check it before relying on it for
 anything real. See `README.md` for the full architecture writeup, the
@@ -100,6 +100,11 @@ cancels a running job. Push and manual builds queue apart, so a long manual run 
 up pushes nor is dropped by one; a newer pending run replaces an older one of the same event.
 The gate checks commit age before the build, so a manual run deploys its own commit even if a
 push went live meanwhile, until the next push. Only the `deploy` job has `pages: write` / `id-token: write`.
+
+Each page's last tab is the season's published list from `baselines/sources/`, comparison
+only (#228): `publish_web.py` passes `--with-baseline` unless `--no-baseline`
+(`BASELINE=0`). It is kept out of `SolverResult`, so nothing that picks a best option or
+feeds a solver sees it. A season copied from the live site gets it when next built.
 
 The workflow file is always main's, while the build runs the tested commit's scripts, so the
 YAML passes only environment variables (`ITERATIONS`, `TIME_BUDGET_MINUTES`, `SOLVERS`,

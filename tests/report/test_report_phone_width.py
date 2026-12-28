@@ -11,6 +11,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from report_support import STUBBED
 
 sync_api = pytest.importorskip("playwright.sync_api")
 
@@ -77,6 +78,7 @@ def build_season_report(season: str, out: Path) -> str:
             "2",
             "--scenarios",
             "20",
+            "--with-baseline",
             "--seed",
             "1",
             "--out",
@@ -242,3 +244,58 @@ def test_the_controls_take_a_thumb_on_a_phone(browser, season_url):
             break
     context.close()
     assert not small, sorted(small)
+
+
+@pytest.fixture(scope="module")
+def five_tabs_url(tmp_path_factory) -> str:
+    """Four solvers, one option each, and the published list: the most tabs a build has (#228)."""
+    out = tmp_path_factory.mktemp("five-tabs")
+    subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            STUBBED,
+            "generate",
+            "--season",
+            "2027",
+            "--solver",
+            "local,cpsat,local+cpsat,alns",
+            "--iterations",
+            "600",
+            "--restarts",
+            "2",
+            "--seed",
+            "1",
+            "--with-baseline",
+            "--out",
+            str(out),
+        ],
+        cwd=PROJECT_ROOT,
+        check=True,
+        capture_output=True,
+    )
+    return (out / "2027.html").as_uri()
+
+
+# What sticks out of a tab: anything drawn in it, or text wider than the tab itself.
+SPILLS = """() => [...document.querySelectorAll('.tabs .tab')].flatMap(tab => {
+  const box = tab.getBoundingClientRect();
+  const out = [...tab.querySelectorAll('*')].filter(e => {
+    const r = e.getBoundingClientRect();
+    return r.width > 1 && (r.left < box.left - 0.5 || r.right > box.right + 0.5);
+  }).map(e => tab.id + ' ' + e.className + ' ' + e.textContent);
+  return tab.scrollWidth > tab.clientWidth ? [...out, tab.id + ' text ' + tab.textContent] : out;
+})"""
+
+
+@pytest.mark.parametrize("width", WIDTHS)
+def test_no_tab_s_content_spills_out_of_it(browser, five_tabs_url, width):
+    page = browser.new_page(viewport={"width": width, "height": 844})
+    page.goto(five_tabs_url)
+    tabs = page.locator(".tabs .tab")
+    assert tabs.count() == 5
+    for i in range(5):
+        # The open tab is drawn differently, so each takes its turn.
+        tabs.nth(i).click()
+        assert page.evaluate(SPILLS) == []
+    page.close()
