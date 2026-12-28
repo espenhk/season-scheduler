@@ -16,13 +16,13 @@ tests/
 ├── rounds/              # round-robin pairing, cup/European resolution, kickoff assignment
 ├── scoring/              # the hard/soft constraint framework and its scoring math
 ├── solvers/               # the local-search and CP-SAT backends, and the contract both must satisfy
-├── report/                 # the Jinja2 → HTML report renderer; test_report_page.py, test_report_a11y.py (axe-core + keyboard flows), test_report_links.py (hash state, export) and test_report_size.py (page bytes, gzip and node counts) and test_report_polish.py (footer link colour, calendar figure and phone pill sizes, sticky-header clearance, head tags, print rules) and test_report_alternatives.py (moving a match between European legs) drive it in Chromium via Playwright
+├── report/                 # the Jinja2 → HTML report renderer; test_report_page.py, test_report_a11y.py (axe-core + keyboard flows), test_report_links.py (hash state, export) and test_report_size.py (page bytes, gzip and node counts) and test_report_polish.py (footer link colour, calendar figure and phone pill sizes, sticky-header clearance, head tags, print rules) and test_report_alternatives.py (moving a match between European legs) and test_report_phone_width.py (no sideways scrolling on a phone, on both real seasons) drive it in Chromium via Playwright
 ├── refdata/                  # the optional reference-data and travel-time refresh/cache layer
 ├── scripts/                    # scripts/fetch_real_schedule.py's CSV conversion; the CI path-rules ↔ path-table sync check; the lint/format/mypy config checks
 └── integration/                 # whole-pipeline tests: baselines, external schedules, generate+score
 ```
 
-`tests/report/test_report_page.py`, `test_report_a11y.py`, `test_report_links.py`, `test_report_size.py`, `test_report_polish.py` and `test_report_alternatives.py` need a browser: `poetry install --with browser` and `poetry run playwright install chromium`
+`tests/report/test_report_page.py`, `test_report_a11y.py`, `test_report_links.py`, `test_report_size.py`, `test_report_polish.py`, `test_report_alternatives.py` and `test_report_phone_width.py` need a browser: `poetry install --with browser` and `poetry run playwright install chromium`
 once (CI does this for the `report` suite). It skips itself when Playwright or a Chromium is
 unavailable; set `PLAYWRIGHT_CHROMIUM_EXECUTABLE` to point it at an existing binary.
 
