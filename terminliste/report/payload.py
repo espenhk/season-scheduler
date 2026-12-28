@@ -15,7 +15,8 @@ Wire shapes, one per fixture kind (short keys: league matches dominate the size)
                                          ground, f=badges, q=quiet rewards (below), g=where
                                          the match goes if a later round is reached, x=no
                                          fallback (below), p=[first, last] day of the
-                                         published window of a match on an assumed day
+                                         published window of a match on an assumed day,
+                                         mv=moved out of its round's slot (published list only)
     cup       {k: "cup", d, c, n, t, vt, vl}
     european  {k: "eu",  d, c, n, t, vt, vl, o}
               round name, team, venue type (home/away/neutral/unknown), venue label,
@@ -294,6 +295,8 @@ def league_entry_wire(
     }
     if entry.get("kickoff_time"):
         wire["t"] = entry["kickoff_time"]
+    if entry.get("moved"):
+        wire["mv"] = 1
     if entry.get("window"):
         wire["p"] = [day.isoformat() for day in entry["window"]]
     if entry["venue_id"] != teams[entry["home_team"]]["venue"]:

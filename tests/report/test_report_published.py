@@ -15,6 +15,7 @@ import pytest
 import cli
 from terminliste.external_schedule import ExternalScheduleError, load_schedule
 from terminliste.model.loader import load_world
+from terminliste.scoring.registry import rule_name
 
 ROOT = Path(__file__).resolve().parents[2]
 BASELINES = ROOT / "baselines"
@@ -116,6 +117,41 @@ def test_it_is_the_last_tab_and_never_best(built):
     assert ("In its round window" in table) == (season == "2027")
 
 
+def test_the_tab_says_why_it_scores_low_and_leaves_out_what_would_mislead(built, browser):
+    season, out, with_list, _ = built
+    option = with_list["options"][-1]
+    page = browser.new_page()
+    page.goto((out / f"{season}.html").as_uri())
+    page.locator(".tab").last.click()
+    panel = page.locator(".panel").last
+    why = panel.locator(".why-low").inner_text()
+    broken = [r for r in option["breakdown"] if r["kind"] == "hard" and r["count"]]
+    assert f"This list breaks {option['hard_violations']}:" in why
+    for row in broken:
+        assert f"{rule_name(row['constraint'])} {row['count']}" in why
+    assumed = option["published"].get("provisional_hard_violations")
+    assert (f"{assumed} of the {option['hard_violations']} exist" in why) == bool(assumed)
+    assert ("rest on days we assumed" in why) == (season == "2027")
+    assert "Fix the broken rules" not in panel.locator(".how-scored").inner_html()
+    assert panel.locator(".moves, .robustness").count() == 0
+    assert "solver options only" in panel.locator(".published-note").inner_text()
+    assert "robustness" not in option and option["move_alternatives"] == []
+    page.close()
+
+
+def test_a_published_list_that_fails_does_not_lose_the_run(monkeypatch, tmp_path, capsys):
+    def broken(*_):
+        raise RuntimeError("no such luck")
+
+    monkeypatch.setattr(cli, "evaluate_baseline", broken)
+    args = ["generate", "--season", "2027", "--iterations", "600", "--restarts", "2"]
+    assert cli.main([*args, "--seed", "1", "--with-baseline", "--out", str(tmp_path)]) == 0
+    assert "WARNING: the report has no published list: no such luck" in capsys.readouterr().err
+    data = json.loads((tmp_path / "2027.json").read_text(encoding="utf-8"))
+    assert data["options"] and all(o.get("solver") != "baseline" for o in data["options"])
+    assert 'tab-published"' not in (tmp_path / "2027.html").read_text(encoding="utf-8")
+
+
 def test_provisional_days_are_marked_in_every_view_and_export(built, browser):
     season, out, _, _ = built
     page = browser.new_page()
@@ -139,13 +175,24 @@ def test_provisional_days_are_marked_in_every_view_and_export(built, browser):
     panel.locator(".tl-club-btn").first.click()
     assert (panel.locator(".prov-tag").count() > 0) == marked
 
+    # The export follows the club filter.
+    panel.locator(".club-select").evaluate(
+        "s => { s.value = ''; s.dispatchEvent(new Event('change')); }"
+    )
     panel.locator(".export-toggle").click()
     with page.expect_download() as info:
         panel.locator(".export-csv").click()
     text = Path(info.value.path()).read_text(encoding="utf-8")
     assert info.value.suggested_filename.startswith(f"{season}-published-list")
     rows = list(csv.DictReader(io.StringIO(text)))
-    assert ("provisional" in rows[0]) == marked
+    assert sum(row["provisional"] == "true" for row in rows) == (234 if marked else 0)
+    # Scored again, the export gives the tab's figures (the sidecar beside it is not needed).
+    exported = out / "exported.csv"
+    exported.write_text(text, encoding="utf-8")
+    scored = _run("score", str(exported), "--season", season, "--out", str(out / "scored.html"))
+    option = built[2]["options"][-1]
+    assert f"Soft score: {option['soft_total']:.1f}" in scored
+    assert f"Score: {option['points']:.0f} / 100" in scored
     with page.expect_download() as info:
         panel.locator(".export-ics").click()
     assert ("(day assumed)" in Path(info.value.path()).read_text(encoding="utf-8")) == marked
@@ -165,5 +212,5 @@ def test_a_report_s_published_option_cannot_be_planning_input(built):
 
 def test_a_season_without_a_published_list_says_so(monkeypatch, tmp_path, capsys):
     monkeypatch.setattr(cli, "BASELINE_SOURCES", tmp_path)
-    assert cli._baselines_or_exit("2027") == []
+    assert cli._find_baselines("2027") == []
     assert "no published list for season 2027" in capsys.readouterr().out

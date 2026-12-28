@@ -190,6 +190,8 @@ def render_report(
     for option in options[len(solved) :]:
         option["points_text"] = f"{option['points']:.{decimals}f}"
         option["tag"] = "comparison"
+    for option in options:
+        option["tag_short"] = _TAG_SHORT.get(option["tag"])
     comparison = _comparison_view(world, candidates, options, rule_ids, evaluations)
 
     competitions = payload.competition_table(
@@ -436,8 +438,10 @@ def _build_option(
     limit = 200 if full_diagnostics else 4
     entries = _match_entries(world, candidate, dual_club_ids, competition_colors)
     if evaluation:
+        moved = {m.key for m in candidate.matches if m.moved}
         for entry in entries:
             entry["window"] = evaluation.provisional.get(entry["key"])
+            entry["moved"] = entry["key"] in moved
     commitments = commitments or CommitmentSet()
     move_index = MoveIndex(world, candidate.contingency_plan, candidate.matches, commitments)
     move_triggers, move_wire = moves_wire(move_index)
@@ -458,11 +462,6 @@ def _build_option(
     month_calendar, month_calendar_details = _month_calendar_view(combined_entries, move_days)
     shown_competitions = {entry["competition_id"] for entry in combined_entries}
     gross = _gross_movement(score)
-    if evaluation:
-        for row in moves:
-            row["assumed"] = any(
-                e["uid"] == row["uid"] and e["window"] is not None for e in entries
-            )
     return {
         "label": candidate.label,
         "published": _published_view(world, evaluation) if evaluation else None,
@@ -545,6 +544,7 @@ def _build_option(
 def _published_view(world: World, evaluation: BaselineEvaluation) -> dict:
     """The explanation at the top of a published list's panel."""
     source, score = evaluation.source, evaluation.score
+    broken = sorted((r for r in score.hard_results() if r.count), key=lambda r: -r.count)
     split = None
     if evaluation.provisional:
         assumed, published_soft = assumed_totals(evaluation)
@@ -553,6 +553,8 @@ def _published_view(world: World, evaluation: BaselineEvaluation) -> dict:
             "hard_any_day": score.hard_violations - assumed,
             "hard_assumed": assumed,
             "soft_published": published_soft,
+            "soft_assumed": score.soft_total - published_soft,
+            "weekday_assumed": evaluation.on_assumed_days.get("preferred_weekday", (0, 0))[1] > 0,
             "rows": [
                 [
                     (rule_name(rule_id) if rule_id else "Soft score")
@@ -572,6 +574,10 @@ def _published_view(world: World, evaluation: BaselineEvaluation) -> dict:
         "coverage": source.coverage,
         "matches": len(evaluation.matches),
         "hard": score.hard_violations,
+        "ceiling": INFEASIBLE_CEILING,
+        "broken": [(rule_name(r.constraint_id), r.count) for r in broken],
+        "fallbacks_broken": any(r.constraint_id == "contingency_coverage" for r in broken),
+        "weekday_rule": rule_name("preferred_weekday"),
         "soft": score.soft_total,
         "split": split,
         "expected": source.expected_hard_violations,
@@ -582,6 +588,10 @@ def _published_view(world: World, evaluation: BaselineEvaluation) -> dict:
 # -- comparing the options (#35) ------------------------------------------------
 
 _COMPARE_LIST_LIMIT = 100
+
+
+# The tag as a phone shows it.
+_TAG_SHORT = {"top score": "top", "tied top score": "tied", "comparison": "list"}
 
 
 def _score_marks(options: list[dict]) -> list[tuple[str, str | None]]:
@@ -937,9 +947,7 @@ def _comparison_view(
                 "label": option["label"],
                 "seed": candidates[i].seed or None,
                 "tag": tag,
-                "tag_short": {None: None, "top score": "top", "comparison": "list"}.get(
-                    tag, "tied"
-                ),
+                "tag_short": _TAG_SHORT.get(tag),
                 "published": i >= solved,
                 "summary": summaries[i],
             }

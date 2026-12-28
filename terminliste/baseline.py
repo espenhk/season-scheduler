@@ -29,7 +29,6 @@ from dataclasses import dataclass, field
 from datetime import date, timedelta
 from itertools import product
 from pathlib import Path
-from typing import Any
 
 import yaml
 
@@ -117,9 +116,8 @@ class BaselineEvaluation:
     provisional: dict[str, tuple[date, date]] = field(default_factory=dict)
     # Rule id -> (violations or events, points) resting on those assumed days.
     on_assumed_days: dict[str, tuple[int, float]] = field(default_factory=dict)
-    # What it was scored with, for the season report to analyse it further (#228).
+    # What it was scored with, so the season report can plan its fallbacks (#228).
     constraints: list[Constraint] = field(default_factory=list)
-    frame: Any = None
 
 
 @dataclass
@@ -352,7 +350,6 @@ def evaluate_baseline(source: BaselineSource, world: World) -> BaselineEvaluatio
         provisional=schedule.provisional,
         on_assumed_days=on_assumed_days,
         constraints=constraints,
-        frame=frame,
     )
 
 

@@ -179,7 +179,7 @@
       uid: uid, key: m.c + '-' + m.d + '-' + m.h + '-' + m.a, venueId: m.v || '',
       kind: 'league', date: m.d, time: m.t || '', comp: m.c, roundNo: m.r,
       clubs: [home.club, away.club], teams: [m.h, m.a], home: home, away: away, versus: '', round: '',
-      window: m.p || null,
+      window: m.p || null, moved: !!m.mv,
       venue: DATA.venues[m.v || DATA.teams[m.h].venue]
     }, m.f, notes, groups);
   }
@@ -3168,14 +3168,16 @@
   }
 
   // A venue is written only where it differs from the home team's own ground, as the loader defaults it.
-  // Matches on assumed days add the columns that say so, as the baseline files have them.
-  function csvText(fixtures) {
-    var guessed = fixtures.some(assumed);
-    var header = guessed ? CSV_HEADER.concat('provisional', 'window_start', 'window_end') : CSV_HEADER;
+  // A published list also carries what re-scoring it needs: round, kickoff, moved, and which days are assumed.
+  function csvText(fixtures, published) {
+    var header = published
+      ? CSV_HEADER.concat('round', 'kickoff_time', 'moved', 'provisional', 'window_start', 'window_end')
+      : CSV_HEADER;
     var rows = [header].concat(fixtures.map(function (fx) {
       var row = [fx.comp, fx.date, fx.teams[0], fx.teams[1], fx.venueId];
-      if (!guessed) return row;
-      return row.concat(assumed(fx) ? ['true', fx.window[0], fx.window[1]] : ['', '', '']);
+      if (!published) return row;
+      return row.concat(String(fx.roundNo), fx.time, fx.moved ? 'true' : '',
+        assumed(fx) ? ['true', fx.window[0], fx.window[1]] : ['', '', '']);
     }));
     return rows.map(function (row) { return row.map(csvField).join(','); }).join('\r\n') + '\r\n';
   }
@@ -3298,7 +3300,7 @@
     var name;
     if (kind === 'csv') {
       name = this.exportFileName('csv');
-      download(name, 'text/csv', csvText(exportFixtures(this, ['league'])));
+      download(name, 'text/csv', csvText(exportFixtures(this, ['league']), this.data.published));
     } else {
       name = this.exportFileName('ics');
       var title = DATA.export.season + ' ' + scope.text;

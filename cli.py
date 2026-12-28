@@ -254,8 +254,8 @@ def cmd_generate(args: argparse.Namespace) -> int:
     competitions = [world.competition(c) for c in season.competitions]
     outcomes = _load_outcomes_or_exit(args.outcomes)
     frame, frame_warnings = _build_frame_or_exit(world, season, outcomes)
-    # Found before solving so a broken sidecar fails early; scored only after it.
-    baselines = _baselines_or_exit(season.id) if args.with_baseline else []
+    # Found before solving so a broken sidecar is reported early; scored only after it.
+    baselines = _find_baselines(season.id) if args.with_baseline else []
     replan = _replan_or_exit(world, competitions, args)
     if replan is not None:
         if (Path(args.out) / f"{season.id}.json").resolve() == Path(args.from_schedule).resolve():
@@ -441,13 +441,7 @@ def cmd_generate(args: argparse.Namespace) -> int:
                     args.seed,
                 )
 
-    try:
-        published = [
-            _published_list(source, world, season, competitions, ctx, args) for source in baselines
-        ]
-    except BaselineError as exc:
-        print(f"FAIL: {exc}", file=sys.stderr)
-        return 1
+    published = _published_lists(baselines, world)
 
     out_dir = Path(args.out)
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -494,13 +488,17 @@ def cmd_generate(args: argparse.Namespace) -> int:
     return 0
 
 
-def _baselines_or_exit(season_id: str) -> list:
+def _warn_no_published_list(exc: Exception) -> None:
+    print(f"WARNING: the report has no published list: {exc}", file=sys.stderr)
+
+
+def _find_baselines(season_id: str) -> list:
     """The season's published lists, with a note when it has none."""
     try:
         found = discover_baselines(BASELINE_SOURCES, season_id)
-    except BaselineError as exc:
-        print(f"FAIL: {exc}", file=sys.stderr)
-        sys.exit(1)
+    except Exception as exc:
+        _warn_no_published_list(exc)
+        return []
     if not found:
         print(
             f"Note: no published list for season {season_id}; the report has solver options only."
@@ -508,36 +506,26 @@ def _baselines_or_exit(season_id: str) -> list:
     return found
 
 
-def _published_list(source, world, season, competitions, ctx, args) -> PublishedList:
-    """A published list scored as `cli.py score` scores it, with what can be worked
-    out for any schedule. It reaches no solver (#228)."""
-    evaluation = evaluate_baseline(source, world)
-    matches, constraints, frame = evaluation.matches, evaluation.constraints, evaluation.frame
-    candidate = Candidate(
-        matches=matches,
-        score=evaluation.score,
-        label=source.label,
-        solver=BASELINE_SOLVER,
-        index=1,
-        contingency_plan=plan_for(matches, constraints),
-    )
-    candidate.move_alternatives = find_move_alternatives(
-        world, season, competitions, frame.commitments, constraints, ctx, matches
-    )
-    if args.scenarios and candidate.contingency_plan is not None:
-        candidate.robustness = evaluate_robustness(
-            world,
-            season,
-            competitions,
-            frame,
-            matches,
-            candidate.contingency_plan,
-            candidate.score,
-            ctx,
-            args.scenarios,
-            args.seed,
-        )
-    return PublishedList(candidate, evaluation)
+def _published_lists(sources, world) -> list[PublishedList]:
+    """Each list scored as `cli.py score` scores it; none reaches a solver (#228).
+    One that fails is left out, so it cannot lose a finished solver run."""
+    published = []
+    for source in sources:
+        try:
+            evaluation = evaluate_baseline(source, world)
+            candidate = Candidate(
+                matches=evaluation.matches,
+                score=evaluation.score,
+                label=source.label,
+                solver=BASELINE_SOLVER,
+                index=1,
+                contingency_plan=plan_for(evaluation.matches, evaluation.constraints),
+            )
+        except Exception as exc:
+            _warn_no_published_list(exc)
+            continue
+        published.append(PublishedList(candidate, evaluation))
+    return published
 
 
 def _load_outcomes_or_exit(path: str | None) -> dict | None:

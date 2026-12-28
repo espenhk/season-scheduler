@@ -21,6 +21,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from report_support import STUBBED
 
 from terminliste.model.loader import load_world
 from terminliste.report.limits import MAX_BYTES, MAX_GZIP_BYTES, MAX_NODES
@@ -30,27 +31,6 @@ SEASONS = sorted({"2026", load_world(ROOT / "data").latest_season_id()})
 VIEWPORTS = {"desktop": {"width": 1280, "height": 900}, "phone": {"width": 390, "height": 844}}
 BUSIEST = "combined-list"
 COUNT = "document.querySelectorAll('*').length"
-
-
-# The four solvers' page, one option each. Local search stands in for each backend, under its
-# name: the page's size does not depend on who placed the matches, and CI's report suite has no
-# OR-Tools.
-STUBBED = """
-import sys, cli
-real = cli.get_scheduler
-
-class Stub:
-    def __init__(self, name):
-        self.name = name
-
-    def solve(self, request):
-        result = real("local").solve(request)
-        result.solver = self.name
-        return result
-
-cli.get_scheduler = lambda name, _overrides=None: Stub(name)
-sys.exit(cli.main(sys.argv[1:]))
-"""
 
 
 @pytest.fixture(
