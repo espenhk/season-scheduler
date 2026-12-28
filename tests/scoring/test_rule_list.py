@@ -40,7 +40,7 @@ def test_every_soft_rule_says_whether_it_rewards_or_penalises():
 
 def test_single_closed_days_at_a_ground_share_a_line(world):
     text = _text(world.for_season("2027"), "2027")
-    assert "- OBOS-ligaen — Sør Arena: Mon 12 Apr, Sun 25 Apr, " in text
+    assert "- OBOS-ligaen — Sparebanken Norge Arena Kristiansand: Mon 12 Apr, Sun 25 Apr, " in text
     assert "- Sun 21 Mar: Women's cup: Tromsø v Brann — Romssa Arena" in text
 
 

@@ -7,7 +7,10 @@
 # (https://en.wikipedia.org/wiki/2027%E2%80%9328_UEFA_Champions_League and
 # https://en.wikipedia.org/wiki/2027%E2%80%9328_UEFA_Conference_League, read
 # 2026-12-28). Final 2026 table: Bodø/Glimt, Viking, Rosenborg, Lillestrøm,
-# Tromsø (https://en.wikipedia.org/wiki/2026_Eliteserien).
+# Tromsø (https://en.wikipedia.org/wiki/2026_Eliteserien). UEFA's 2027/28 access
+# list gives Norway the same entry rounds
+# (https://kassiesa.net/uefa/files/2027-28-uefa-access-list.pdf, a copy of the
+# list in UEFA circular 54/2026, read 2026-12-28, #229).
 #
 # The cup winner is known only on 29 May 2027, so the Europa League places are
 # conditional (`entry_probability`), from NM win chances per club as of

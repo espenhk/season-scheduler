@@ -38,13 +38,14 @@ To rebuild an older season, run the workflow by hand with its `season` input.
 `data/seasons/2027.yml` is built from the calendar frame (season limits, FIFA windows, breaks,
 holidays), not from where NFF placed matches (#191). It lists the rest of the 2026-27 cups and
 UEFA competitions, both 2027-28 editions, the cup results already played (`known_outcomes`) and
-a blackout of Åråsen for Lillestrøm's first two rounds; many dates and all the odds are
-projections or estimates, marked in the data files (#192). Known events at the grounds are
-blacked out on their own days, searched per ground in
-[docs/stadium-events-2027.md](docs/stadium-events-2027.md) (#235). Toppserien stops from 7 June to the
-Women's World Cup final on 25 July, longer than NFF's own break. Easter Sunday is
+a blackout of Åråsen to 3 April; many dates and all the odds are projections or estimates,
+marked in the data files (#192). Known events at the grounds are blacked out on their own days,
+searched per ground in [docs/stadium-events-2027.md](docs/stadium-events-2027.md) (#235).
+Toppserien stops from 7 June and restarts with NFF on 17 July, before the Women's World Cup ends
+on 25 July. Easter Sunday is
 discouraged rather than closed and 23 June is open. The midweek round slots and reserve
-dates are this project's own, not published NFF dates.
+dates are this project's own, but for 23 June (NFF's round 13) and 1 December (its day for
+postponed Eliteserien matches).
 
 ## Quickstart
 
@@ -271,7 +272,8 @@ Each team's `home_venue` in `data/clubs.yml` is the ground it used most in
 NFF's 2026 fixture lists (`baselines/raw/`); a match played elsewhere carries
 its own venue in the baseline CSV and is scored there. A team new in 2027 names the
 ground its club or NFF's team page gives. The table and counts below are for 2026;
-in 2027 Haugesund's two teams also share a ground, and Start's women use Sør Arena.
+in 2027 Haugesund's two teams also share a ground, and Start's women use Sparebanken
+Norge Arena Kristiansand.
 
 Five clubs' men's and women's teams name the same ground, so the model lets it
 host only one of them on a day (`venue_double_booking`):

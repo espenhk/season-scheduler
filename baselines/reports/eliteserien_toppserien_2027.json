@@ -7,17 +7,17 @@
   "coverage": "complete",
   "num_matches": 372,
   "feasible": false,
-  "hard_violations": 23,
+  "hard_violations": 11,
   "expected_hard_violations": [
-    "blackout_dates (14): twelve are Toppserien rounds 8 (17-18 July) and 9 (24-25 July), which fall inside our Women's World Cup break, which runs to the final on 25 July by the owner's decision; NFF's own break ends 16 July. Both days of both windows are inside it, so no day avoids them. Two more meet events at the ground (#235): Viking v Strømsgodset on 21 March, when NFF also has the women's cup tie Viking v Vålerenga at Lyse Arena, and Rosenborg v Vålerenga (women, round 6, 29-30 May) at Koteng Arena, which the Rosenborg Jentecup uses 28-30 May; the cup's own page expects that match at Lerkendal.",
+    "blackout_dates (2): events at the ground (#235): Viking v Strømsgodset on 21 March, when NFF also has the women's cup tie Viking v Vålerenga at Lyse Arena, and Rosenborg v Vålerenga (women, round 6, 29-30 May) at Koteng Arena, which the Rosenborg Jentecup uses 28-30 May; the cup's own page expects that match at Lerkendal.",
     "european_commitment_conflict (2): an artefact of assumed days. Viking (round 15, 16-19 July) and Bodø/Glimt (round 19, 13-16 August) are put on the Sunday, one rest day before a Champions League qualifying first leg on the Tuesday; the Friday or Saturday of each window would be clear. NFF publishes no day for either match.",
     "contingency_coverage (7): fallback dates our generator wants and a published list need not have. Six are round 10 matches (28-31 May), which violate on every day of that window because of the 29 May men's cup final; the seventh is Viking v Fredrikstad, brought forward to 28 April, should Viking reach a Champions League semi-final. All are hypothetical: the baseline is scored without unknown cup or UEFA results, as `cli.py score` does."
   ],
-  "soft_total": 1203.79,
+  "soft_total": 1201.29,
   "provisional_matches": 234,
   "provisional_hard_violations": 2,
-  "soft_total_on_published_days": 227.42,
-  "points": 0.1,
+  "soft_total_on_published_days": 225.78,
+  "points": 1.3,
   "coverage_warnings": [
     "234 of 372 matches have a provisional day, assumed where the source publishes none; what a day-level rule says about them is not a verdict on the source",
     "NM Cupen 2026/27 (kvinner): Round 2 override for Lyn Fotball falls on blackout date Thu 25 Feb",
@@ -27,8 +27,8 @@
     {
       "constraint": "blackout_dates",
       "kind": "hard",
-      "total": -14.0,
-      "count": 14
+      "total": -2.0,
+      "count": 2
     },
     {
       "constraint": "club_home_clash",
@@ -105,14 +105,14 @@
     {
       "constraint": "grass_away_round_one",
       "kind": "soft",
-      "total": 16.0,
-      "count": 4
+      "total": 24.0,
+      "count": 6
     },
     {
       "constraint": "grass_season_edge",
       "kind": "soft",
-      "total": -42.86,
-      "count": 11
+      "total": -53.36,
+      "count": 16
     },
     {
       "constraint": "home_away_balance",
