@@ -30,7 +30,7 @@ Labels used below:
 6. Days and kickoffs are set three or four times a season. For 2027 rounds 1-9 (Eliteserien) and 1-5
    (Toppserien) have them; the next selection is on 22 April
    ([below](#how-days-and-kickoff-times-are-fixed-after-publication)).
-7. What still needs a human answer is in [Open questions for the owner](#open-questions-for-the-owner).
+7. The owner's answers to what the sources left open are in [Decided by the owner](#decided-by-the-owner).
 
 ## Findings
 
@@ -359,6 +359,7 @@ surface but these:
 - **HamKam**: 12 of 15 home matches stand at Børstad Kunstgress, two at Briskeby, one without a ground.
   The club asked Hamar municipality in September 2026 for a new pitch at Briskeby in spring 2027
   [HAM26], but sells 2027 season tickets for Briskeby [HAMS27]. We found no decision on the pitch.
+  By the owner's decision our data keeps Briskeby.
 
 Rosenborg's women have 9 matches at Koteng Arena and 2 at Lerkendal. Six Haugesund and four
 Strømsgodset home matches, among others, have no ground yet. Bodø/Glimt take over their new
@@ -381,8 +382,8 @@ third party's estimate.
 4. **Planned double weekends**: NFF sets up a club's men's and women's home matches against the same opponent on one weekend. We reward back-to-back home days but not the shared opponent.
 5. **Postponement claims** for national-team players or illness, and the 48-hour notice.
 6. **TV selection periods**: kickoffs are only final for a few rounds at a time.
-7. **Eliteserien and Toppserien at different times**, NTF's aim [NTFS].
-8. **Police advice** on single fixtures [POL26].
+7. **Eliteserien and Toppserien at different times**, NTF's aim [NTFS]. To be a small preference (#247).
+8. **Police advice** on single fixtures [POL26]. To be a soft rule for higher-risk matches (#246).
 9. **The under-21 EURO**, for clubs with two regulars in the squad.
 
 ## Status of the open points (#229)
@@ -396,7 +397,7 @@ third party's estimate.
 | 16 May agreement | **Owner's decision**: all four clubs stay hard requirements; no source after 2017 names the agreement |
 | Minimum rounds between two meetings | **Still open**: only "the longest distance" [R12]; no number found |
 | First and last rounds, consecutive home and away | **Settled in part**: SINTEF 2017 and [R12]; no newer rule found |
-| Police | **Settled in part**: one match moved on police advice; no criterion for making the list found |
+| Police | **Settled in part**: one match moved on police advice; no criterion for making the list found. **Owner's decision** for our plan (#246) |
 | Travel and the north | **Still open**: nothing found |
 | Selection periods, notice, 2027 rounds with days | **Settled**; the dates after 22 April are not published |
 | Fellesferie 2027 | **Settled**: 12-30 July [BNL27] |
@@ -406,7 +407,7 @@ third party's estimate.
 | Cup dates in 2028 | **Still open**: rounds 1-3 are in autumn 2027 [HTM27]; round 4 on is not published |
 | Toppserien and the World Cup | **Owner's decision**: restart with NFF, on 17 July; facts above |
 | International windows and championships | **Settled** |
-| Club and venue data | **Settled** for grounds and surfaces, but for HamKam; still open for capacities and coordinates |
+| Club and venue data | **Settled** for grounds and surfaces (HamKam's by the owner's decision); still open for capacities and coordinates |
 | Days for matches brought forward for Europe | **Settled**, no decision needed: see below |
 
 Searched on 28 December 2026 without result: NFF, NTF, TFK, SINTEF, club and news sites for each
@@ -425,20 +426,17 @@ Question numbers are those the questions were asked under.
 |---|---|---|
 | 1 | Toppserien: when should it restart after the World Cup? | With NFF, from 17 July 2027. Replaces the break to the final (#191) |
 | 2 | 16 May: which clubs must be at home? | Rosenborg, Brann, Vålerenga and Viking, all hard |
+| 3 | HamKam's 2027 home ground? | Briskeby |
 | 4 | Åråsen: how long is it closed? | To 3 April 2027, the day before Lillestrøm's stated first home match |
 | 5 | Moldejazz: keep the wish for Molde at home on 24 July? | Yes, as a preference: decided earlier, unchanged |
 | 6 | Under-21 EURO, 16 June - 3 July: should Eliteserien avoid it? | No, Eliteserien plays through |
 | 7 | European qualifying: where should we reward a home match between two legs? | In every round: decided earlier, unchanged |
+| 9 | Should Eliteserien and Toppserien kickoffs be kept apart, as NTF wants? | Yes, as a small preference. Not yet implemented (#247) |
+| 10 | Lillestrøm v Rosenborg: avoid a Saturday, as the police asked in 2026? | Yes: a general soft rule for higher-risk matches on configured days, with this pairing avoiding Saturday, whichever club is at home. Not yet implemented (#246) |
 
 ## Open questions for the owner
 
-"Now" is what the 2027 data does today.
-
-| # | Question | Options |
-|---|---|---|
-| 3 | HamKam's 2027 home ground? | **A** (now) Briskeby, until the club or NFF says otherwise. **B** Børstad Kunstgress, as NFF's list has for 12 matches. Both are artificial pitches in Hamar, so no rule but travel could change |
-| 9 | Should Eliteserien and Toppserien kickoffs be kept apart, as NTF wants? | **A** (now) No rule. **B** A small preference |
-| 10 | Lillestrøm v Rosenborg: avoid a Saturday in Lillestrøm, as the police asked in 2026? | **A** (now) No rule. **B** A preference for that match |
+None.
 
 ## Sources
 
