@@ -96,10 +96,20 @@ workers)` seconds, so more workers means more moves per restart in the same
 wall-clock time.
 
 Repeat `--solver` (or comma-separate it) to compare backends on the same input:
-`--solver local --solver cpsat` yields `--top-n` (default 3) options per solver,
+`--solver local --solver cpsat` yields options from each solver,
 all scored by the same rules, ranked best first, grouped by solver in the
 report and tagged `solver`/`index` in the JSON (options are labelled like
-`cpsat 2`). Options differ because local search restarts from different seeds
+`cpsat 2`, or just `cpsat` when that solver has only one; `--from-option "cpsat 1"`
+finds either).
+
+`--top-n` sets how many of each solver's best options are kept (#230): 3 when one
+solver runs, 1 per solver when several do. Give a number for all of them
+(`--top-n 3`) or a count per solver (`--top-n local=3,cpsat=1`, unnamed ones keep
+the default). Each solver searches for at least 3 whatever is kept, so a lower
+count changes what is shown, not the search. The JSON records the counts
+(`solvers[].top_n`, or a top-level `top_n` for a one-solver run that asked for
+other than 3). `scripts/publish_web.py --top-n` and the Pages workflow's `top_n`
+input do the same. Options differ because local search restarts from different seeds
 and CP-SAT re-solves with a hard cap on how many rounds may reuse an earlier
 pass's slot (not a penalty); both then pass through `select_diverse`. Each
 solver gets the full `--time-budget`, so total wall time is the budget times the

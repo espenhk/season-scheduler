@@ -93,6 +93,7 @@ from terminliste.solvers import (  # noqa: E402
     SolverResult,
     get_scheduler,
     parse_solver_names,
+    parse_top_n,
     solve_many,
 )
 
@@ -294,6 +295,7 @@ def cmd_generate(args: argparse.Namespace) -> int:
 
     try:
         solver_names = parse_solver_names(args.solver)
+        keep = parse_top_n(args.top_n, solver_names)
     except ValueError as exc:
         print(f"FAIL: {exc}", file=sys.stderr)
         return 1
@@ -312,7 +314,6 @@ def cmd_generate(args: argparse.Namespace) -> int:
         constraints=constraints,
         ctx=ctx,
         seed=args.seed,
-        top_n=args.top_n,
         time_budget_s=args.time_budget,
         iterations=args.iterations,
         relax_min_rest=args.relax_min_rest,
@@ -372,7 +373,7 @@ def cmd_generate(args: argparse.Namespace) -> int:
                 print(f"  ⚠ {warning}")
 
     try:
-        result = solve_many(solver_names, request, make_scheduler, announce)
+        result = solve_many(solver_names, request, make_scheduler, announce, keep)
     except (RuntimeError, ValueError) as exc:
         if live:
             print()
@@ -957,11 +958,18 @@ def build_parser() -> argparse.ArgumentParser:
         metavar="{local,cpsat,local+cpsat,alns}",
         help=(
             "solver to run; repeat or comma-separate to compare several "
-            "(e.g. --solver local --solver cpsat), each giving --top-n options; local+cpsat anneals, then lets CP-SAT improve each option. Default: local"
+            "(e.g. --solver local --solver cpsat); local+cpsat anneals, then lets CP-SAT improve each option. Default: local"
         ),
     )
     p_generate.add_argument("--seed", type=int, default=42)
-    p_generate.add_argument("--top-n", type=int, default=3)
+    p_generate.add_argument(
+        "--top-n",
+        metavar="N|SOLVER=N,...",
+        help=(
+            "options to keep per solver, for all of them or e.g. local=3,cpsat=1 "
+            "(default: 3 for one solver, 1 each for several)"
+        ),
+    )
     p_generate.add_argument(
         "--time-budget",
         type=float,
