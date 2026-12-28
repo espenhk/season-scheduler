@@ -76,12 +76,13 @@ known_outcomes:
   valerenga_w: {cup_women_2027: {r2: won}}
 
 # Åråsen gets a new pitch, so Lillestrøm open with two away matches: NFF's 2027
-# Eliteserien article and the club, whose first home match is 4 April
+# Eliteserien article. Closed to 3 April (owner's decision, 28 Dec 2026), the day
+# before the first home match the club states, 4 April
 # (https://www.lsk.no/nyheter/terminlista-for-eliteserien-2027-er-klar, read
-# 2026-12-28). verified: false for the dates, the two opening rounds: neither says
-# when the pitch closes or is ready (#192, #229).
+# 2026-12-28). verified: false for the dates: no source says when the pitch
+# closes or is ready (#192, #229).
 venue_blackout_ranges:
-  - {venue: araasen_stadion, start: 2027-03-12, end: 2027-03-22, reason: "New pitch being laid", verified: false}
+  - {venue: araasen_stadion, start: 2027-03-12, end: 2027-04-03, reason: "New pitch being laid", verified: false}
 
 # Easter Sunday is 28 March 2027. It is discouraged rather than closed, and
 # 23 June is open (docs/nff-scheduling-rules.md).
@@ -106,11 +107,10 @@ global_blackout_ranges:
   - {start: 2027-11-23, end: 2027-12-04, gender: women, reason: "FIFA window (women)"}
   # NFF's Eliteserien summer break (the 2027 article's frame).
   - {start: 2027-06-29, end: 2027-07-15, competitions: [eliteserien_2027], reason: "Summer break (Eliteserien)"}
-  # Norway is in the Women's World Cup (24 June - 25 July). The owner's decision
-  # is a break to the final, from the June window on: longer than NFF's own
-  # break, which ends 16 July (#191).
-  # https://www.fifa.com/en/tournaments/womens/womensworldcup/brazil-2027/articles/womens-world-cup-2027-who-has-qualified
-  - {start: 2027-06-07, end: 2027-07-25, competitions: [toppserien_2027], reason: "Women's World Cup break (Toppserien)"}
+  # Norway is in the Women's World Cup (24 June - 25 July). Toppserien restarts
+  # with NFF, on 17 July, before the tournament ends: owner's decision, 28 Dec 2026.
+  # https://www.fotball.no/turneringer/toppserien/2026/slik-spilles-toppserien-2027/
+  - {start: 2027-06-07, end: 2027-07-16, competitions: [toppserien_2027], reason: "Women's World Cup break (Toppserien)"}
 
 discouraged_dates:
   - {date: 2027-03-28, reason: "Første påskedag (Easter Sunday)"}

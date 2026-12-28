@@ -68,7 +68,11 @@ CALENDAR: list[tuple[str, str, Origin]] = [
         "FIFA window",
         Origin(OWNER, "FIFA sets the windows; closing their first day too is ours"),
     ),
-    ("closed", "Women's World Cup", Origin(OWNER, "The World Cup break is longer than NFF's own")),
+    (
+        "closed",
+        "Women's World Cup",
+        Origin(OWNER, "Toppserien restarts with NFF, before the World Cup ends"),
+    ),
     ("closed", "Summer break (Eliteserien)", Origin(REQUIREMENT)),
     (
         "closed",
@@ -81,6 +85,8 @@ CALENDAR: list[tuple[str, str, Origin]] = [
 
 # Teams whose home match on 16 May rests on a stated agreement (SINTEF 2017).
 MAY_16_AGREEMENT = frozenset({"rosenborg_m", "brann_m"})
+# Home requirements the owner has kept hard with no such source (#229).
+OWNER_HOME_DATES = frozenset({(date(2027, 5, 16), "valerenga_m"), (date(2027, 5, 16), "viking_m")})
 
 # Dates deliberately left open, listed only while no blackout covers them.
 OPEN_DATES: dict[date, str] = {date(2027, 6, 23): "Sankthansaften is not closed"}

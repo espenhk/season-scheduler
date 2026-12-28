@@ -217,13 +217,13 @@ The system and the articles also disagree on a few matches. The baseline follows
 | `home_away_balance` 6 | Consistent with "ideally alternate" | Keep; weight is ours |
 | `final_round_same_slot` (hard) | Supports | Keep. The 18:00 default is not a rule; the time follows the TV agreement |
 | FIFA windows in `blackout_dates` | Supports, including day one | Keep strict (see #131) |
-| Championship break | Supports, from the release date | For 2027 use the break NFF adopted, not the whole tournament (see below) |
+| Championship break | Supports, from the release date | For 2027 Toppserien restarts with NFF, on 17 July, by the owner's decision (see below) |
 | 17 May, Good Friday, 24 December blackouts | Silent | Keep as project choice |
 | Easter Sunday blackout | Contradicted by NTF's 2024 statement | Make it discouraged, not forbidden |
 | Sankthansaften blackout | Silent; NFF's 2027 calendar has a full Eliteserien round on 23 June | Remove for 2027 |
 | Fellesferie as discouraged range | Dates supported (12-30 July 2027); avoiding them is not | Project choice; describe it as ours, not NFF's |
-| 16 May home: Rosenborg, Brann (hard) | Supports, 2017 | Keep; see the owner's questions |
-| 16 May home: Vålerenga, Viking (hard) | Weak: one press report from 2023 | See the owner's questions |
+| 16 May home: Rosenborg, Brann (hard) | Supports, 2017 | Keep hard, by the owner's decision |
+| 16 May home: Vålerenga, Viking (hard) | Weak: one press report from 2023 | Keep hard, by the owner's decision |
 | 16 May full round (hard) | No stated rule; round 8 in 2027 is dated 16 May | Keep from the published calendar |
 | `rivalry_fixtures`, Bodø/Glimt v Tromsø | Supports as a tradition the clubs name; no NFF rule | Keep |
 | `home_between_european_legs` 10 | NTF proposed it for the play-off round; no source for the earlier rounds | Direction supported; the weight and the wider scope are ours |
@@ -337,8 +337,9 @@ confederation, as here [FIFA, women's section (6) and (8)]. So:
 FIFA's rules bind the clubs to release players. They do not stop a league from playing.
 
 A hard break covering the full World Cup would remove 17-18 and 24-25 July, which NFF uses for
-rounds 8 and 9. **6 June - 16 July** matches the adopted calendar. The 2027 data nonetheless keeps
-Toppserien closed from 7 June to the final on 25 July, by the owner's decision (#191).
+rounds 8 and 9. **6 June - 16 July** matches the adopted calendar. The 2027 data closes Toppserien
+from 7 June to 16 July, so it restarts with NFF on 17 July, by the owner's decision (28 December
+2026). That replaces the earlier decision of a break to the final (#191).
 
 There is no senior men's final tournament in 2027. EURO 2028 qualifying is played inside the FIFA
 windows, and the Nations League finals are in June [EQ28]. NFF's master calendars mark the men's
@@ -392,38 +393,50 @@ third party's estimate.
 | Who sets the list | **Settled**: NFF [K § 11-1], with NTF or TFK and the rights holders |
 | Two free days around UEFA matches | **Still open**: nothing newer than 2017, and nothing that names the league phase. NFF's 2026 moves fit it |
 | Postponement for clubs in Europe | **Settled**: no right in the regulations |
-| 16 May agreement | **Owner's decision**: no source after 2017 names the agreement |
+| 16 May agreement | **Owner's decision**: all four clubs stay hard requirements; no source after 2017 names the agreement |
 | Minimum rounds between two meetings | **Still open**: only "the longest distance" [R12]; no number found |
 | First and last rounds, consecutive home and away | **Settled in part**: SINTEF 2017 and [R12]; no newer rule found |
 | Police | **Settled in part**: one match moved on police advice; no criterion for making the list found |
 | Travel and the north | **Still open**: nothing found |
 | Selection periods, notice, 2027 rounds with days | **Settled**; the dates after 22 April are not published |
 | Fellesferie 2027 | **Settled**: 12-30 July [BNL27] |
-| Åråsen in March 2027 | **Settled in part**: new pitch and a first home match on 4 April [ES27], [LSK27]. No closing or reopening date found |
+| Åråsen in spring 2027 | **Owner's decision**: closed to 3 April. New pitch and a first home match on 4 April [ES27], [LSK27]; no closing or reopening date found |
 | Moldejazz 2027 | **Dates settled**: 19-24 July [MJ27]. No stated home-match wish found; the festival sponsored a Molde home match two weeks before it in 2025 [MFK25] |
 | European place for the cup winner | **Settled** [ACC]; the odds are not |
 | Cup dates in 2028 | **Still open**: rounds 1-3 are in autumn 2027 [HTM27]; round 4 on is not published |
-| Toppserien and the World Cup | **Owner's decision** (#191); facts above |
+| Toppserien and the World Cup | **Owner's decision**: restart with NFF, on 17 July; facts above |
 | International windows and championships | **Settled** |
 | Club and venue data | **Settled** for grounds and surfaces, but for HamKam; still open for capacities and coordinates |
+| Days for matches brought forward for Europe | **Settled**, no decision needed: see below |
 
 Searched on 28 December 2026 without result: NFF, NTF, TFK, SINTEF, club and news sites for each
 "still open" row above. "Not found" does not mean "does not exist".
 
+A match moved from between two European legs may be given a day from Friday to Monday, a reserve
+date, one of its league's extra round slots, or a midweek day in the April and May `move_midweeks`
+(`terminliste/alternatives.py`); rest, closed dates and the other rules still apply to each match.
+Every day NFF names for such moves [HTM27], [HTK27] is already among these.
+
+## Decided by the owner
+
+Question numbers are those the questions were asked under.
+
+| # | Question | Answer (28 December 2026) |
+|---|---|---|
+| 1 | Toppserien: when should it restart after the World Cup? | With NFF, from 17 July 2027. Replaces the break to the final (#191) |
+| 2 | 16 May: which clubs must be at home? | Rosenborg, Brann, Vålerenga and Viking, all hard |
+| 4 | Åråsen: how long is it closed? | To 3 April 2027, the day before Lillestrøm's stated first home match |
+| 5 | Moldejazz: keep the wish for Molde at home on 24 July? | Yes, as a preference: decided earlier, unchanged |
+| 6 | Under-21 EURO, 16 June - 3 July: should Eliteserien avoid it? | No, Eliteserien plays through |
+| 7 | European qualifying: where should we reward a home match between two legs? | In every round: decided earlier, unchanged |
+
 ## Open questions for the owner
 
-Nothing here has been changed in the data. "Now" is what the 2027 data does today.
+"Now" is what the 2027 data does today.
 
 | # | Question | Options |
 |---|---|---|
-| 1 | Toppserien: when should it restart after the World Cup? | **A** (now) After the final, from 26 July. **B** With NFF, from 17 July: players in a quarter-final miss a round. **C** From 24 July: only semi-finalists miss a round |
-| 2 | 16 May: which clubs must be at home? | **A** (now) Rosenborg, Brann, Vålerenga and Viking, all hard. **B** Rosenborg and Brann hard, the other two a preference. **C** All four a preference |
 | 3 | HamKam's 2027 home ground? | **A** (now) Briskeby, until the club or NFF says otherwise. **B** Børstad Kunstgress, as NFF's list has for 12 matches. Both are artificial pitches in Hamar, so no rule but travel could change |
-| 4 | Åråsen: how long is it closed? | **A** (now) 12-22 March, the two opening rounds. **B** Until 3 April, the day before the club's first home match. **C** Ask Lillestrøm |
-| 5 | Moldejazz: keep the wish for Molde at home on 24 July? | **A** (now) Yes, as a preference of ours. **B** Drop it, as no source states it. **C** Ask Molde |
-| 6 | Under-21 EURO, 16 June - 3 July: should Eliteserien avoid it? | **A** (now) No, as in NFF's plan. **B** Discourage matches on 17-23 June, Norway's group matches. **C** Close those days |
-| 7 | European qualifying: where should we reward a home match between two legs? | **A** (now) In every round. **B** Only in the play-off round, which is what NTF proposed |
-| 8 | Matches brought forward for Europe: which days may they use? | **A** (now) Our own April and May midweeks. **B** NFF's named days only. **C** Both, which adds 19 May (men) and 12 May, 4 and 18 August and 15 September (women) |
 | 9 | Should Eliteserien and Toppserien kickoffs be kept apart, as NTF wants? | **A** (now) No rule. **B** A small preference |
 | 10 | Lillestrøm v Rosenborg: avoid a Saturday in Lillestrøm, as the police asked in 2026? | **A** (now) No rule. **B** A preference for that match |
 
@@ -449,7 +462,6 @@ Nothing here has been changed in the data. "Now" is what the 2027 data does toda
 - [KBK] Kristiansund v Vålerenga postponed, 6 November 2026: <http://www.fotball.no/turneringer/eliteserien/2026/kristiansund---valerenga-utsatt/>
 - [HT27] Master calendars 2027, NFF article: <http://www.fotball.no/tema/nff-nyheter/2026/se-hovedterminlistene-for-2027/>
 - [HTK27] Women's master calendar, December update: <https://www.fotball.no/globalassets/hovedterminliste/htk-2027-oppdatert-desember.pdf>
-- [HTK27-1] Women's master calendar, first version: <https://www.fotball.no/globalassets/hovedterminliste/hovedterminliste-kvinner-2027.pdf>
 - [CUP] NM menn 2027 dates: <http://www.fotball.no/turneringer/cup/herrer/>
 - [NM4] NM menn round 4: <https://www.fotball.no/turneringer/nm-menn/2027/nm-menn-slik-spilles-4.-runde>
 - [NMK3] NM kvinner round 3: <https://www.fotball.no/turneringer/nm-kvinner/2026/nm-kvinner-slik-spilles-3.-runde>
