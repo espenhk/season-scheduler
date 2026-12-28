@@ -3,8 +3,8 @@
 
     python cli.py validate                       # data integrity, no solving
     python cli.py generate --season 2026          # solve and write a report
-    python cli.py generate --from-schedule schedules/2026.json --freeze-before 2026-08-15 \\
-        --outcomes results.yml                    # re-plan, past rounds frozen
+    python cli.py generate --season 2026 --from-schedule schedules/2026.json \\
+        --freeze-before 2026-08-15 --outcomes results.yml   # re-plan, past rounds frozen
     python cli.py score my_schedule.csv --season 2026
                                                    # score a real/proposed schedule
     python cli.py explain schedules/2026.json      # score breakdown in the terminal

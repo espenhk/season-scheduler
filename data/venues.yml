@@ -1,5 +1,5 @@
-# Venues used by the 2026 Eliteserien and Toppserien clubs: each team's primary
-# ground, plus the other grounds a 2026 league match was played on.
+# Venues used by the 2026 and 2027 Eliteserien and Toppserien clubs: each team's
+# primary ground, plus the other grounds a 2026 league match was played on.
 #
 # verified: false. Names, capacities and surfaces were checked on 2026-12-10
 # against the stadium tables of Wikipedia's 2026 Eliteserien and 2026
@@ -248,4 +248,26 @@ venues:
     lat: 60.4698
     lon: 5.3146
     capacity: 3300
+    surface: artificial
+
+  # Grounds new for 2027 (#191).
+  # Coordinates, capacity, turf: https://en.wikipedia.org/wiki/Marienlyst_Stadion
+  # (read 2026-12-28).
+  - id: marienlyst_stadion
+    name: Marienlyst Stadion
+    city: Drammen
+    lat: 59.7344
+    lon: 10.2014
+    capacity: 8935
+    surface: artificial
+
+  # Coordinates, turf: https://no.wikipedia.org/wiki/Arna_Idrettspark; capacity:
+  # https://www.europlan-online.de/arna-idrettspark/stadion-94081.html (both read
+  # 2026-12-28).
+  - id: arna_idrettspark
+    name: Arna Idrettspark
+    city: Bergen
+    lat: 60.4263
+    lon: 5.4715
+    capacity: 2500
     surface: artificial

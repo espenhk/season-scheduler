@@ -33,6 +33,15 @@ copies the others from the live site (`publish_web.py --keep-from URL`), rebuild
 does not have. Any other fetch failure fails the build, leaving the live site as it was.
 To rebuild an older season, run the workflow by hand with its `season` input.
 
+### The 2027 season
+
+`data/seasons/2027.yml` holds the leagues only; cup and European commitments are not on file
+yet (#192). It is built from the calendar frame (season limits, FIFA windows, breaks,
+holidays), not from where NFF placed matches (#191). Toppserien stops from 7 June to the
+Women's World Cup final on 25 July, longer than NFF's own break. Easter Sunday is
+discouraged rather than closed and 23 June is open. The midweek round slots and reserve
+dates are this project's own, not published NFF dates.
+
 ## Quickstart
 
 ```bash
@@ -40,8 +49,8 @@ poetry install                     # or: pip install pydantic pyyaml jinja2 pyte
 
 python cli.py validate                              # data integrity, no solving (--season: one)
 python cli.py generate --season 2026                 # solve, write schedules/2026.html (default: newest season)
-python cli.py generate --from-schedule schedules/2026.json --freeze-before 2026-08-15 \
-    --outcomes results.yml                            # re-plan, played rounds frozen
+python cli.py generate --season 2026 --from-schedule schedules/2026.json \
+    --freeze-before 2026-08-15 --outcomes results.yml  # re-plan, played rounds frozen
 python cli.py score my_schedule.csv --season 2026     # score a real/proposed schedule
 python cli.py refresh-reference-data                  # diff data/*.yml against a live API
 python cli.py refresh-travel-times                    # regenerate data/travel_times.yml from OSRM
@@ -255,7 +264,9 @@ time" below.
 
 Each team's `home_venue` in `data/clubs.yml` is the ground it used most in
 NFF's 2026 fixture lists (`baselines/raw/`); a match played elsewhere carries
-its own venue in the baseline CSV and is scored there.
+its own venue in the baseline CSV and is scored there. A team new in 2027 names the
+ground its club or NFF's team page gives. The table and counts below are for 2026;
+in 2027 Haugesund's two teams also share a ground, and Start's women use Sør Arena.
 
 Five clubs' men's and women's teams name the same ground, so the model lets it
 host only one of them on a day (`venue_double_booking`):
