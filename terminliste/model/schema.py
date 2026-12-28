@@ -893,6 +893,9 @@ class Season(BaseModel):
     venue_blackouts: list[VenueBlackout] = Field(default_factory=list)
     global_blackout_ranges: list[GlobalBlackoutRange] = Field(default_factory=list)
     venue_blackout_ranges: list[VenueBlackoutRange] = Field(default_factory=list)
+    # Other home grounds of a team, in order of preference, for days its
+    # `home_venue` is closed (`model/grounds.py`, #244).
+    alternate_venues: dict[str, list[str]] = Field(default_factory=dict)
     fixed_requirements: list[FixedRequirement] = Field(default_factory=list)
     full_round_requirements: list[FullRoundRequirement] = Field(default_factory=list)
     rivalry_fixtures: list[RivalryFixture] = Field(default_factory=list)

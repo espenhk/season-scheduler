@@ -388,6 +388,7 @@ def validate_world(world: World) -> list[str]:
                     f"season {season.id!r} lists {competition_id!r} under european_competitions, "
                     f"but it is a {competition.format}"
                 )
+        errors.extend(_validate_alternate_venues(world, season))
         for blackout in season.venue_blackouts:
             if blackout.venue not in world.venues:
                 errors.append(f"season {season.id!r} blacks out unknown venue {blackout.venue!r}")
@@ -808,6 +809,37 @@ def _range_applies(blackout_range: GlobalBlackoutRange, competition: Competition
     if competition is None or not blackout_range.is_scoped:
         return True
     return blackout_range.applies_to(competition)
+
+
+def _validate_alternate_venues(world: World, season: Season) -> list[str]:
+    errors: list[str] = []
+    for team_id, venues in season.alternate_venues.items():
+        where = f"season {season.id!r}: alternate_venues of {team_id!r}"
+        team = world.teams.get(team_id)
+        if team is None:
+            errors.append(f"{where}: unknown team")
+            continue
+        for venue_id in venues:
+            if venue_id not in world.venues:
+                errors.append(f"{where}: unknown venue {venue_id!r}")
+        if team.home_venue in venues:
+            errors.append(f"{where}: {team.home_venue!r} is already its home venue")
+        if len(set(venues)) != len(venues):
+            errors.append(f"{where}: a venue is listed twice")
+        # The choice of ground looks at blackouts only, so no other team may be
+        # able to take the one it falls back from (#244).
+        sharing = sorted(
+            other.id
+            for other in world.teams.values()
+            if other.id != team_id
+            and (
+                other.home_venue == team.home_venue
+                or team.home_venue in season.alternate_venues.get(other.id, ())
+            )
+        )
+        if sharing:
+            errors.append(f"{where}: its home venue is also used by {', '.join(sharing)}")
+    return errors
 
 
 def _validate_blackout_range_scopes(world: World, season: Season) -> list[str]:

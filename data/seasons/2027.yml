@@ -90,6 +90,14 @@ venue_blackout_ranges:
   # https://rosenborgjentecup.cupmanager.net/arenaer-og-banekart (Koteng Arena)
   - {venue: koteng_arena, start: 2027-05-28, end: 2027-05-30, reason: "Rosenborg Jentecup (youth cup)"}
 
+# Rosenborg's women play some home matches at Lerkendal: NFF's 2027 match list
+# has 4 April, 16 October and the 11 September double weekend with the men there,
+# and the youth cup's page names Lerkendal for their match on the cup weekend
+# (docs/stadium-events-2027.md, both read 2026-12-28). Used here only when Koteng
+# Arena is closed (#244).
+alternate_venues:
+  rosenborg_w: [lerkendal_stadion]
+
 # Matches of teams outside our leagues at a shared ground, on days NFF has
 # published (#235): a ground hosts one match a day.
 venue_blackouts:

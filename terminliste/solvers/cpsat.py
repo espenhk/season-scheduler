@@ -36,6 +36,7 @@ from ..contingency import plan_for
 from ..display import short_date
 from ..frame import SeasonFrame
 from ..model.calendar import SeasonCalendar, build_calendar, calendars_by_competition
+from ..model.grounds import Grounds
 from ..model.loader import World
 from ..model.schema import WEEKDAYS, Fixture, Match
 from ..model.slots import RoundSlot, max_compatible_slots, slots_compatible
@@ -240,6 +241,7 @@ class _Problem:
         self.unfiltered = unfiltered
         self.world: World = request.world
         self.season = request.season
+        self.grounds = Grounds(request.world, request.season)
         self.commitments = request.commitments
         self.frame = request.frame or SeasonFrame.from_resolved(
             request.world, request.cup_schedules, request.commitments
@@ -301,8 +303,7 @@ class _Problem:
         """Days of `slot` on which `home` can host `away`."""
         key = (league.id, home, away, slot)
         if key not in self._days:
-            venue = self.world.team(home).home_venue
-            days = [d for d in slot.days if league.calendar.is_allowed(d, venue)]
+            days = [d for d in slot.days if league.calendar.is_allowed(d, self.grounds.of(home, d))]
             days = _commitment_clear(days, _Sides(home, away), self.commitments)
             self._days[key] = tuple(days)
         return self._days[key]
@@ -463,6 +464,11 @@ class _Placed:
     orientation: int = 0
     # A match a re-plan keeps where it was moved to (#186).
     moved: bool = False
+    # Days the match is played somewhere other than `venue` (#244).
+    elsewhere: dict[date, str] = field(default_factory=dict)
+
+    def venue_on(self, day: date) -> str:
+        return self.elsewhere.get(day, self.venue)
 
     @property
     def key(self) -> str:
@@ -1027,7 +1033,23 @@ def _place_replan(problem: _Problem, notes: list[str] | None = None):
                     f"no day for {fixture.home_team} v {fixture.away_team} in {lg.id} round "
                     f"{fixture.round_index + 1} that clears the blackouts and hard commitments"
                 )
-            placed.append(_Placed(len(placed), fixture, lg, old.venue, slot, days, moved=old.moved))
+            elsewhere = (
+                {}
+                if fixture.key in spec.pinned_keys
+                else problem.grounds.by_day(fixture.home_team, old.venue, days, old.date)
+            )
+            placed.append(
+                _Placed(
+                    len(placed),
+                    fixture,
+                    lg,
+                    old.venue,
+                    slot,
+                    days,
+                    moved=old.moved,
+                    elsewhere=elsewhere,
+                )
+            )
     return placed, None
 
 
@@ -1915,14 +1937,16 @@ def _place(problem: _Problem, solution: _LevelOneSolution):
                     f"no day for {oriented.home_team} v {oriented.away_team} in {lg.id} "
                     f"round {fixture.round_index + 1}"
                 )
+            venue = problem.world.team(oriented.home_team).home_venue
             placed.append(
                 _Placed(
                     len(placed),
                     oriented,
                     lg,
-                    problem.world.team(oriented.home_team).home_venue,
+                    venue,
                     slot,
                     days,
+                    elsewhere=problem.grounds.by_day(oriented.home_team, venue, days),
                 )
             )
     return placed, None
@@ -2046,7 +2070,7 @@ def _build_level_two(
             team_on_date[(item.fixture.home_team, d)].append(var)
             team_on_date[(item.fixture.away_team, d)].append(var)
             home_on_date[(item.fixture.home_team, d)].append(var)
-            venue_on_date[(item.venue, d)].append(var)
+            venue_on_date[(item.venue_on(d), d)].append(var)
             owner[id(var)] = item.index
 
     venue_lit = assume("venue_double_booking")
@@ -2202,11 +2226,13 @@ def _build_level_two(
 
     edge = prices.rule("grass_season_edge")
     for item in placed:
-        venue = world.venue(item.venue)
         weight = prices.team("grass_season_edge", item.fixture.home_team)
-        if venue.surface != "grass" or not weight:
+        if not weight:
             continue
         for d, var in days[item.index].items():
+            venue = world.venue(item.venue_on(d))
+            if venue.surface != "grass":
+                continue
             outside = edge.days_outside_window(d, venue.lat)
             if outside:
                 terms.append((-_scaled(weight * outside / 7), var))
@@ -2275,7 +2301,7 @@ def _extract(solver, placed: list[_Placed], days) -> list[Match]:
                 leg=f.leg,
                 round_index=f.round_index,
                 date=chosen,
-                venue=item.venue,
+                venue=item.venue_on(chosen),
                 moved=item.moved,
             )
         )

@@ -306,6 +306,20 @@ A shared ground is not what ties a club's two teams together:
 `consecutive_home_days` still rewards back-to-back home days, whichever grounds
 they use.
 
+A season file may give a team `alternate_venues`, in order of preference (#244).
+A home match is played at the team's `home_venue` unless that is blacked out for
+the day and an alternate is not (`model/grounds.py`). The choice follows from the
+date, so no solver searches over it, and every venue rule, travel time, the report
+and the exports use the ground chosen; the report marks an alternate one. If both
+are closed the match stays at `home_venue` and breaks `blackout_dates`, and an
+alternate already hosting a match that day breaks `venue_double_booking`. A team
+with alternates may not share its `home_venue` with another team, as another
+match there is not a reason to move. A schedule file that names a ground keeps it.
+
+In 2027 Rosenborg's women have Lerkendal, for the youth cup that takes Koteng Arena
+on 28-30 May. NFF's list also puts some of their matches at Lerkendal on open days,
+such as the double weekend with the men; the solvers do not do that.
+
 ## Data model
 
 ```

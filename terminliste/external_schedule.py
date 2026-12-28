@@ -26,6 +26,7 @@ from dataclasses import dataclass, field, replace
 from datetime import date, datetime
 from pathlib import Path
 
+from .model.grounds import Grounds
 from .model.loader import World
 from .model.schema import Match
 from .scoring.base import Constraint
@@ -353,9 +354,17 @@ def _build_matches(
 ) -> list[Match]:
     leg_by_index = {**_assign_legs(entries), **{i: e.leg for i, e in enumerate(entries) if e.leg}}
 
+    grounds = [(season, Grounds(world, season)) for season in world.seasons.values()]
+
+    def unnamed(team_id: str, day: date) -> str:
+        for season, of_season in grounds:
+            if season.start <= day <= season.end:
+                return of_season.of(team_id, day)
+        return world.team(team_id).home_venue
+
     matches: list[Match] = []
     for i, entry in enumerate(entries):
-        venue = entry.venue or world.team(entry.home_team).home_venue
+        venue = entry.venue or unnamed(entry.home_team, entry.date)
         matches.append(
             Match(
                 competition_id=entry.competition_id,

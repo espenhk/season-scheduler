@@ -71,6 +71,7 @@ import json
 import re
 from typing import Any
 
+from ..model.grounds import Grounds
 from ..model.loader import World
 from ..model.schema import Competition
 from ..scoring.registry import badge_label, describe, rule_name
@@ -181,7 +182,8 @@ def competition_table(entries: list[dict], extra: list[dict] | None = None) -> d
     return table
 
 
-def team_table(world: World) -> dict[str, dict]:
+def team_table(world: World, grounds: Grounds | None = None) -> dict[str, dict]:
+    alternates = grounds.alternates if grounds else {}
     return {
         team.id: {
             "label": world.team_label(team.id),
@@ -189,6 +191,7 @@ def team_table(world: World) -> dict[str, dict]:
             "club": team.club_id,
             "venue": team.home_venue,
             "gender": team.gender,
+            **({"alt": list(alternates[team.id])} if team.id in alternates else {}),
         }
         for team in world.teams.values()
     }
@@ -220,6 +223,7 @@ def shared_tables(
     competitions: dict[str, dict],
     rules: list[dict],
     dual_club_ids: set[str],
+    grounds: Grounds | None = None,
 ) -> dict:
     return {
         "rules": rules,
@@ -230,7 +234,7 @@ def shared_tables(
             cid: {"name": c["name"], "short": c["short"], "cls": competition_class(cid)}
             for cid, c in competitions.items()
         },
-        "teams": team_table(world),
+        "teams": team_table(world, grounds),
         "venues": {venue.id: venue.name for venue in world.venues.values()},
     }
 
