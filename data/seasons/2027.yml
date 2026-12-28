@@ -75,9 +75,11 @@ known_outcomes:
   stabak_w: {cup_women_2027: {r2: won}}
   valerenga_w: {cup_women_2027: {r2: won}}
 
-# Åråsen gets a new pitch, so Lillestrøm open away (NFF's 2027 Eliteserien
-# article); the two opening rounds are 12-22 March. verified: false — an
-# assumption: no date for the pitch being ready is published (#192).
+# Åråsen gets a new pitch, so Lillestrøm open with two away matches: NFF's 2027
+# Eliteserien article and the club, whose first home match is 4 April
+# (https://www.lsk.no/nyheter/terminlista-for-eliteserien-2027-er-klar, read
+# 2026-12-28). verified: false for the dates, the two opening rounds: neither says
+# when the pitch closes or is ready (#192, #229).
 venue_blackout_ranges:
   - {venue: araasen_stadion, start: 2027-03-12, end: 2027-03-22, reason: "New pitch being laid", verified: false}
 
@@ -90,7 +92,8 @@ global_blackouts:
 
 # International windows, first day included, per FIFA's 2023-2030 men's and
 # 2026-2029 women's calendars (https://en.wikipedia.org/wiki/FIFA_International_Match_Calendar,
-# read 2026-12-28).
+# read 2026-12-28). NFF's 2027 master calendars mark the same men's windows and
+# the same first days of the women's (#229).
 global_blackout_ranges:
   - {start: 2027-03-22, end: 2027-03-30, gender: men, reason: "FIFA window (men)"}
   - {start: 2027-06-07, end: 2027-06-15, gender: men, reason: "FIFA window (men)"}
@@ -112,10 +115,13 @@ global_blackout_ranges:
 discouraged_dates:
   - {date: 2027-03-28, reason: "Første påskedag (Easter Sunday)"}
 
-# Fellesferie, weeks 28-30, is this project's own preference (#184). Unverified:
-# no official definition of the weeks was found.
+# Avoiding fellesferie is this project's own preference (#184). Its dates are the
+# joint recommendation of NHO Byggenæringen and Fellesforbundet, 12-30 July (weeks
+# 28-30), here with the weekend that ends it; no law fixes the weeks
+# (https://www.nhobyggenaringen.no/artikler/2026/bygningsferien-2026/, read
+# 2026-12-28, #229).
 discouraged_ranges:
-  - {start: 2027-07-12, end: 2027-08-01, reason: "Fellesferie — low attendance", verified: false}
+  - {start: 2027-07-12, end: 2027-08-01, reason: "Fellesferie — low attendance"}
 
 # Åråsen gets a new pitch, so Lillestrøm start with two away matches, which
 # forces Sandefjord to start with two at home (NFF's 2027 Eliteserien article).
@@ -157,7 +163,7 @@ fixed_requirements:
   # qualifying round legs, and as a hard rule it made feasible schedules fragile
   # (#192). verified: false as a club wish: only the festival
   # dates, 19-24 July 2027, are sourced (https://www.moldejazz.no/en, read
-  # 2026-12-28).
+  # 2026-12-28); no statement of such a wish by Molde FK was found (#229).
   - id: moldejazz_2027_molde
     date: 2027-07-24
     home_team: molde_m
@@ -192,14 +198,16 @@ rivalry_fixtures:
 # Monday is 17 May. The midweek dates are this project's own, clear of the FIFA
 # windows, breaks, the men's cup dates and, for the men, UEFA qualifying. The solver
 # keeps a club clear of its own cup and UEFA dates, so a candidate may meet some.
-# `verified: false` because none is a published round.
+# `verified: false` where NFF has no round that day; 23 June is Eliteserien round 13
+# in its master calendar (https://www.fotball.no/globalassets/hovedterminliste/hovedterminliste-menn-2027.pdf,
+# read 2026-12-28, #229).
 extra_round_slots:
   - {date: 2027-05-06, kind: holiday, reason: "Kristi himmelfartsdag (Ascension Day)"}
   - {date: 2027-04-28, kind: midweek, competitions: [eliteserien_2027], reason: "Midweek round", verified: false}
   - {date: 2027-05-05, kind: midweek, reason: "Midweek round", verified: false}
   - {date: 2027-05-26, kind: midweek, reason: "Midweek round", verified: false}
   - {date: 2027-06-02, kind: midweek, reason: "Midweek round", verified: false}
-  - {date: 2027-06-23, kind: midweek, competitions: [eliteserien_2027], reason: "Midweek round", verified: false}
+  - {date: 2027-06-23, kind: midweek, competitions: [eliteserien_2027], reason: "Midweek round"}
   - {date: 2027-08-04, kind: midweek, competitions: [toppserien_2027], reason: "Midweek round", verified: false}
   - {date: 2027-08-18, kind: midweek, competitions: [toppserien_2027], reason: "Midweek round", verified: false}
   - {date: 2027-09-01, kind: midweek, reason: "Midweek round", verified: false}
@@ -218,8 +226,8 @@ move_midweeks:
 
 # Catch-up midweeks kept free of league fixtures (#9), this project's own. The
 # men can use 14 April (only the Champions League quarter-final, unlikely to
-# concern a Norwegian club), 19 May, 6 October, 17 November and 1 December (NFF's
-# own date for postponed matches). The women, with FIFA windows and an earlier
+# concern a Norwegian club), 19 May, 6 October, 17 November and 1 December (in NFF's
+# men's master calendar as "Utsatte kamper", postponed matches). The women, with FIFA windows and an earlier
 # season end, can use 12 May, 19 May, 13 and 27 October (those two meet only the
 # men's Champions League).
 reserve_dates:
@@ -230,4 +238,4 @@ reserve_dates:
   - {date: 2027-10-13, reason: "Catch-up midweek", verified: false}
   - {date: 2027-10-27, reason: "Catch-up midweek", verified: false}
   - {date: 2027-11-17, reason: "Catch-up midweek", verified: false}
-  - {date: 2027-12-01, reason: "Catch-up midweek", verified: false}
+  - {date: 2027-12-01, reason: "Catch-up midweek"}

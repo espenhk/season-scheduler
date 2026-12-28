@@ -269,7 +269,8 @@ Each team's `home_venue` in `data/clubs.yml` is the ground it used most in
 NFF's 2026 fixture lists (`baselines/raw/`); a match played elsewhere carries
 its own venue in the baseline CSV and is scored there. A team new in 2027 names the
 ground its club or NFF's team page gives. The table and counts below are for 2026;
-in 2027 Haugesund's two teams also share a ground, and Start's women use Sør Arena.
+in 2027 Haugesund's two teams also share a ground, and Start's women use Sparebanken
+Norge Arena Kristiansand.
 
 Five clubs' men's and women's teams name the same ground, so the model lets it
 host only one of them on a day (`venue_double_booking`):
