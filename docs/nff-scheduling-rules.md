@@ -274,8 +274,9 @@ UEFA men's qualifying 2027 [UEFA]: first round 6-8 and 13-15 July; second 20-22 
 - Any stated minimum number of rounds between two meetings.
 - Any police, travel or northern-Norway criterion. Absence here means "not found", not "does not
   exist".
-- Women's cup quarter-final and semi-final dates in 2027. The master calendar PDFs came through as
-  garbled text, so nothing here relies on them alone except where marked.
+- Cup round dates in 2028 (round 4 on): the 2027 master calendars stop at December 2027. They give
+  the 2027 dates: the women's PDF reads with `pdftotext -layout`, the men's has to be read as an
+  image.
 - 2025 and 2026 press coverage of individual European moves; examples come from the published lists.
 
 ## Sources

@@ -1,7 +1,8 @@
 """A weight budget for the report page (#42), so it does not quietly grow back.
 
-The 2026 season is built for real (a one-second search is enough: the page's size depends
-on the fixtures and their badges, not on how well they were placed) and the page measured.
+The 2026 season and the newest one are built for real (a one-second search is enough: the
+page's size depends on the fixtures and their badges, not on how well they were placed) and
+the pages measured.
 The limits are a sanity ceiling against runaway growth, such as an accidental per-fixture
 duplication, not a target. The owner set the byte limits on 28 Dec 2026 (#215); the figures
 in brackets are from then:
@@ -10,6 +11,9 @@ in brackets are from then:
     gzipped       under 900 kB        (about 155 kB)
     live nodes    under 10,000        (about 6,800 desktop and 3,700 phone in the default view,
                                        8,700 in the busiest desktop view, the combined list)
+
+The 2027 page, with many more possible dates, was about 1.16 MB, 174 kB gzipped, 8,100 nodes
+by default and 9,400 in the combined list (#192).
 
 If one fails, look for markup repeated per fixture or per option before raising a limit.
 """
@@ -23,14 +27,17 @@ from pathlib import Path
 
 import pytest
 
+from terminliste.model.loader import load_world
+
 ROOT = Path(__file__).resolve().parents[2]
 MAX_BYTES = 5_000_000
 MAX_GZIP_BYTES = 900_000
 MAX_NODES = 10_000
+SEASONS = sorted({"2026", load_world(ROOT / "data").latest_season_id()})
 
 
-@pytest.fixture(scope="module")
-def season_page(tmp_path_factory):
+@pytest.fixture(scope="module", params=SEASONS)
+def season_page(request, tmp_path_factory):
     out = tmp_path_factory.mktemp("season")
     subprocess.run(
         [
@@ -38,7 +45,7 @@ def season_page(tmp_path_factory):
             "cli.py",
             "generate",
             "--season",
-            "2026",
+            request.param,
             "--solver",
             "local",
             "--seed",
@@ -52,7 +59,7 @@ def season_page(tmp_path_factory):
         check=True,
         capture_output=True,
     )
-    return out / "2026.html"
+    return out / f"{request.param}.html"
 
 
 def test_the_page_stays_under_its_byte_budget(season_page):

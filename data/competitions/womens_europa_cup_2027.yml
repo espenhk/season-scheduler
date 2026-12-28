@@ -1,0 +1,69 @@
+# 2027-28 UEFA Women's Europa Cup (#192). See womens_europa_cup_2026.yml for
+# the drop-down shape. Only rounds up to the December 2027 season end are listed.
+#
+# Entrants from the final 2026 Toppserien table: Brann (champion) and Aalesund
+# (second) to the Champions League second qualifying round, Rosenborg (third) to
+# the Europa Cup first qualifying round
+# (https://en.wikipedia.org/wiki/2026_Toppserien and
+# https://www.rsssf.no/2027/WEcup.html, read 2026-12-28). No women's place
+# depends on the cup.
+#
+# verified: false. Leg dates are UEFA's published calendar (https://www.uefa.com/news-media/news/02ac-225ba8d42cdc-cf6fed58f858-1000--2027-european-football-calendar-dates-for-all-uefa-competiti/, read
+# 2026-12-28); windows where it names two days. Win probabilities are placeholders.
+id: womens_europa_cup_2027
+name: UEFA Women's Europa Cup
+short_name: "UWEC"
+season: 2027
+gender: women
+format: european
+movable: false
+
+color: "#889868"
+
+team_count: 3
+teams:
+  - rosenborg_w
+  - brann_w
+  - aalesund_w
+
+min_rest_days: 2
+matchday_weekdays: [tuesday, wednesday, thursday]
+
+european_rounds:
+  - id: q1
+    name: First qualifying round
+    first_leg:
+      forced_date: 2027-08-26
+    second_leg:
+      forced_date: 2027-09-01
+    ties:
+      - {team: rosenborg_w, reached: true}
+      - {team: brann_w}
+      - {team: aalesund_w}
+
+  - id: q2
+    name: Second qualifying round
+    first_leg:
+      forced_date: 2027-09-22
+    second_leg:
+      forced_date: 2027-09-29
+    ties:
+      - {team: rosenborg_w}
+      - {team: brann_w}
+      - {team: aalesund_w}
+
+  - id: r16
+    name: Round of 16
+    stage: knockout
+    first_leg:
+      window_start: 2027-10-20
+      window_end: 2027-10-21
+      granularity: week
+    second_leg:
+      window_start: 2027-11-09
+      window_end: 2027-11-10
+      granularity: week
+    ties:
+      - {team: rosenborg_w}
+      - {team: brann_w}
+      - {team: aalesund_w}

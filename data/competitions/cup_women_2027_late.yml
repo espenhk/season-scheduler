@@ -1,0 +1,50 @@
+# The 2026-27 women's cup tie between Arna-Bjørnar and Åsane, played in round 2 on
+# 7 March 2027: one of them meets Haugesund in round 3 on 21 March (#192). A file
+# of its own, so that the 2026 season, which shares cup_women_2027.yml, is left as
+# it is. Each club goes through with probability 0.5 (an estimate).
+#
+# verified: true for the dates, from NFF's women's master calendar (https://www.fotball.no/globalassets/hovedterminliste/htk-2027-oppdatert-desember.pdf,
+# read 2026-12-28) and its Round 3 article
+# (https://www.fotball.no/turneringer/nm-kvinner/2026/nm-kvinner-slik-spilles-3.-runde).
+id: cup_women_2027_late
+name: NM Cupen 2026/27 (kvinner), late tie
+short_name: "NM26/27(k2)"
+season: 2027
+gender: women
+format: cup
+
+# NM cup family colour, a shade of red (#36); see the colour test in tests/report/test_render.py.
+color: "#d87090"
+
+movable: false
+
+team_count: 2
+teams:
+  - arna_bjornar_w
+  - aasane_w
+
+min_rest_days: 2
+
+cup_rounds:
+  - id: r2
+    name: Round 2
+    advance_probability: 0.5
+    forced_date: 2027-03-07
+    note: "Åsane - Arna-Bjørnar."
+  - id: r3
+    name: Round 3
+    advance_probability: 0.85
+    forced_date: 2027-03-21
+    note: "The winner is at home to Haugesund."
+  - id: qf
+    name: Quarter-final
+    forced_date: 2027-03-30
+    note: "NFF's women's master calendar."
+  - id: sf
+    name: Semi-final
+    forced_date: 2027-04-28
+    note: "NFF's women's master calendar."
+  - id: final
+    name: Final
+    forced_date: 2027-05-22
+    note: "NFF's women's master calendar."

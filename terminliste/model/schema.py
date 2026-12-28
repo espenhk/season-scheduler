@@ -203,6 +203,23 @@ class EuropeanTie(BaseModel):
     # The team is known to be in this round, so it and every earlier round of
     # its path are certain.
     reached: bool = False
+    # Chance the team gets this place at all, on the round it enters by: a
+    # cup-winner slot before the final. Otherwise it enters by `otherwise_*`, or
+    # not at all (#192).
+    entry_probability: float = Field(default=1.0, ge=0.0, le=1.0)
+    otherwise_competition: str | None = None
+    otherwise_round: str | None = None
+
+    @model_validator(mode="after")
+    def _otherwise_is_paired(self) -> EuropeanTie:
+        if (self.otherwise_competition is None) != (self.otherwise_round is None):
+            raise ValueError(
+                f"tie for {self.team!r}: otherwise_competition and otherwise_round must be "
+                f"set together, or not at all"
+            )
+        if self.otherwise_competition is not None and self.entry_probability >= 1.0:
+            raise ValueError(f"tie for {self.team!r}: otherwise_* needs entry_probability below 1")
+        return self
 
 
 class EuropeanRound(BaseModel):
@@ -867,6 +884,9 @@ class Season(BaseModel):
     contingency_policy: ContingencyPolicy = Field(default_factory=ContingencyPolicy)
     reserve_dates: list[ReserveDate] = Field(default_factory=list)
     start_finish_exemptions: list[StartFinishExemption] = Field(default_factory=list)
+    # Results already played when the data was written, as team -> competition ->
+    # round -> won/lost/reached; `--outcomes` adds to them (#192).
+    known_outcomes: dict[str, dict[str, dict[str, str]]] = Field(default_factory=dict)
     move_midweeks: list[MidweekWindow] = Field(default_factory=list)
 
     @cached_property

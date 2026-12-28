@@ -16,7 +16,8 @@ Every team gets an outcome tree (`rounds/outcome_tree.py`): a node per round it
 may play, with a win and a loss edge, where a loss either drops into another
 competition's round (`drop_to_*`), goes to a main tournament (`on_loss_main`)
 or ends the run. Each node's `reached_probability` follows from the ties'
-`win_probability`, and only commitments at or above the season's
+`win_probability` (a tie with `entry_probability` below 1 adds a dateless node
+ahead of its entry round), and only commitments at or above the season's
 `contingency_policy.hard_threshold` block the league calendar. Once a real
 result is known, mark the tie `reached: true` (or delete the branch not taken)
 and regenerate.
@@ -272,7 +273,40 @@ def resolve_team_tree(
         in_progress.discard(node_id)
         return node_id
 
-    tree.roots.append(round_node(home_competition, entry))
+    def entry_node(competition: Competition, round_: EuropeanRound) -> str:
+        """The entry round itself, or, for a place not yet secured, a node with
+        no dates that leads to it or to the `otherwise_*` entry."""
+        tie = next(t for t in round_.ties if t.team == team_id)
+        if tie.entry_probability >= 1.0:
+            return round_node(competition, round_)
+        node_id = f"{team_id}/{competition.id}/{round_.id}_entry"
+        otherwise = None
+        if tie.otherwise_competition is not None:
+            other = competitions_by_id.get(tie.otherwise_competition)
+            other_round = other and _round_by_id(other, tie.otherwise_round)
+            if other_round is None or team_id not in other_round.entrants:
+                raise EuropeanCascadeError(
+                    f"{team_id!r} otherwise enters {tie.otherwise_competition!r} round "
+                    f"{tie.otherwise_round!r}, which has no tie for it"
+                )
+            otherwise = entry_node(other, other_round)
+        tree.add(
+            OutcomeNode(
+                node_id=node_id,
+                team_id=team_id,
+                competition_id=competition.id,
+                round_id=f"{round_.id}_entry",
+                source="uefa",
+                min_rest_days=competition.min_rest_days,
+                legs=(),
+                on_win=round_node(competition, round_),
+                on_loss=otherwise,
+                win_probability=tie.entry_probability,
+            )
+        )
+        return node_id
+
+    tree.roots.append(entry_node(home_competition, entry))
     return tree
 
 
@@ -473,6 +507,13 @@ def resolve_european_trees(
         for round_ in competition.european_rounds
         if round_.drop_to_competition is not None
         for team_id in round_.entrants
+    }
+    routed_to |= {
+        (tie.team, tie.otherwise_competition, tie.otherwise_round)
+        for competition in competitions
+        for round_ in competition.european_rounds
+        for tie in round_.ties
+        if tie.otherwise_competition is not None
     }
     by_id = {c.id: c for c in competitions}
 

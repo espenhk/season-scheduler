@@ -6,14 +6,15 @@
 # `terminliste/rounds/cup_schedule.py` for how forced_date/window_start/
 # window_end/preferred_weekday work.
 #
-# verified: false — Round 2, Round 3 and the final are NFF-published dates
-# (read 2026-12-10). Unconfirmed: the quarter-final and semi-final dates, still
-# estimates (NFF's 2027 hovedterminliste PDF could not be read reliably), and
-# Round 3's day: NFF's fixture list has Sunday 21 March, its hovedterminliste
-# article says 20 March.
+# verified: true for every round's date, from NFF's fixture list and women's
+# master calendar (read 2026-12-28). The calendar is a PDF that reads with
+# `pdftotext -layout`; it gives Round 3 on 21 March (NFF's article says 20),
+# the quarter-final on 30 March with 7 April as the reserve for clubs in Europe,
+# and the semi-final on 28 April. Brann's 7 April quarter-final is an
+# assumption: they are the one Norwegian club left in Europe.
 # sources:
 #   - "https://www.fotball.no/fotballdata/turnering/hjem/?fiksId=211130&underside=kamper (NFF fixture list: Round 2 and Round 3 match dates)"
-#   - "https://www.fotball.no/tema/nff-nyheter/2026/se-hovedterminlistene-for-2027/ (final 22 May 2027; Round 3 given as 20 Mar)"
+#   - "https://www.fotball.no/globalassets/hovedterminliste/htk-2027-oppdatert-desember.pdf (Round 3 to the final)"
 id: cup_women_2027
 name: NM Cupen 2026/27 (kvinner)
 short_name: "NM26/27(k)"
@@ -73,16 +74,14 @@ cup_rounds:
     note: "Sun 21 Mar 2027 in NFF's fixture list; NFF's hovedterminliste article says 20 March."
   - id: qf
     name: Quarter-final
-    window_start: 2027-04-01
-    window_end: 2027-04-30
-    granularity: month
-    note: "Estimated, unconfirmed — no NFF date read; assumed April 2027."
+    forced_date: 2027-03-30
+    team_overrides:
+      brann_w: 2027-04-07
+    note: "Tue 30 Mar 2027, with 7 Apr as the reserve for clubs in Europe (NFF's women's master calendar); Brann's use of it is assumed."
   - id: sf
     name: Semi-final
-    window_start: 2027-05-01
-    window_end: 2027-05-19
-    granularity: month
-    note: "Estimated, unconfirmed — no NFF date read; assumed early-to-mid May 2027, ahead of the final."
+    forced_date: 2027-04-28
+    note: "Wed 28 Apr 2027 (NFF's women's master calendar)."
   - id: final
     name: Final
     forced_date: 2027-05-22
