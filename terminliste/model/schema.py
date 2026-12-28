@@ -960,6 +960,21 @@ class HigherRiskPairing(BaseModel):
         return listed + [(self.away_team, self.home_team)] if self.both_ways else listed
 
 
+class PairedHomeGround(BaseModel):
+    """`home_team`'s match against `away_team` is played at `venue` when the
+    `with_` fixture is 1 to `within_days` days before or after it (#261)."""
+
+    home_team: str
+    away_team: str
+    with_home_team: str
+    with_away_team: str
+    venue: str
+    within_days: int = Field(1, ge=1)
+    # Who settled it, and when, for the rules list.
+    origin: str
+    note: str = ""
+
+
 class Season(BaseModel):
     # Coerced to str so `id: 2026` in YAML — the natural way to write it —
     # loads without ceremony.
@@ -991,6 +1006,7 @@ class Season(BaseModel):
     # Other home grounds of a team, in order of preference, for days its
     # `home_venue` is closed (`model/grounds.py`, #244).
     alternate_venues: dict[str, list[str]] = Field(default_factory=dict)
+    paired_home_grounds: list[PairedHomeGround] = Field(default_factory=list)
     fixed_requirements: list[FixedRequirement] = Field(default_factory=list)
     full_round_requirements: list[FullRoundRequirement] = Field(default_factory=list)
     rivalry_fixtures: list[RivalryFixture] = Field(default_factory=list)

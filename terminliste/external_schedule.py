@@ -382,6 +382,12 @@ def _build_matches(
                 moved=entry.moved,
             )
         )
+    # A ground the row names stands; an unnamed one may be a paired one (#261).
+    for season, of_season in grounds:
+        here = [i for i, m in enumerate(matches) if season.start <= m.date <= season.end]
+        for at, venue in of_season.repair([matches[i] for i in here]).items():
+            if entries[here[at]].venue is None:
+                matches[here[at]] = matches[here[at]].model_copy(update={"venue": venue})
     return matches
 
 

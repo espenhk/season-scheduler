@@ -389,6 +389,7 @@ def validate_world(world: World) -> list[str]:
                     f"but it is a {competition.format}"
                 )
         errors.extend(_validate_alternate_venues(world, season))
+        errors.extend(_validate_paired_home_grounds(world, season))
         for blackout in season.venue_blackouts:
             if blackout.venue not in world.venues:
                 errors.append(f"season {season.id!r} blacks out unknown venue {blackout.venue!r}")
@@ -840,6 +841,24 @@ def _validate_alternate_venues(world: World, season: Season) -> list[str]:
         )
         if sharing:
             errors.append(f"{where}: its home venue is also used by {', '.join(sharing)}")
+    return errors
+
+
+def _validate_paired_home_grounds(world: World, season: Season) -> list[str]:
+    errors: list[str] = []
+    seen: set[tuple[str, str]] = set()
+    for pair in season.paired_home_grounds:
+        where = f"season {season.id!r}: paired_home_grounds of {pair.home_team!r}"
+        teams = (pair.home_team, pair.away_team, pair.with_home_team, pair.with_away_team)
+        errors.extend(f"{where}: unknown team {t!r}" for t in teams if t not in world.teams)
+        if pair.venue not in world.venues:
+            errors.append(f"{where}: unknown venue {pair.venue!r}")
+        if pair.home_team == pair.away_team or pair.with_home_team == pair.with_away_team:
+            errors.append(f"{where}: a fixture needs two different teams")
+        # One ground per fixture, so the order of the entries never matters.
+        if (pair.home_team, pair.away_team) in seen:
+            errors.append(f"{where}: the fixture is paired twice")
+        seen.add((pair.home_team, pair.away_team))
     return errors
 
 

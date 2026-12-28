@@ -56,6 +56,7 @@ from .local_search import (
     _kickoffs,
     _restore,
     _round_slots,
+    _settle_grounds,
     _snap,
     _with_detail,
 )
@@ -435,6 +436,11 @@ class _SubSolver:
             match = working[entry[0]]
             if (match.home_team, match.date) != (entry[1], entry[3]):
                 changed.append(entry[0])
+        moves = [entry for entry in snapshot if entry[0] in changed]
+        _settle_grounds(self.problem.grounds, working, moves)
+        for entry in moves[len(changed) :]:
+            snapshot.append(entry)
+            changed.append(entry[0])
         if not changed:
             audit.unchanged += 1
             self._count(name, option, kept=False, hard=())

@@ -694,6 +694,7 @@ def _move_stuck(chosen: list[Candidate], request: SolveRequest, notes: list[str]
             replan.freeze_before,
             trees,
             replan.reference_dates,
+            frozen=replan.frozen_keys,
         )
         for key, reason in stuck.items():
             line = f"{key} still breaks a hard rule and was not moved out of its slot: {reason}"
@@ -701,7 +702,8 @@ def _move_stuck(chosen: list[Candidate], request: SolveRequest, notes: list[str]
                 notes.append(error(line))
         if not moves:
             continue
-        matches = apply_moves(candidate.matches, moves, Grounds(request.world, request.season))
+        grounds = Grounds(request.world, request.season, replan.frozen_keys)
+        matches = apply_moves(candidate.matches, moves, grounds)
         matches.sort(key=lambda m: (m.date, m.competition_id, m.home_team))
         candidate.matches = assign_kickoff_times(
             matches,
@@ -964,6 +966,21 @@ def _restore(matches: list[WorkingMatch], snapshot: list[_Snapshot]) -> None:
         match.round_index = round_index
 
 
+def _settle_grounds(
+    grounds: Grounds, matches: list[WorkingMatch], snapshot: list[_Snapshot]
+) -> None:
+    """Move a paired match to its ground after a move touched it or the other
+    fixture (#261), adding it to `snapshot` so scoring and undo see it."""
+    changed = {entry[0] for entry in snapshot}
+    # Cheap enough for every move: most touch no home match of a paired team.
+    if not any(matches[i].home_team in grounds.paired_homes for i in changed):
+        return
+    for i, venue in grounds.repair(matches, changed).items():
+        if i not in changed:
+            snapshot.append(_snap(i, matches[i]))
+        matches[i].venue = venue
+
+
 _OPERATORS = 6
 _MIN_WEIGHT = 0.03
 # Pseudo-improvements spread over the base mix, so a window with few real ones
@@ -999,7 +1016,7 @@ class _MoveSet:
         self._live = live
         self._base_weights = base_weights or LocalSearchSettings().operator_base_weights
         replan = request.replan
-        self._grounds = Grounds(request.world, request.season)
+        self._grounds = Grounds(request.world, request.season, replan.frozen_keys if replan else ())
         self._domains = DayDomains(
             calendars,
             request.commitments,
@@ -1100,6 +1117,12 @@ class _MoveSet:
         roll = rng.random()
         operator = next((i for i, cut in enumerate(self._cuts) if roll < cut), self._last_enabled)
         self.last_operator = operator
+        snapshot = self._operate(operator, rng)
+        if snapshot:
+            _settle_grounds(self._grounds, self._matches, snapshot)
+        return snapshot
+
+    def _operate(self, operator: int, rng: random.Random) -> list[_Snapshot] | None:
         if operator == 0:
             return self._shift_day(rng)
         if operator == 1:

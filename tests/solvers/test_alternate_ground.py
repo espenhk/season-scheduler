@@ -6,7 +6,7 @@ import factories as f
 import pytest
 from test_solver_contract import SOLVERS, _get_scheduler, _small_world
 
-from terminliste.model.schema import VenueBlackoutRange
+from terminliste.model.schema import PairedHomeGround, VenueBlackoutRange
 from terminliste.model.travel import ApiTravelModel
 from terminliste.scoring.base import EvalContext, ScheduleIndex
 from terminliste.scoring.registry import build_constraints
@@ -67,3 +67,43 @@ def test_the_alternate_hosts_one_match_a_day():
     )
     ctx = EvalContext(world=world, season=season, travel=ApiTravelModel(world))
     assert rule.evaluate(ScheduleIndex(both), ctx).count == 1
+
+
+@pytest.mark.parametrize("solver_name", SOLVERS)
+def test_every_backend_returns_a_paired_match_on_its_ground(solver_name):
+    world, season, competitions = _world(alternates=False)
+    season = season.model_copy(
+        update={
+            "venue_blackout_ranges": [],
+            "paired_home_grounds": [
+                PairedHomeGround(
+                    home_team="w0",
+                    away_team="w1",
+                    with_home_team="m0",
+                    with_away_team="m1",
+                    venue="v0",
+                    # Wide enough that the two end up inside it for some seed.
+                    within_days=200,
+                    origin="test",
+                )
+            ],
+        }
+    )
+    request = SolveRequest(
+        world=world,
+        season=season,
+        competitions=competitions,
+        constraints=build_constraints(world, season, competitions),
+        ctx=EvalContext(world=world, season=season, travel=ApiTravelModel(world)),
+        seed=3,
+        top_n=1,
+        time_budget_s=10.0,
+        iterations=4_000,
+    )
+    best = _get_scheduler(solver_name).solve(request).best
+
+    assert best.score.feasible, best.score.hard_results()
+    paired = next(m for m in best.matches if (m.home_team, m.away_team) == ("w0", "w1"))
+    other = next(m for m in best.matches if (m.home_team, m.away_team) == ("m0", "m1"))
+    assert paired.date != other.date
+    assert paired.venue == "v0"
