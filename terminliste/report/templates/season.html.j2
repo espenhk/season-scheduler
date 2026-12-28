@@ -8,121 +8,12 @@
 <meta property="og:type" content="website">
 <link rel="canonical" href="{{ header.page_url }}">
 <meta property="og:url" content="{{ header.page_url }}">
-<meta name="theme-color" content="#f7f7f5" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#141413" media="(prefers-color-scheme: dark)">
 <meta property="og:title" content="{{ title }}">
 <meta property="og:description" content="{{ description }}">
 <meta name="twitter:card" content="summary">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231e8449'/%3E%3Crect x='6' y='9' width='20' height='17' rx='2' fill='%23fff'/%3E%3Crect x='6' y='9' width='20' height='5' rx='2' fill='%23145a32'/%3E%3Cpath d='M10 17h4v3h-4zM18 17h4v3h-4zM10 22h4v2h-4z' fill='%231e8449'/%3E%3C/svg%3E">
+{% include "_head.html.j2" %}
 <style>
-  /* Global: the page's own `display` rules (grids, flex rows) would otherwise win over the hidden attribute. */
-  [hidden] { display: none !important; }
-  :root {
-    color-scheme: light dark;
-    --bg: #f7f7f5;
-    --panel: #ffffff;
-    --ink: #1c1c1a;
-    --ink-2: #45453f;
-    --muted: #595953;
-    --line: #e0e0da;
-    --good: #1e8449;
-    --bad: #c0392b;
-    --warn: #b9770e;
-    --accent: #1d5f8a;
-    /* Text in the cost colour: --warn stays for edges, this one clears 4.5:1 on the panel and page. */
-    --warn-ink: #94620a;
-    --good-ink: #14653a;
-    --bad-ink: #a52e22;
-    /* Borders of form controls and other boundaries that must read at 3:1; --line is only a divider. */
-    --control-line: #85857f;
-    --panel-pad: 24px;
-    /* Surfaces and tints: every fill the page uses is a variable, so the dark theme only re-states these. */
-    --surface: #fcfcfb;
-    --surface-2: #f6f6f3;
-    --tint-neutral: #eeeee9;
-    --tint-accent: #eaf2f8;
-    --tint-good: #f1f9f4;
-    --tint-good-strong: #e8f6ee;
-    --tint-warn: #fdf7ec;
-    --tint-warn-strong: #fbefd5;
-    --tint-bad: #fdf2f0;
-    --tint-bad-strong: #fbe6e3;
-    --good-line: #bfe0cc;
-    --warn-line: #ecd199;
-    --bad-line: #f2c6c0;
-    --flash: #ffd9a8;
-    /* A fixture that may move to a fallback day: its badge, ghost and calendar mark. */
-    --move-ink: #4338ca;
-    --move-line: #9b9ee0;
-    --move-tint: #eef0fe;
-    /* Text on a solid --ink / --accent / --bad fill, and the tooltip's own dark box. */
-    --on-ink: #ffffff;
-    --on-ink-muted: #c9c9c4;
-    --on-accent: #ffffff;
-    --on-bad: #ffffff;
-    --tip-bg: #1c1c1a;
-    --tip-fg: #ffffff;
-    --tip-muted: #c9c9c4;
-    /* A thin ring on club swatches: two navies, or a pale yellow on white, stay apart. */
-    --swatch-ring: rgba(0, 0, 0, 0.5);
-  }
-  @media screen and (prefers-color-scheme: dark) {
-    :root {
-      --bg: #141413;
-      --panel: #1e1e1c;
-      --ink: #ecece8;
-      --ink-2: #c8c8c2;
-      --muted: #aeaea7;
-      --line: #3b3b36;
-      --good: #4fbf7f;
-      --bad: #ef7a6d;
-      --warn: #d9a03a;
-      --accent: #5aa9dd;
-      --warn-ink: #e6b04c;
-      --good-ink: #6fd39a;
-      --bad-ink: #ef7a6d;
-      --control-line: #85857e;
-      --surface: #242422;
-      --surface-2: #2a2a27;
-      --tint-neutral: #343430;
-      --tint-accent: #1d3040;
-      --tint-good: #1b2b22;
-      --tint-good-strong: #1f3a2a;
-      --tint-warn: #302817;
-      --tint-warn-strong: #3d3018;
-      --tint-bad: #321e1b;
-      --tint-bad-strong: #4a2622;
-      --good-line: #2f5a41;
-      --warn-line: #5d4a22;
-      --bad-line: #5e2d28;
-      --flash: #5a4120;
-      --move-ink: #b4b8ff;
-      --move-line: #5a5fb0;
-      --move-tint: #23264a;
-      --on-ink: #1c1c1a;
-      --on-ink-muted: #55554f;
-      --on-accent: #0c1a25;
-      --on-bad: #2a0d09;
-      --tip-bg: #2e2e2a;
-      --tip-fg: #f2f2ee;
-      --tip-muted: #b4b4ad;
-      --swatch-ring: rgba(255, 255, 255, 0.55);
-    }
-  }
-  * { box-sizing: border-box; }
-  /* --bar-h is the sticky controls bar's height, kept current by report.js, so every scroll target clears it. */
-  html { --bar-h: 0px; scroll-padding-top: calc(var(--bar-h) + 8px); }
-  body {
-    margin: 0;
-    background: var(--bg);
-    color: var(--ink);
-    font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-  }
-  .wrap { max-width: 1180px; margin: 0 auto; padding: 32px 20px 80px; }
-  header h1 { margin: 0 0 4px; font-size: 26px; letter-spacing: -0.01em; }
-  header .sub { color: var(--muted); font-size: 14px; }
-  header .intro { margin: 8px 0 10px; max-width: 70ch; }
-  header .sub a { color: inherit; }
+{% include "_base.css.j2" %}
   .notes {
     margin: 16px 0 0; padding: 12px 14px; border-left: 3px solid var(--warn);
     background: var(--tint-warn); font-size: 14px;
@@ -266,7 +157,6 @@
   }
   .skip-link:focus { top: 8px; }
   main:focus { outline: none; }
-  :where(a, button, summary, select, input, [tabindex]):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   .panel {
     background: var(--panel); border: 1px solid var(--line);
     border-radius: 0 8px 8px 8px; padding: var(--panel-pad);
@@ -275,14 +165,6 @@
 
   /* -- score header -- */
   .scoreline { display: flex; align-items: baseline; gap: 20px; flex-wrap: wrap; }
-  .total { font-size: 34px; font-weight: 700; letter-spacing: -0.02em; }
-  .total small { font-size: 13px; font-weight: 400; color: var(--muted); margin-left: 6px; }
-  .badge {
-    font-size: 12px; font-weight: 700; padding: 4px 10px; border-radius: 20px;
-    text-transform: uppercase; letter-spacing: 0.04em;
-  }
-  .badge.ok { background: var(--tint-good-strong); color: var(--good-ink); }
-  .badge.fail { background: var(--tint-bad-strong); color: var(--bad-ink); }
 
   .headlines { display: flex; gap: 28px; margin: 20px 0 4px; flex-wrap: wrap; }
   .headline .v { font-size: 24px; font-weight: 700; }
@@ -782,8 +664,6 @@
   .flag-legend li { display: flex; gap: 8px; align-items: baseline; }
   .flag-legend .flag { cursor: default; flex: none; }
   .legend { display: flex; gap: 16px; flex-wrap: wrap; font-size: 13px; color: var(--muted); margin: 14px 0 0; align-items: center; }
-  footer { margin-top: 40px; color: var(--muted); font-size: 12.5px; }
-  footer a { color: var(--ink); }
 
   /* -- month calendar (issue espenhk/espenhk-hobby-projects#77) -- */
   .month { margin-top: 26px; }
