@@ -39,7 +39,9 @@ To rebuild an older season, run the workflow by hand with its `season` input.
 holidays), not from where NFF placed matches (#191). It lists the rest of the 2026-27 cups and
 UEFA competitions, both 2027-28 editions, the cup results already played (`known_outcomes`) and
 a blackout of Åråsen for Lillestrøm's first two rounds; many dates and all the odds are
-projections or estimates, marked in the data files (#192). Toppserien stops from 7 June to the
+projections or estimates, marked in the data files (#192). Known events at the grounds are
+blacked out on their own days, searched per ground in
+[docs/stadium-events-2027.md](docs/stadium-events-2027.md) (#235). Toppserien stops from 7 June to the
 Women's World Cup final on 25 July, longer than NFF's own break. Easter Sunday is
 discouraged rather than closed and 23 June is open. The midweek round slots and reserve
 dates are this project's own, not published NFF dates.

@@ -80,6 +80,50 @@ known_outcomes:
 # assumption: no date for the pitch being ready is published (#192).
 venue_blackout_ranges:
   - {venue: araasen_stadion, start: 2027-03-12, end: 2027-03-22, reason: "New pitch being laid", verified: false}
+  # Events at the grounds (#235): the event days only, by the owner's decision.
+  # Every ground searched, and what was found but has no date or ground yet, is
+  # in docs/stadium-events-2027.md. All read 2026-12-28.
+  # https://rosenborgjentecup.no/ (dates) and
+  # https://rosenborgjentecup.cupmanager.net/arenaer-og-banekart (Koteng Arena)
+  - {venue: koteng_arena, start: 2027-05-28, end: 2027-05-30, reason: "Rosenborg Jentecup (youth cup)"}
+  # https://www.sommernatt.com/ names Romssa Arena; Ticketmaster names "Romssa
+  # Arena Park", so it may be beside the pitch rather than on it.
+  - {venue: romssa_arena, start: 2027-06-11, end: 2027-06-12, reason: "Sommernatt festival"}
+
+# Matches of teams outside our leagues at a shared ground, on days NFF has
+# published (#235): a ground hosts one match a day.
+venue_blackouts:
+  # The women's cup's third round. Day:
+  # https://www.fotball.no/turneringer/nm-kvinner/2026/nm-kvinner-slik-spilles-3.-runde
+  # Ground: https://www.fotball.no/fotballdata/lag/hjem/?fiksId=169981
+  - {venue: sr_bank_arena, date: 2027-03-21, reason: "Women's cup: Viking v Vålerenga"}
+  # OBOS-ligaen (men's second tier). Days:
+  # https://www.fotball.no/turneringer/obosligaen/2026/slik-spilles-obos-ligaen-2027/
+  # Grounds: https://www.fotball.no/fotballdata/turnering/hjem/?fiksId=213145
+  # Rounds that name only a Friday-Monday window are left out.
+  - {venue: color_line_stadion, date: 2027-04-11, reason: "OBOS-ligaen: Aalesund v Sandnes Ulf"}
+  - {venue: color_line_stadion, date: 2027-04-25, reason: "OBOS-ligaen: Aalesund v Odd"}
+  - {venue: color_line_stadion, date: 2027-05-03, reason: "OBOS-ligaen: Aalesund v Kongsvinger"}
+  - {venue: color_line_stadion, date: 2027-05-16, reason: "OBOS-ligaen: Aalesund v Hødd"}
+  - {venue: color_line_stadion, date: 2027-05-23, reason: "OBOS-ligaen: Aalesund v Ranheim"}
+  - {venue: color_line_stadion, date: 2027-08-18, reason: "OBOS-ligaen: Aalesund v Lyn"}
+  - {venue: color_line_stadion, date: 2027-10-13, reason: "OBOS-ligaen: Aalesund v Sogndal"}
+  - {venue: color_line_stadion, date: 2027-11-07, reason: "OBOS-ligaen: Aalesund v Eidsvold Turn"}
+  - {venue: sor_arena, date: 2027-04-12, reason: "OBOS-ligaen: Start v Kongsvinger"}
+  - {venue: sor_arena, date: 2027-04-25, reason: "OBOS-ligaen: Start v Strømmen"}
+  - {venue: sor_arena, date: 2027-05-02, reason: "OBOS-ligaen: Start v Sogndal"}
+  - {venue: sor_arena, date: 2027-05-16, reason: "OBOS-ligaen: Start v Egersund"}
+  - {venue: sor_arena, date: 2027-05-23, reason: "OBOS-ligaen: Start v Bryne"}
+  - {venue: sor_arena, date: 2027-08-18, reason: "OBOS-ligaen: Start v Ranheim"}
+  - {venue: sor_arena, date: 2027-10-13, reason: "OBOS-ligaen: Start v Eidsvold Turn"}
+  - {venue: sor_arena, date: 2027-11-07, reason: "OBOS-ligaen: Start v Sandnes Ulf"}
+  - {venue: nadderud_stadion, date: 2027-04-04, reason: "OBOS-ligaen: Stabæk v Aalesund"}
+  - {venue: nadderud_stadion, date: 2027-04-19, reason: "OBOS-ligaen: Stabæk v Moss"}
+  - {venue: nadderud_stadion, date: 2027-05-16, reason: "OBOS-ligaen: Stabæk v Kongsvinger"}
+  - {venue: nadderud_stadion, date: 2027-05-23, reason: "OBOS-ligaen: Stabæk v Sogndal"}
+  - {venue: nadderud_stadion, date: 2027-06-23, reason: "OBOS-ligaen: Stabæk v Bryne"}
+  - {venue: nadderud_stadion, date: 2027-08-18, reason: "OBOS-ligaen: Stabæk v Strømmen"}
+  - {venue: nadderud_stadion, date: 2027-10-13, reason: "OBOS-ligaen: Stabæk v Sandnes Ulf"}
 
 # Easter Sunday is 28 March 2027. It is discouraged rather than closed, and
 # 23 June is open (docs/nff-scheduling-rules.md).
