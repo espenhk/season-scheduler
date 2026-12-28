@@ -114,8 +114,10 @@ def _report_url(
     cup_dates=None,
     commitments=None,
     warnings=None,
+    closures=None,
 ):
     world, season = _world()
+    season = season.model_copy(update=closures or {})
     ctx = EvalContext(world=world, season=season, travel=_FixedTravel(), detail=True)
     comps = [world.competition("elite"), world.competition("topp")]
     constraints = [PreferredWeekday(competitions=comps), ConsecutiveHomeDays(competitions=comps)]

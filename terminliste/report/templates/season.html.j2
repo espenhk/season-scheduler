@@ -47,12 +47,13 @@
   .rules-head h2 { margin: 0; font-size: 16px; }
   .rules-head .bar-btn { min-height: 44px; min-width: 64px; }
   .rules-body { max-width: 90ch; padding: 0 16px 16px; }
-  .rules-body a, a.rule-link, .ground-intro a { color: var(--accent); }
+  .rules-body a, a.rule-link, .ground-intro a, .solvers .desc a { color: var(--accent); }
   .rules-text { white-space: pre-line; margin: 2px 0 0; }
   .rules-body h3 { margin: 22px 0 2px; font-size: 15px; }
   .rules-body h4 { margin: 0; font-size: 14px; }
   .rule-entry { margin-top: 12px; padding: 4px 8px; margin-inline: -8px; border-radius: 6px; scroll-margin-top: 72px; }
   .rule-entry:focus { outline: 2px solid var(--accent); background: var(--tint-accent); }
+  .rule-cell { font-weight: 700; }
   .origin { font-size: 12px; font-weight: 400; color: var(--muted); }
   .rule-entry-actions { margin: 4px 0 0; color: var(--muted); font-size: 13px; }
   .value-link { font-size: 12.5px; font-weight: 600; margin-left: 8px; display: inline-block; }
@@ -63,7 +64,7 @@
   .overview { margin: 22px 0 0; }
   .overview h2 { margin: 0; font-size: 18px; letter-spacing: -0.01em; }
   .overview > .desc { margin: 4px 0 0; }
-  .cards { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(250px, 100%), 1fr)); }
+  .cards { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr)); }
   .card { display: flex; flex-direction: column; min-width: 0; padding: 14px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; }
   .card-published { border: 1px dashed var(--muted); }
   .card h3 { margin: 0; font-size: 16px; overflow-wrap: anywhere; }
@@ -102,7 +103,9 @@
   .ground-row.lens-hit { box-shadow: inset 0 0 0 2px var(--accent); }
   .ground-note { display: block; font-size: 12.5px; color: var(--muted); }
   .ground-word { font-weight: 700; }
-  .detail-rules { display: block; margin-top: 4px; }
+  /* A timeline lane is narrow on a phone, so names and the ground button wrap. */
+  .detail-rules { display: block; margin-top: 4px; min-width: 0; white-space: normal; overflow-wrap: anywhere; }
+  .detail-rules .lens-link { white-space: normal; max-width: 100%; }
   .detail-rules a { display: inline-block; margin-right: 10px; }
   .bar-value { display: inline-flex; align-items: center; text-decoration: none; }
   .schedule-start { scroll-margin-top: calc(-1 * var(--bar-h) - 8px); }
@@ -1132,7 +1135,7 @@
     .tab .tag-long { display: none; }
     .tab .tag-short { display: inline; }
     /* Five tabs leave about 60px each, so a long solver name breaks. */
-    .tab { min-width: 0; overflow-wrap: anywhere; }
+    .tab { min-width: 0; overflow-wrap: anywhere; font-size: 12px; padding-inline: 1px; }
     .headlines { flex-direction: column; gap: 6px; margin-top: 14px; }
     .headline { display: flex; align-items: baseline; gap: 10px; }
     .headline .v { font-size: 20px; min-width: 3.2em; }
@@ -1295,7 +1298,7 @@
 {% endif %}
 {% endmacro %}
 {% macro lens_link(row) %}{% if row.pinned %}<button type="button" class="lens-link" data-rule="{{ row.id }}">Show in calendar</button>{% else %}<span class="desc">Not tied to one fixture, so nothing to show in the calendar.</span>{% endif %}{% endmacro %}
-{% macro value_link(row) %}<a class="rule-link value-link" href="#rule-{{ row.id }}">Rule and value<span class="sr-only">: {{ row.name }}</span></a>{% endmacro %}
+{% macro value_link(row) %}<a class="rule-link value-link" href="#rule-{{ row.id }}" aria-label="Rule and value: {{ row.name }}">Rule and value</a>{% endmacro %}
 {% macro fixture_list(row) %}{% if row.pinned %}<details class="fx-list" data-rule="{{ row.id }}"><summary>{{ row.pinned }} fixture{{ '' if row.pinned == 1 else 's' }}, by team</summary><div class="rule-fixtures"></div></details>{% endif %}{% endmacro %}
 <div class="wrap">
 
@@ -1714,7 +1717,7 @@
         <tr {% if row.kind == 'hard' and row.count %}class="violated"{% endif %}>
           <td>
             <span class="name-row">
-              <a class="rule-link" href="#rule-{{ row.id }}"><b>{{ row.name }}</b></a>
+              <a class="rule-link rule-cell" href="#rule-{{ row.id }}">{{ row.name }}</a>
               <span class="info-wrap">
                 <button type="button" class="info-icon" aria-label="{{ row.name }} description">i</button>
                 <span class="tooltip" aria-hidden="true">{{ row.description }}</span>
@@ -1893,7 +1896,7 @@
               {% for rule in flag_legend %}
               <li>
                 <span>{% for polarity in rule.polarities %}<span class="flag flag-{{ polarity }}" style="margin-right:4px">{{ rule.label }}</span>{% endfor %}</span>
-                <span>{{ rule.description }} <a class="rule-link" href="#rule-{{ rule.id }}">Value<span class="sr-only"> of {{ rule.label }}</span></a></span>
+                <span>{{ rule.description }}</span>
               </li>
               {% endfor %}
             </ul>

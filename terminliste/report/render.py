@@ -791,7 +791,7 @@ def _option_summaries(
         if trail_names:
             pieces.append("trails on " + ", ".join(trail_names))
         if not pieces:
-            summaries.append("No row sets it apart.")
+            summaries.append("Close to the best on every rule.")
             continue
         sentence = "; ".join(pieces)
         summaries.append(sentence[0].upper() + sentence[1:] + ".")

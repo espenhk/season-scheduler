@@ -2268,7 +2268,7 @@ def test_option_summaries_name_only_gaps_big_enough_to_matter_and_say_how_big():
 
 def test_option_summaries_name_hard_violation_gaps_by_their_count_first():
     summaries = _option_summaries([("Comfortable rest", [5.0, 5.0, -5.0])], [0, 0, 2])
-    assert summaries[0] == "No row sets it apart."
+    assert summaries[0] == "Close to the best on every rule."
     assert summaries[2] == "Trails on Hard-rule violations (2 more), Comfortable rest (−10 pts)."
 
 

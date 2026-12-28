@@ -4014,7 +4014,7 @@
   }, true);
 
   document.addEventListener('click', function (e) {
-    var link = e.target.closest ? e.target.closest('.lens-link, .occ-row, .jump-cal, .back-to-score') : null;
+    var link = e.target.closest ? e.target.closest('.lens-link[data-rule], .occ-row, .jump-cal, .back-to-score') : null;
     if (!link) return;
     var opt = optionOf(link);
     if (link.classList.contains('jump-cal')) {
