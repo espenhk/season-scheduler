@@ -489,6 +489,8 @@ class Competition(BaseModel):
     min_rest_days: int = 2
     match_window_days: int = 3
     comfortable_rest_days: int = 5
+    # Rounds from one meeting of two teams to the next, below which `rematch_gap` penalises (#190).
+    min_rematch_gap_rounds: int = Field(default=4, ge=1)
     weights: dict[str, float] = Field(default_factory=dict)
     # Road hours home from which a late Sunday kickoff is penalised (#137).
     long_travel_hours: float = 4.0

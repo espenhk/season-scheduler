@@ -1270,6 +1270,7 @@ def test_flag_deltas_add_up_on_the_real_2026_world(world, season, competitions, 
         "home_away_balance",  # half-season drift, no culprit fixture
         "fixed_requirement",  # the required home fixture is missing
         "full_round_on_date",  # teams with no match that day
+        "rematch_gap",  # the distance reward is one figure per league
     }
 
 
