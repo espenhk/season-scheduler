@@ -83,8 +83,8 @@ constraint list, and suggested next steps.
 `site/<season>/`. A push builds only the newest season and copies the others from the live
 site, rebuilding those it lacks; a fetch that fails for any reason but 404 fails the build.
 Nothing generated is ever committed.
-The copy can lag: a push that copies a season between a manual build of it finishing and that
-build deploying puts the old page back, and rerunning the manual build fixes it.
+The copy can lag: a push that copies a season before a manual build of it deploys, and deploys
+after it, puts the old page back, and rerunning the manual build fixes it.
 
 The deploy waits for the tests: the workflow is triggered by `workflow_run` when
 `tests` completes, and its `gate` job proceeds only for a successful *push* run on
@@ -94,9 +94,12 @@ then skips a commit only when everything between the live deployment and it touc
 just `**.md` or `docs/**` (the `tests` run still happens; `workflow_run` has no
 `paths-ignore`, so the filter is the script's). It builds when nothing is live yet or the
 diff is too large to list, and refuses to deploy a commit older than the live one (a re-run
-of an old `tests` run). Queues (`pages-build`, `pages-deploy`) are on those two jobs, not
-the workflow, so a run whose gate skips everything never displaces a pending run; none
-cancels a running job. Only the `deploy` job has `pages: write` / `id-token: write`.
+of an old `tests` run). Queues (`pages-build-<event>`, `pages-deploy`) are on those two jobs,
+not the workflow, so a run whose gate skips everything never displaces a pending run; none
+cancels a running job. Push and manual builds queue apart, so a long manual run neither holds
+up pushes nor is dropped by one; a newer pending run replaces an older one of the same event.
+The gate checks commit age before the build, so a manual run deploys its own commit even if a
+push went live meanwhile, until the next push. Only the `deploy` job has `pages: write` / `id-token: write`.
 
 The workflow file is always main's, while the build runs the tested commit's scripts, so the
 YAML passes only environment variables (`ITERATIONS`, `TIME_BUDGET_MINUTES`, `SOLVERS`,
@@ -110,9 +113,11 @@ the workflow by hand takes `season` (empty: newest), `iterations` (0 paces to `t
 reproducible) and `solvers` (comma-separated, each given the full amount) for a longer,
 multi-solver build; the next push replaces it only for the newest season. A manual run always builds, but
 deploys only when it is on `main` and `tests` succeeded on that exact commit; on any
-other ref or an untested commit it builds and stops. The build job has
-`timeout-minutes: 30` as the only upper bound, since a fixed iteration count ignores the
-time budget. The report and JSON record the base seed and the requested iterations (null
+other ref or an untested commit it builds and stops. The build job times out after 180 minutes for a
+manual run and 30 for a push, the only upper bound on a fixed iteration count, which ignores the
+time budget and has no reliable estimate. A time-paced request whose solvers times
+`time_budget_minutes` reaches the limit (`JOB_LIMIT_MINUTES`) fails before solving; install and
+report need time too, so leave headroom. The report and JSON record the base seed and the requested iterations (null
 when time-paced).
 
 ## Running

@@ -292,6 +292,14 @@ def test_pages_calls_repo_scripts_without_flags_or_inline_logic():
     ]
 
 
+def test_pages_build_may_run_three_hours_by_hand_and_tells_the_script_the_same_limit():
+    build = _publish()["jobs"]["build"]
+    limit = "${{ github.event_name == 'workflow_dispatch' && 180 || 30 }}"
+    assert build["timeout-minutes"] == limit
+    (step,) = [s for s in build["steps"] if "pages_build.py" in s.get("run", "")]
+    assert step["env"]["JOB_LIMIT_MINUTES"] == limit
+
+
 def test_pages_write_permissions_are_on_the_deploy_job_only():
     doc = _publish()
     assert doc["permissions"] == {"contents": "read"}
@@ -307,7 +315,7 @@ def test_pages_queues_are_on_build_and_deploy_only_and_never_cancel_a_running_jo
     assert "concurrency" not in doc
     assert "concurrency" not in doc["jobs"]["gate"]
     assert doc["jobs"]["build"]["concurrency"] == {
-        "group": "pages-build",
+        "group": "pages-build-${{ github.event_name }}",
         "cancel-in-progress": False,
     }
     assert doc["jobs"]["deploy"]["concurrency"] == {
