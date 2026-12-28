@@ -5,6 +5,7 @@ touches moves (#13)."""
 from __future__ import annotations
 
 import copy
+import csv
 import json
 import subprocess
 import sys
@@ -292,7 +293,7 @@ def _narrowed(folder: Path, name: str, *extra: str):
     (folder / "bodo.yml").write_text(BODO_WINS)
     run = _generate(
         "--from-schedule",
-        str(folder / "base" / "2026.json"),
+        str(STUCK),
         "--freeze-before",
         MID_ROUND_FREEZE,
         "--outcomes",
@@ -303,6 +304,18 @@ def _narrowed(folder: Path, name: str, *extra: str):
     )
     assert run.returncode == 0, run.stderr
     return _option(folder / name / "2026.json")
+
+
+def _announced(row: dict) -> tuple:
+    return (row["date"], row["venue"], row["kickoff_time"] or None)
+
+
+def _csv_rows(path: Path) -> list[dict]:
+    with path.open(encoding="utf-8", newline="") as handle:
+        return [
+            {**r, "home": r["home_team"], "away": r["away_team"], "round": int(r["round"])}
+            for r in csv.DictReader(handle)
+        ]
 
 
 @pytest.mark.parametrize(
@@ -324,7 +337,7 @@ def test_narrowing_a_cascade_moves_only_matches_of_the_teams_it_touches(
     folder, _, _ = work
     extra = ("--solver", "cpsat", "--time-budget", "60") if solver == "cpsat" else ()
     revised = _narrowed(folder, f"bodo_{solver}", *extra)
-    base = _option(folder / "base" / "2026.json")["matches"]
+    base = _csv_rows(STUCK)
 
     freeze = date.fromisoformat(MID_ROUND_FREEZE)
     outcomes = {"bodo_glimt_m": {"champions_league_2026": {"playoff": "won"}}}
@@ -333,14 +346,17 @@ def test_narrowing_a_cascade_moves_only_matches_of_the_teams_it_touches(
         settle_frame(build_season_frame(world, season, outcomes)[0], freeze).commitments,
     )
     moved = revised["replan"]["moved"]
-    after = _row_texts(revised["matches"])
+    after = {_identity(m): _announced(m) for m in revised["matches"]}
     frozen = [m for m in base if m["date"] < MID_ROUND_FREEZE]
 
+    # CP-SAT keeps every match inside its round's slot, so it may leave one broken.
+    if solver == "local":
+        assert revised["hard_violations"] == 0
     assert affected == {"bodo_glimt_m"}
     assert moved, "Bodø's certain play-off should displace at least one match"
     assert all({m["home"], m["away"]} & affected for m in moved)
     assert all(m["from"] >= MID_ROUND_FREEZE and m["to"] >= MID_ROUND_FREEZE for m in moved)
-    assert all(after[_identity(m)] == json.dumps(m, sort_keys=True) for m in frozen)
+    assert all(after[_identity(m)] == _announced(m) for m in frozen)
     assert len(frozen) > 150
     assert (
         "bodo_glimt_m/europa_league_main_2026/league" in revised["replan"]["contingencies_retired"]
@@ -375,3 +391,54 @@ def test_a_match_with_no_fallback_in_its_slot_is_moved_out_of_it(tmp_path):
     # Bodø/Glimt's league phase forces the move, known after their 25 August play-off.
     assert match["date"] >= "2026-09-01"
     assert match["date"] not in {f"2026-10-{day}" for day in (16, 17, 18, 19)}
+
+
+# Saturday 17 October is too close to Viking's certain Europa League matchday,
+# and no day of the round's slot clears it (#245).
+CLASH_ROW = "eliteserien_2026,2026-10-18,viking_m,bodo_glimt_m,sr_bank_arena,23,2,20:00,,"
+
+
+def _replan_clash(tmp_path: Path, locked: str = ""):
+    text = STUCK.read_text(encoding="utf-8")
+    assert CLASH_ROW in text
+    row = CLASH_ROW.replace("2026-10-18", "2026-10-17")
+    row = row.removesuffix(",,") + f",{locked},"
+    (tmp_path / "base.csv").write_text(text.replace(CLASH_ROW, row), encoding="utf-8")
+    (tmp_path / "results.yml").write_text(OUTCOMES)
+    run = _cli(
+        "generate",
+        "--season",
+        "2026",
+        "--top-n",
+        "1",
+        "--iterations",
+        "4000",
+        "--from-schedule",
+        str(tmp_path / "base.csv"),
+        "--freeze-before",
+        FREEZE,
+        "--outcomes",
+        str(tmp_path / "results.yml"),
+        "--out",
+        str(tmp_path),
+    )
+    assert run.returncode == 0, run.stderr
+    return run, _option(tmp_path / "2026.json")
+
+
+def test_a_european_clash_no_slot_day_clears_is_moved_out_of_it(tmp_path):
+    _, revised = _replan_clash(tmp_path)
+
+    assert revised["hard_violations"] == 0
+    (match,) = [m for m in revised["matches"] if m.get("moved")]
+    assert (match["home"], match["away"], match["round"]) == ("viking_m", "bodo_glimt_m", 23)
+    # A week past the freeze date at the least, and outside the slot.
+    assert match["date"] >= "2026-08-25"
+    assert match["date"] not in {f"2026-10-{day}" for day in (16, 17, 18, 19)}
+
+
+def test_a_clash_on_a_locked_match_stays_and_the_replan_says_so(tmp_path):
+    run, revised = _replan_clash(tmp_path, locked="true")
+
+    assert revised["hard_violations"] == 1
+    assert "was not moved out of its slot: the re-plan keeps the match" in run.stdout

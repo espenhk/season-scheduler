@@ -57,7 +57,7 @@ from concurrent.futures import FIRST_COMPLETED, ProcessPoolExecutor, wait
 from dataclasses import asdict, dataclass, field, replace
 from datetime import date
 
-from ..alternatives import apply_moves, repair_uncovered
+from ..alternatives import apply_moves, repair_stuck
 from ..contingency import plan_for
 from ..model.calendar import SeasonCalendar, build_calendar, calendars_by_competition
 from ..model.schema import WEEKDAYS, Match
@@ -289,7 +289,7 @@ class LocalSearchScheduler:
             overall_stats += polish_stats
 
         if replan is not None:
-            _move_uncovered(chosen, request, notes)
+            _move_stuck(chosen, request, notes)
 
         # Polishing and re-plan moves can lift a later pick above an earlier one.
         chosen.sort(key=lambda c: c.score.sort_key)
@@ -653,15 +653,16 @@ def _polish_candidates(
     return total_iterations, stats
 
 
-def _move_uncovered(chosen: list[Candidate], request: SolveRequest, notes: list[str]) -> None:
-    """A revision may have a match that no day of its slot leaves a fallback for,
-    which no annealing move can repair: move it out of the slot (#220)."""
+def _move_stuck(chosen: list[Candidate], request: SolveRequest, notes: list[str]) -> None:
+    """A revision may have a match that no day of its slot clears of a cup or
+    European date, or leaves a fallback for, which no annealing move can repair:
+    move it out of the slot (#220, #245)."""
     replan = request.replan
     frame = request.frame
     trees = (frame.cup_trees, frame.uefa_trees) if frame else ()
     moved = 0
     for candidate in chosen:
-        moves = repair_uncovered(
+        moves, stuck = repair_stuck(
             request.world,
             request.season,
             request.competitions,
@@ -672,7 +673,12 @@ def _move_uncovered(chosen: list[Candidate], request: SolveRequest, notes: list[
             replan.pinned_keys,
             replan.freeze_before,
             trees,
+            replan.reference_dates,
         )
+        for key, reason in stuck.items():
+            line = f"{key} still breaks a hard rule and was not moved out of its slot: {reason}"
+            if error(line) not in notes:
+                notes.append(error(line))
         if not moves:
             continue
         matches = apply_moves(candidate.matches, moves)
@@ -687,8 +693,8 @@ def _move_uncovered(chosen: list[Candidate], request: SolveRequest, notes: list[
     if moved:
         notes.append(
             info(
-                f"{moved} option(s) moved a match out of its round's slot, "
-                "as no day in the slot left it a fallback date"
+                f"{moved} option(s) moved a match out of its round's slot, as the search "
+                "found no day in the slot that satisfied the cup, European and fallback rules"
             )
         )
 
