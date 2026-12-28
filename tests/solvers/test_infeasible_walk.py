@@ -62,7 +62,9 @@ def test_a_returned_option_is_feasible_when_the_pruned_search_finds_one():
         assert walked[2][0][0] == 0
 
 
-def _anneal_from_feasible(walk: WalkSpec, iterations: int = 600, temperature: float | None = None):
+def _anneal_from_feasible(
+    walk: WalkSpec, iterations: int = 600, temperature: float | None = None, seed: int = 3
+):
     request = _request(seed=7, iterations=1_500, time_budget_s=1.0)
     request = replace(request, slot_plans=None)
     scheduler = ls.LocalSearchScheduler(
@@ -92,7 +94,7 @@ def _anneal_from_feasible(walk: WalkSpec, iterations: int = 600, temperature: fl
         outcome.pinned,
         request,
         by_competition,
-        seed=3,
+        seed=seed,
         budget_s=1.0,
         start_temperature=temperature or 0.5,
         end_temperature=temperature or 0.05,
@@ -110,7 +112,9 @@ def test_a_walk_that_ends_infeasible_returns_the_best_feasible_state(monkeypatch
     monkeypatch.setattr(
         DeltaScorer, "accept", lambda self: (accepted.append(self.proposed_hard), keep(self))[1]
     )
-    best, request, outcome = _anneal_from_feasible(walk, temperature=1e5)
+    # Where a run that accepts everything happens to stop depends on the seed; this one
+    # stops infeasible.
+    best, request, outcome = _anneal_from_feasible(walk, temperature=1e5, seed=1)
     assert accepted[-1] > 0 and sum(h > 0 for h in accepted) > 20
     scorer = DeltaScorer(best, request.constraints, request.ctx)
     start = DeltaScorer([replace(m) for m in outcome.working], request.constraints, request.ctx)

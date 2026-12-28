@@ -78,6 +78,8 @@ weights:
   consecutive_away_days: 15.0
   home_away_breaks: 8.0
   season_start_finish: 8.0
+  rematch_gap: 8.0  # per round under the minimum
+  rematch_gap_reward: 1.0  # most one pair can earn, reached a full leg apart
   home_away_balance: 6.0
   home_between_european_legs: 10.0
   rest_comfort: 3.0
@@ -88,3 +90,6 @@ comfortable_rest_days: 5
 
 # A late Sunday kickoff is penalised when the away trip home by road is this long.
 long_travel_hours: 4.0
+
+# Rounds from one meeting of two teams to the next; our own choice (NFF states no number).
+min_rematch_gap_rounds: 4

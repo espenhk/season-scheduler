@@ -229,7 +229,7 @@ time" below.
     `cpsat._build_level_two` (a day model built from the option's own matches, so
     partial round and team swaps are repaired as they stand), and keeps the result
     only if `DeltaScorer` says the schedule got cheaper: CP-SAT's objective leaves
-    three rules out, so it is never the judge. Neighbourhoods: the matches of the
+    four rules out, so it is never the judge. Neighbourhoods: the matches of the
     worst events of the current `Score` (hard violations first), and both legs of
     random pairings of one dual club (free in day and orientation); each grows when
     its sub-solve proves optimality and shrinks when it times out. Rounds are never
@@ -865,6 +865,11 @@ by travel time, capped at an 8h default), `home_away_breaks`,
 `home_away_balance`, `season_start_finish` (a team should not open with two
 home or two away matches, nor open and close the season on the same side;
 `Season.start_finish_exemptions` excuses a team, with a reason),
+`rematch_gap` (two teams should be at least `min_rematch_gap_rounds` rounds, 4 by
+default, apart between meetings, counted in the order the rounds are played, not by
+round number; a match moved on its own counts where the rest of its round is played; each round short is penalised, and a small reward grows with the
+distance above the minimum up to one leg's length, at most `rematch_gap_reward`
+per pair; dropped for a schedule whose rounds are unknown),
 `rest_comfort`, `soft_venue_preference`,
 `home_between_european_legs` (a home league match between the legs of a
 two-legged UEFA qualifying or play-off tie, scaled by the chance the tie is
@@ -913,7 +918,9 @@ on each slot's kindest day; Level 2 prices the actual day. Not modelled:
 `consecutive_away_days` (its value depends on the travel time between the two
 away venues, a product of both matches' opponents and days),
 `late_kickoff_long_travel` and `tv_time_spread` (kickoff times are assigned after
-dates are fixed). The solver is not guaranteed optimal: it stops on a time limit,
+dates are fixed). `rematch_gap` is not priced either: CP-SAT keeps the round order its
+pairings come with and ALNS never moves a round's slot, so neither can change it (in
+`local+cpsat` the order is the annealed one, which the rule reads the same way). The solver is not guaranteed optimal: it stops on a time limit,
 and the Level 1 gap is often wide on a full season.
 
 Run `python cli.py score <file> --season 2026` on any schedule to see every
