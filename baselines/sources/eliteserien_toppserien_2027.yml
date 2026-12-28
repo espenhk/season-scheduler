@@ -4,6 +4,7 @@
 id: eliteserien_toppserien_2027
 name: "2027 Eliteserien + Toppserien — published lists"
 season: 2027
+label: "NFF published list"
 schedule_file: eliteserien_toppserien_2027.csv
 
 competitions:

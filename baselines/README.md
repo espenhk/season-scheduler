@@ -37,6 +37,14 @@ unattributed fixture list claiming to be official is the one kind of data
 this project most wants to keep out; the `verified: false` markers in
 `data/venues.yml` are the same instinct applied to reference data.
 
+## In the season report
+
+`cli.py generate --with-baseline`, and every Pages build, shows the season's list
+as the report's last tab (#228), scored by the same code as here, under the
+sidecar's optional `label` (default "NFF published list"). It is comparison only:
+no solver sees it, nothing ranks it, and a re-plan cannot take it from the report's
+JSON.
+
 ## Reading a baseline's score
 
 Two numbers matter and they are not interchangeable.
@@ -140,7 +148,8 @@ look at rounds and match order (`DAY_INDEPENDENT_RULES` in
    row is an error. `cli.py score` on the CSV reads the sidecar beside it. Copy an existing `<id>.yml`. `id`, `name`,
    `season`, `schedule_file`, `verified`, `retrieved` and `sources` are
    required; `coverage`, `contains`, `expected_hard_violations` and `notes`
-   are optional but are what make the report readable a year later. Set
+   and `label` (the season report's tab name) are optional but are what make the
+   report readable a year later. Set
    `verified: true` only if you pulled it from a source you can cite and
    re-fetch.
 3. **Re-score.** `python scripts/refresh_baselines.py`, then commit

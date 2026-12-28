@@ -76,6 +76,14 @@ def test_a_card_shows_the_best_option_and_what_built_it(world, tmp_path):
     assert "Built on Mon 28 Dec 2026 10:05 UTC" in card
 
 
+def test_a_published_list_is_neither_counted_nor_the_best(world, tmp_path):
+    published = {**_run(99.0, 3), "solver": "baseline"}
+    _publish(tmp_path, "2027", {"solver": "local", "options": [_run(70), published]})
+    card = _cards(world, tmp_path, ["2027"])["2027"]
+    assert "70.0" in card and "99.0" not in card
+    assert "Options 1 " in card
+
+
 def test_a_broken_hard_rule_is_flagged(world, tmp_path):
     _publish(tmp_path, "2027", {"solver": "local", "options": [_run(12.0, 1)]})
     card = _cards(world, tmp_path, ["2027"])["2027"]

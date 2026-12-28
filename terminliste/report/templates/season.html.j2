@@ -58,6 +58,14 @@
   .tab[aria-selected="true"] .score { color: var(--on-ink-muted); }
   .tab[aria-selected="true"] .tab-seed { color: var(--on-ink-muted); }
   .tab[aria-selected="true"] .tab-tag { background: var(--panel); color: var(--good-ink); }
+  /* -- a published list: comparison only -- */
+  .tab.tab-published { border: 1px dashed var(--muted); border-bottom: none; }
+  .tab .tag-short { display: none; }
+  .tab .tab-comparison, .cmp-tag.tab-comparison { background: var(--line); color: var(--ink); }
+  .published-note { margin-top: 0; overflow-wrap: anywhere; }
+  .published-note h3 { margin: 0; font-size: 15px; }
+  .published-note p, .published-note ul, .published-note details { margin: 6px 0 0; }
+  .tab[aria-selected="true"] .tab-comparison { color: var(--ink); }
 
   /* -- comparing the options (#35): a table of what each option scores per rule -- */
   .compare { margin: 28px 0 0; }
@@ -852,6 +860,8 @@
   .move-row.clashing .move-clash { color: var(--warn-ink); font-weight: 600; }
   .moves-status:not(:empty) { margin: 8px 0; font-weight: 600; }
   .moves-rules-table { margin-bottom: 8px; }
+  .prov-tag { display: inline-block; font-size: 12px; font-weight: 600; padding: 0 6px; border-radius: 9px; border: 1px dashed var(--muted); color: var(--muted); white-space: nowrap; }
+  .cal-prov { color: var(--muted); font-size: 12px; line-height: 1; font-weight: 700; }
   .moved-tag { display: inline-block; font-size: 12px; font-weight: 600; padding: 0 6px; border-radius: 9px; border: 1px solid var(--accent); color: var(--accent); white-space: nowrap; }
 
   /* -- the collapsed sections under the scorecard read as one set (#39) -- */
@@ -1018,6 +1028,10 @@
     .tab .score, .tab .tab-tag { margin-left: 0; }
     .tab .tab-seed { display: none; }
     .tab .tab-tag { font-size: 11px; padding: 0 6px; }
+    .tab .tag-long { display: none; }
+    .tab .tag-short { display: inline; }
+    /* Five tabs leave about 60px each, so a long solver name breaks. */
+    .tab { min-width: 0; overflow-wrap: anywhere; }
     .headlines { flex-direction: column; gap: 6px; margin-top: 14px; }
     .headline { display: flex; align-items: baseline; gap: 10px; }
     .headline .v { font-size: 20px; min-width: 3.2em; }
@@ -1249,7 +1263,7 @@
 
 <section class="solvers" aria-labelledby="solvers-title">
   <h2 id="solvers-title">Solvers side by side</h2>
-  <p class="desc">Every option is scored by the same rules, best first in the tabs. A solver is timed for its whole run, not per option, so its time is shown once per solver. The rule effects are the hard rules broken and the three biggest soft movers; <a href="#compare-title">the comparison table</a> has every rule.</p>
+  <p class="desc">Every option is scored by the same rules, best first in the tabs{% if comparison and comparison.published %}, with the published list, which is not ranked, last{% endif %}. A solver is timed for its whole run, not per option, so its time is shown once per solver. The rule effects are the hard rules broken and the three biggest soft movers; <a href="#compare-title">the comparison table</a> has every rule.</p>
   {% for group in solver_groups %}
   <h3>{{ group.solver }}{% if group.status == 'ok' %} <small>· {{ group.rows|length }} option{{ '' if group.rows|length == 1 else 's' }} in {{ group.elapsed }} (whole run)</small>{% endif %}</h3>
   {% if group.status != 'ok' %}
@@ -1286,6 +1300,9 @@
 {% if comparison %}
 <section class="compare" aria-labelledby="compare-title">
   <h2 id="compare-title">Compare the {{ options|length }} options</h2>
+  {% if comparison.published %}
+  <p class="desc">The published list is shown for comparison: it is never ranked or marked best.</p>
+  {% endif %}
   <p class="desc">Each rule row is the soft points that rule adds; higher is better. The score row is the 0–100 result. The best value on a row is shaded and marked “best”; a row where every option is level is left unmarked.</p>
   <div class="cmp-wrap">
     <table class="cmp">
@@ -1296,7 +1313,7 @@
           <th scope="col">
             <button type="button" class="cmp-open" data-option="{{ col.index }}">{{ col.label }}</button>
             {% if col.seed %}<span class="cmp-seed">seed {{ col.seed }}</span>{% endif %}
-            {% if col.tag %}<span class="cmp-tag"><span class="cmp-tag-long">{{ col.tag }}</span><span class="cmp-tag-short">{{ col.tag_short }}</span></span>{% endif %}
+            {% if col.tag %}<span class="cmp-tag{% if col.published %} tab-comparison{% endif %}"><span class="cmp-tag-long">{{ col.tag }}</span><span class="cmp-tag-short">{{ col.tag_short }}</span></span>{% endif %}
             <div class="cmp-what">{{ col.summary }}</div>
           </th>
           {% endfor %}
@@ -1320,7 +1337,6 @@
       {% endfor %}
     </table>
   </div>
-  {% if comparison.diffs %}
   {% if comparison.quiet %}
   <p class="desc cmp-quiet">No effect in any option: {{ comparison.quiet|join(', ') }}.</p>
   {% endif %}
@@ -1329,6 +1345,7 @@
     <li><b>{{ col.label }}</b> {{ col.summary }}</li>
     {% endfor %}
   </ul>
+  {% if comparison.diffs %}
   <div class="cmp-diffs">
     {% for diff in comparison.diffs %}
     <details class="cmp-diff">
@@ -1351,10 +1368,10 @@
 
 <div class="tabs" role="tablist" aria-label="Schedule options">
   {% for option in options %}
-  <button class="tab" role="tab" id="tab-{{ loop.index }}" data-panel="panel-{{ loop.index }}"
+  <button class="tab{% if option.published %} tab-published{% endif %}" role="tab" id="tab-{{ loop.index }}" data-panel="panel-{{ loop.index }}"
           aria-controls="panel-{{ loop.index }}" tabindex="{{ 0 if loop.first else -1 }}"
           aria-selected="{{ 'true' if loop.first else 'false' }}">
-    <span>{{ option.label }}<span class="sr-sep">, </span></span>{% if option.seed %}<span class="tab-seed">seed {{ option.seed }}<span class="sr-sep">, </span></span>{% endif %}{% if option.tag %}<span class="tab-tag">{{ option.tag }}<span class="sr-sep">, </span></span>{% endif %}<span class="score"><span class="sr-sep">score </span>{{ option.points_text }}</span>
+    <span>{{ option.label }}<span class="sr-sep">, </span></span>{% if option.seed %}<span class="tab-seed">seed {{ option.seed }}<span class="sr-sep">, </span></span>{% endif %}{% if option.tag %}<span class="tab-tag{% if option.published %} tab-comparison{% endif %}"><span class="tag-long">{{ option.tag }}<span class="sr-sep">, </span></span><span class="tag-short">{{ option.tag_short }}<span class="sr-sep">, </span></span></span>{% endif %}<span class="score"><span class="sr-sep">score </span>{{ option.points_text }}</span>
   </button>
   {% endfor %}
 </div>
@@ -1365,6 +1382,56 @@
 {% if not loop.first %}<template>{% endif %}
 
   <h2 class="sr-only">{{ option.label }}: score and rules</h2>
+  {% if option.published %}
+  {% set pub = option.published %}
+  <div class="notes published-note" role="note">
+    <h3>{{ option.label }}: for comparison, not a solver result</h3>
+    <p>{{ pub.name }}: {{ pub.matches }} matches from a published fixture list, scored by the same rules as the options, without known cup or UEFA results. No solver sees it, and it is never ranked.</p>
+    {% if pub.split %}
+    <p><b>{{ pub.split.matches }} of {{ pub.matches }} matches have no published day.</b> Each sits on a day we assumed within its published window, and is marked “day assumed” (≈ in the month calendar).</p>
+    <p>Hard violations: <b>{{ pub.hard }}</b>, of which {{ pub.split.hard_any_day }} on any day in the published windows and {{ pub.split.hard_assumed }} only on our assumed day. Soft score: <b>{{ '%.1f'|format(pub.soft) }}</b>, of which {{ '%.1f'|format(pub.split.soft_published) }} from published days.</p>
+    <details>
+      <summary>What rests on assumed days</summary>
+      <table class="breakdown">
+        <thead><tr><th>Rule</th><th class="num">All</th><th class="num">Assumed days</th></tr></thead>
+        <tbody>
+          {% for rule, total, share in pub.split.rows %}
+          <tr><td>{{ rule }}</td><td class="num">{{ total }}</td><td class="num">{{ share }}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </details>
+    {% endif %}
+    {% if pub.hard %}
+    <div class="why-low">
+      <p><b>Why the score is so low.</b> Any broken hard rule caps the score at {{ pub.ceiling|int }}, and each further one shrinks it, however good the rest of the list is. These are our hard rules, not NFF’s, and the list was not planned against them. This list breaks {{ pub.hard }}: {% for name, number in pub.broken %}{{ name }} {{ number }}{{ ', ' if not loop.last else '.' }}{% endfor %}
+      {% if pub.fallbacks_broken %} Fallback coverage asks for a spare date for every match a later cup or European round could move, which a published list need not have.{% endif %}
+      {% if pub.split and pub.split.hard_assumed %} {{ pub.split.hard_assumed }} of the {{ pub.hard }} exist{{ 's' if pub.split.hard_assumed == 1 else '' }} only on days we assumed.{% endif %}
+       So the score is not a verdict on the list; compare it rule by rule in the table above.</p>
+      {% if pub.split %}
+      <p>Of its {{ '%.1f'|format(pub.soft) }} soft points, {{ '%.1f'|format(pub.split.soft_assumed) }} rest on days we assumed.{% if pub.split.weekday_assumed %} We put those matches on the preferred weekday where we could, so its “{{ pub.weekday_rule }}” figure is largely our own doing.{% endif %}</p>
+      {% endif %}
+    </div>
+    {% endif %}
+    {% if pub.expected %}
+    <details>
+      <summary>Known reasons for its hard violations</summary>
+      <ul>{% for entry in pub.expected %}<li>{{ entry }}</li>{% endfor %}</ul>
+    </details>
+    {% endif %}
+    <details>
+      <summary>Source, read {{ pub.retrieved }}{{ '' if pub.verified else ' (not verified)' }}</summary>
+      {% if pub.contains %}<p>{{ pub.contains }}</p>{% endif %}
+      <ul>{% for entry in pub.sources %}<li>{{ entry }}</li>{% endfor %}</ul>
+      {% if pub.warnings %}
+      <p>Coverage notes:</p>
+      <ul>{% for entry in pub.warnings %}<li>{{ entry }}</li>{% endfor %}</ul>
+      {% endif %}
+    </details>
+    <p>Robustness and possible moves are worked out for solver options only: {% if pub.hard %}this list breaks hard rules before any cup result, and {% endif %}its matches are not ours to move.{% if option.contingency and option.contingency.rows %} The fallback dates shown here are ours, not NFF’s.{% endif %}</p>
+    <p>Search statistics and round slots apply to solver options only.</p>
+  </div>
+  {% endif %}
   <div class="scoreline">
     <div class="total">{{ option.points_text }}<small>/ 100</small></div>
     <span class="gauge gauge-{{ option.band }}" title="The 0–100 score; the marks are {{ band_fair }} and {{ band_strong }}, where weak, fair and strong meet">
@@ -1390,7 +1457,7 @@
       <p>With no hard-rule violations the score is 20 + 80 × s, where s = 1 ÷ (1 + e^−(soft per match ÷ {{ '%g'|format(sc.soft_scale) }})). This schedule has {{ '%.1f'|format(sc.raw_soft) }} raw soft points over {{ sc.num_matches }} match{{ '' if sc.num_matches == 1 else 'es' }}, {{ '%.2f'|format(sc.soft_per_match) }} per match, so s = {{ '%.3f'|format(sc.saturation) }} and the score is {{ '%.1f'|format(sc.points) }}, shown as {{ option.points_text }}.</p>
       <p>Soft points are scored per match, so seasons of different sizes compare fairly. Per match, 0 gives {{ '%.0f'|format(sc.example_zero) }}; about {{ '%g'|format(sc.example_per_match) }} gives {{ '%.0f'|format(sc.example_points) }}; more keeps helping, with diminishing returns.</p>
       {% else %}
-      <p>{{ sc.hard_violations }} hard-rule violation{{ '' if sc.hard_violations == 1 else 's' }} cap the score at 20 and shrink it with each one: 20 × e^(−0.25 × {{ sc.hard_violations }}) = {{ '%.1f'|format(sc.points) }}, shown as {{ option.points_text }}. Fix the broken rules below before comparing the soft rules.</p>
+      <p>{{ sc.hard_violations }} hard-rule violation{{ '' if sc.hard_violations == 1 else 's' }} cap the score at 20 and shrink it with each one: 20 × e^(−0.25 × {{ sc.hard_violations }}) = {{ '%.1f'|format(sc.points) }}, shown as {{ option.points_text }}. {% if not option.published %}Fix the broken rules below before comparing the soft rules.{% endif %}</p>
       {% endif %}
       <p>Each rule's bar is its share of the season's total soft movement: the absolute totals of all soft rules add up to {{ '%.1f'|format(sc.gross) }} points here. A green + adds points and a red − takes them away. Shares compare rules with each other; they are not points on the 0–100 scale.</p>
     </div>
@@ -1622,6 +1689,7 @@
   {% set option_no = loop.index %}
   <details class="season-part contingency">
     <summary>Contingency moves — {{ cont.moves }} match{{ '' if cont.moves == 1 else 'es' }} may move if a later cup or European round is reached</summary>
+    {% if option.published %}<p class="desc">These fallback dates are ours, not NFF’s.</p>{% endif %}
     {% if cont.rows %}
     <table class="breakdown contingency-table">
       <thead>
@@ -1913,6 +1981,13 @@
       </summary>
       <div class="item-body">
         {# One block per distinct slot choice; report.js shows the selected option's (#119). #}
+        {% for option in options %}
+        {% if option.published %}
+        <div class="slot-block" data-slot-options="{{ loop.index }}" hidden>
+          <div class="desc">{{ option.label }} was not planned on our round slots.</div>
+        </div>
+        {% endif %}
+        {% endfor %}
         {% for block in slot_views %}
         <div class="slot-block" data-slot-options="{{ block.options|join(' ') }}" {% if not loop.first %}hidden{% endif %}>
         <div class="desc">
