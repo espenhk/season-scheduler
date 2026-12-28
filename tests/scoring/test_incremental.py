@@ -402,6 +402,23 @@ def test_delta_matches_full_evaluation_with_moved_matches(state):
         _assert_agrees(scorer, working, request)
 
 
+def test_a_fresh_searchs_moves_never_touch_a_moved_match(state):
+    request, working, pinned, calendars = state
+    working = _copy(working)
+    for match in working[::9]:
+        match.moved = True
+    moved = {i: ls._snap(i, m) for i, m in enumerate(working) if m.moved}
+    moves = ls._MoveSet(working, pinned, request, calendars)
+    rng = random.Random(5)
+
+    applied = 0
+    while applied < 600:
+        if moves.apply(rng) is not None:
+            applied += 1
+
+    assert {i: ls._snap(i, working[i]) for i in moved} == moved
+
+
 def test_a_replans_moves_never_touch_a_frozen_match(state):
     request, working, pinned, calendars = _as_replan(state)
     working = _copy(working)

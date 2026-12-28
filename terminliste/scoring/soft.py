@@ -395,6 +395,70 @@ class HomeAwayBalance:
 
 
 @dataclass
+class SeasonStartFinish:
+    """Penalise a team opening the season with two home or two away matches, or
+    opening and closing it on the same side (#189)."""
+
+    delta_scope: ClassVar[str | None] = "team"
+    delta_order_only: ClassVar[bool] = True
+    competitions: list[Competition]
+    # Teams the season file excuses, e.g. for pitch work.
+    exempt: frozenset[str] = frozenset()
+    id: str = "season_start_finish"
+    kind: str = "soft"
+    weight: float = 8.0
+    _weight_by_team: dict[str, float] = field(default_factory=dict, init=False)
+
+    def __post_init__(self) -> None:
+        self._weight_by_team = _weights_by_team(
+            self.competitions, "season_start_finish", self.weight
+        )
+
+    def evaluate(self, index: ScheduleIndex, ctx: EvalContext) -> ConstraintResult:
+        total = 0.0
+        count = 0
+        opportunities = 0
+        events: list[Event] = []
+
+        for team_id, matches in index.by_team.items():
+            weight = self._weight_by_team.get(team_id)
+            if weight is None or team_id in self.exempt or len(matches) < 2:
+                continue
+            first = matches[0]
+            ends = [(matches[1], "opens the season with two {} matches")]
+            # With two matches the finish is the same pair as the start.
+            if len(matches) > 2:
+                ends.append((matches[-1], "opens and closes the season {}"))
+            for other, what in ends:
+                opportunities += 1
+                is_home = first.home_team == team_id
+                if (other.home_team == team_id) != is_home:
+                    continue
+                total -= weight
+                count += 1
+                if ctx.detail:
+                    where = "home" if is_home else "away"
+                    events.append(
+                        Event(
+                            delta=-weight,
+                            detail=f"{ctx.world.team_label(team_id)} {what.format(where)}",
+                            match_keys=(other.key,),
+                            team_ids=(team_id,),
+                        )
+                    )
+
+        return ConstraintResult(
+            self.id,
+            "soft",
+            total,
+            count,
+            events,
+            achieved=opportunities - count,
+            opportunities=opportunities,
+        )
+
+
+@dataclass
 class RestComfort:
     """Penalise rest counts that clear the hard minimum but are still short —
     what pushes the solver towards a humane calendar once feasibility is
@@ -984,6 +1048,7 @@ __all__ = [
     "RestComfort",
     "RivalryFixtureOnDate",
     "ScheduleStability",
+    "SeasonStartFinish",
     "SoftVenuePreference",
     "TvTimeSpread",
 ]

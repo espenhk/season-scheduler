@@ -427,7 +427,8 @@ exception, and is reported as a warning.
 ### Moved matches
 
 A match is **moved** when it is played outside its round's slot: postponed,
-brought forward, or shifted with its whole round (#186). `Match.moved` says so
+brought forward, or part of a round played out of order (a later round that is
+merely pushed back, keeping its place in the order, is not) (#186). `Match.moved` says so
 and `Match.round_index` stays the original round. It is never inferred from a
 date: a schedule file says so (`moved` column or key, which `generate`'s JSON
 writes back), or a baseline sidecar lists the match under `rearranged_matches`.
@@ -441,7 +442,8 @@ What the hard rules make of it:
   day, since players must be released by that Monday morning (#131).
 
 A re-plan keeps a moved match on its date and ignores that date when working
-out its round's slot.
+out its round's slot, unless the whole round moved. No search move touches a
+moved match.
 
 ### Second-half round order
 
@@ -790,7 +792,10 @@ commitments" above.
 penalty negative), and shown ranked in the report:
 `preferred_weekday`, `consecutive_home_days`, `consecutive_away_days` (scaled
 by travel time, capped at an 8h default), `home_away_breaks`,
-`home_away_balance`, `rest_comfort`, `soft_venue_preference`,
+`home_away_balance`, `season_start_finish` (a team should not open with two
+home or two away matches, nor open and close the season on the same side;
+`Season.start_finish_exemptions` excuses a team, with a reason),
+`rest_comfort`, `soft_venue_preference`,
 `grass_away_round_one` (grass-pitch clubs reward playing away in round 1),
 `grass_season_edge` (grass-venue home matches outside mid-April to mid-November,
 shifted by latitude),
@@ -823,7 +828,8 @@ generated schedule.
 
 **What CP-SAT optimises** (`--solver cpsat`). Soft rules in its objective:
 `preferred_weekday`, `consecutive_home_days`, `home_away_breaks`,
-`home_away_balance`, `rest_comfort`, `soft_venue_preference`,
+`home_away_balance`, `season_start_finish`, `rest_comfort`,
+`soft_venue_preference`,
 `grass_away_round_one`, `grass_season_edge`, `fixed_requirement_preferred`,
 `rivalry_fixture_on_date`, `expected_disruption` (steering away from days near a
 commitment a team only maybe reaches; the fallbacks are planned after solving)

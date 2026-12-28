@@ -83,14 +83,17 @@ class ReplanSpec:
         ]
 
     def round_dates(self) -> dict[str, dict[int, tuple[date, ...]]]:
-        """Competition -> round -> the dates its matches were scheduled on, moved
-        ones aside: they say nothing about the round's slot."""
-        rounds: dict[str, dict[int, set[date]]] = {}
+        """Competition -> round -> the dates its matches were scheduled on. A moved
+        match says nothing about its round's slot, unless every match of the round
+        moved: then the slot went with them."""
+        rounds: dict[str, dict[int, list[Match]]] = {}
         for m in self.reference:
-            if not m.moved:
-                rounds.setdefault(m.competition_id, {}).setdefault(m.round_index, set()).add(m.date)
+            rounds.setdefault(m.competition_id, {}).setdefault(m.round_index, []).append(m)
         return {
-            competition_id: {r: tuple(sorted(days)) for r, days in by_round.items()}
+            competition_id: {
+                r: tuple(sorted({m.date for m in ([m for m in ms if not m.moved] or ms)}))
+                for r, ms in by_round.items()
+            }
             for competition_id, by_round in rounds.items()
         }
 

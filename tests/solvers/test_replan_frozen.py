@@ -629,3 +629,23 @@ def test_a_moved_match_keeps_its_date_and_its_mark(solver_name, base):
 
     kept = {m.key: m for m in result.best.matches}[victim.key]
     assert (kept.date, kept.moved) == (day, True)
+
+
+@pytest.mark.parametrize("solver_name", SOLVERS)
+def test_a_wholly_moved_round_keeps_its_own_dates(solver_name, base):
+    competition = base[0].competition_id
+    last = max(m.round_index for m in base if m.competition_id == competition)
+    end = max(m.date for m in base)
+
+    def in_round(m):
+        return m.competition_id == competition and m.round_index == last // 2
+
+    reference = [
+        m.model_copy(update={"date": end + timedelta(days=7), "moved": True}) if in_round(m) else m
+        for m in base
+    ]
+    spec = _spec(reference)
+
+    assert spec.round_dates()[competition][last // 2] == (end + timedelta(days=7),)
+    revised = _get_scheduler(solver_name).solve(_request(spec)).best.matches
+    assert check_frozen(spec, revised) == []

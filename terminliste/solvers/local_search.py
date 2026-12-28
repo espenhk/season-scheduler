@@ -928,10 +928,12 @@ class _MoveSet:
 
         # Pinned matches are tracked by list position, not by key: a key
         # contains the home team, and the orientation moves rewrite that.
-        self._pinned_indexes = {i for i, m in enumerate(matches) if m.key in pinned}
+        # A moved match stays where it was put, in a fresh search too (#186).
+        self._pinned_indexes = {i for i, m in enumerate(matches) if m.moved or m.key in pinned}
         self._movable = [i for i in range(len(matches)) if i not in self._pinned_indexes]
         # A pinned round's date is team-agnostic, so a team swap may relabel its
-        # matches; a hard requirement names its home team and must not (#148).
+        # matches; a hard requirement names its home team and must not (#148),
+        # and a moved match is one particular pairing.
         hard = {
             (r.competition, r.home_team, r.date)
             for r in request.season.fixed_requirements
@@ -940,7 +942,8 @@ class _MoveSet:
         self._requirement_indexes = {
             i
             for i in self._pinned_indexes
-            if (matches[i].competition_id, matches[i].home_team, matches[i].date) in hard
+            if matches[i].moved
+            or (matches[i].competition_id, matches[i].home_team, matches[i].date) in hard
         }
 
         self._indexes_by_round: dict[tuple[str, int], list[int]] = {}

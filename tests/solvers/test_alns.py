@@ -8,17 +8,23 @@ from __future__ import annotations
 
 import dataclasses
 import hashlib
+import itertools
 import json
 import os
 import subprocess
 import sys
 from collections import Counter
+from datetime import date
 from pathlib import Path
+from types import SimpleNamespace
 
+import factories as f
 import pytest
 from test_solver_contract import HAS_ORTOOLS, _cpsat_request, _get_scheduler
 
-from terminliste.solvers import AlnsSettings, get_scheduler, parse_solver_names
+from terminliste.scoring.base import EvalContext, evaluate
+from terminliste.scoring.soft import SeasonStartFinish
+from terminliste.solvers import AlnsSettings, cpsat, get_scheduler, parse_solver_names
 from terminliste.solvers import alns as alns_module
 from terminliste.solvers.base import SolverUnavailableError
 from terminliste.solvers.settings import LocalSearchSettings
@@ -334,3 +340,75 @@ def test_the_alns_benchmark_script_reports_the_pairing_and_the_audit(capsys):
 
     out = capsys.readouterr().out
     assert "alns - local:" in out and "sub_solves" in out and "worse 0" in out
+
+
+@needs_ortools
+def test_orientation_terms_price_season_start_finish_as_the_scorer_does():
+    """For every combination of flipped pairings, the model's terms move by what the
+    scorer's `season_start_finish` total moves by (#189)."""
+    from ortools.sat.python import cp_model
+
+    world, competition, matches = _double_round_robin()
+    rule = SeasonStartFinish(competitions=[competition], exempt=frozenset({"t3"}))
+    by_team: dict[str, list[int]] = {}
+    by_pairing: dict[frozenset, list[int]] = {}
+    for i, match in enumerate(matches):
+        by_pairing.setdefault(frozenset((match.home_team, match.away_team)), []).append(i)
+        for team in (match.home_team, match.away_team):
+            by_team.setdefault(team, []).append(i)
+    flexible = {i: key for key, indexes in by_pairing.items() for i in indexes}
+    solver = SimpleNamespace(
+        problem=SimpleNamespace(prices=cpsat._Prices([rule], [competition]), world=world),
+        _away_pairs=lambda model, placed, days: [],
+    )
+    terms = alns_module._SubSolver._orientation_terms(
+        solver, SimpleNamespace(working=matches, by_team=by_team), flexible
+    )
+    ctx = EvalContext(world=world, season=f.season(), travel=None)
+
+    def priced(flipped: tuple[bool, ...]) -> tuple[float, float]:
+        model = cp_model.CpModel()
+        flips = {key: model.NewBoolVar("") for key in by_pairing}
+        for literal, value in zip(flips.values(), flipped, strict=True):
+            model.Add(literal == value)
+        model.Maximize(sum(w * lit for w, lit in terms(model, flips, [], {})))
+        solver_ = cp_model.CpSolver()
+        assert solver_.Solve(model) == cp_model.OPTIMAL
+        turned = {key for key, value in zip(by_pairing, flipped, strict=True) if value}
+        played = [
+            m.model_copy(update={"home_team": m.away_team, "away_team": m.home_team})
+            if flexible[i] in turned
+            else m
+            for i, m in enumerate(matches)
+        ]
+        scored = evaluate(played, [rule], ctx).soft_total
+        return solver_.ObjectiveValue(), cpsat._scaled(scored)
+
+    model_base, score_base = priced((False,) * len(by_pairing))
+    seen = set()
+    for flipped in itertools.product((False, True), repeat=len(by_pairing)):
+        model_value, score = priced(flipped)
+        assert model_value - model_base == score - score_base, flipped
+        seen.add(score)
+    assert len(seen) > 1
+
+
+def _double_round_robin():
+    """Four teams, six match days: round 4-6 repeats round 1-3 with sides swapped."""
+    teams = [f.team(f"t{i}", f"c{i}", "v1") for i in range(4)]
+    competition = f.competition("comp", [t.id for t in teams], weights={"season_start_finish": 8.0})
+    world = f.world(
+        [f.club(f"c{i}", [t]) for i, t in enumerate(teams)], [f.venue("v1")], [competition]
+    )
+    first_leg = [
+        [("t0", "t1"), ("t2", "t3")],
+        [("t2", "t0"), ("t3", "t1")],
+        [("t0", "t3"), ("t1", "t2")],
+    ]
+    rounds = first_leg + [[(away, home) for home, away in pairs] for pairs in first_leg]
+    matches = [
+        f.match("comp", home, away, date(2026, 6, 1 + 4 * r), "v1", round_index=r)
+        for r, pairs in enumerate(rounds)
+        for home, away in pairs
+    ]
+    return world, competition, matches

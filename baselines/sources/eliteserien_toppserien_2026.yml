@@ -30,20 +30,30 @@ sources:
   - "NFF (fotball.no) calendar export for Toppserien 2026 (tournament 206119): https://www.fotball.no/footballapi/Calendar/DownloadTournamentExcelCalendar?tournamentId=206119 — all 132 matches. Committed as baselines/raw/nff_toppserien_2026.md."
   - "Cross-check: TheSportsDB eventsround.php, league 4358 (Eliteserien) rounds 1-30 and league 5208 (Toppserien) rounds 1-22, season 2026, all 372 matches. Eliteserien agrees with NFF on every round, date and kickoff time (using its UTC timestamp converted to Oslo time). Toppserien agrees on 116 of 118 finished matches: LSK v Rosenborg (15 Aug) and Molde v LSK (22 Aug) are finished there at 15:00 local against NFF's 14:00. Of the 14 matches it still lists as not started, rounds 7-11 (5 matches) agree and 9 differ on time, 4 of them also on date. NFF's values are kept: a fresh re-scrape of NFF's export matched the committed raw table on all 132 rows, and second sources confirm the four date differences."
 
-# Matches played outside their round's slot (#186): postponed, brought forward or
-# moved as a whole round. Listed by hand; the scorer never infers this from dates.
+# Matches played outside their round's slot (#186): postponed, brought forward or in a
+# round played out of order. The scorer never infers this from dates. The list was made
+# by comparing each match's date in the NFF export with the rest of its round, then
+# checked against what NFF had published, as given per group.
 rearranged_matches:
-  # Eliteserien round 1
+  # Eliteserien rounds 1, 2, 8 and 11. NFF's list of 19 December 2025 has them inside
+  # their round (15 March; 22 March, two; 10 May, two; 29 May), the NFF export on a
+  # later date: that difference is the only evidence here, no notice of a reason was
+  # found. The same list says round 8 matches of cup finalists will be moved.
+  # https://www.fotball.no/turneringer/eliteserien/2025/slik-spilles-eliteserien-2026/
   - {competition: eliteserien_2026, date: 2026-04-15, home_team: sarpsborg08_m, away_team: bodo_glimt_m}
-  # Eliteserien round 2
   - {competition: eliteserien_2026, date: 2026-05-20, home_team: lillestrom_m, away_team: kristiansund_m}
   - {competition: eliteserien_2026, date: 2026-07-22, home_team: bodo_glimt_m, away_team: hamkam_m}
-  # Eliteserien round 8
   - {competition: eliteserien_2026, date: 2026-05-20, home_team: aalesund_m, away_team: brann_m}
   - {competition: eliteserien_2026, date: 2026-05-20, home_team: start_m, away_team: bodo_glimt_m}
-  # Eliteserien round 11
   - {competition: eliteserien_2026, date: 2026-07-22, home_team: lillestrom_m, away_team: viking_m}
-  # Eliteserien round 12, the whole round, played after round 24
+  # Eliteserien rounds 15, 17 and 18. The same list of 19 December 2025 gives these dates
+  # under "Flyttet på grunn av E-cup" (moved for European cup matches).
+  - {competition: eliteserien_2026, date: 2026-04-15, home_team: tromso_m, away_team: lillestrom_m}
+  - {competition: eliteserien_2026, date: 2026-04-29, home_team: tromso_m, away_team: brann_m}
+  - {competition: eliteserien_2026, date: 2026-04-30, home_team: bodo_glimt_m, away_team: start_m}
+  # Eliteserien round 12, the whole round. NFF, 7 May 2026: moved from 5 July to
+  # 25 October, so it is played after round 24.
+  # https://www.fotball.no/turneringer/eliteserien/2026/runde-12-i-eliteserien-flyttes-til-25.-oktober
   - {competition: eliteserien_2026, date: 2026-10-24, home_team: bodo_glimt_m, away_team: valerenga_m}
   - {competition: eliteserien_2026, date: 2026-10-24, home_team: hamkam_m, away_team: rosenborg_m}
   - {competition: eliteserien_2026, date: 2026-10-25, home_team: kristiansund_m, away_team: kfum_oslo_m}
@@ -52,21 +62,20 @@ rearranged_matches:
   - {competition: eliteserien_2026, date: 2026-10-25, home_team: sarpsborg08_m, away_team: aalesund_m}
   - {competition: eliteserien_2026, date: 2026-10-25, home_team: start_m, away_team: sandefjord_m}
   - {competition: eliteserien_2026, date: 2026-10-25, home_team: viking_m, away_team: tromso_m}
-  # Eliteserien round 15
-  - {competition: eliteserien_2026, date: 2026-04-15, home_team: tromso_m, away_team: lillestrom_m}
-  # Eliteserien round 17
-  - {competition: eliteserien_2026, date: 2026-04-29, home_team: tromso_m, away_team: brann_m}
-  # Eliteserien round 18
-  - {competition: eliteserien_2026, date: 2026-04-30, home_team: bodo_glimt_m, away_team: start_m}
-  # Eliteserien round 26: set for 7 November, postponed after 12 Vålerenga players fell ill
-  # (NFF regulations § 11-5) and played on the FIFA window's first day (#131)
+  # Eliteserien round 26. NFF, 6 November 2026: postponed under § 11-5 of its match
+  # regulations, 12 Vålerenga players being ill, from 7 to 9 November, which is the
+  # first day of a FIFA window (#131).
+  # https://www.fotball.no/turneringer/eliteserien/2026/kristiansund---valerenga-utsatt/
   - {competition: eliteserien_2026, date: 2026-11-09, home_team: kristiansund_m, away_team: valerenga_m}
-  # Toppserien round 9
-  - {competition: toppserien_2026, date: 2026-08-08, home_team: bodo_glimt_w, away_team: molde_w}
-  # Toppserien round 14, brought forward to April
+  # Toppserien round 14. NFF's list of 19 December 2025 marks these three "Flyttet til
+  # 28. april" / "29. april", under European cup moves.
+  # https://www.fotball.no/turneringer/toppserien/2025/slik-spilles-toppserien-2026/
   - {competition: toppserien_2026, date: 2026-04-28, home_team: brann_w, away_team: haugesund_w}
   - {competition: toppserien_2026, date: 2026-04-29, home_team: rosenborg_w, away_team: molde_w}
   - {competition: toppserien_2026, date: 2026-04-29, home_team: valerenga_w, away_team: stabak_w}
+  # Toppserien round 9. The same Toppserien list has it on 30 May, the NFF export on
+  # 8 August. No NFF notice giving a reason was found.
+  - {competition: toppserien_2026, date: 2026-08-08, home_team: bodo_glimt_w, away_team: molde_w}
 
 # Hard violations the full season breaks under our rules. Each is a finding
 # about the real schedule or about `data/`, not a data error in this CSV; the
