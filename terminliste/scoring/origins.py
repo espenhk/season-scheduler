@@ -57,6 +57,9 @@ VALUES: dict[str, Settled] = {
 # The rule itself, whatever its weight.
 RULES: dict[str, Origin] = {
     "one_match_per_team_per_day": Origin(REQUIREMENT),
+    "main_day_layout": Origin(OWNER, "28 Dec 2026"),
+    "off_day_layout": Origin(OWNER, "28 Dec 2026; the size of the bonus is ours"),
+    "kickoffs_apart": Origin(OWNER, "A small preference, after NTF's aim; its size is ours"),
     "final_round_same_slot": Origin(REQUIREMENT),
     "home_away_breaks": Origin(REQUIREMENT, "NFF minimises three in a row; the weight is ours"),
     "season_start_finish": Origin(

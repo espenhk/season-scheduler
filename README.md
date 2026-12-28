@@ -901,6 +901,7 @@ and any value other than its weight needs a branch in `rule_lines`, both in `rul
 present is not feasible, full stop:
 `min_rest_days`, `blackout_dates`, `venue_double_booking`, `club_home_clash`,
 `leg_ordering`, `fixed_requirement`, `one_match_per_team_per_day`,
+`main_day_layout` (the main-day kickoffs above, #249),
 `cup_round_conflict`, `european_commitment_conflict` (a team's league
 matches stay clear of its resolved UEFA qualifying leg dates — see
 "European qualifying cascade" above), `final_round_same_slot` (every league's final round
@@ -940,6 +941,13 @@ knockouts; our own preference, not an NFF rule),
 `grass_away_round_one` (grass-pitch clubs reward playing away in round 1),
 `grass_season_edge` (grass-venue home matches outside mid-April to mid-November,
 shifted by latitude),
+`off_day_layout` (a small bonus for a round with exactly its off-day matches,
+one on each — Friday and Monday in Eliteserien, Friday and Sunday in Toppserien;
+`preferred_weekday` counts up to two such matches a round as on the main day, #249),
+`kickoffs_apart` (the two leagues' kickoffs on a day less than
+`kickoffs_apart_minutes` apart, 120, cost `weights.kickoffs_apart` per pair of
+matches, at most `kickoffs_apart_daily_cap` points a day; matches without a
+kickoff time are ignored, #247),
 `late_kickoff_long_travel` (penalises a late Sunday kickoff for an away team
 with a long trip home by road — `long_travel_hours` in each competition's YAML,
 4h in both leagues; `late_from` is tunable in code),
@@ -948,39 +956,53 @@ year — `Season.rivalry_fixtures`; Bodø/Glimt vs Tromsø IL on May 16),
 `schedule_stability` (only in a re-plan, #13: a fixture off the date it had in
 the schedule being revised), `expected_disruption` (the expected cost of the
 fallback moves, weighted by the chance each cup or UEFA round is reached),
-`fixed_requirement_preferred` (a `Season.fixed_requirements` entry with
-`hard: false`: the named team should be at home on the named date), and
-`tv_time_spread` (issue espenhk/espenhk-hobby-projects#76: a round's matches on the preferred weekday
-following a TV-broadcast shape — most at a primary kickoff time, one shifted
-early, one shifted late — plus a penalty for colliding, at the same date and
-kickoff time, with a match from a different competition).
+and `fixed_requirement_preferred` (a `Season.fixed_requirements` entry with
+`hard: false`: the named team should be at home on the named date).
 
 Kickoff time itself isn't a search variable the way date and venue are —
 `rounds/kickoff.py::assign_kickoff_times` fills in `Match.kickoff_time` once
-a schedule's dates are fixed: the final round gets its competition's forced
-slot, a match an explicit `FixedRequirement.kickoff_time` names (Tromsø's
-Midnight Sun Match) gets that, a competition opted into
-`Competition.tv_time_spread` gets its preferred-weekday round matches shaped
-as described above, and everything else gets one of `Competition.kickoff_slots`
-chosen deterministically per fixture. Nothing in either solver backend
-currently searches over kickoff choice to *improve* `late_kickoff_long_travel`'s
-or `tv_time_spread`'s score — same kind of known gap as CP-SAT's
-`home_away_breaks` handling below, not something to be surprised by in a
-generated schedule.
+a schedule's dates are fixed:
+
+- the final round gets its competition's one shared time;
+- a match an explicit `FixedRequirement.kickoff_time` names (Tromsø's Midnight
+  Sun Match) gets that;
+- a round's matches on the league's preferred weekday (Sunday in Eliteserien,
+  Saturday in Toppserien) get the main-day shape of `round_layout` in the
+  competition's YAML: 14:00, 17:00 and 19:15. One match plays at 17:00, two at
+  14:00 and 17:00; with three or more exactly one is at 19:15, the rest at 17:00
+  apart from one at 14:00. The 19:15 goes to the match with the shortest road
+  home for the away team, the 14:00 to the longest (#249);
+- off-day matches kick off at 19:00;
+- everything else gets one of `Competition.kickoff_slots`, chosen
+  deterministically per fixture, another slot than the hashed one when that
+  keeps it further from the other league's kickoffs that day (#247).
+
+The hard rule `main_day_layout` checks the shape on any schedule: at least one
+match at 14:00, exactly one at 19:15 and no fewer at 17:00 than at 14:00 (with
+three or more). Outside it: matches on other days (midweek rounds, off-day and
+moved matches, 16 May when it is not the main day), matches with a set kickoff,
+the final round, and in a re-plan a day with an announced match. A day where any
+match has no kickoff, as in a partly published list, is not judged.
+
+Nothing searches over kickoff choice, so `late_kickoff_long_travel` and
+`kickoffs_apart` are shaped only by the assignment above — same kind of known
+gap as CP-SAT's `home_away_breaks` handling below, not something to be surprised
+by in a generated schedule.
 
 **What CP-SAT optimises** (`--solver cpsat`). Soft rules in its objective:
 `preferred_weekday`, `consecutive_home_days`, `home_away_breaks`,
 `home_away_balance`, `season_start_finish`, `rest_comfort`,
 `soft_venue_preference`, `home_between_european_legs`,
 `grass_away_round_one`, `grass_season_edge`, `fixed_requirement_preferred`,
-`rivalry_fixture_on_date`, `expected_disruption` (steering away from days near a
+`rivalry_fixture_on_date`, `off_day_layout` and the free off-day matches of
+`preferred_weekday`, `expected_disruption` (steering away from days near a
 commitment a team only maybe reaches; the fallbacks are planned after solving)
 and, in a re-plan, `schedule_stability`. At Level 1 `grass_season_edge` is priced
 on each slot's kindest day; Level 2 prices the actual day. Not modelled:
 `consecutive_away_days` (its value depends on the travel time between the two
 away venues, a product of both matches' opponents and days),
-`late_kickoff_long_travel` and `tv_time_spread` (kickoff times are assigned after
-dates are fixed). `rematch_gap` is not priced either: CP-SAT keeps the round order its
+`late_kickoff_long_travel` and `kickoffs_apart` (kickoff times are assigned after
+dates are fixed); `main_day_layout` needs no modelling, as the assignment always meets it. `rematch_gap` is not priced either: CP-SAT keeps the round order its
 pairings come with and ALNS never moves a round's slot, so neither can change it (in
 `local+cpsat` the order is the annealed one, which the rule reads the same way). The solver is not guaranteed optimal: it stops on a time limit,
 and the Level 1 gap is often wide on a full season.

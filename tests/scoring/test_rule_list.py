@@ -110,8 +110,6 @@ def test_changing_any_weight_changes_the_list(world, season_id):
     keys = {key for c in originals.values() for key in c.weights} | {
         "grass_away_round_one",
         "late_kickoff_long_travel",
-        "tv_time_spread",
-        "tv_time_spread_collision",
     }
 
     unchanged = []

@@ -14,6 +14,7 @@ from __future__ import annotations
 import re
 from datetime import date, timedelta
 from functools import cached_property
+from itertools import combinations_with_replacement
 from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator, model_validator
@@ -30,6 +31,12 @@ Weekday = Literal["monday", "tuesday", "wednesday", "thursday", "friday", "satur
 # swapped or mistyped coordinates.
 NORWAY_LAT_RANGE = (57.0, 72.0)
 NORWAY_LON_RANGE = (4.0, 32.0)
+
+
+def minutes(kickoff: str) -> int:
+    """A `HH:MM` kickoff as minutes after midnight."""
+    hours, _, mins = kickoff.partition(":")
+    return int(hours) * 60 + int(mins)
 
 
 def _validate_hh_mm(v: str | None) -> str | None:
@@ -345,24 +352,65 @@ class MainTournamentRound(BaseModel):
         return max(self.first_leg.latest, self.second_leg.latest)
 
 
-class TvTimeSpread(BaseModel):
-    """Desired TV-broadcast kickoff shape for a competition's round: on the
-    preferred weekday most matches sit at `primary_kickoff_time`, with one
-    shifted early and one late.
-
-    Opt-in via `Competition.tv_time_spread`; `None` there leaves kickoff times
-    to `Competition.kickoff_slots`.
+class RoundLayout(BaseModel):
+    """How a league's round is laid out: the kickoffs of its matches on the
+    preferred weekday, a hard shape (#249), and the matches wanted on other days.
     """
 
-    primary_kickoff_time: str = "17:00"
-    early_kickoff_time: str = "14:30"
+    early_kickoff_time: str = "14:00"
+    main_kickoff_time: str = "17:00"
     late_kickoff_time: str = "19:15"
+    off_days: list[Weekday] = Field(default_factory=list)
+    off_day_matches: int = Field(default=2, ge=0)
+    off_day_kickoff_time: str = "19:00"
 
-    @field_validator("primary_kickoff_time", "early_kickoff_time", "late_kickoff_time")
+    @field_validator(
+        "early_kickoff_time", "main_kickoff_time", "late_kickoff_time", "off_day_kickoff_time"
+    )
     @classmethod
     def _times_are_hh_mm(cls, v: str) -> str:
         _validate_hh_mm(v)
         return v
+
+    def main_day_fault(self, kickoffs: list[str], moved: int = 0) -> str | None:
+        """What is wrong with the kickoffs of a round's main-day matches, or None.
+
+        One match takes the main time, two add the early one, and three or more
+        have exactly one late, at least one early and no fewer at the main time
+        than at the early one. Up to `moved` matches taken out of the round may
+        be the ones that would complete the shape.
+        """
+        early, main, late = (
+            self.early_kickoff_time,
+            self.main_kickoff_time,
+            self.late_kickoff_time,
+        )
+
+        def shaped(times: list[str]) -> bool:
+            n = len(times)
+            counts = (times.count(early), times.count(main), times.count(late))
+            if n == 1:
+                return counts == (0, 1, 0)
+            if n == 2:
+                return counts == (1, 1, 0)
+            return sum(counts) == n and counts[2] == 1 and 1 <= counts[0] <= counts[1]
+
+        if any(
+            shaped([*kickoffs, *missing])
+            for extra in range(moved + 1)
+            for missing in combinations_with_replacement((early, main, late), extra)
+        ):
+            return None
+        n = len(kickoffs)
+        found = ", ".join(f"{kickoffs.count(t)} at {t}" for t in sorted(set(kickoffs)))
+        wanted = (
+            f"1 at {main}"
+            if n == 1
+            else f"1 at {early} and 1 at {main}"
+            if n == 2
+            else f"1 at {late}, at least 1 at {early} and the most at {main}"
+        )
+        return f"{found}; wanted {wanted}"
 
 
 class LeaguePhase(BaseModel):
@@ -542,9 +590,19 @@ class Competition(BaseModel):
             raise ValueError("day_quota entries must not be negative")
         return v
 
-    # Opt-in TV-broadcast kickoff pattern (espenhk/espenhk-hobby-projects#76); `None` leaves kickoff
-    # assignment to `kickoff_slots`.
-    tv_time_spread: TvTimeSpread | None = None
+    # `None` leaves every kickoff to `kickoff_slots` and the layout rules silent.
+    round_layout: RoundLayout | None = None
+
+    # An Eliteserien and a Toppserien kickoff on one day closer than this count
+    # against `kickoffs_apart`, up to the cap in points for the day (#247).
+    kickoffs_apart_minutes: int = Field(default=120, ge=0)
+    kickoffs_apart_daily_cap: float = Field(default=3.0, ge=0.0)
+
+    @model_validator(mode="after")
+    def _off_days_are_not_the_main_day(self) -> Competition:
+        if self.round_layout and self.preferred_weekday in self.round_layout.off_days:
+            raise ValueError("round_layout.off_days must not hold the preferred weekday")
+        return self
 
     # Cup-only: the real-world rounds this competition's teams are entered
     # into, in playing order.

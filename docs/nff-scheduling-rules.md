@@ -232,7 +232,8 @@ The system and the articles also disagree on a few matches. The baseline follows
 | `grass_away_round_one` 4, `grass_season_edge` 1.5 | Weak: pitches must be playable all season. Pitch work is handled per club | Keep low; use venue blackouts for real pitch work |
 | `season_start_finish` 8 | Start/finish stated (2017); double start partly inferred (2027) | Weight is ours |
 | `preferred_weekday` 4 | TFK stated Saturday as Toppserien's match day in 2023 [TS23]; nothing for Eliteserien | Keep |
-| `tv_time_spread` | TV wishes are stated; no pattern is | Project choice |
+| `main_day_layout` (hard), `off_day_layout` 4 | TV wishes are stated; no pattern is | The owner's choice of 28 December 2026 (#249); the bonus size is ours |
+| `kickoffs_apart` 1, 120 minutes | NTF's stated aim (2022) | The owner's small preference (#247); the numbers are ours |
 | `late_kickoff_long_travel` 6, 8 h travel limit | Silent | Project choice |
 | `reserve_dates` | NFF has one for the men, 1 December | Keep the rest as ours. NFF's days for matches moved forward are listed above |
 | `soft_venue_preference` 5, `expected_disruption` 3 | Silent on values | Project choice |
@@ -431,7 +432,7 @@ Question numbers are those the questions were asked under.
 | 5 | Moldejazz: keep the wish for Molde at home on 24 July? | Yes, as a preference: decided earlier, unchanged |
 | 6 | Under-21 EURO, 16 June - 3 July: should Eliteserien avoid it? | No, Eliteserien plays through |
 | 7 | European qualifying: where should we reward a home match between two legs? | In every round: decided earlier, unchanged |
-| 9 | Should Eliteserien and Toppserien kickoffs be kept apart, as NTF wants? | Yes, as a small preference. Not yet implemented (#247) |
+| 9 | Should Eliteserien and Toppserien kickoffs be kept apart, as NTF wants? | Yes, as a small preference (#247) |
 | 10 | Lillestrøm v Rosenborg: avoid a Saturday, as the police asked in 2026? | Yes: a general soft rule for higher-risk matches on configured days, with this pairing avoiding Saturday, whichever club is at home. Not yet implemented (#246) |
 
 ## Open questions for the owner

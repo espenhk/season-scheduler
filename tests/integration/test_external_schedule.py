@@ -638,47 +638,6 @@ def test_the_inferred_rounds_note_states_its_assumption(tmp_path, world):
     assert "no match was moved across a round boundary" in note
 
 
-def test_unknown_rounds_keep_the_tv_time_collision_penalty():
-    from datetime import date
-
-    import factories as f
-
-    from terminliste.external_schedule import drop_round_rules
-    from terminliste.model.schema import TvTimeSpread
-    from terminliste.scoring.soft import TvTimeSpread as TvTimeSpreadRule
-
-    teams = [f.team(f"t{i}", f"c{i}", f"v{i}") for i in range(1, 5)]
-    clubs = [f.club(f"c{i}", [t]) for i, t in enumerate(teams, start=1)]
-    spread = TvTimeSpread()
-    comps = [
-        f.competition("a", ["t1", "t2"], preferred_weekday="sunday", tv_time_spread=spread),
-        f.competition("b", ["t3", "t4"], preferred_weekday="sunday", tv_time_spread=spread),
-    ]
-    world = f.world(clubs, [f.venue(f"v{i}") for i in range(1, 5)], comps)
-    sunday = date(2026, 6, 7)
-    matches = [
-        f.match("a", "t1", "t2", sunday, "v1", kickoff_time="17:00"),
-        f.match("b", "t3", "t4", sunday, "v3", kickoff_time="17:00"),
-    ]
-    ctx = EvalContext(
-        world=world, season=f.season(competitions=["a", "b"]), travel=_NoTravel(), detail=True
-    )
-
-    shaped = evaluate(matches, [TvTimeSpreadRule(competitions=comps)], ctx)
-    kept = drop_round_rules([TvTimeSpreadRule(competitions=comps)], frozenset({"a", "b"}))
-    unshaped = evaluate(matches, kept, ctx)
-
-    # Two shaped single-match rounds (+3 each) and one collision (-2).
-    assert (shaped.result("tv_time_spread").total, shaped.result("tv_time_spread").count) == (
-        4.0,
-        3,
-    )
-    assert (unshaped.result("tv_time_spread").total, unshaped.result("tv_time_spread").count) == (
-        -2.0,
-        1,
-    )
-
-
 def _two_meetings(tmp_path, moved: str) -> Path:
     """Round 8's match, played after the reverse fixture of round 24."""
     path = tmp_path / "moved.csv"

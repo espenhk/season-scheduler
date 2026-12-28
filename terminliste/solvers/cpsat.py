@@ -40,7 +40,7 @@ from ..model.loader import World
 from ..model.schema import WEEKDAYS, Fixture, Match
 from ..model.slots import RoundSlot, max_compatible_slots, slots_compatible
 from ..rounds.commitments import CommitmentSet
-from ..rounds.kickoff import assign_kickoff_times
+from ..rounds.kickoff import assign_kickoff_times, away_road_hours
 from ..scoring.base import evaluate
 from ..slot_planner import CONTINGENT_FREE_TEAMS, SlotPlan, contingent_slot_cost
 from .base import (
@@ -698,7 +698,10 @@ class CpSatScheduler:
             level_one, matches, plans = outcome
             matches.sort(key=lambda m: (m.date, m.competition_id, m.home_team))
             matches = assign_kickoff_times(
-                matches, request.competitions, request.season.fixed_requirements
+                matches,
+                request.competitions,
+                request.season.fixed_requirements,
+                away_hours=away_road_hours(request.world, request.ctx.travel),
             )
             score = evaluate(matches, request.constraints, _with_detail(request.ctx))
             stats.investigated += 1
@@ -843,7 +846,10 @@ class CpSatScheduler:
             _, matches, plans = found
             matches.sort(key=lambda m: (m.date, m.competition_id, m.home_team))
             matches = assign_kickoff_times(
-                matches, request.competitions, request.season.fixed_requirements
+                matches,
+                request.competitions,
+                request.season.fixed_requirements,
+                away_hours=away_road_hours(request.world, request.ctx.travel),
             )
             score = evaluate(matches, request.constraints, _with_detail(request.ctx))
             stats.investigated += 1
@@ -948,7 +954,11 @@ def _solve_replan(cp_model, problem: _Problem, started: float, slot_plans) -> So
     matches = _extract(solver, built.placed, built.days)
     matches.sort(key=lambda m: (m.date, m.competition_id, m.home_team))
     matches = assign_kickoff_times(
-        matches, request.competitions, request.season.fixed_requirements, spec.kickoffs
+        matches,
+        request.competitions,
+        request.season.fixed_requirements,
+        spec.kickoffs,
+        away_hours=away_road_hours(request.world, request.ctx.travel),
     )
     score = evaluate(matches, request.constraints, _with_detail(request.ctx))
     if score.feasible:
@@ -2124,6 +2134,8 @@ def _build_level_two(
             if d in discouraged:
                 terms.append((-_scaled(venue_weight), var))
 
+    _price_off_days(cp_model, problem, model, placed, days, terms)
+
     # Same price scale as the scorer's `expected_disruption`, so a day near a
     # commitment the team only maybe reaches is steered away from (#8). The
     # fallbacks themselves are planned after solving (#9).
@@ -2258,6 +2270,64 @@ def _build_level_two(
         counts=(len(proto.variables), len(proto.constraints)),
         terms=terms + relax_terms,
     )
+
+
+def _price_off_days(cp_model, problem: _Problem, model, placed, days, terms) -> None:
+    """A round's free off-day matches under `preferred_weekday`, and the
+    `off_day_layout` bonus (#249)."""
+    competitions = {p.competition.id: p.competition for p in problem.planned}
+    rounds: dict[tuple[str, int], list] = defaultdict(list)
+    for item in placed:
+        competition = competitions[item.fixture.competition_id]
+        if (
+            competition.round_layout is not None
+            and competition.round_layout.off_days
+            and not item.moved
+            and item.fixture.round_index != competition.rounds - 1
+        ):
+            rounds[(competition.id, item.fixture.round_index)].append(item)
+
+    for (competition_id, round_index), items in rounds.items():
+        competition = competitions[competition_id]
+        layout = competition.round_layout
+        allowed = layout.off_day_matches
+        preferred = WEEKDAYS.index(competition.preferred_weekday)
+        off_days = [WEEKDAYS.index(d) for d in layout.off_days]
+        main = [v for i in items for d, v in days[i.index].items() if d.weekday() == preferred]
+        off = {
+            w: [v for i in items for d, v in days[i.index].items() if d.weekday() == w]
+            for w in off_days
+        }
+        every_off = [v for vars_ in off.values() for v in vars_]
+        if not main or not every_off or not allowed:
+            continue
+        name = f"{competition_id}_{round_index}"
+        # ALNS places both orientations of a flippable pair; one of them plays.
+        playing = len({i.index if i.flip_group is None else i.flip_group for i in items})
+
+        weight = problem.prices.competition("preferred_weekday", competition)
+        if weight:
+            has_main = model.NewBoolVar(f"main_{name}")
+            model.Add(sum(main) >= 1).OnlyEnforceIf(has_main)
+            free = model.NewIntVar(0, allowed, f"free_{name}")
+            model.Add(free <= sum(every_off))
+            model.Add(free <= allowed * has_main)
+            terms.append((_scaled(weight), free))
+
+        bonus = problem.prices.competition("off_day_layout", competition)
+        spread = min(len(off_days), allowed)
+        if bonus and sum(1 for vars_ in off.values() if vars_) >= spread:
+            earned = model.NewBoolVar(f"offday_{name}")
+            model.Add(sum(every_off) == allowed).OnlyEnforceIf(earned)
+            model.Add(sum(every_off) + sum(main) == playing).OnlyEnforceIf(earned)
+            model.Add(sum(main) >= 1).OnlyEnforceIf(earned)
+            used = []
+            for weekday, vars_ in off.items():
+                on = model.NewBoolVar(f"offday_{name}_{weekday}")
+                model.Add(sum(vars_) >= 1).OnlyEnforceIf(on)
+                used.append(on)
+            model.Add(sum(used) >= spread).OnlyEnforceIf(earned)
+            terms.append((_scaled(bonus), earned))
 
 
 def _extract(solver, placed: list[_Placed], days) -> list[Match]:

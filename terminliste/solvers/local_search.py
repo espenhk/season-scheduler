@@ -62,7 +62,7 @@ from ..contingency import plan_for
 from ..model.calendar import SeasonCalendar, build_calendar, calendars_by_competition
 from ..model.schema import WEEKDAYS, Match
 from ..model.slots import RoundSlot
-from ..rounds.kickoff import assign_kickoff_times
+from ..rounds.kickoff import assign_kickoff_times, away_road_hours
 from ..scoring.base import (
     HARD_PENALTY,
     Constraint,
@@ -429,7 +429,11 @@ def _run_restart(
     matches = [m.to_match() for m in best]
     matches.sort(key=lambda m: (m.date, m.competition_id, m.home_team))
     matches = assign_kickoff_times(
-        matches, request.competitions, request.season.fixed_requirements, _kickoffs(request)
+        matches,
+        request.competitions,
+        request.season.fixed_requirements,
+        _kickoffs(request),
+        away_hours=away_road_hours(request.world, request.ctx.travel),
     )
     score = evaluate(matches, request.constraints, _with_detail(request.ctx))
     candidate = Candidate(
@@ -637,7 +641,11 @@ def _polish_candidates(
         matches = [m.to_match() for m in polished]
         matches.sort(key=lambda m: (m.date, m.competition_id, m.home_team))
         matches = assign_kickoff_times(
-            matches, request.competitions, request.season.fixed_requirements, _kickoffs(request)
+            matches,
+            request.competitions,
+            request.season.fixed_requirements,
+            _kickoffs(request),
+            away_hours=away_road_hours(request.world, request.ctx.travel),
         )
         score = evaluate(matches, request.constraints, _with_detail(request.ctx))
         if score.sort_key < candidate.score.sort_key:
@@ -684,7 +692,11 @@ def _move_stuck(chosen: list[Candidate], request: SolveRequest, notes: list[str]
         matches = apply_moves(candidate.matches, moves)
         matches.sort(key=lambda m: (m.date, m.competition_id, m.home_team))
         candidate.matches = assign_kickoff_times(
-            matches, request.competitions, request.season.fixed_requirements, _kickoffs(request)
+            matches,
+            request.competitions,
+            request.season.fixed_requirements,
+            _kickoffs(request),
+            away_hours=away_road_hours(request.world, request.ctx.travel),
         )
         candidate.score = evaluate(
             candidate.matches, request.constraints, _with_detail(request.ctx)

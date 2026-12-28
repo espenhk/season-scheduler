@@ -76,6 +76,8 @@ weights:
   rest_comfort: 3.0
   soft_venue_preference: 5.0
   grass_season_edge: 1.5
+  off_day_layout: 4.0  # per round with the off-day matches; our own size
+  kickoffs_apart: 1.0  # per pair of the two leagues' matches; small (#247)
 
 comfortable_rest_days: 5
 
@@ -84,3 +86,18 @@ long_travel_hours: 4.0
 
 # Rounds from one meeting of two teams to the next; our own choice (NFF states no number).
 min_rematch_gap_rounds: 4
+
+# Kickoffs on a round's preferred weekday (a hard shape) and the matches wanted
+# on other days, the same times in both leagues: owner's choice, 28 Dec 2026 (#249).
+round_layout:
+  early_kickoff_time: "14:00"
+  main_kickoff_time: "17:00"
+  late_kickoff_time: "19:15"
+  off_days: [friday, sunday]
+  off_day_matches: 2
+  off_day_kickoff_time: "19:00"
+
+# A kickoff in the other league on the same day closer than this counts, up to
+# the daily cap in points; our own definition (#247).
+kickoffs_apart_minutes: 120
+kickoffs_apart_daily_cap: 3.0

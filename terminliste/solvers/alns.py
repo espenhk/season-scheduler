@@ -30,7 +30,7 @@ from itertools import accumulate
 from ..contingency import plan_for
 from ..model.calendar import build_calendar
 from ..model.schema import Fixture
-from ..rounds.kickoff import assign_kickoff_times
+from ..rounds.kickoff import assign_kickoff_times, away_road_hours
 from ..scoring.base import Score, evaluate
 from ..scoring.incremental import DeltaScorer
 from ..scoring.soft import _team_pairs
@@ -251,7 +251,11 @@ class AlnsScheduler:
         matches = [m.to_match() for m in option.working]
         matches.sort(key=lambda m: (m.date, m.competition_id, m.home_team))
         matches = assign_kickoff_times(
-            matches, request.competitions, request.season.fixed_requirements, _kickoffs(request)
+            matches,
+            request.competitions,
+            request.season.fixed_requirements,
+            _kickoffs(request),
+            away_hours=away_road_hours(request.world, request.ctx.travel),
         )
         score = evaluate(matches, request.constraints, _with_detail(request.ctx))
         if score.sort_key < option.start_key:
