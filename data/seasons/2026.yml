@@ -65,12 +65,13 @@ global_blackouts:
 # are per FIFA's 2026-2029 women's calendar, cross-checked against Norway's
 # 2026 qualifier dates (3/7 Mar, 14/18 Apr, 5/9 Jun, 9/13 Oct, 1/5 Dec); the
 # 24 Feb - 7 Mar 2026 window ends before the season starts, so it is omitted.
-# The 2026 men's and women's windows are confirmed against the played season;
-# the World Cup break's exact boundaries (26 May, 3 Jul) are not: the real
-# calendar only shows round 9 on 16 May and round 13 on 11 July (#79).
+# The 2026 men's and women's windows are confirmed against the played season.
+# The World Cup break starts after round 11 (29-30 May, NFF's calendar export,
+# baselines/raw/nff_eliteserien_2026.md); its 3 Jul end is unconfirmed, the
+# league next playing on 11 July (#130).
 global_blackout_ranges:
   - {start: 2026-03-23, end: 2026-03-31, gender: men, reason: "FIFA window (men)"}
-  - {start: 2026-05-26, end: 2026-07-03, competitions: [eliteserien_2026], reason: "World Cup break (Eliteserien)"}
+  - {start: 2026-05-31, end: 2026-07-03, competitions: [eliteserien_2026], reason: "World Cup break (Eliteserien)"}
   - {start: 2026-09-21, end: 2026-10-06, gender: men, reason: "FIFA window (men)"}
   - {start: 2026-11-09, end: 2026-11-17, gender: men, reason: "FIFA window (men)"}
   # FIFA's March 2027 men's window, for the cup rounds that run into 2027 (#5).
@@ -83,17 +84,12 @@ global_blackout_ranges:
   - {start: 2027-02-23, end: 2027-03-06, gender: women, reason: "FIFA window (women)"}
   - {start: 2027-04-13, end: 2027-04-24, gender: women, reason: "FIFA window (women)"}
 
-# Dates that are legal but discouraged; scheduling here costs
+# Periods that are legal but discouraged; scheduling here costs
 # `soft_venue_preference` points rather than being rejected outright.
-discouraged_dates:
-  - {date: 2026-07-04, reason: "Peak summer holiday — low attendance"}
-  - {date: 2026-07-11, reason: "Peak summer holiday — low attendance"}
-  - {date: 2026-07-18, reason: "Peak summer holiday — low attendance"}
-
-# Per-venue unavailability spanning more than one consecutive day — issue
-# espenhk/espenhk-hobby-projects#33's venue-scoped counterpart to `global_blackout_ranges` below.
-venue_blackout_ranges:
-  - {venue: intility_arena, start: 2026-06-13, end: 2026-06-14, reason: "Concert and teardown"}
+# Fellesferie, weeks 28-30, is this project's own preference: no NFF source asks
+# for it (docs/nff-scheduling-rules.md, #184).
+discouraged_ranges:
+  - {start: 2026-07-06, end: 2026-07-26, reason: "Fellesferie — low attendance"}
 
 # Per-venue unavailability on a single day: concerts, athletics meets, ground works.
 venue_blackouts:
@@ -180,9 +176,8 @@ rivalry_fixtures:
 
 # Single-day round candidates beyond the Fri-Mon weekends. The planner takes
 # one only when it beats the weekend it overlaps or the weekends run short (#6).
-# With the World Cup break, three men's FIFA windows and the cup weekends removed,
-# Eliteserien has only 28 usable weekends for 30 rounds, hence the midweek
-# candidates. The midweek dates are placeholders chosen clear of cup and UEFA dates;
+# With the World Cup break and the men's FIFA windows removed, Eliteserien has
+# only 31 usable weekends for 30 rounds, hence the midweek candidates. The midweek dates are placeholders chosen clear of cup and UEFA dates;
 # `verified: false` because none was checked against a real midweek round.
 extra_round_slots:
   - {date: 2026-04-06, kind: holiday, reason: "Andre påskedag (Easter Monday)"}

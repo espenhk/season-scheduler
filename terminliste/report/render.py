@@ -27,7 +27,7 @@ from markupsafe import Markup
 
 from ..display import short_date
 from ..frame import build_playoff_weeks
-from ..model.calendar import build_calendar, calendars_by_competition
+from ..model.calendar import SeasonCalendar, build_calendar, calendars_by_competition
 from ..model.loader import World
 from ..model.schema import WEEKDAYS, Competition, Match, Season
 from ..rounds.commitments import CommitmentSet
@@ -49,7 +49,7 @@ from ..scoring.registry import (
     rule_name,
 )
 from ..scoring.soft import PreferredWeekday
-from ..slot_planner import search_space_log10
+from ..slot_planner import SlotPlan, search_space_log10
 from ..solvers.base import Candidate, SearchStats, SolverResult, SolverRun, severity_of
 from . import payload
 from .contingency_view import (
@@ -196,7 +196,7 @@ def render_report(
 
     html = template.render(
         title=title or _default_title(world, season),
-        header=_header_view(full_diagnostics, generated_at or datetime.now(UTC), json_name),
+        header=_header_view(season, full_diagnostics, generated_at or datetime.now(UTC), json_name),
         season=season,
         result=result,
         banner_notes=[
@@ -210,7 +210,6 @@ def render_report(
         options=options,
         comparison=comparison,
         solver_groups=_solver_groups(result, options),
-        slot_plans_solver=result.slot_plans_solver,
         search_stats=_search_stats_view(result.search_stats),
         all_clubs=sorted(world.clubs.values(), key=lambda c: c.name),
         warnings=warnings or [],
@@ -289,7 +288,9 @@ def _git_short_commit() -> str | None:
     return done.stdout.strip() or None
 
 
-def _header_view(full_diagnostics: bool, generated_at: datetime, json_name: str | None) -> dict:
+def _header_view(
+    season: Season, full_diagnostics: bool, generated_at: datetime, json_name: str | None
+) -> dict:
     stamp = f"{_standalone_date(generated_at.date())} {generated_at:%H:%M}"
     if generated_at.tzinfo is not None:
         stamp += f" {generated_at.tzname()}"
@@ -298,7 +299,7 @@ def _header_view(full_diagnostics: bool, generated_at: datetime, json_name: str 
         "generated": stamp,
         "commit": _git_short_commit(),
         "repo_url": REPO_URL,
-        "page_url": PAGE_URL,
+        "page_url": f"{PAGE_URL}{season.id}/",
         "json_name": json_name,
     }
 
@@ -809,40 +810,65 @@ def _playoff_views(world: World, season: Season) -> list[dict]:
 
 
 def _slot_views(world: World, season: Season, result: SolverResult) -> list[dict]:
-    """One entry per league for the "Round slots" overview (#6): the slot each
-    round sits in and how far the slot choice narrowed the search."""
-    if not result.slot_plans:
+    """The "Round slots" overview (#6): one block per distinct slot choice, naming
+    the options that use it, so it can follow the selected option (#119)."""
+    # A run with no options still has the planner's plan to show.
+    owners = [
+        (number, _slot_owner(candidate), candidate.slot_plans)
+        for number, candidate in enumerate(result.candidates, start=1)
+    ] or [(None, "the planner", result.slot_plans)]
+    blocks: dict[tuple, dict] = {}
+    for number, label, plans in owners:
+        if not plans:
+            continue
+        key = tuple((league, tuple(plan.chosen)) for league, plan in plans.items())
+        block = blocks.setdefault(key, {"options": [], "labels": [], "plans": plans})
+        block["labels"].append(label)
+        if number is not None:
+            block["options"].append(number)
+    if not blocks:
         return []
-    calendars = calendars_by_competition(
-        build_calendar(world, season),
-        [world.competition(competition_id) for competition_id in result.slot_plans],
-    )
-    views = []
-    for competition_id, plan in result.slot_plans.items():
-        competition = world.competition(competition_id)
-        league_calendar = calendars[competition_id]
-        views.append(
+
+    competitions = [world.competition(c) for c in next(iter(blocks.values()))["plans"]]
+    calendars = calendars_by_competition(build_calendar(world, season), competitions)
+    for block in blocks.values():
+        block["leagues"] = [
+            _league_slots(world, world.competition(league), plan, calendars[league])
+            for league, plan in block.pop("plans").items()
+        ]
+    return list(blocks.values())
+
+
+def _slot_owner(candidate: Candidate) -> str:
+    """The option's name, with its solver where the label does not already say it."""
+    if candidate.solver and not candidate.label.startswith(candidate.solver):
+        return f"{candidate.label} ({candidate.solver})"
+    return candidate.label
+
+
+def _league_slots(
+    world: World, competition: Competition, plan: SlotPlan, calendar: SeasonCalendar
+) -> dict:
+    """One league's chosen slots and how far the slot choice narrowed the search."""
+    return {
+        "name": competition.name,
+        "rounds": plan.rounds,
+        "candidates": len(plan.candidates),
+        "overlapping": plan.overlapping,
+        "combinations": plan.combinations,
+        "dates_log10": search_space_log10(plan, competition, calendar),
+        "rows": [
             {
-                "name": competition.name,
-                "rounds": plan.rounds,
-                "candidates": len(plan.candidates),
-                "overlapping": plan.overlapping,
-                "combinations": plan.combinations,
-                "dates_log10": search_space_log10(plan, competition, league_calendar),
-                "rows": [
-                    {
-                        "round": round_index,
-                        "kind": slot.kind,
-                        "start": slot.start,
-                        "end": slot.end,
-                        "default_day": slot.default_day,
-                        "clashes": [world.team_label(t) for t in slot.clashing_teams],
-                    }
-                    for round_index, slot in enumerate(plan.chosen, start=1)
-                ],
+                "round": round_index,
+                "kind": slot.kind,
+                "start": slot.start,
+                "end": slot.end,
+                "default_day": slot.default_day,
+                "clashes": [world.team_label(t) for t in slot.clashing_teams],
             }
-        )
-    return views
+            for round_index, slot in enumerate(plan.chosen, start=1)
+        ],
+    }
 
 
 def _season_exclusions(world: World, season: Season) -> list[dict]:
@@ -1994,7 +2020,10 @@ def _run_json(run: SolverRun) -> dict:
 
 
 def write_json(
-    result: SolverResult, output_path: Path, locked: frozenset[str] = frozenset()
+    result: SolverResult,
+    output_path: Path,
+    locked: frozenset[str] = frozenset(),
+    season_id: str | None = None,
 ) -> Path:
     """Machine-readable twin of the HTML, for diffing and test snapshots.
 
@@ -2002,6 +2031,7 @@ def write_json(
     `locked: true` so the next re-plan keeps them frozen (#13)."""
     stats = result.search_stats
     payload = {
+        **({"season": season_id} if season_id else {}),
         "solver": result.solver,
         "base_seed": result.base_seed,
         "requested_iterations": result.requested_iterations,

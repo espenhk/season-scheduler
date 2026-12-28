@@ -11,7 +11,7 @@ venue id surfaces as one clear message from `cli.py validate` instead of a
 from __future__ import annotations
 
 from collections import defaultdict
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date, timedelta
 from pathlib import Path
 
@@ -24,6 +24,7 @@ from .schema import (
     Club,
     Competition,
     CupRound,
+    DiscouragedRange,
     FixedRequirement,
     GlobalBlackoutRange,
     Season,
@@ -85,6 +86,30 @@ class World:
         except KeyError:
             raise DataError(f"unknown season id: {season_id!r}") from None
 
+    def latest_season_id(self) -> str:
+        """The newest season on file, the default wherever none is named (#183)."""
+        return max(self.seasons.values(), key=lambda s: (s.year, s.id)).id
+
+    def for_season(self, season_id: str) -> World:
+        """This world cut down to one season's competitions, and the teams and
+        clubs playing in them. Venues are shared and all kept (#183)."""
+        season = self.season(season_id)
+        listed = set(_season_competition_ids(season))
+        competitions = {cid: c for cid, c in self.competitions.items() if cid in listed}
+        playing = {team_id for c in competitions.values() for team_id in c.teams}
+        clubs = {
+            club.id: club.model_copy(update={"teams": [t for t in club.teams if t.id in playing]})
+            for club in self.clubs.values()
+            if any(t.id in playing for t in club.teams)
+        }
+        return replace(
+            self,
+            clubs=clubs,
+            teams={tid: t for tid, t in self.teams.items() if tid in playing},
+            competitions=competitions,
+            seasons={season.id: season},
+        )
+
     def club_of(self, team_id: str) -> Club:
         return self.club(self.team(team_id).club_id)
 
@@ -123,6 +148,20 @@ class World:
         return [
             c for c in self.clubs.values() if len([t for t in c.teams if t.level == "senior"]) > 1
         ]
+
+
+def _season_competition_ids(season: Season) -> list[str]:
+    return [*season.competitions, *season.cup_competitions, *season.european_competitions]
+
+
+def _report_groups(world: World) -> list[list[Competition]]:
+    """Competitions that appear on one report together, so must be tellable apart."""
+    if not world.seasons:
+        return [list(world.competitions.values())]
+    return [
+        [world.competitions[c] for c in _season_competition_ids(s) if c in world.competitions]
+        for s in world.seasons.values()
+    ]
 
 
 def _read_yaml(path: Path) -> dict:
@@ -648,41 +687,45 @@ def _validate_league_formats(world: World) -> list[str]:
 
 def _validate_competition_colors(world: World) -> list[str]:
     """Every competition declares its own report colour (espenhk/espenhk-hobby-projects#77), and no two
-    share one — matching colours would be indistinguishable as dots on the
-    season report's month calendar."""
-    errors: list[str] = []
-    by_color: dict[str, list[str]] = defaultdict(list)
-    for competition in world.competitions.values():
-        if competition.color is None:
-            errors.append(f"competition {competition.id!r} has no color set")
-            continue
-        by_color[competition.color].append(competition.id)
-    for color, competition_ids in sorted(by_color.items()):
-        if len(competition_ids) > 1:
-            errors.append(
-                f"competitions {', '.join(sorted(competition_ids))} all use color {color!r} — "
-                f"give each competition its own color"
-            )
-    return errors
+    in one season share one — matching colours would be indistinguishable as dots
+    on the season report's month calendar."""
+    errors = [
+        f"competition {c.id!r} has no color set"
+        for c in world.competitions.values()
+        if c.color is None
+    ]
+    return errors + _duplicates_within_seasons(world, "color")
 
 
 def _validate_competition_short_names(world: World) -> list[str]:
     """Every competition declares its own short label: the report's cramped
     spots use it instead of the much longer full name."""
-    errors: list[str] = []
-    by_short_name: dict[str, list[str]] = defaultdict(list)
-    for competition in world.competitions.values():
-        if competition.short_name is None:
-            errors.append(f"competition {competition.id!r} has no short_name set")
-            continue
-        by_short_name[competition.short_name].append(competition.id)
-    for short_name, competition_ids in sorted(by_short_name.items()):
-        if len(competition_ids) > 1:
-            errors.append(
-                f"competitions {', '.join(sorted(competition_ids))} all use short_name "
-                f"{short_name!r} — give each competition its own short_name"
-            )
-    return errors
+    errors = [
+        f"competition {c.id!r} has no short_name set"
+        for c in world.competitions.values()
+        if c.short_name is None
+    ]
+    return errors + _duplicates_within_seasons(world, "short_name")
+
+
+def _duplicates_within_seasons(world: World, field_name: str) -> list[str]:
+    """Clashes on `field_name` between competitions of the same season; another
+    season may reuse the value (#183)."""
+    clashes: dict[tuple[str, tuple[str, ...]], None] = {}
+    for group in _report_groups(world):
+        by_value: dict[str, list[str]] = defaultdict(list)
+        for competition in group:
+            value = getattr(competition, field_name)
+            if value is not None:
+                by_value[value].append(competition.id)
+        for value, ids in sorted(by_value.items()):
+            if len(ids) > 1:
+                clashes[value, tuple(sorted(ids))] = None
+    return [
+        f"competitions {', '.join(ids)} all use {field_name} {value!r} — "
+        f"give each competition its own {field_name}"
+        for value, ids in clashes
+    ]
 
 
 def _validate_fixed_requirements(world: World, season: Season) -> list[str]:
@@ -762,9 +805,12 @@ def _range_applies(blackout_range: GlobalBlackoutRange, competition: Competition
 
 
 def _validate_blackout_range_scopes(world: World, season: Season) -> list[str]:
+    scoped: list[tuple[str, GlobalBlackoutRange | DiscouragedRange]] = [
+        ("global blackout", r) for r in season.global_blackout_ranges
+    ] + [("discouraged", r) for r in season.discouraged_ranges]
     return [
-        f"global blackout range {r.start}..{r.end} names unknown competition {competition_id!r}"
-        for r in season.global_blackout_ranges
+        f"{kind} range {r.start}..{r.end} names unknown competition {competition_id!r}"
+        for kind, r in scoped
         for competition_id in r.competitions
         if competition_id not in world.competitions
     ]

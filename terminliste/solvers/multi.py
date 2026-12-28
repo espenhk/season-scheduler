@@ -108,9 +108,7 @@ def merge_results(outcomes: list[Outcome], *, multi: bool = True) -> SolverResul
                 search_stats=result.search_stats,
             )
         )
-        if result.slot_plans and not merged.slot_plans:
-            merged.slot_plans = result.slot_plans
-            merged.slot_plans_solver = solver
+        merged.slot_plans = merged.slot_plans or result.slot_plans
 
     if multi:
         for solver, result, renames in ran:

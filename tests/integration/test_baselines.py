@@ -70,6 +70,33 @@ def test_reports_are_up_to_date():
     )
 
 
+def test_baselines_score_the_same_as_cli_score(world, sources, tmp_path):
+    """Both paths read the same file under the same rules and commitments (#135)."""
+    for source in sources:
+        result = subprocess.run(
+            [
+                sys.executable,
+                str(PROJECT_ROOT / "cli.py"),
+                "score",
+                str(source.schedule_path),
+                "--season",
+                source.season_id,
+                "--out",
+                str(tmp_path / f"{source.id}.html"),
+            ],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+        )
+        assert result.returncode in (0, 2), result.stderr
+        score = evaluate_baseline(source, world).score
+
+        hard = {r.constraint_id: r.count for r in score.hard_results() if r.count}
+        printed = re.findall(r"^  ✗ (\w+) \((\d+)\)$", result.stdout, re.MULTILINE)
+        assert {rule: int(count) for rule, count in printed} == hard
+        assert f"Soft score: {score.soft_total:.1f}\n" in result.stdout
+
+
 def test_writes_to_an_out_of_tree_reports_dir_do_not_crash_on_the_display_path(tmp_path):
     """`Path.relative_to` raises outside `PROJECT_ROOT`, but the report must
     still be written — only the "wrote ..." line falls back to an absolute

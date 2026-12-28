@@ -246,6 +246,17 @@ def test_pages_builds_the_commit_the_tests_ran_on_and_deploys_only_what_the_gate
     assert "github.ref == 'refs/heads/main'" in doc["jobs"]["deploy"]["if"]
 
 
+def test_pages_keeps_the_other_seasons_and_takes_a_season_by_hand():
+    doc = _publish()
+    assert "season" in _triggers(doc)["workflow_dispatch"]["inputs"]
+    (step,) = [s for s in doc["jobs"]["build"]["steps"] if "publish_web.py" in s.get("run", "")]
+    assert step["env"]["SEASON"] == "${{ inputs.season }}"
+    assert step["env"]["SITE_URL"].startswith("https://")
+    calls = [line for line in step["run"].splitlines() if "publish_web.py" in line]
+    assert calls and all('"${site_args[@]}"' in line for line in calls)
+    assert '--keep-from "$SITE_URL"' in step["run"]
+
+
 def test_pages_write_permissions_are_on_the_deploy_job_only():
     doc = _publish()
     assert doc["permissions"] == {"contents": "read"}

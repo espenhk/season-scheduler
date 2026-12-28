@@ -680,6 +680,13 @@ def test_cpsat_reports_model_sizes_and_orients_pairings_itself():
     assert set(result.slot_plans) == {"men", "women"}
 
 
+def _slot_views(result):
+    from terminliste.report.render import _slot_views
+
+    world, season, _ = _small_world()
+    return _slot_views(world, season, result)
+
+
 def _cpsat_request(top_n=1, budget=20.0, season=None):
     world, base_season, competitions = _small_world()
     season = season or base_season
@@ -774,6 +781,18 @@ def test_cpsat_later_options_use_different_slots_from_earlier_ones():
     first, second = (c.round_slots for c in result.candidates)
     shared = sum(1 for key, slot in first.items() if second[key] == slot)
     assert shared <= int(len(first) * CpSatSettings().slot_reuse_share), (shared, len(first))
+    # Each option carries the plan of its own slots, not the first option's (#119).
+    for candidate in result.candidates:
+        assert {
+            (league, r): slot
+            for league, plan in candidate.slot_plans.items()
+            for r, slot in enumerate(plan.chosen)
+        } == candidate.round_slots
+    first_view, second_view = _slot_views(result)
+    assert (first_view["options"], second_view["options"]) == ([1], [2])
+    assert [lg["rows"] for lg in first_view["leagues"]] != [
+        lg["rows"] for lg in second_view["leagues"]
+    ]
 
 
 @pytest.mark.skipif(not HAS_ORTOOLS, reason="needs ortools")
@@ -855,11 +874,12 @@ def test_every_round_sits_in_one_planned_slot_and_both_backends_share_the_plan(s
 
     assert set(result.slot_plans) == {c.id for c in competitions}
     for candidate in result.candidates:
+        assert set(candidate.slot_plans) == set(result.slot_plans)
         for competition in competitions:
-            plan = result.slot_plans[competition.id]
+            plan = candidate.slot_plans[competition.id]
             slots = [candidate.round_slots[(competition.id, r)] for r in range(competition.rounds)]
             assert len(set(slots)) == competition.rounds
-            assert set(slots) == set(plan.chosen)
+            assert slots == plan.chosen
 
 
 @pytest.mark.skipif(not HAS_ORTOOLS, reason="needs ortools")
@@ -896,7 +916,8 @@ def test_both_backends_report_the_same_slot_search_space():
 
     assert cpsat.best is not None, cpsat.notes
     for competition in competitions:
-        ours, theirs = cpsat.slot_plans[competition.id], local.slot_plans[competition.id]
+        ours = cpsat.best.slot_plans[competition.id]
+        theirs = local.best.slot_plans[competition.id]
         assert replace(theirs, min_gap_days=1).combinations != theirs.combinations
         assert ours.combinations == theirs.combinations
         assert ours.min_gap_days == theirs.min_gap_days == competition.min_gap_days > 1

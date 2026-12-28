@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from datetime import date
 
+import factories as f
+
 from terminliste.model.calendar import (
     anchor_dates,
     build_calendar,
@@ -225,3 +227,23 @@ def test_competition_scoped_range_blocks_only_that_competition():
     day = date(2026, 6, 7)
     assert by_competition["men_league"].is_allowed(day)
     assert not by_competition["women_league"].is_allowed(day)
+
+
+def test_discouraged_range_marks_only_the_competitions_it_covers():
+    from terminliste.model.schema import DiscouragedRange
+
+    men = f.competition("men", ["t1", "t2"], gender="men")
+    women = f.competition("women", ["t1", "t2"], gender="women")
+    season = f.season(
+        competitions=["men", "women"],
+        discouraged_ranges=[
+            DiscouragedRange(start=date(2026, 7, 6), end=date(2026, 7, 26), gender="women")
+        ],
+    )
+    calendar = build_calendar(None, season)
+    by_competition = calendars_by_competition(calendar, [men, women])
+
+    assert not by_competition["men"].is_discouraged(date(2026, 7, 6))
+    assert by_competition["women"].is_discouraged(date(2026, 7, 6))
+    assert by_competition["women"].is_discouraged(date(2026, 7, 26))
+    assert not by_competition["women"].is_discouraged(date(2026, 7, 27))
