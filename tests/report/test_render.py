@@ -941,9 +941,11 @@ def test_competition_colours_form_four_families_that_read_apart_in_the_real_data
     every colour at L* 25 or more, so none reads as near-black; no competition
     colour repeats a club's. A dot reads at 3:1 on white, and the tag and label
     text (the ink, see payload.ink_for) at 4.5:1 on its tint."""
-    colours = {c.id: c.color for c in world.competitions.values()}
+    # 2026 is the season with all four families on one page.
+    competitions = world.for_season("2026").competitions.values()
+    colours = {c.id: c.color for c in competitions}
     families: dict[str, list] = {}
-    for competition in world.competitions.values():
+    for competition in competitions:
         families.setdefault(_colour_family(competition), []).append(competition)
     assert len(families) == 4
 

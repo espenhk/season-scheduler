@@ -44,3 +44,10 @@ def test_easter_sunday_is_discouraged_and_23_june_is_open():
     assert easter not in season.blacked_out_dates
     assert easter in season.discouraged_dates_for(None)
     assert not _blocked(world, season, "eliteserien_2027", date(2027, 6, 23))
+
+
+def test_the_leagues_keep_their_report_colours():
+    world = load_world(DATA_ROOT)
+    for league in ("eliteserien", "toppserien"):
+        new, old = (world.competition(f"{league}_{year}") for year in (2027, 2026))
+        assert new.color == old.color
