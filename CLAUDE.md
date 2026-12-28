@@ -37,6 +37,7 @@ season-scheduler/
 │   ├── external_schedule.py      # score a real/proposed CSV or JSON schedule
 │   └── baseline.py                # score the committed baselines, write their reports
 ├── scripts/
+│   ├── pages_build.py        # Pages entry point: environment variables -> publish_web.py flags
 │   ├── publish_web.py       # build site/<season>/ reports + landing page for Pages
 │   ├── refresh_baselines.py  # re-score baselines/sources/ -> baselines/reports/
 │   └── fetch_real_schedule.py # convert a real fixture-API JSON into a baseline CSV
@@ -76,7 +77,8 @@ constraint list, and suggested next steps.
 
 ## Published report
 
-`.github/workflows/publish-pages.yml` runs `scripts/publish_web.py` and deploys
+`.github/workflows/publish-pages.yml` runs `scripts/pages_build.py` (which calls
+`scripts/publish_web.py`) and deploys
 `site/` with GitHub Pages (source: GitHub Actions) to
 <https://espenhk.github.io/season-scheduler/>: `site/index.html` links one report per season at
 `site/<season>/`. A push builds only the newest season and copies the others from the live
@@ -96,6 +98,12 @@ diff is too large to list, and refuses to deploy a commit older than the live on
 of an old `tests` run). Queues (`pages-build`, `pages-deploy`) are on those two jobs, not
 the workflow, so a run whose gate skips everything never displaces a pending run; none
 cancels a running job. Only the `deploy` job has `pages: write` / `id-token: write`.
+
+The workflow file is always main's, while the build runs the tested commit's scripts, so the
+YAML passes only environment variables (`ITERATIONS`, `TIME_BUDGET_MINUTES`, `SOLVERS`,
+`SEASON`, `SITE_URL`) and `pages_build.py`, from that commit, holds every flag and default;
+add a variable, never a flag, to the YAML (#209). A commit without the entry point is built
+with `publish_web.py --iterations 150000`, ignoring the inputs.
 
 A push builds the newest season with `local` and a fixed 150000 iterations, so the same seed gives the
 same page on any runner (a time budget adapts to machine speed and does not). Running

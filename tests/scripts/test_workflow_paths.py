@@ -123,10 +123,8 @@ def test_global_paths_collapse_to_the_whole_tree():
 
 def test_unclaimed_paths_run_everything_and_prose_runs_nothing():
     assert sel.select(["brand_new_top_level.py"]) == ["."]
-    assert (
-        sel.select(["README.md", "docs/solver-research.md", ".github/workflows/publish-pages.yml"])
-        == []
-    )
+    assert sel.select(["README.md", "docs/solver-research.md"]) == []
+    assert sel.select([".github/workflows/publish-pages.yml"]) == ["scripts"]
     assert sel.matrix([]) == {"include": []}
 
 
@@ -249,12 +247,31 @@ def test_pages_builds_the_commit_the_tests_ran_on_and_deploys_only_what_the_gate
 def test_pages_keeps_the_other_seasons_and_takes_a_season_by_hand():
     doc = _publish()
     assert "season" in _triggers(doc)["workflow_dispatch"]["inputs"]
-    (step,) = [s for s in doc["jobs"]["build"]["steps"] if "publish_web.py" in s.get("run", "")]
+    (step,) = [s for s in doc["jobs"]["build"]["steps"] if "pages_build.py" in s.get("run", "")]
     assert step["env"]["SEASON"] == "${{ inputs.season }}"
     assert step["env"]["SITE_URL"].startswith("https://")
-    calls = [line for line in step["run"].splitlines() if "publish_web.py" in line]
-    assert calls and all('"${site_args[@]}"' in line for line in calls)
-    assert '--keep-from "$SITE_URL"' in step["run"]
+
+
+def test_pages_calls_repo_scripts_without_flags_or_inline_logic():
+    # The workflow is main's and the scripts are the tested commit's, so any flag or logic here can
+    # outrun them (#209). The one flag is for commits that predate the entry point.
+    runs = [
+        [line.strip() for line in step["run"].splitlines() if not line.strip().startswith("#")]
+        for job in _publish()["jobs"].values()
+        for step in job["steps"]
+        if re.search(r"scripts/|cli\.py", step.get("run", ""))
+    ]
+    assert runs == [
+        ["python3 scripts/pages_gate.py"],
+        [
+            "if [ -f scripts/pages_build.py ]; then",
+            "poetry run python scripts/pages_build.py",
+            "else",
+            'echo "::notice::no scripts/pages_build.py at $SHA: default build, inputs ignored"',
+            "poetry run python scripts/publish_web.py --iterations 150000",
+            "fi",
+        ],
+    ]
 
 
 def test_pages_write_permissions_are_on_the_deploy_job_only():
