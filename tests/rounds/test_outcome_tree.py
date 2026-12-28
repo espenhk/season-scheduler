@@ -147,3 +147,15 @@ def test_paths_honour_a_branch_already_known_to_have_been_taken():
     tree.finalize()
 
     assert tree.paths() == [(frozenset({"entry", "won"}), 1.0)]
+
+
+def test_a_round_is_known_after_the_last_round_leading_to_it():
+    tree = _fork()
+    tree.add(_node("both", offset=30))
+    tree.nodes["won"] = _node("won", on_loss="both", offset=7)
+    tree.nodes["lost"] = _node("lost", on_win="both", offset=8)
+    tree.finalize()
+
+    assert tree.known_on("won") == DAY
+    assert tree.known_on("both") == DAY + timedelta(days=8)
+    assert tree.known_on("entry") is None

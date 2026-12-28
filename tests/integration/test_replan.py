@@ -24,6 +24,9 @@ except ImportError:
 ROOT = Path(__file__).resolve().parent.parent.parent
 # Mid-August: the third qualifying rounds are over, the play-offs still ahead.
 FREEZE = "2026-08-18"
+# A 2026 schedule to revise in which, under `OUTCOMES`, no day of round 23's slot
+# leaves Viking v Bodø/Glimt a fallback date. Fixed, so no seed decides it.
+STUCK = Path(__file__).resolve().parent / "data" / "replan_coverage_2026.csv"
 # Brann and Tromsø went out in the third qualifying round, Viking lost their play-off.
 OUTCOMES = """\
 brann_m:
@@ -342,3 +345,33 @@ def test_narrowing_a_cascade_moves_only_matches_of_the_teams_it_touches(
     assert (
         "bodo_glimt_m/europa_league_main_2026/league" in revised["replan"]["contingencies_retired"]
     )
+
+
+def test_a_match_with_no_fallback_in_its_slot_is_moved_out_of_it(tmp_path):
+    (tmp_path / "results.yml").write_text(OUTCOMES)
+    run = _cli(
+        "generate",
+        "--season",
+        "2026",
+        "--top-n",
+        "1",
+        "--iterations",
+        "4000",
+        "--from-schedule",
+        str(STUCK),
+        "--freeze-before",
+        FREEZE,
+        "--outcomes",
+        str(tmp_path / "results.yml"),
+        "--out",
+        str(tmp_path),
+    )
+    assert run.returncode == 0, run.stderr
+    revised = _option(tmp_path / "2026.json")
+
+    assert revised["hard_violations"] == 0
+    (match,) = [m for m in revised["matches"] if m.get("moved")]
+    assert (match["home"], match["away"], match["round"]) == ("viking_m", "bodo_glimt_m", 23)
+    # Bodø/Glimt's league phase forces the move, known after their 25 August play-off.
+    assert match["date"] >= "2026-09-01"
+    assert match["date"] not in {f"2026-10-{day}" for day in (16, 17, 18, 19)}
