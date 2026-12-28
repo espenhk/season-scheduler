@@ -31,6 +31,7 @@ from .origins import (
     REQUIREMENT,
     RULES,
     SOURCE_DOC,
+    UNVERIFIED,
     Origin,
     calendar_origin,
     value_origin,
@@ -444,7 +445,7 @@ class _Builder:
         return reasons.get(rule_id, "nothing this season calls for it")
 
     def rule_entry(self, rule_id: str, kind: str) -> Entry:
-        text = describe(rule_id)
+        text = describe(rule_id, self.leagues)
         if kind == "soft":
             text = f"{text} {self.effect(rule_id)}"
         origin = RULES.get(rule_id, Origin())
@@ -475,7 +476,16 @@ class _Builder:
 
     # -- calendar -----------------------------------------------------------
 
-    def calendar_line(self, kind: str, start: date, end: date, reason: str, who: str = "") -> str:
+    def calendar_line(
+        self,
+        kind: str,
+        start: date,
+        end: date,
+        reason: str,
+        who: str = "",
+        *,
+        verified: bool = True,
+    ) -> str:
         line = self.span(start, end)
         if reason:
             line += f": {reason}"
@@ -484,12 +494,16 @@ class _Builder:
         origin = calendar_origin(kind, reason)
         if origin.note:
             self.notes.setdefault(kind, {})[origin.note] = None
-        return _marked(line, Origin(origin.origin))
+        return _marked(line, Origin(origin.origin, "" if verified else UNVERIFIED))
 
     def closed_entries(self) -> list[tuple[date, date, str]]:
         season = self.season
         rows = [
-            (b.date, b.date, self.calendar_line("closed", b.date, b.date, b.reason))
+            (
+                b.date,
+                b.date,
+                self.calendar_line("closed", b.date, b.date, b.reason, verified=b.verified),
+            )
             for b in season.global_blackouts
         ]
         rows += [
@@ -497,7 +511,12 @@ class _Builder:
                 r.start,
                 r.end,
                 self.calendar_line(
-                    "closed", r.start, r.end, r.reason, self.scope(r.gender, r.competitions)
+                    "closed",
+                    r.start,
+                    r.end,
+                    r.reason,
+                    self.scope(r.gender, r.competitions),
+                    verified=r.verified,
                 ),
             )
             for r in season.global_blackout_ranges
@@ -510,23 +529,27 @@ class _Builder:
 
     def venue_lines(self) -> list[str]:
         season = self.season
-        rows = [(b.date, b.date, b.venue, b.reason) for b in season.venue_blackouts]
-        rows += [(r.start, r.end, r.venue, r.reason) for r in season.venue_blackout_ranges]
+        rows = [(b.date, b.date, b.venue, b.reason, b.verified) for b in season.venue_blackouts]
+        rows += [
+            (r.start, r.end, r.venue, r.reason, r.verified) for r in season.venue_blackout_ranges
+        ]
         return [
-            self.calendar_line("venue", start, end, reason, self.venue_name(venue))
-            for start, end, venue, reason in sorted(rows)
+            self.calendar_line(
+                "venue", start, end, reason, self.venue_name(venue), verified=verified
+            )
+            for start, end, venue, reason, verified in sorted(rows)
         ]
 
     def discouraged_lines(self) -> list[str]:
         season = self.season
-        rows = [(n.date, n.date, n.reason, "") for n in season.discouraged_dates]
+        rows = [(n.date, n.date, n.reason, "", n.verified) for n in season.discouraged_dates]
         rows += [
-            (r.start, r.end, r.reason, self.scope(r.gender, r.competitions))
+            (r.start, r.end, r.reason, self.scope(r.gender, r.competitions), r.verified)
             for r in season.discouraged_ranges
         ]
         return [
-            self.calendar_line("discouraged", start, end, reason, who)
-            for start, end, reason, who in sorted(rows)
+            self.calendar_line("discouraged", start, end, reason, who, verified=verified)
+            for start, end, reason, who, verified in sorted(rows)
         ]
 
     def requirement_lines(self) -> list[str]:
@@ -545,6 +568,8 @@ class _Builder:
                 f"{self.day(r.date)}{kickoff}: {self.team(r.home_team)} at home ({strength})"
                 f" — {r.reason or r.id}"
             )
+            if not r.verified:
+                origin = Origin(origin.origin, UNVERIFIED)
             lines.append(_marked(line, origin))
         return lines
 
@@ -602,7 +627,12 @@ class _Builder:
     def reserve_lines(self) -> list[str]:
         dates = sorted(self.season.reserve_dates, key=lambda r: r.date)
         return self.grouped_dates(
-            (f"{r.reason or 'Reserve'}, room for {r.capacity} matches", r.date) for r in dates
+            (
+                f"{r.reason or 'Reserve'}, room for {r.capacity} matches"
+                + ("" if r.verified else f", {UNVERIFIED}"),
+                r.date,
+            )
+            for r in dates
         )
 
     def calendar_section(self) -> Section:
@@ -640,7 +670,7 @@ class _Builder:
                 "Midweeks a match may be moved forward to",
                 "move",
                 [
-                    self.calendar_line("move", w.start, w.end, w.reason)
+                    self.calendar_line("move", w.start, w.end, w.reason, verified=w.verified)
                     for w in season.move_midweeks
                 ],
             ),
@@ -687,7 +717,7 @@ class _Builder:
                         odds = f"{_percent(tie.entry_probability)} to be in {at}"
                         ties.setdefault(self.team(tie.team), []).append(odds)
                     if tie.win_probability != 0.5:
-                        odds = f"{_percent(tie.win_probability)} to win {at}"
+                        odds = f"{_percent(tie.win_probability)} to get through {at}"
                         ties.setdefault(self.team(tie.team), []).append(odds)
         lines = [f"{_join(names)}: {text}" for text, names in grouped.items()]
         if season.european_competitions:
@@ -720,8 +750,8 @@ class _Builder:
     def constants_section(self) -> Section:
         overrides = len(self.world.travel_overrides)
 
-        def entry(title: str, path: str, *lines: str, tag: str = "") -> Entry:
-            return Entry(title, f"Set in {path}.", lines, tag)
+        def entry(title: str, path: str, *lines: str) -> Entry:
+            return Entry(title, f"Set in {path}.", lines)
 
         move_names = {
             "same_slot": "same weekend",
@@ -782,14 +812,14 @@ class _Builder:
                 entry(
                     "Size of the report page",
                     "terminliste/report/limits.py",
-                    f"Under {_number(limits.MAX_BYTES)} bytes, "
-                    f"{_number(limits.MAX_GZIP_BYTES)} gzipped and "
-                    f"{_number(limits.MAX_NODES)} elements",
-                    tag=_tag(
-                        value_origin(
-                            "page_limits",
-                            (limits.MAX_BYTES, limits.MAX_GZIP_BYTES, limits.MAX_NODES),
-                        )
+                    _marked(
+                        f"Under {_number(limits.MAX_BYTES)} bytes and "
+                        f"{_number(limits.MAX_GZIP_BYTES)} gzipped",
+                        value_origin("byte_limits", (limits.MAX_BYTES, limits.MAX_GZIP_BYTES)),
+                    ),
+                    _marked(
+                        f"Under {_number(limits.MAX_NODES)} elements",
+                        value_origin("node_limit", limits.MAX_NODES),
                     ),
                 ),
             ),

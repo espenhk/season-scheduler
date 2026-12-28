@@ -18,6 +18,7 @@ import math
 import re
 import subprocess
 from collections import defaultdict
+from collections.abc import Iterable
 from dataclasses import replace
 from datetime import UTC, date, datetime
 from pathlib import Path
@@ -185,7 +186,7 @@ def render_report(
             world,
             club_colors,
             competitions,
-            payload.rule_table(rule_ids, hard_ids, frozenset(_INVERSE_RULES)),
+            payload.rule_table(rule_ids, hard_ids, _leagues(world), frozenset(_INVERSE_RULES)),
             dual_club_ids,
         ),
         "export": {"season": season.id},
@@ -221,8 +222,8 @@ def render_report(
         run_facts=_run_facts(result),
         options=options,
         comparison=comparison,
-        solver_groups=_solver_groups(result, options),
-        search_stats=_search_stats_view(result.search_stats),
+        solver_groups=_solver_groups(result, options, _leagues(world)),
+        search_stats=_search_stats_view(result.search_stats, _leagues(world)),
         all_clubs=sorted(world.clubs.values(), key=lambda c: c.name),
         warnings=warnings or [],
         rules_title=RULES_TITLE,
@@ -230,7 +231,7 @@ def render_report(
         rules_doc_url=f"{REPO_URL}/blob/main/{SOURCE_DOC}",
         season_exclusions=_season_exclusions(world, season),
         slot_views=_slot_views(world, season, result),
-        flag_legend=_flag_legend(options, hard_ids),
+        flag_legend=_flag_legend(options, hard_ids, _leagues(world)),
         description=_description(world, season, result),
         club_key=_club_key(world),
         band_strong=SCORE_STRONG,
@@ -355,7 +356,14 @@ def _rule_effects(candidate: Candidate) -> list[str]:
     return hard + [f"{rule_name(r.constraint_id)} {_signed(r.total)}" for r in soft]
 
 
-def _solver_groups(result: SolverResult, options: list[dict]) -> list[dict]:
+def _leagues(world: World) -> list[Competition]:
+    """The leagues whose values the rule descriptions state."""
+    return [c for c in world.competitions.values() if c.format == "league"]
+
+
+def _solver_groups(
+    result: SolverResult, options: list[dict], leagues: list[Competition]
+) -> list[dict]:
     """Options grouped by solver, with each run's own time and search stats, or
     [] for a one-solver run (#81). `index` is the option's tab in `options`."""
     groups = []
@@ -387,7 +395,7 @@ def _solver_groups(result: SolverResult, options: list[dict]) -> list[dict]:
                 # Only the whole run is timed, so it is shown once per solver.
                 "elapsed": f"{run.elapsed_s:.1f}s" if ok else "",
                 "iterations": run.iterations,
-                "stats": _search_stats_view(run.search_stats) if ok else None,
+                "stats": _search_stats_view(run.search_stats, leagues) if ok else None,
                 "rows": rows,
             }
         )
@@ -953,7 +961,7 @@ _DIFFICULTY_COPY = {
 }
 
 
-def _search_stats_view(stats: SearchStats) -> dict | None:
+def _search_stats_view(stats: SearchStats, leagues: Iterable[Competition] = ()) -> dict | None:
     """How hard the search had to work (espenhk/espenhk-hobby-projects#34), shaped for the template. `None`
     when nothing was tracked, as on the imported-schedule path, which builds a
     `SolverResult` without running a search."""
@@ -963,7 +971,7 @@ def _search_stats_view(stats: SearchStats) -> dict | None:
         {
             "id": constraint_id,
             "name": rule_name(constraint_id),
-            "description": describe(constraint_id),
+            "description": describe(constraint_id, leagues),
             "count": count,
             "pct": 100.0 * count / stats.hard_violation_scenarios
             if stats.hard_violation_scenarios
@@ -1080,7 +1088,7 @@ def _result_row(
         "total": result.total,
         "share": share,
         "count": result.count,
-        "description": describe(result.constraint_id),
+        "description": describe(result.constraint_id, _leagues(world)),
         # A handful of concrete examples: enough to judge whether the number
         # means anything, not so many that the page becomes a log file.
         "examples": [e.detail for e in result.events[: (8 if full else 3)] if e.detail],
@@ -1473,7 +1481,7 @@ def _event_groups(world: World, result: ConstraintResult):
     return group
 
 
-def _flag_legend(options: list[dict], hard_ids: set[str]) -> list[dict]:
+def _flag_legend(options: list[dict], hard_ids: set[str], leagues: list[Competition]) -> list[dict]:
     """The badges that appear in at least one option, once each per polarity."""
     shown: dict[str, set[str]] = defaultdict(set)
     for option in options:
@@ -1490,7 +1498,7 @@ def _flag_legend(options: list[dict], hard_ids: set[str]) -> list[dict]:
         {
             "id": rule_id,
             "label": badge_label(rule_id),
-            "description": describe(rule_id),
+            "description": describe(rule_id, leagues),
             "polarities": sorted(polarities),
         }
         for rule_id, polarities in sorted(shown.items(), key=lambda kv: order.get(kv[0], 99))
