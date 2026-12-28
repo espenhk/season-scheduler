@@ -28,6 +28,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+import time
 from datetime import date
 from pathlib import Path
 
@@ -39,6 +40,7 @@ SCHEDULES_ROOT = PROJECT_ROOT / "schedules"
 
 sys.path.insert(0, str(PROJECT_ROOT))
 
+from terminliste.alternatives import find_move_alternatives  # noqa: E402
 from terminliste.baseline import BaselineError, rearranged_beside  # noqa: E402
 from terminliste.contingency import plan_for  # noqa: E402
 from terminliste.external_schedule import (  # noqa: E402
@@ -382,6 +384,23 @@ def cmd_generate(args: argparse.Namespace) -> int:
             print(f"FAIL: {exc}", file=sys.stderr)
             return 1
 
+    # After the search, on each finished option: a moved match would narrow the moves.
+    started = time.perf_counter()
+    for candidate in result.candidates:
+        candidate.move_alternatives = find_move_alternatives(
+            world,
+            season,
+            competitions,
+            commitments,
+            constraints,
+            ctx,
+            candidate.matches,
+            frozen=replan.frozen_keys if replan else frozenset(),
+            earliest=replan.freeze_before if replan else None,
+        )
+    if any(c.move_alternatives for c in result.candidates):
+        print(f"\nLooked for alternative dates in {time.perf_counter() - started:.1f}s")
+
     if args.scenarios:
         for candidate in result.candidates:
             if candidate.contingency_plan is not None:
@@ -582,6 +601,7 @@ def cmd_explain(args: argparse.Namespace) -> int:
             print(
                 f"    {row['constraint']:<28} {row['total']:>9.1f}  (kind={row['kind']}, n={row['count']})"
             )
+        _print_alternatives(option.get("move_alternatives") or [])
         if scenarios is not None:
             print(f"  robustness over {args.scenarios} outcomes (seed {args.seed}):")
             for line in _robustness_from_json(
@@ -590,6 +610,29 @@ def cmd_explain(args: argparse.Namespace) -> int:
                 print(f"    {line}")
         print()
     return 0
+
+
+def _print_alternatives(alternatives: list[dict]) -> None:
+    if not alternatives:
+        return
+    print("  matches between European legs, and where each could move:")
+    for item in alternatives:
+        tie = item["tie"]
+        print(
+            f"    {item['from']} {item['home']} v {item['away']} — {tie['team']}, "
+            f"{tie['name']} {tie['first_leg']} / {tie['second_leg']} "
+            f"(p={tie['probability']:.2f})"
+        )
+        if item["to"] is None:
+            print(f"      no valid date: {item['reason']}")
+            continue
+        rules = ", ".join(f"{name} {d:+.1f}" for name, d in item["delta"]["rules"].items())
+        print(
+            f"      move to {item['to']}: soft {item['delta']['total']:+.1f}"
+            + (f" ({rules})" if rules else "")
+        )
+        for clash in item["collides_with"]:
+            print(f"      not together with {clash['match']}: {', '.join(clash['rules'])}")
 
 
 def _schedule_season(payload: dict, options: list[dict]) -> str | None:

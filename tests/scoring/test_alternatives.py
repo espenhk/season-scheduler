@@ -1,0 +1,216 @@
+"""Other dates for a league match between two European qualifying legs (#193)."""
+
+from __future__ import annotations
+
+import json
+from datetime import date, timedelta
+
+import factories as f
+
+import cli
+from terminliste.alternatives import apply_moves, find_move_alternatives
+from terminliste.external_schedule import load_schedule
+from terminliste.model.schema import DatedNote, ExtraRoundSlot, MidweekWindow, VenueBlackout
+from terminliste.report.render import write_json
+from terminliste.scoring.base import EvalContext, evaluate
+from terminliste.scoring.registry import build_constraints
+from terminliste.solvers import Candidate, SolverResult
+
+FIRST_LEG = date(2026, 8, 6)
+SECOND_LEG = date(2026, 8, 13)
+SUN = date(2026, 8, 9)
+
+
+class _Travel:
+    def hours(self, a, b):
+        return 1.0
+
+
+def _tie(team, *, probability=1.0, competition="uecl"):
+    node = f"{team}/{competition}/q3"
+    return [
+        f.commitment(
+            team,
+            leg,
+            hard=probability >= 1.0,
+            probability=probability,
+            competition_id=competition,
+            node_id=node,
+            tie_legs=(FIRST_LEG, SECOND_LEG),
+        )
+        for leg in (FIRST_LEG, SECOND_LEG)
+    ]
+
+
+def _setup(commitments, matches, **season_args):
+    teams = [f.team(f"t{i}", f"c{i}", f"v{i}") for i in range(1, 5)]
+    clubs = [f.club(f"c{i}", [t]) for i, t in enumerate(teams, start=1)]
+    league = f.competition("league", [t.id for t in teams], min_rest_days=2)
+    world = f.world(clubs, [f.venue(f"v{i}") for i in range(1, 5)], [league])
+    season = f.season(
+        competitions=["league"],
+        **{"start": date(2026, 7, 1), "end": date(2026, 9, 30), **season_args},
+    )
+    commitments = f.commitment_set(*commitments)
+    constraints = build_constraints(world, season, [league], commitments)
+    ctx = EvalContext(world=world, season=season, travel=_Travel())
+
+    def find(**kwargs):
+        return find_move_alternatives(
+            world, season, [league], commitments, constraints, ctx, matches, **kwargs
+        )
+
+    return world, find, lambda m: evaluate(m, constraints, ctx)
+
+
+def _match(home="t1", away="t2", day=SUN, venue="v1", round_index=0):
+    return f.match("league", home, away, day, venue, round_index=round_index)
+
+
+def _only_open(*days):
+    """Blackouts leaving `days` and the matches' own date as the season's only dates."""
+    start = date(2026, 7, 1)
+    every = (start + timedelta(days=i) for i in range(92))
+    return {"global_blackouts": [DatedNote(date=d, reason="x") for d in every if d not in days]}
+
+
+def test_an_alternative_is_found_breaks_no_hard_rule_and_is_clear_of_the_tie():
+    matches = [_match()]
+    _, find, score = _setup(_tie("t1"), matches)
+
+    [found] = find()
+
+    assert found.tie.team_id == "t1" and found.match.key == matches[0].key
+    assert not FIRST_LEG - timedelta(days=2) <= found.to_date <= SECOND_LEG + timedelta(days=2)
+    moved = apply_moves(matches, {found.match.key: found.to_date})
+    assert score(moved).hard_violations == 0
+    assert moved[0].moved and moved[0].round_index == 0
+    # The schedule searched is left as it was.
+    assert matches[0].date == SUN and not matches[0].moved
+
+
+def test_the_stored_delta_is_exactly_what_rescoring_the_move_gives():
+    # A Saturday, so leaving the preferred Sunday costs points.
+    matches = [_match(), _match("t3", "t4", date(2026, 8, 29), "v3", 1)]
+    _, find, score = _setup(_tie("t1"), matches, **_only_open(SUN, date(2026, 8, 22)))
+
+    [found] = find()
+
+    before = score(matches)
+    after = score(apply_moves(matches, {found.match.key: found.to_date}))
+    assert found.total == after.soft_total - before.soft_total != 0
+    changed = {
+        a.constraint_id: a.total - b.total
+        for b, a in zip(before.results, after.results, strict=True)
+        if a.total != b.total
+    }
+    assert found.rules == changed and "preferred_weekday" in changed
+
+
+def test_the_best_date_costs_the_least():
+    sunday, saturday = date(2026, 8, 23), date(2026, 8, 22)
+    matches = [_match()]
+    _, find, _ = _setup(_tie("t1"), matches, **_only_open(saturday, sunday))
+
+    assert find()[0].to_date == sunday
+
+
+def test_an_earlier_midweek_is_a_candidate_only_inside_a_move_window():
+    wednesday = date(2026, 7, 8)
+    closed = _only_open(wednesday)
+    _, find, _ = _setup(_tie("t1"), [_match()], **closed)
+    assert find()[0].to_date is None
+
+    window = [MidweekWindow(start=date(2026, 7, 1), end=date(2026, 7, 15))]
+    _, find, _ = _setup(_tie("t1"), [_match()], move_midweeks=window, **closed)
+    assert find()[0].to_date == wednesday
+
+
+def test_no_valid_date_is_reported_with_the_reason():
+    _, find, _ = _setup(_tie("t1"), [_match()], **_only_open(SUN))
+
+    [found] = find()
+
+    assert found.to_date is None and found.total == 0 and found.rules == {}
+    assert "blackout date" in found.reason
+    assert found.to_dict()["delta"] is None
+
+
+def test_alternatives_needing_the_same_venue_and_date_collide():
+    day = date(2026, 8, 22)
+    matches = [_match(), _match("t3", "t4", SUN, "v1")]
+    # Sharing the ground on the original Sunday is this schedule's own violation.
+    matches[1] = matches[1].model_copy(update={"date": date(2026, 8, 8)})
+    _, find, _ = _setup(_tie("t1") + _tie("t3"), matches, **_only_open(day))
+
+    first, second = find()
+
+    assert first.to_date == second.to_date == day
+    assert first.collides_with == {second.match.key: ("venue_double_booking",)}
+    assert second.collides_with == {first.match.key: ("venue_double_booking",)}
+
+
+def test_alternatives_leaving_a_team_without_rest_collide():
+    saturday, sunday = date(2026, 8, 22), date(2026, 8, 23)
+    matches = [_match(), _match("t3", "t1", date(2026, 8, 12), "v3", 1)]
+    # Each ground has one open date, a day apart.
+    blocked = [VenueBlackout(venue="v1", date=sunday, reason="x")]
+    blocked.append(VenueBlackout(venue="v3", date=saturday, reason="x"))
+    _, find, _ = _setup(
+        _tie("t1"), matches, venue_blackouts=blocked, **_only_open(saturday, sunday)
+    )
+
+    a, b = find()
+
+    assert {a.to_date, b.to_date} == {saturday, sunday}
+    assert a.collides_with == {b.match.key: ("min_rest_days",)}
+
+
+def test_two_ties_over_one_match_share_its_move():
+    ties = _tie("t1", probability=0.5) + _tie("t2", probability=0.5, competition="uel")
+    _, find, _ = _setup(ties, [_match()])
+
+    first, second = find()
+
+    assert {first.tie.team_id, second.tie.team_id} == {"t1", "t2"}
+    assert first.to_date == second.to_date and first.collides_with == {}
+
+
+def test_a_frozen_match_gets_no_alternative():
+    matches = [_match()]
+    _, find, _ = _setup(_tie("t1"), matches)
+
+    assert find(frozen=frozenset({matches[0].key}))[0].to_date is None
+
+
+def test_a_holiday_slot_is_a_candidate():
+    holiday = date(2026, 7, 16)
+    _, find, _ = _setup(
+        _tie("t1"),
+        [_match()],
+        extra_round_slots=[ExtraRoundSlot(date=holiday)],
+        **_only_open(holiday),
+    )
+
+    assert find()[0].to_date == holiday
+
+
+def test_the_json_carries_the_alternatives_and_older_files_still_load(tmp_path, capsys):
+    matches = [_match()]
+    world, find, score = _setup(_tie("t1"), matches)
+    candidate = Candidate(matches=matches, score=score(matches), label="Option 1")
+    candidate.move_alternatives = find()
+    path = write_json(SolverResult(candidates=[candidate], solver="x"), tmp_path / "s.json")
+
+    payload = json.loads(path.read_text(encoding="utf-8"))
+    [stored] = payload["options"][0]["move_alternatives"]
+    reread = load_schedule(path, world).matches
+    moved = apply_moves(reread, {stored["match"]: date.fromisoformat(stored["to"])})
+    assert stored["delta"]["total"] == score(moved).soft_total - score(reread).soft_total
+    assert cli.main(["explain", str(path)]) == 0
+    assert f"move to {stored['to']}" in capsys.readouterr().out
+
+    del payload["options"][0]["move_alternatives"]
+    path.write_text(json.dumps(payload), encoding="utf-8")
+    assert load_schedule(path, world).matches == reread
+    assert cli.main(["explain", str(path)]) == 0

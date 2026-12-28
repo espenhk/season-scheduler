@@ -8,7 +8,7 @@ import factories as f
 import pytest
 
 from terminliste.contingency import ContingencyPlan, ContingencyPlanner, Fallback
-from terminliste.model.schema import ContingencyPolicy, ReserveDate, VenueBlackout
+from terminliste.model.schema import ContingencyPolicy, PlayoffRound, ReserveDate, VenueBlackout
 from terminliste.scoring.base import EvalContext, ScheduleIndex, evaluate
 from terminliste.scoring.hard import ContingencyCollision, ContingencyCoverage, ReserveDateUnused
 from terminliste.scoring.soft import ExpectedDisruption
@@ -424,3 +424,57 @@ def test_a_league_with_unknown_rounds_has_no_final_round_to_exempt(tmp_path):
     result = evaluate(schedule.matches, constraints, ctx)
 
     assert result.result("contingency_coverage").count == 0
+
+
+def _playoff_world(day, reserves_league=True):
+    world, league = _world()
+    playoff = PlayoffRound(
+        id="p", kind="relegation_playoff", label="p", dates=[day], reserves_league=reserves_league
+    )
+    league = league.model_copy(update={"playoff_rounds": [playoff]})
+    return f.world(list(world.clubs.values()), list(world.venues.values()), [league]), league
+
+
+def test_no_fallback_on_a_weekend_holding_a_play_off_date():
+    next_saturday = date(2026, 8, 29)
+    planner, _, _ = _planner(
+        [_maybe("t1", THU, "a")],
+        season_args=_only_same_day_blackout(MON),
+        world=_playoff_world(next_saturday),
+    )
+    match = f.match("league", "t1", "t2", SUN, "v1")
+
+    fallback = _analyse(planner, [match]).plan.fallbacks[match.key]
+
+    # The whole Friday-Monday span goes, as it does for the slot planner.
+    assert fallback.date == date(2026, 9, 5)
+
+
+def test_no_fallback_on_a_hard_cup_weekend():
+    cup = f.commitment("t3", date(2026, 8, 29), source="cup", competition_id="cup")
+    planner, _, _ = _planner(
+        [_maybe("t1", THU, "a"), cup], season_args=_only_same_day_blackout(MON)
+    )
+    match = f.match("league", "t1", "t2", SUN, "v1")
+
+    assert _analyse(planner, [match]).plan.fallbacks[match.key].date == date(2026, 9, 5)
+
+
+def test_a_midweek_match_has_same_slot_candidates():
+    wednesday = date(2026, 8, 19)
+    planner, _, _ = _planner([_maybe("t1", date(2026, 8, 16), "a")])
+    match = f.match("league", "t1", "t2", wednesday, "v1")
+
+    fallback = _analyse(planner, [match]).plan.fallbacks[match.key]
+
+    assert (fallback.date, fallback.kind) == (THU, "same_slot")
+
+
+def test_no_fallback_breaks_the_day_quota():
+    world, league = _world()
+    league = league.model_copy(update={"day_quota": {"monday": 0}})
+    world = f.world(list(world.clubs.values()), list(world.venues.values()), [league])
+    planner, _, _ = _planner([_maybe("t1", THU, "a")], world=(world, league))
+    match = f.match("league", "t1", "t2", SUN, "v1")
+
+    assert _analyse(planner, [match]).plan.fallbacks[match.key].date != MON

@@ -696,6 +696,11 @@ class VenueBlackoutRange(_DateRangeNote):
     venue: str
 
 
+class MidweekWindow(_DateRangeNote):
+    """A span whose Tuesdays to Thursdays a single league match may be moved
+    to; no round is planned there (#193)."""
+
+
 class FullRoundRequirement(BaseModel):
     """Every team in a competition must have a match on this date — May 16 in
     Eliteserien is a full round, not just the marquee fixtures a
@@ -858,6 +863,7 @@ class Season(BaseModel):
     contingency_policy: ContingencyPolicy = Field(default_factory=ContingencyPolicy)
     reserve_dates: list[ReserveDate] = Field(default_factory=list)
     start_finish_exemptions: list[StartFinishExemption] = Field(default_factory=list)
+    move_midweeks: list[MidweekWindow] = Field(default_factory=list)
 
     @cached_property
     def reserve_date_set(self) -> frozenset[date]:
