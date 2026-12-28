@@ -281,6 +281,56 @@ def test_soft_venue_preference_penalises_discouraged_dates_only():
     assert result.result("soft_venue_preference").total == 0.0
 
 
+def test_soft_venue_preference_charges_a_range_like_a_date_up_to_both_edges():
+    from terminliste.model.schema import DiscouragedRange
+
+    v = f.venue("v1")
+    t1, t2 = f.team("t1", "c1", "v1"), f.team("t2", "c2", "v1")
+    clubs = [f.club("c1", [t1]), f.club("c2", [t2])]
+    comp = f.competition("comp", ["t1", "t2"], weights={"soft_venue_preference": 5.0})
+    world = f.world(clubs, [v], [comp])
+    season = f.season(
+        competitions=["comp"],
+        discouraged_ranges=[
+            DiscouragedRange(start=date(2026, 7, 6), end=date(2026, 7, 26), reason="holiday")
+        ],
+    )
+    constraint = SoftVenuePreference(competitions=[comp])
+
+    for day, expected in [(5, 0.0), (6, -5.0), (26, -5.0), (27, 0.0)]:
+        matches = [f.match("comp", "t1", "t2", date(2026, 7, day), "v1")]
+        result = evaluate(matches, [constraint], _ctx(world, season))
+        assert result.result("soft_venue_preference").total == expected
+
+    matches = [f.match("comp", "t1", "t2", date(2026, 7, 6), "v1")]
+    result = evaluate(matches, [constraint], _ctx(world, season))
+    (event,) = result.result("soft_venue_preference").events
+    assert event.detail.endswith("holiday (2026-07-06 to 2026-07-26)")
+
+
+@pytest.mark.parametrize("scope", [{"gender": "women"}, {"competitions": ["women"]}])
+def test_soft_venue_preference_range_is_scoped_to_its_competitions(scope):
+    from terminliste.model.schema import DiscouragedRange
+
+    v = f.venue("v1")
+    t1, t2 = f.team("t1", "c1", "v1"), f.team("t2", "c2", "v1")
+    clubs = [f.club("c1", [t1]), f.club("c2", [t2])]
+    men = f.competition("men", ["t1", "t2"], gender="men")
+    women = f.competition("women", ["t1", "t2"], gender="women")
+    world = f.world(clubs, [v], [men, women])
+    day = date(2026, 7, 11)
+    season = f.season(
+        competitions=["men", "women"],
+        discouraged_ranges=[DiscouragedRange(start=day, end=day, **scope)],
+    )
+    constraint = SoftVenuePreference(competitions=[men, women])
+
+    matches = [f.match(c, "t1", "t2", day, "v1") for c in ("men", "women")]
+    result = evaluate(matches, [constraint], _ctx(world, season))
+    assert result.result("soft_venue_preference").count == 1
+    assert result.result("soft_venue_preference").events[0].match_keys == (matches[1].key,)
+
+
 # -- grass_away_round_one --------------------------------------------------
 
 
@@ -414,14 +464,23 @@ def test_late_kickoff_long_travel_fires_only_when_both_late_and_far():
     assert result.result("late_kickoff_long_travel").total == 0.0
 
 
-@pytest.mark.parametrize(("road", "expected"), [(8.0, -6.0), (3.0, 0.0)])
+@pytest.mark.parametrize(("road", "expected"), [(8.0, -6.0), (3.0, -6.0), (2.9, 0.0)])
 def test_late_kickoff_long_travel_judges_the_trip_by_road(road, expected):
     world, season, comp = _late_kickoff_world()
     match = f.match("comp", "home", "away", date(2026, 6, 7), "v_home", kickoff_time="20:00")
-    travel = _FixedTravel(3.0, road=road)
+    travel = _FixedTravel(1.0, road=road)
     ctx = _ctx(world, season, travel=travel)
     result = evaluate([match], [LateKickoffLongTravel(competitions=[comp])], ctx)
     assert result.result("late_kickoff_long_travel").total == expected
+
+
+def test_late_kickoff_long_travel_threshold_is_per_competition():
+    world, season, comp = _late_kickoff_world()
+    comp = comp.model_copy(update={"long_travel_hours": 4.0})
+    match = f.match("comp", "home", "away", date(2026, 6, 7), "v_home", kickoff_time="20:00")
+    ctx = _ctx(world, season, travel=_FixedTravel(3.5))
+    result = evaluate([match], [LateKickoffLongTravel(competitions=[comp])], ctx)
+    assert result.result("late_kickoff_long_travel").total == 0.0
 
 
 def test_late_kickoff_long_travel_is_silent_off_sunday_or_without_a_kickoff():

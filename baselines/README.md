@@ -6,6 +6,9 @@ the same rules. This directory is that comparison, kept in-tree so it can be
 looked up instead of re-derived, and regenerated with one command so the
 number never drifts away from the ruleset that produced it.
 
+Name each file `<name>_<year>.*`, one season per file. `--season <id>` narrows the run;
+without it every season with a baseline is covered.
+
 ```sh
 python scripts/refresh_baselines.py           # re-score everything, rewrite reports/
 python scripts/refresh_baselines.py --check    # fail if reports/ is stale (CI / pre-commit)
@@ -19,7 +22,7 @@ nothing else.
 ```
 baselines/
 ├── sources/       # inputs — the real schedules, committed
-│   ├── <id>.csv    # fixtures, in the format terminliste/external_schedule.py reads
+│   ├── <id>.csv    # `<name>_<year>`: fixtures, in the format terminliste/external_schedule.py reads
 │   └── <id>.yml    # provenance sidecar: where it came from, when, verified?
 └── reports/       # outputs — generated, committed, never hand-edited
     ├── <id>.json   # machine-readable score, sorted for clean diffs
@@ -61,12 +64,12 @@ postponed and rearranged matches sit outside their round's date window
 (Eliteserien's round 12, for one, was played on 24–25 October, after round 24).
 
 It still breaks hard rules (`expected_hard_violations` in the sidecar says
-which and why): a few `data/` entries the real calendar contradicts, and
-rules the played calendar breaks. The 75 `leg_ordering` violations come from
+which and why): rules the played calendar breaks, and `data/` entries it
+contradicts. The 75 `leg_ordering` violations come from
 postponed and moved rounds (Eliteserien round 12 played on 24–25 October, two
 more Eliteserien matches, and Toppserien round 14 played in April), since
 legs for an external schedule follow the order each pair meets. Those are
-findings, not noise; the follow-ups are #130–#135 and #117.
+findings, not noise; the follow-ups are #131–#135 and #117.
 
 ### What worked for sourcing it
 

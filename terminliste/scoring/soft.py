@@ -482,8 +482,7 @@ class SoftVenuePreference:
             )
 
     def evaluate(self, index: ScheduleIndex, ctx: EvalContext) -> ConstraintResult:
-        discouraged = {d.date: d.reason for d in ctx.season.discouraged_dates}
-        if not discouraged:
+        if not (ctx.season.discouraged_dates or ctx.season.discouraged_ranges):
             return ConstraintResult(self.id, "soft", 0.0, 0, [])
 
         total = 0.0
@@ -491,7 +490,8 @@ class SoftVenuePreference:
         events: list[Event] = []
 
         for match in index.matches:
-            reason = discouraged.get(match.date)
+            competition = ctx.world.competitions.get(match.competition_id)
+            reason = ctx.season.discouraged_dates_for(competition).get(match.date)
             if reason is None:
                 continue
             weight = self._weight_by_competition.get(match.competition_id, self.weight)
@@ -631,8 +631,8 @@ class LateKickoffLongTravel:
 
     Fires only when both line up: a late finish or a long journey alone is
     fine, the combination is what makes for a bad night. The journey is measured
-    by road, as a late finish can leave no flight home and every flight estimate
-    is under the threshold (#137).
+    by road, as a late finish can leave no flight home; each competition sets the
+    threshold in `long_travel_hours` (#137).
     """
 
     delta_scope: ClassVar[str | None] = "kickoff"
@@ -641,14 +641,15 @@ class LateKickoffLongTravel:
     kind: str = "soft"
     weight: float = 6.0
     late_from: str = "19:00"
-    long_travel_hours: float = 5.0
     _weight_by_competition: dict[str, float] = field(default_factory=dict, init=False)
+    _hours_by_competition: dict[str, float] = field(default_factory=dict, init=False)
 
     def __post_init__(self) -> None:
         for competition in self.competitions:
             self._weight_by_competition[competition.id] = competition.weights.get(
                 "late_kickoff_long_travel", self.weight
             )
+            self._hours_by_competition[competition.id] = competition.long_travel_hours
 
     def evaluate(self, index: ScheduleIndex, ctx: EvalContext) -> ConstraintResult:
         total = 0.0
@@ -666,7 +667,8 @@ class LateKickoffLongTravel:
             if away_venue == match.venue:
                 continue
             hours = ctx.travel.road_hours(away_venue, match.venue)  # type: ignore[attr-defined]
-            if not math.isfinite(hours) or hours < self.long_travel_hours:
+            threshold = self._hours_by_competition[match.competition_id]
+            if not math.isfinite(hours) or hours < threshold:
                 continue
             weight = self._weight_by_competition[match.competition_id]
             total -= weight

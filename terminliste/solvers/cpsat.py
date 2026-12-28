@@ -513,7 +513,6 @@ class CpSatScheduler:
         notes: list[str] = list(meter.mode_notes(request))
         stats = SearchStats(samples_scenarios=False)
         candidates: list[Candidate] = []
-        plans_by_candidate: dict[int, dict[str, SlotPlan]] = {}
 
         if request.replan is not None:
             revised = _solve_replan(cp_model, problem, started, slot_plans)
@@ -716,10 +715,10 @@ class CpSatScheduler:
                 round_slots={
                     (c, r): plans[c].chosen[r] for c in plans for r in range(plans[c].rounds)
                 },
+                slot_plans=plans,
                 contingency_plan=plan_for(matches, request.constraints),
             )
             candidates.append(candidate)
-            plans_by_candidate[id(candidate)] = plans
             previous.append(level_one)
             previous_dates.append({m.key: m.date for m in matches})
             _report_progress(problem, pass_index, stats)
@@ -751,7 +750,6 @@ class CpSatScheduler:
                 error("No fully feasible schedule found — see the hard-rule rows in the breakdown.")
             )
 
-        best_plans = plans_by_candidate.get(id(chosen[0])) if chosen else None
         return SolverResult(
             candidates=chosen,
             solver=self.name,
@@ -759,7 +757,7 @@ class CpSatScheduler:
             elapsed_s=time.perf_counter() - started,
             notes=notes,
             search_stats=stats,
-            slot_plans=best_plans or slot_plans,
+            slot_plans=slot_plans,
         )
 
     def _solve_from_starts(
@@ -783,7 +781,6 @@ class CpSatScheduler:
         stats = SearchStats(samples_scenarios=False)
         self.start_outcomes = []
         results: list[Candidate] = []
-        plans_of: dict[int, dict[str, SlotPlan]] = {}
         starts = request.starts
         for position, start in enumerate(starts):
             outcome = StartOutcome(
@@ -868,9 +865,9 @@ class CpSatScheduler:
                     round_slots={
                         (c, r): plans[c].chosen[r] for c in plans for r in range(plans[c].rounds)
                     },
+                    slot_plans=plans,
                     contingency_plan=plan_for(matches, request.constraints),
                 )
-                plans_of[id(results[-1])] = plans
             else:
                 outcome.kept = "start"
         chosen = select_diverse(results, request.top_n)
@@ -883,7 +880,7 @@ class CpSatScheduler:
             elapsed_s=time.perf_counter() - started,
             notes=notes,
             search_stats=stats,
-            slot_plans=(plans_of.get(id(chosen[0])) if chosen else None) or slot_plans,
+            slot_plans=slot_plans,
         )
 
 
@@ -973,6 +970,7 @@ def _solve_replan(cp_model, problem: _Problem, started: float, slot_plans) -> So
         round_slots={
             (c, r): slot_plans[c].chosen[r] for c in slot_plans for r in range(slot_plans[c].rounds)
         },
+        slot_plans=slot_plans,
         contingency_plan=plan_for(matches, request.constraints),
     )
     return SolverResult(
@@ -2093,12 +2091,12 @@ def _build_level_two(
     # -- objective --------------------------------------------------------------
     terms: list[tuple[int, object]] = []
     competitions = {p.competition.id: p.competition for p in problem.planned}
-    discouraged = {d.date for d in season.discouraged_dates}
     for item in placed:
         competition = competitions[item.fixture.competition_id]
         wanted = WEEKDAYS.index(competition.preferred_weekday)
         weekday_weight = prices.competition("preferred_weekday", competition)
         venue_weight = prices.competition("soft_venue_preference", competition)
+        discouraged = season.discouraged_dates_for(competition)
         for d, var in days[item.index].items():
             if d.weekday() == wanted:
                 terms.append((_scaled(weekday_weight), var))
