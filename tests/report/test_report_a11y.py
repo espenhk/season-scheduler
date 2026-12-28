@@ -362,7 +362,14 @@ def test_the_view_switcher_is_a_labelled_radio_group_with_arrow_key_selection(kb
         ]
 
     assert checked() == ["by-competition"]
-    assert [r.get_attribute("tabindex") for r in radios.all()] == ["0", "-1", "-1", "-1", "-1", "-1"]
+    assert [r.get_attribute("tabindex") for r in radios.all()] == [
+        "0",
+        "-1",
+        "-1",
+        "-1",
+        "-1",
+        "-1",
+    ]
     radios.first.focus()
     kb.keyboard.press("ArrowRight")
     assert checked() == ["month-calendar"]

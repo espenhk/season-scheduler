@@ -957,7 +957,10 @@ def test_the_season_strip_has_a_button_per_round_in_both_league_rows(page):
     strip = page.locator("#panel-1 .season-strip")
     _view(page, "by-competition")
     assert strip.is_visible()
-    assert strip.locator(".strip-caption").inner_text() == "Net points per round, in playing order — click to jump"
+    assert (
+        strip.locator(".strip-caption").inner_text()
+        == "Net points per round, in playing order — click to jump"
+    )
     assert strip.locator(".strip-cells").evaluate_all(
         "els => els.every(e => e.scrollWidth <= e.clientWidth)"
     )
@@ -1053,7 +1056,8 @@ def rules_page(browser, rules_url):
 
 def test_round_labels_count_costs_and_repeated_badges_and_flag_hard_breaks(rules_page):
     body = _view(rules_page, "by-competition")
-    round_four = body.locator(".round").nth(2)  # Eliteserien round 4, third by date: two short-rest games
+    # Eliteserien round 4, third by date: two short-rest games.
+    round_four = body.locator(".round").nth(2)
     summary = " ".join(round_four.locator(".rsum").inner_text().split())
     assert (
         summary.startswith("−")
