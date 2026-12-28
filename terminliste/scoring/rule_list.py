@@ -288,6 +288,29 @@ class _Builder:
             points = self.points(rule_id, default)
         return template.format(points=points, extra=extra, limit=limit)
 
+    def reschedule_lines(self) -> list[str]:
+        """What governs a re-plan's move of a match with no spare date (#220)."""
+        policy = self.season.contingency_policy
+        low = policy.reschedule_min_notice_days
+        full = policy.reschedule_full_notice_days
+        weight = policy.reschedule_notice_weight
+        return [
+            "A revision moves a match with no spare date out of its round: one day earlier or "
+            "later if that works",
+            _marked(
+                f"Otherwise at least {low} days after it is known that it must move",
+                value_origin("reschedule_min_notice_days", low),
+            ),
+            _marked(
+                f"Notice counts for more up to {full} days",
+                value_origin("reschedule_full_notice_days", full),
+            ),
+            _marked(
+                f"Full notice is worth {_points(weight)} when the dates are compared",
+                value_origin("reschedule_notice_weight", weight),
+            ),
+        ]
+
     def rule_lines(self, rule_id: str) -> list[str]:
         """The values behind one rule; a rule with no entry here shows its
         weight alone."""
@@ -349,6 +372,7 @@ class _Builder:
                 f"A match moves at most {policy.max_fallback_days} days",
                 "Spare dates are tried in this order: "
                 + _join(kinds[k] for k in policy.fallback_kinds),
+                *self.reschedule_lines(),
             ]
         if rule_id == "preferred_weekday":
             return [

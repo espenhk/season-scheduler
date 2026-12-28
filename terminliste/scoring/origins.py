@@ -47,6 +47,11 @@ VALUES: dict[str, Settled] = {
     "min_rematch_gap_rounds": Settled(4, OWNER, "NFF states no number"),
     "byte_limits": Settled((5_000_000, 900_000), OWNER),
     "node_limit": Settled(20_000, ASSUMED, "28 Dec 2026"),
+    "reschedule_min_notice_days": Settled(7, OWNER, "28 Dec 2026"),
+    "reschedule_full_notice_days": Settled(28, OWNER, "28 Dec 2026"),
+    "reschedule_notice_weight": Settled(
+        20.0, ASSUMED, "28 Dec 2026: the owner asked for the reward, not its size"
+    ),
 }
 
 # The rule itself, whatever its weight.

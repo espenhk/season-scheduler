@@ -797,6 +797,18 @@ class ContingencyPolicy(BaseModel):
     fallback_kinds: list[FallbackKind] = Field(
         default_factory=lambda: ["same_slot", "reserve_date", "next_free_slot"]
     )
+    # A re-plan that moves a match out of its round's slot: the days between the
+    # outcome that forces it being known and the new date, and the soft points
+    # that notice earns, rising from none at the minimum to all at full (#220).
+    reschedule_min_notice_days: int = Field(default=7, ge=0)
+    reschedule_full_notice_days: int = Field(default=28, ge=1)
+    reschedule_notice_weight: float = Field(default=20.0, ge=0.0)
+
+    @model_validator(mode="after")
+    def _full_notice_is_longer(self) -> ContingencyPolicy:
+        if self.reschedule_full_notice_days <= self.reschedule_min_notice_days:
+            raise ValueError("reschedule_full_notice_days must be above the minimum")
+        return self
 
     @field_validator("fallback_kinds")
     @classmethod

@@ -167,6 +167,17 @@ class OutcomeTree:
                 outcomes[key] = outcomes.get(key, 0.0) + p * q
         return list(outcomes.items())
 
+    def known_on(self, node_id: str) -> date | None:
+        """The day it is known whether the team plays `node_id`: the last leg of
+        any round leading to it, None for a round nothing here leads to."""
+        days = []
+        for node in self.nodes.values():
+            if node_id in (node.on_win, node.on_loss):
+                day = max((d for _, d in node.legs), default=None) or self.known_on(node.node_id)
+                if day is not None:
+                    days.append(day)
+        return max(days, default=None)
+
     def co_occur(self, a: str, b: str) -> bool:
         """Whether some scenario plays both nodes: one must lead to the other,
         or they sit under separate entries (e.g. a cup and a UEFA path)."""
