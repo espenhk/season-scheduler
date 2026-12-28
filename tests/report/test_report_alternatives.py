@@ -360,3 +360,54 @@ def test_a_linked_tick_opens_the_folded_section_and_is_noted_beside_the_score(br
         "JSON is the schedule as generated" in page.locator("#panel-1 .export-panel").inner_text()
     )
     page.close()
+
+
+def _rule_list(page):
+    """The preferred-weekday fixture list in the full breakdown: the Saturday match is on it."""
+    breakdown = page.locator("#panel-1 details.season-part", has=page.locator("table.breakdown"))
+    return breakdown.locator('details.fx-list[data-rule="preferred_weekday"]')
+
+
+def _open_list(rules):
+    """Opens a list and returns its text once the toggle handler has filled it."""
+    rules.locator(":scope > summary").click()
+    rules.locator(".occ-row").first.wait_for()
+    return rules.inner_text()
+
+
+def _open_breakdown(page):
+    page.click("#panel-1 summary:has-text('Full score breakdown')")
+
+
+def test_a_rule_list_opened_while_ticked_is_whole_again_after_unticking(page):
+    _open_breakdown(page)
+    rules = _rule_list(page)
+    generated = _open_list(rules)
+    assert "Sat 6 Jun" in generated
+
+    page.goto(page.url.split("#")[0])
+    page.reload()
+    _boxes(page).first.check()
+    _open_breakdown(page)
+    assert "6 Jun" not in _open_list(rules)
+
+    _boxes(page).first.uncheck()
+
+    assert rules.inner_text() == generated
+
+
+def test_a_rule_list_already_open_follows_the_ticks(page):
+    _open_breakdown(page)
+    rules = _rule_list(page)
+    summary = rules.locator(":scope > summary")
+    generated = _open_list(rules)
+
+    _boxes(page).first.check()
+
+    assert "6 Jun" not in rules.inner_text() and summary.inner_text() != generated.split("\n")[0]
+
+    # A list that is shut when the ticks change is rebuilt on the next open.
+    summary.click()
+    _boxes(page).first.uncheck()
+
+    assert _open_list(rules) == generated

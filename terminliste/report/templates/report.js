@@ -2050,6 +2050,28 @@
     if (!changed) return;
     this.days = this.moveDates = this.moved = this.stats = null;
     this.buildLensOptions();
+    this.refreshRuleLists();
+  };
+
+  // The fixture lists under the rules were built from the old badges: open ones are
+  // rebuilt, closed ones emptied so they build again when opened. The club card redraws itself.
+  Option.prototype.refreshRuleLists = function () {
+    var opt = this;
+    var moved = this.tickedUids().length > 0;
+    var outside = function (selector) {
+      return Array.prototype.filter.call(opt.panel.querySelectorAll(selector), function (node) { return !node.closest('.scope-card'); });
+    };
+    outside('details.fx-list').forEach(function (list) {
+      var seen = {};
+      opt.allRuleItems(list.dataset.rule).forEach(function (entry) { seen[entry.fx.uid] = true; });
+      setText(list.querySelector('summary'), moved ? plural(Object.keys(seen).length, 'fixture', 'fixtures') + ', by team' : null);
+    });
+    outside('.rule-fixtures').forEach(function (mount) {
+      if (!mount.firstChild) return;
+      mount.textContent = '';
+      var details = mount.closest('details[data-rule]');
+      if (details.open) opt.fillRuleList(mount, details.dataset.rule);
+    });
   };
 
   function isoWeek(iso) {
@@ -3602,7 +3624,8 @@
   // Lists a rule's fixtures grouped by team (or dual club), biggest group first,
   // each group headed by its count. With a club selected, only its share.
   Option.prototype.fillRuleList = function (mount, ruleId) {
-    var club = this.state.club;
+    // A season-wide row's list stays season-wide, even while a club hides it.
+    var club = mount.closest('.season-part') ? '' : this.state.club;
     var stats = this.ruleStats()[ruleId];
     var entries = club ? this.clubItems(club)[ruleId] || [] : this.allRuleItems(ruleId);
     var groups = {};
