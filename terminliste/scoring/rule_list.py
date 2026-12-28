@@ -65,6 +65,7 @@ EFFECTS: dict[str, str] = {
     "season_start_finish": "Costs {points} each time it is broken.",
     "rest_comfort": "Costs {points} for each day a team falls short.",
     "soft_venue_preference": "Costs {points} for each match on such a date.",
+    "higher_risk_match_day": "Costs {points} for each such match on one of those days.",
     "grass_season_edge": "Costs {points} for each week outside the good period.",
     "late_kickoff_long_travel": "Costs {points} each time it is broken.",
     "expected_disruption": (
@@ -396,6 +397,22 @@ class _Builder:
             ]
         if rule_id == "rest_comfort":
             return [self.per_league("Comfortable days off", lambda c: c.comfortable_rest_days)]
+        if rule_id == "higher_risk_match_day":
+            weights = sorted(
+                {
+                    c.weights.get(rule_id, self.defaults[rule_id].params["weight"])
+                    for c in self.leagues
+                }
+            )
+            lines = [
+                f"{self.team(p.home_team)} v {self.team(p.away_team)}"
+                f"{' (either at home)' if p.both_ways else ''}: avoid "
+                f"{_join(d.capitalize() for d in p.avoid_weekdays)} — {p.reason}"
+                for p in season.higher_risk_matches
+            ]
+            return lines + [
+                _marked(f"Weight: {_points(w)}", value_origin(rule_id, w)) for w in weights
+            ]
         if rule_id == "soft_venue_preference":
             return ["Discouraged dates are listed under Calendar"]
         if rule_id == "grass_season_edge":
@@ -464,6 +481,7 @@ class _Builder:
             "expected_disruption": "there is no cup or European round that a team may or may not reach",
             "fixed_requirement_preferred": "every required home match is compulsory",
             "fixed_round_dates": "no round has a fixed date",
+            "higher_risk_match_day": "no higher-risk match is configured this season",
             "round_day_quota": "no league sets a limit",
             "schedule_stability": "it applies only when an existing schedule is revised",
         }

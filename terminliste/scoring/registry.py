@@ -39,6 +39,7 @@ from .soft import (
     ExpectedDisruption,
     GrassAwayRoundOne,
     GrassSeasonEdge,
+    HigherRiskMatchDay,
     HomeAwayBalance,
     HomeAwayBreaks,
     HomeBetweenEuropeanLegs,
@@ -151,6 +152,11 @@ def build_constraints(
             RivalryFixtureOnDate(fixtures=season.rivalry_fixtures, season_year=season.year)
         )
 
+    if season.higher_risk_matches:
+        constraints.append(
+            HigherRiskMatchDay(pairings=season.higher_risk_matches, competitions=competitions)
+        )
+
     if reference is not None:
         constraints.append(ScheduleStability(reference=dict(reference)))
 
@@ -192,6 +198,7 @@ CONSTRAINT_DESCRIPTIONS: dict[str, str] = {
     "grass_season_edge": "Home matches on grass stay clear of the coldest weeks of the season; the good period is shorter further north.",
     "late_kickoff_long_travel": "Away teams with a long trip avoid late Sunday kickoffs.",
     "rivalry_fixture_on_date": "A fixed yearly pairing is played on its date, with the home side alternating from year to year.",
+    "higher_risk_match_day": "A higher-risk match keeps off the weekdays listed for it.",
     "tv_time_spread": "A round's matches on the main day are spread over an early, a main and a late kickoff time, clear of other leagues' kickoffs.",
     "schedule_stability": "When a schedule is revised, matches keep the dates they had.",
 }
@@ -232,6 +239,7 @@ RULE_NAMES: dict[str, str] = {
     "grass_season_edge": "Grass pitch at season edges",
     "late_kickoff_long_travel": "Late kickoff on long trips",
     "rivalry_fixture_on_date": "Rivalry fixture date",
+    "higher_risk_match_day": "Higher-risk match day",
     "tv_time_spread": "TV kickoff spread",
     "schedule_stability": "Schedule stability",
 }
@@ -272,6 +280,7 @@ BADGE_LABELS: dict[str, str] = {
     "grass_season_edge": "cold grass",
     "late_kickoff_long_travel": "late + long trip",
     "rivalry_fixture_on_date": "rivalry date",
+    "higher_risk_match_day": "higher-risk day",
     "tv_time_spread": "TV slots",
     "schedule_stability": "moved",
 }

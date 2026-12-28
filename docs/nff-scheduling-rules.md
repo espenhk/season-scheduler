@@ -383,7 +383,7 @@ third party's estimate.
 5. **Postponement claims** for national-team players or illness, and the 48-hour notice.
 6. **TV selection periods**: kickoffs are only final for a few rounds at a time.
 7. **Eliteserien and Toppserien at different times**, NTF's aim [NTFS]. To be a small preference (#247).
-8. **Police advice** on single fixtures [POL26]. To be a soft rule for higher-risk matches (#246).
+8. **Police advice** on single fixtures [POL26]. The soft rule `higher_risk_match_day` (#246).
 9. **The under-21 EURO**, for clubs with two regulars in the squad.
 
 ## Status of the open points (#229)
@@ -432,7 +432,7 @@ Question numbers are those the questions were asked under.
 | 6 | Under-21 EURO, 16 June - 3 July: should Eliteserien avoid it? | No, Eliteserien plays through |
 | 7 | European qualifying: where should we reward a home match between two legs? | In every round: decided earlier, unchanged |
 | 9 | Should Eliteserien and Toppserien kickoffs be kept apart, as NTF wants? | Yes, as a small preference. Not yet implemented (#247) |
-| 10 | Lillestrøm v Rosenborg: avoid a Saturday, as the police asked in 2026? | Yes: a general soft rule for higher-risk matches on configured days, with this pairing avoiding Saturday, whichever club is at home. Not yet implemented (#246) |
+| 10 | Lillestrøm v Rosenborg: avoid a Saturday, as the police asked in 2026? | Yes: a general soft rule for higher-risk matches on configured days, with this pairing avoiding Saturday, whichever club is at home. Implemented (#246) |
 
 ## Open questions for the owner
 

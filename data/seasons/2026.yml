@@ -174,6 +174,16 @@ rivalry_fixtures:
       alternating home advantage every year — the northern Norway derby,
       worth landing on the national-day round.
 
+# Fixtures that cost points on the listed weekdays (#246). In August 2026 the
+# police had this one moved from Saturday to Sunday:
+# http://www.fotball.no/turneringer/eliteserien/2026/endringer-i-kampoppsettet-for-runde-17-i-eliteserien/
+higher_risk_matches:
+  - home_team: lillestrom_m
+    away_team: rosenborg_m
+    avoid_weekdays: [saturday]
+    both_ways: true
+    reason: "Police advice (2026): earlier meetings led to disorder"
+
 # Single-day round candidates beyond the Fri-Mon weekends. The planner takes
 # one only when it beats the weekend it overlaps or the weekends run short (#6).
 # With the World Cup break and the men's FIFA windows removed, Eliteserien has
