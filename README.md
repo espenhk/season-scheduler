@@ -109,7 +109,7 @@ time" below.
 
 - **`data/`** — the source of truth: venues, clubs/teams, competitions,
   season calendar (blackouts, fixed requirements), and a small file of
-  curated travel-time overrides for the rare pair a routing API gets wrong.
+  curated travel-time overrides for pairs where the road time is wrong.
   All YAML, hand-editable. `venues.yml`, `clubs.yml` and
   `travel_overrides.yml` are marked `verified: false` because the sandbox
   this was built in couldn't reach Wikipedia or the stats sites — assembled
@@ -831,7 +831,8 @@ knockouts; our own preference, not an NFF rule),
 `grass_season_edge` (grass-venue home matches outside mid-April to mid-November,
 shifted by latitude),
 `late_kickoff_long_travel` (penalises a late Sunday kickoff for an away team
-with a long trip home — tunable `late_from`/`long_travel_hours`),
+with a long trip home by road — `long_travel_hours` in each competition's YAML,
+4h in both leagues; `late_from` is tunable in code),
 `rivalry_fixture_on_date` (a fixed annual pairing, home side alternating by
 year — `Season.rivalry_fixtures`; Bodø/Glimt vs Tromsø IL on May 16),
 `schedule_stability` (only in a re-plan, #13: a fixture off the date it had in
@@ -971,21 +972,30 @@ fails if a venue pair has no road time on file.
 Great-circle distance is a bad proxy for a road (Norwegian roads follow
 fjords and go around mountains), but it's *exactly* what a flight covers —
 so it's still used, just honestly, to estimate air time: cruise speed plus a
-fixed door-to-door overhead for check-in/security/boarding. The cheaper of
-road and air wins, so road time only changes the result for pairs under about
-three hours apart; longer pairs are still scored on the flight estimate. A
-pair where neither gets under `UNTRAVELABLE_THRESHOLD_HOURS` (8h by default) is
-flagged unreachable. `travel_overrides.yml` still wins over both, for the rare
-pair the API (or the flight estimate) gets wrong — mountain crossings with no
-direct route, or the far north where nothing short of flying is realistic.
+fixed door-to-door overhead for check-in/security/boarding.
+
+For each venue pair the three sources rank like this:
+
+1. An entry in `data/travel_overrides.yml` replaces both of the others.
+2. Otherwise the faster of the road time and the flight estimate is used.
+3. Past `UNTRAVELABLE_THRESHOLD_HOURS` (8h) the pair is unreachable.
+
+An override is only for a pair whose road time is wrong for how the trip is made
+(ferry waits, winter closures) or that can only be travelled by surface, and its
+`note` says which. Road time therefore decides pairs up to about three hours
+apart and the flight estimate the rest, including Bergen–Oslo and the trips to
+Tromsø and Bodø. The one exception is `late_kickoff_long_travel`, which judges
+the trip home by road (or override), since a late finish can leave no flight.
+
+The two overrides are ferry routes where road beats flying: OSRM counts the
+crossing but no waiting, so each gets an assumed 0.25h per crossing
+(Ålesund–Molde 2.5h, Haugesund–Stavanger 2.0h). Winter closures are not
+modelled.
 
 Last run (2026-12-27): all 351 pairs routed, none missing; the venue
 coordinates are moved at most 302 m onto a road. Times look plausible
 (Oslo–Bergen 7.8 h, Oslo–Trondheim 7.3 h, Bodø–Tromsø 9.1 h, Tromsø–Stavanger
-32.6 h) and run on OSRM's car profile, which may route over ferries without
-waiting time. Several curated overrides in `travel_overrides.yml` differ from
-the road times by more than an hour (e.g. Bergen–Trondheim 14.0 h there, 10.8 h
-by road) and were left as they are, since they win over both sources.
+32.6 h).
 
 ## Testing
 

@@ -173,8 +173,8 @@ class ConsecutiveHomeDays:
 class ConsecutiveAwayDays:
     """Reward back-to-back away days when the two venues are close enough.
 
-    Scaled by how easy the hop is; anything past the limit, or unreachable by
-    road (in Norway, most things involving Tromsø), earns nothing.
+    Scaled by how easy the hop is, by road or air; anything past the limit
+    earns nothing.
     """
 
     delta_scope: ClassVar[str | None] = "club"
@@ -758,7 +758,9 @@ class LateKickoffLongTravel:
     """Penalise a late Sunday kickoff for an away team with a long trip home.
 
     Fires only when both line up: a late finish or a long journey alone is
-    fine, the combination is what makes for a bad night.
+    fine, the combination is what makes for a bad night. The journey is measured
+    by road, as a late finish can leave no flight home; each competition sets the
+    threshold in `long_travel_hours` (#137).
     """
 
     delta_scope: ClassVar[str | None] = "kickoff"
@@ -767,14 +769,15 @@ class LateKickoffLongTravel:
     kind: str = "soft"
     weight: float = 6.0
     late_from: str = "19:00"
-    long_travel_hours: float = 5.0
     _weight_by_competition: dict[str, float] = field(default_factory=dict, init=False)
+    _hours_by_competition: dict[str, float] = field(default_factory=dict, init=False)
 
     def __post_init__(self) -> None:
         for competition in self.competitions:
             self._weight_by_competition[competition.id] = competition.weights.get(
                 "late_kickoff_long_travel", self.weight
             )
+            self._hours_by_competition[competition.id] = competition.long_travel_hours
 
     def evaluate(self, index: ScheduleIndex, ctx: EvalContext) -> ConstraintResult:
         total = 0.0
@@ -791,8 +794,9 @@ class LateKickoffLongTravel:
             away_venue = ctx.world.team(match.away_team).home_venue
             if away_venue == match.venue:
                 continue
-            hours = ctx.travel.hours(away_venue, match.venue)  # type: ignore[attr-defined]
-            if not math.isfinite(hours) or hours < self.long_travel_hours:
+            hours = ctx.travel.road_hours(away_venue, match.venue)  # type: ignore[attr-defined]
+            threshold = self._hours_by_competition[match.competition_id]
+            if not math.isfinite(hours) or hours < threshold:
                 continue
             weight = self._weight_by_competition[match.competition_id]
             total -= weight
@@ -804,7 +808,7 @@ class LateKickoffLongTravel:
                         detail=(
                             f"{ctx.world.team_label(match.away_team)} kick off at "
                             f"{match.kickoff_time} at {ctx.world.venue(match.venue).name} on "
-                            f"{match.date}, {hours:.1f}h from home"
+                            f"{match.date}, {hours:.1f}h from home by road"
                         ),
                         match_keys=(match.key,),
                         team_ids=(match.away_team,),

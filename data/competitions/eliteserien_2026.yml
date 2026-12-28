@@ -99,3 +99,6 @@ weights:
 
 # Rest beyond the hard minimum that we would like every team to get.
 comfortable_rest_days: 5
+
+# A late Sunday kickoff is penalised when the away trip home by road is this long.
+long_travel_hours: 4.0
