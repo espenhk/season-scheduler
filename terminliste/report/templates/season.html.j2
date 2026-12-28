@@ -938,7 +938,7 @@
   .section-list:not(:has(> details:not([hidden]))) { display: none; }
   .section-list > details { margin: 0; }
   .contingency-table { margin: 4px 0 8px; }
-  .cont-risk { display: inline-block; font-size: 12px; font-weight: 700; color: var(--warn-ink); }
+  .cont-risk { display: block; font-size: 12px; font-weight: 700; color: var(--warn-ink); }
   .cont-link { color: var(--accent); font-weight: 600; }
   .cont-chips { display: flex; flex-wrap: wrap; gap: 4px; margin: 0; padding: 0; list-style: none; }
   .cont-chip { font-size: 12px; padding: 0 8px; border-radius: 9px; background: var(--move-tint); color: var(--move-ink); border: 1px dashed var(--move-line); }
@@ -1811,7 +1811,7 @@
           <td class="cont-day" data-label="To">{{ row.to }}</td>
           <td class="cont-day" data-label="Shift">{{ row.shift }}</td>
           <td class="cont-if" data-label="If"><ul class="cont-chips">{% for t in row.triggers %}<li class="cont-chip">{{ t.team }}: {{ t.round }} <b>{{ t.pct }}%</b></li>{% endfor %}</ul></td>
-          <td data-label="Kind">{{ row.kind }}{% if row.risk %} <span class="cont-risk">⚠ may still clash in {{ row.risk }} of outcomes</span>{% endif %}</td>
+          <td data-label="Kind">{% if row.risk %}<span>{{ row.kind }}<span class="cont-risk">⚠ may still clash in {{ row.risk }} of outcomes</span></span>{% else %}{{ row.kind }}{% endif %}</td>
         </tr>
       {% endfor %}
       </tbody>

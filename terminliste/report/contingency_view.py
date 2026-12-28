@@ -17,7 +17,7 @@ from ..model.schema import FallbackKind, Match, Season
 from ..replan import ReplanDiff
 from ..rounds.commitments import Commitment, CommitmentSet
 from ..scenarios import RobustnessReport
-from ..scoring.registry import describe
+from ..scoring.registry import describe, rule_name
 
 KIND_ORDER: tuple[FallbackKind, ...] = ("same_slot", "reserve_date", "next_free_slot")
 
@@ -363,6 +363,6 @@ def robustness_view(report: RobustnessReport | None) -> dict | None:
             "feasible": worst.feasible,
             "violations": worst.hard_violations,
             "points": round(worst.points),
-            "rules": [f"{rule} ×{n}" for rule, n in worst.failing_rules],
+            "rules": [f"{rule_name(rule)} ×{n}" for rule, n in worst.failing_rules],
         },
     }
