@@ -1007,18 +1007,16 @@ def _comparison_view(
 # -- the overview cards a reader chooses from (#234) ------------------------------
 
 
-def _holds_up(option: dict) -> dict:
-    """The share of cup and European outcomes the option stays feasible in, the
-    number each card shows after the headline ones."""
+def _holds_up(option: dict) -> dict | None:
+    """The share of cup and European outcomes the option stays feasible in."""
     robustness = option["robustness"]
     if not robustness:
-        why = "not computed for a published list" if option["published"] else "not computed"
-        return {"value": "—", "label": f"cup and European outcomes: {why}"}
+        return None
     about = "about " if robustness["mode"] == "sampled" else ""
     return {
-        "value": f"{about}{robustness['feasible_pct']}%",
-        "label": f"holds in this share of {robustness['report'].outcomes} {robustness['mode']} "
-        "cup and European outcomes",
+        "share": f"{about}{robustness['feasible_pct']}%",
+        "outcomes": robustness["report"].outcomes,
+        "mode": robustness["mode"],
     }
 
 
@@ -1047,8 +1045,8 @@ def _overview(options: list[dict], comparison: dict | None) -> list[dict] | None
                     "value": {h["rule"]: h["value"] for h in option["headlines"]}.get(rule_id, "—"),
                 }
                 for rule_id, label in labels.items()
-            ]
-            + [_holds_up(option)],
+            ],
+            "holds": _holds_up(option),
             "assumed_weekday": bool(
                 option["published"] and (option["published"]["split"] or {}).get("weekday_assumed")
             ),

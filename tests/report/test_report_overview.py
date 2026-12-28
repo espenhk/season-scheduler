@@ -79,7 +79,7 @@ def _dialog_entry(page, rule):
 def test_an_overview_card_opens_its_schedule_under_the_bar(page):
     cards = page.locator(".card")
     assert cards.count() == 2
-    assert "cup and European outcomes" in cards.first.inner_text()
+    assert "Cup and European outcomes: not computed" in cards.first.inner_text()
     cards.nth(1).locator(".card-open").click()
     assert page.get_attribute("#tab-2", "aria-selected") == "true"
     # Scrolled to the schedule: the bar is at the top, as far as the short page allows.

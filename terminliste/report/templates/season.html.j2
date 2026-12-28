@@ -82,6 +82,8 @@
   .card-numbers div { display: flex; gap: 8px; align-items: baseline; }
   .card-numbers dd { margin: 0; font-weight: 700; font-size: 17px; min-width: 2.9em; text-align: right; font-variant-numeric: tabular-nums; }
   .card-numbers dt { font-size: 13px; color: var(--ink-2); }
+  .card .card-holds { font-size: 13.5px; margin-bottom: 10px; }
+  .card-holds b { font-size: 17px; white-space: nowrap; }
   .card .card-summary { font-size: 12.5px; color: var(--muted); line-height: 1.4; margin-bottom: 10px; }
   .card .card-seed { font-size: 12px; color: var(--muted); margin-bottom: 8px; }
   .card-open {
@@ -1077,9 +1079,16 @@
     /* The active filters head the overlay, each with its remove button. */
     .bar-chips { order: -1; }
     .controls.filters-open .kind-clear:not([hidden]) { display: inline-block; }
+    /* The closed bar names the active filters in place of its badge, so it gains no row. */
+    .controls.has-filters .bar-summary { grid-template-columns: minmax(0, 1fr) auto; }
+    .controls.has-filters .bar-summary .badge { display: none; }
+    .controls.has-filters .bar-opt { grid-column: 1; }
+    .controls.has-filters .bar-active {
+      display: block; grid-column: 1 / -1; min-width: 0; overflow: hidden; text-overflow: ellipsis;
+      font-size: 12px; font-weight: 600; color: var(--accent);
+    }
   }
 
-  /* On a phone the bar names the active filters in place of its badge, so it stays two rows. */
   @media (max-width: 600px) {
     .controls.has-filters .bar-summary { grid-template-columns: minmax(0, 1fr) auto; }
     .controls.has-filters .bar-summary .badge { display: none; }
@@ -1372,6 +1381,11 @@
       <dl class="card-numbers">
         {% for number in card.numbers %}<div><dd>{{ number.value }}</dd><dt>{{ number.label }}</dt></div>{% endfor %}
       </dl>
+      {% if card.holds %}
+      <p class="card-holds">Holds in <b>{{ card.holds.share }}</b> of {{ card.holds.outcomes }} {{ card.holds.mode }} cup and European outcomes.</p>
+      {% else %}
+      <p class="card-note">Cup and European outcomes: not computed{{ ' for a published list' if card.published }}.</p>
+      {% endif %}
       {% if card.assumed_weekday %}<p class="card-note">The preferred-weekday figure rests largely on days we assumed.</p>{% endif %}
       <p class="card-summary">{{ card.summary }}</p>
       {% if card.seed %}<p class="card-seed">run seed {{ card.seed }}</p>{% endif %}

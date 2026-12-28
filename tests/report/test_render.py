@@ -2248,7 +2248,24 @@ def test_the_page_shows_the_comparison_above_the_tabs_for_several_options():
     assert rendered.count('class="cmp-open" data-option="') == 2
     assert rendered.count('class="card-open" data-option="') == 2
     assert rendered.index('class="overview"') < rendered.index('class="compare"')
-    assert rendered.count("cup and European outcomes: not computed") == 2
+    assert rendered.count("Cup and European outcomes: not computed") == 2
+
+    from terminliste.scenarios import RobustnessReport
+
+    candidates[0].robustness = RobustnessReport(
+        seed=1,
+        requested=200,
+        exhaustive=False,
+        outcomes=200,
+        feasible_share=0.87,
+        expected_moves=1.0,
+        max_moves=2,
+        mean_points=70.0,
+        min_points=20.0,
+        base_points=80.0,
+    )
+    cards = _render(world, season, candidates)
+    assert "Holds in <b>about 87%</b> of 200 sampled cup and European outcomes." in cards
     assert "Compare the 2 options" in rendered
 
 
