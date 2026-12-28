@@ -106,7 +106,6 @@ class _Finder:
         self.planner = ContingencyPlanner(world, season, competitions, commitments)
         self.index = ScheduleIndex(matches)
         self.base = evaluate(matches, constraints, ctx)
-        self.leg_bounds = self.planner.leg_bounds_of(self.index)
         self.ties = qualifying_ties(commitments)
         self.tie_rest: dict[tuple[str, str], int] = {}
         for c in commitments:
@@ -172,7 +171,8 @@ class _Finder:
         best: tuple[tuple[float, int, date], date, Score] | None = None
         blocked: dict[str, int] = {}
         for day in self._candidates(match):
-            reason = self.planner.invalid_reason(match, day, (), self.index, self.leg_bounds)
+            # No leg bounds: the match moved counts in its original round (#186).
+            reason = self.planner.invalid_reason(match, day, (), self.index)
             if reason is not None:
                 reason = _category(reason)
             else:

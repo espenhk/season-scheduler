@@ -214,3 +214,30 @@ def test_the_json_carries_the_alternatives_and_older_files_still_load(tmp_path, 
     path.write_text(json.dumps(payload), encoding="utf-8")
     assert load_schedule(path, world).matches == reread
     assert cli.main(["explain", str(path)]) == 0
+
+
+def _second_leg_match():
+    """A leg-2 match between the legs, its leg-1 meeting on 1 August."""
+    first = f.match("league", "t2", "t1", date(2026, 8, 1), "v2")
+    return [first, f.match("league", "t1", "t2", SUN, "v1", leg=2, round_index=1)]
+
+
+def test_a_second_meeting_may_move_to_before_the_first_leg_ends():
+    wednesday = date(2026, 7, 8)
+    window = [MidweekWindow(start=wednesday, end=wednesday)]
+    matches = _second_leg_match()
+    opened = _only_open(wednesday, date(2026, 8, 1), SUN)
+    _, find, score = _setup(_tie("t1"), matches, move_midweeks=window, **opened)
+
+    [found] = find()
+
+    assert found.to_date == wednesday
+    assert score(apply_moves(matches, {found.match.key: wednesday})).hard_violations == 0
+
+
+def test_the_cheapest_date_wins_across_the_leg_boundary():
+    early_sunday, late_thursday = date(2026, 7, 26), date(2026, 8, 20)
+    opened = _only_open(early_sunday, late_thursday, date(2026, 8, 1), SUN)
+    _, find, _ = _setup(_tie("t1"), _second_leg_match(), **opened)
+
+    assert find()[0].to_date == early_sunday

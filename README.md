@@ -655,7 +655,8 @@ Candidates are any earlier or later date in the league's window on a Fri-Mon
 day, a declared holiday or midweek slot, a reserve date, or a Tuesday-Thursday
 inside `Season.move_midweeks` (April and May 2026, where NFF brings such
 matches forward), never between the legs of a tie either team may play or
-within rest of one. A date must pass the fallback validity check above and
+within rest of one. A date must pass the fallback validity check above, leg
+order aside since a moved match counts in its original round, and
 break no hard rule under the full scorer; the one losing least soft score wins.
 The schedule itself is not changed.
 
