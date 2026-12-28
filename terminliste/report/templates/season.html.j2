@@ -1318,7 +1318,7 @@
   <h3>{{ section.title }}</h3>
   <p class="desc">{{ section.intro }}</p>
   {% for entry in section.entries %}
-  <h4{% if entry.rule_id %} data-rule-id="{{ entry.rule_id }}"{% endif %}>{{ entry.title }}{% if entry.tag %} <small>[{{ entry.tag }}]</small>{% endif %}</h4>
+  <h4>{{ entry.title }}{% if entry.tag %} <small>[{{ entry.tag }}]</small>{% endif %}</h4>
   {% if entry.text %}<p>{{ entry.text }}</p>{% endif %}
   {% if entry.lines %}<ul>{% for line in entry.lines %}<li>{{ line }}</li>{% endfor %}</ul>{% endif %}
   {% endfor %}
