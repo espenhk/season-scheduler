@@ -216,10 +216,28 @@
   .cmp td.is-best { background: var(--tint-good-strong); }
   .cmp td.is-best .cmp-val { font-weight: 800; }
   .cmp-tag-short { display: none; }
-  /* Phones: the summaries move out of the narrow header cells into a list under the table. */
+  /* Phones: each row is a card with one line per option{# (#227) #}, and the summaries move into a list under the cards. */
   @media (max-width: 600px) {
-    .cmp th, .cmp td { padding: 8px 6px; }
-    .cmp-measure { width: 34%; }
+    .cmp-wrap { border: 0; background: none; overflow: visible; }
+    table.cmp, .cmp thead, .cmp tbody, .cmp tr, .cmp th, .cmp td { display: block; }
+    .cmp tr { margin-top: 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); overflow: hidden; }
+    .cmp th, .cmp td { padding: 5px 12px; border: 0; text-align: left; }
+    .cmp-measure { width: auto; font-weight: 700; }
+    .cmp tbody + tbody tr:first-child th { border-top: 0; }
+    .cmp tr.cmp-section { margin-top: 18px; border: 0; }
+    .cmp tbody th { background: var(--surface); }
+    .solvers .cmp tbody th { padding-block: 0; }
+    .cmp td { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: flex-end; column-gap: 6px; border-top: 1px solid var(--line); }
+    .cmp td::before { content: attr(data-label); margin-right: auto; color: var(--muted); font-size: 13px; }
+    .cmp td.cmp-cell { text-align: right; }
+    .cmp-sub { min-width: 6em; text-align: right; }
+    .cmp td.solver-effects { display: block; }
+    .cmp td.solver-effects::before { display: block; }
+    /* The compared options head the cards as one row of buttons each. */
+    .compare .cmp thead tr { display: flex; flex-wrap: wrap; gap: 8px; border: 0; background: none; margin: 0; }
+    .compare .cmp thead th { flex: 1 1 130px; border: 1px solid var(--line); border-radius: 8px; }
+    .compare .cmp thead th.cmp-measure { display: none; }
+    .solvers .cmp thead { display: none; }
     .cmp .cmp-what { display: none; }
     .cmp-tag-long { display: none; }
     .cmp-tag-short { display: inline; }
@@ -573,6 +591,8 @@
   .tooltip .tt-hint { display: block; margin-top: 5px; color: var(--tip-muted); font-size: 12px; }
 
   /* -- calendar -- */
+  /* Positioned, so a scroll box also holds its visually hidden text rather than letting it widen the page. */
+  .cal-wrap, .cmp-wrap, .month-jump, .strip-cells { position: relative; }
   .cal-wrap { overflow-x: auto; }
   /* Sticky headings (By competition sections, the list's header) need their pane not to be a scroll box. */
   .view-pane[data-view="by-competition"], .view-pane[data-view="combined-list"] { overflow-x: clip; }
@@ -1073,7 +1093,7 @@
       -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 26px), transparent);
       mask-image: linear-gradient(to right, #000 calc(100% - 26px), transparent);
     }
-    .strip-cell { flex: 0 0 auto; width: 40px; max-width: none; }
+    .strip-cell { flex: 0 0 auto; width: 44px; min-height: 44px; max-width: none; }
     .cal-net { font-size: 11px; }
     .fx-row td:first-child { border-left: none; }
     .fx-row.lens-hit { background: var(--tint-accent); box-shadow: inset 0 0 0 2px var(--accent); }
@@ -1203,6 +1223,18 @@
     .breakdown td.col-extra::before { display: block; margin-bottom: 2px; }
     .breakdown tr.violated { background: var(--tint-bad); }
     .breakdown tr.violated td { background: none; }
+
+    /* -- nothing is wider than the screen, and controls take a thumb {# (#227) #}-- */
+    body { overflow-wrap: break-word; }
+    .flag { white-space: normal; max-width: 100%; }
+    .month-jump { flex-wrap: wrap; overflow: visible; }
+    summary { min-height: 44px; align-content: center; }
+    /* The sticky bar's own pills and filters stay smaller, so it does not crowd the screen. */
+    .jump-cal, .expand-all, .export-actions .bar-btn, .scope-banner .chip, .lens-link, .kind-hint-btn,
+    .comp-jump-btn, .month-jump button, .day-step button, .cmp-open, .fx-group-toggle, .tl-club-btn,
+    .list-filter, .move-choice label { min-height: 44px; }
+    .cmp-open, .scope-banner .chip, .month-jump button { min-width: 44px; }
+    .export-actions a.bar-btn { align-content: center; }
   }
 </style>
 <style id="palette">
@@ -1366,8 +1398,8 @@
         {% for row in group.rows %}
         <tr>
           <th scope="row"><button type="button" class="cmp-open" data-option="{{ row.index }}">{{ row.label }}</button></th>
-          <td>{{ row.points }}</td><td>{{ row.hard }}</td><td>{{ row.soft }}</td>
-          <td class="solver-effects">{{ row.effects|join(' · ') or '—' }}</td>
+          <td data-label="Score">{{ row.points }}</td><td data-label="Hard violations">{{ row.hard }}</td><td data-label="Soft points">{{ row.soft }}</td>
+          <td class="solver-effects" data-label="Rule effects">{{ row.effects|join(' · ') or '—' }}</td>
         </tr>
         {% endfor %}
       </tbody>
@@ -1404,7 +1436,7 @@
         <tr>
           <th scope="row" class="cmp-measure">{{ row.label }}</th>
           {% for cell in row.cells %}
-          <td class="cmp-cell{% if cell.best %} is-best{% endif %}">
+          <td class="cmp-cell{% if cell.best %} is-best{% endif %}" data-label="{{ comparison.columns[loop.index0].label }}">
             <span class="cmp-val">{{ cell.text }}</span>{% if cell.best %}<span class="cmp-best">best</span>{% endif %}
             {% if cell.sub %}<span class="cmp-sub">{{ cell.sub }}</span>{% endif %}
           </td>
