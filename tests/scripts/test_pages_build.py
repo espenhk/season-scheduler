@@ -27,6 +27,7 @@ PUSH = {
     "ITERATIONS": "",
     "TIME_BUDGET_MINUTES": "",
     "SOLVERS": "",
+    "TOP_N": "",
     "SEASON": "",
     "SITE_URL": URL,
 }
@@ -42,6 +43,13 @@ def test_a_push_builds_with_the_fixed_iteration_count():
 def test_only_a_manual_run_may_change_the_work_done(event):
     env = {**PUSH, "GITHUB_EVENT_NAME": event, "ITERATIONS": "0"}
     assert pages.publish_args(env) == DEFAULT
+
+
+def test_top_n_is_passed_on_when_set():
+    env = {**MANUAL, "SOLVERS": "local,alns", "TOP_N": "local=3,alns=1"}
+    args = pages.publish_args(env)
+    assert args[args.index("--top-n") + 1] == "local=3,alns=1"
+    assert "--top-n" not in pages.publish_args(MANUAL)
 
 
 def test_a_manual_run_takes_its_inputs():
@@ -106,6 +114,7 @@ class _Parsed(Exception):
         PUSH,
         {**MANUAL, "ITERATIONS": "500", "SOLVERS": "local,alns", "SEASON": "2026"},
         {**MANUAL, "ITERATIONS": "0", "TIME_BUDGET_MINUTES": "2.5"},
+        {**MANUAL, "SOLVERS": "local,alns", "TOP_N": "alns=2"},
     ],
 )
 def test_publish_web_accepts_the_arguments(env, monkeypatch):
@@ -117,6 +126,14 @@ def test_publish_web_accepts_the_arguments(env, monkeypatch):
     monkeypatch.setattr(publish_web.sys, "argv", ["publish_web.py", *pages.publish_args(env)])
     with pytest.raises(_Parsed):
         publish_web.main()
+
+
+def test_publish_web_refuses_a_count_for_a_solver_not_run(monkeypatch, capsys):
+    monkeypatch.setattr(publish_web, "load_world", lambda _path: pytest.fail("built"))
+    monkeypatch.setattr(publish_web.sys, "argv", ["publish_web.py", "--top-n", "alns=1"])
+    with pytest.raises(SystemExit):
+        publish_web.main()
+    assert "not being run" in capsys.readouterr().err
 
 
 def test_unknown_variables_are_ignored():

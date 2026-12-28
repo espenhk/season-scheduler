@@ -103,15 +103,15 @@ push went live meanwhile, until the next push. Only the `deploy` job has `pages:
 
 The workflow file is always main's, while the build runs the tested commit's scripts, so the
 YAML passes only environment variables (`ITERATIONS`, `TIME_BUDGET_MINUTES`, `SOLVERS`,
-`SEASON`, `SITE_URL`) and `pages_build.py`, from that commit, holds every flag and default;
+`TOP_N`, `SEASON`, `SITE_URL`) and `pages_build.py`, from that commit, holds every flag and default;
 add a variable, never a flag, to the YAML (#209). A commit without the entry point is built
 with `publish_web.py --iterations 150000`, ignoring the inputs.
 
 A push builds the newest season with `local` and a fixed 150000 iterations, so the same seed gives the
 same page on any runner (a time budget adapts to machine speed and does not). Running
 the workflow by hand takes `season` (empty: newest), `iterations` (0 paces to `time_budget_minutes` instead, not
-reproducible) and `solvers` (comma-separated, each given the full amount) for a longer,
-multi-solver build; the next push replaces it only for the newest season. A manual run always builds, but
+reproducible), `solvers` (comma-separated, each given the full amount) and `top_n` (options
+shown per solver) for a longer, multi-solver build; the next push replaces it only for the newest season. A manual run always builds, but
 deploys only when it is on `main` and `tests` succeeded on that exact commit; on any
 other ref or an untested commit it builds and stops. The build job times out after 180 minutes for a
 manual run and 30 for a push, the only upper bound on a fixed iteration count, which ignores the

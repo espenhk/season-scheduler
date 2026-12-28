@@ -1,8 +1,8 @@
 """A weight budget for the report page (#42), so it does not quietly grow back.
 
 The 2026 season and the newest one are built for real (a one-second search is enough: the
-page's size depends on the fixtures and their badges, not on how well they were placed) and
-the pages measured. The limits, in `terminliste/report/limits.py`, are a sanity ceiling
+page's size depends on the fixtures and their badges, not on how well they were placed), and the
+newest one once more as a four-solver comparison (#230), and the pages measured. The limits, in `terminliste/report/limits.py`, are a sanity ceiling
 against runaway growth, such as an accidental per-fixture duplication, not a target.
 
 Live nodes are counted for every option in its default view and in the busiest one, the
@@ -31,18 +31,46 @@ BUSIEST = "combined-list"
 COUNT = "document.querySelectorAll('*').length"
 
 
-@pytest.fixture(scope="module", params=SEASONS)
+# The four solvers' page, one option each. Local search stands in for each backend, under its
+# name: the page's size does not depend on who placed the matches, and CI's report suite has no
+# OR-Tools.
+STUBBED = """
+import sys, cli
+real = cli.get_scheduler
+
+class Stub:
+    def __init__(self, name):
+        self.name = name
+
+    def solve(self, request):
+        result = real("local").solve(request)
+        result.solver = self.name
+        return result
+
+cli.get_scheduler = lambda name, _overrides=None: Stub(name)
+sys.exit(cli.main(sys.argv[1:]))
+"""
+
+
+@pytest.fixture(
+    scope="module",
+    params=[(season, False) for season in SEASONS] + [(SEASONS[-1], True)],
+    ids=[*SEASONS, f"{SEASONS[-1]}-four-solvers"],
+)
 def season_page(request, tmp_path_factory):
+    season, compared = request.param
     out = tmp_path_factory.mktemp("season")
+    command = ["-c", STUBBED] if compared else ["cli.py"]
+    solvers = "local,cpsat,local+cpsat,alns" if compared else "local"
     subprocess.run(
         [
             sys.executable,
-            "cli.py",
+            *command,
             "generate",
             "--season",
-            request.param,
+            season,
             "--solver",
-            "local",
+            solvers,
             "--seed",
             "42",
             "--time-budget",
@@ -54,7 +82,7 @@ def season_page(request, tmp_path_factory):
         check=True,
         capture_output=True,
     )
-    return out / f"{request.param}.html"
+    return out / f"{season}.html"
 
 
 def node_counts(browser, url: str) -> dict[tuple[int, str, str], int]:

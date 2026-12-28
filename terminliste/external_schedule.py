@@ -264,6 +264,10 @@ def _pick_option(options: list, label: str | None, path: Path) -> dict:
     for option in options:
         if option.get("label") == label:
             return option
+    # A solver's lone option is labelled by the solver alone; "cpsat 1" still finds it (#230).
+    for option in options:
+        if f"{option.get('solver')} {option.get('index')}" == label:
+            return option
     labels = ", ".join(str(o.get("label")) for o in options)
     raise ExternalScheduleError(f"{path}: no option {label!r} (has {labels})")
 

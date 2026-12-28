@@ -22,6 +22,10 @@ on:
         description: "Comma-separated solvers to compare (local, cpsat, local+cpsat, alns); each gets the full time budget"
         type: string
         default: local
+      top_n:
+        description: "Options shown per solver: a number, or e.g. local=3,cpsat=1 (empty: 3 for one solver, 1 each for several)"
+        type: string
+        default: ""
       season:
         description: "Season to rebuild, as named in data/seasons/ (empty: the newest); the others are kept as deployed"
         type: string
@@ -107,6 +111,7 @@ jobs:
           ITERATIONS: ${{ inputs.iterations }}
           TIME_BUDGET_MINUTES: ${{ inputs.time_budget_minutes }}
           SOLVERS: ${{ inputs.solvers }}
+          TOP_N: ${{ inputs.top_n }}
           SEASON: ${{ inputs.season }}
           # A deploy replaces the whole site, so the other seasons are copied from the live one.
           SITE_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/

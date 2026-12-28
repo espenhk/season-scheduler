@@ -7,6 +7,8 @@ publish_web.py flag. This script comes from the built commit, along with the fla
     ITERATIONS           manual runs only: work per solver (default 150000), 0 to pace by time
     TIME_BUDGET_MINUTES  per solver when ITERATIONS is 0 (default 1)
     SOLVERS              comma-separated (default local)
+    TOP_N                options shown per solver: a number or solver=count,...
+                         (default 3 for one solver, 1 each for several)
     SEASON               season id (default the newest)
     SITE_URL             the live site, which the other seasons are copied from
     JOB_LIMIT_MINUTES    the job's timeout; a time-paced request must fit under it
@@ -43,6 +45,8 @@ def publish_args(env: Mapping[str, str]) -> list[str]:
     else:
         pacing = ["--iterations", iterations]
     args = [*pacing, "--solver", solvers]
+    if env.get("TOP_N"):
+        args += ["--top-n", env["TOP_N"]]
     if env.get("SITE_URL"):
         args += ["--keep-from", env["SITE_URL"]]
     if env.get("SEASON"):

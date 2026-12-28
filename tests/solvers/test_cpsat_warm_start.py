@@ -9,7 +9,7 @@ import json
 import pytest
 from test_solver_contract import HAS_ORTOOLS, _cpsat_request
 
-from terminliste.solvers import HybridSettings, get_scheduler, parse_solver_names
+from terminliste.solvers import HybridSettings, get_scheduler, parse_solver_names, solve_many
 from terminliste.solvers.base import severity_of
 from terminliste.solvers.local_search import LocalSearchScheduler
 from terminliste.solvers.warm_start import start_fixtures
@@ -317,3 +317,20 @@ def test_a_completed_hint_reports_no_fallback():
 
     assert scheduler.start_outcomes[0].solves >= 2 and scheduler.start_outcomes[0].fallbacks == 0
     assert not any("could not be completed" in n for n in result.notes)
+
+
+@needs_ortools
+def test_start_notes_name_the_annealed_option_not_a_kept_one(monkeypatch):
+    from terminliste.solvers import cpsat
+
+    monkeypatch.setattr(cpsat, "_run_pass", lambda *a, **k: cpsat._Failure.OTHER)
+    request = dataclasses.replace(_cpsat_request(top_n=3), seed=3, iterations=600)
+    result = solve_many(
+        ["local+cpsat", "local"], request, get_scheduler, keep={"local+cpsat": 1, "local": 1}
+    )
+
+    kept = [str(n) for n in result.notes if "kept as it was" in n]
+    assert kept == [
+        f"local+cpsat: cpsat: annealed option {i}: kept as it was, CP-SAT found no schedule"
+        for i in (1, 2, 3)
+    ]
