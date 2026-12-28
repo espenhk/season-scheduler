@@ -1338,7 +1338,8 @@ def test_render_report_shows_search_difficulty_section_when_stats_present():
     assert "How hard was this to schedule?" in rendered
     assert "difficulty-hard" in rendered
     assert "Minimum rest between matches" in rendered
-    assert "min_rest_days" not in rendered.split("<script")[0]
+    # Named in words; the id is only in link targets.
+    assert "min_rest_days" not in re.sub(r"<[^>]+>", " ", rendered.split("<script")[0])
 
 
 def test_render_report_escapes_markup_in_names_and_warnings():
@@ -1594,7 +1595,7 @@ def test_header_intro_stamp_commit_and_links(monkeypatch):
         generated_at=datetime(2026, 11, 13, 9, 5, tzinfo=UTC),
     )
     header = rendered.split("<header>")[1].split("</header>")[0]
-    assert "back-to-back home weekends" in header
+    assert "back-to-back days" in header
     assert "generated Fri 13 Nov 2026 09:05 UTC" in header
     assert "<code>abc1234</code>" in header
     assert 'href="https://github.com/espenhk/season-scheduler"' in header
@@ -2166,7 +2167,7 @@ def test_the_top_score_is_marked_and_the_option_with_hard_violations_is_weakest_
     assert [cell["text"] for cell in hard["cells"]] == ["0", str(bad.score.hard_violations)]
     assert [cell["best"] for cell in hard["cells"]] == [True, False]
     assert comparison["columns"][0]["summary"].startswith("Leads on Hard-rule violations")
-    assert "trails on Hard-rule violations (" in comparison["columns"][1]["summary"]
+    assert "rails on Hard-rule violations (" in comparison["columns"][1]["summary"]
 
 
 def test_three_options_get_three_columns_and_a_tie_for_the_top_is_tagged_on_each():
@@ -2244,7 +2245,27 @@ def test_the_page_shows_the_comparison_above_the_tabs_for_several_options():
     ]
     rendered = _render(world, season, candidates)
     assert rendered.index('class="compare"') < rendered.index('class="tabs"')
-    assert rendered.count('data-option="') == 2
+    assert rendered.count('class="cmp-open" data-option="') == 2
+    assert rendered.count('class="card-open" data-option="') == 2
+    assert rendered.index('class="overview"') < rendered.index('class="compare"')
+    assert rendered.count("Cup and European outcomes: not computed") == 2
+
+    from terminliste.scenarios import RobustnessReport
+
+    candidates[0].robustness = RobustnessReport(
+        seed=1,
+        requested=200,
+        exhaustive=False,
+        outcomes=200,
+        feasible_share=0.87,
+        expected_moves=1.0,
+        max_moves=2,
+        mean_points=70.0,
+        min_points=20.0,
+        base_points=80.0,
+    )
+    cards = _render(world, season, candidates)
+    assert "Holds in <b>about 87%</b> of 200 sampled cup and European outcomes." in cards
     assert "Compare the 2 options" in rendered
 
 
@@ -2265,7 +2286,7 @@ def test_option_summaries_name_only_gaps_big_enough_to_matter_and_say_how_big():
 
 def test_option_summaries_name_hard_violation_gaps_by_their_count_first():
     summaries = _option_summaries([("Comfortable rest", [5.0, 5.0, -5.0])], [0, 0, 2])
-    assert summaries[0] == "No row sets it apart."
+    assert summaries[0] == "Behind on no rule."
     assert summaries[2] == "Trails on Hard-rule violations (2 more), Comfortable rest (−10 pts)."
 
 
@@ -2573,7 +2594,7 @@ def test_the_view_switcher_is_a_labelled_radio_group():
     body = _body(_top_render())
     assert body.count('role="radiogroup" aria-label="View"') == 2  # one per option
     buttons = re.findall(r'<button[^>]*class="view-btn"[^>]*>', body)
-    assert len(buttons) == 10
+    assert len(buttons) == 12
     assert all(
         'role="radio"' in b and "aria-pressed" not in b and 'aria-checked="false"' in b
         for b in buttons
@@ -2805,7 +2826,11 @@ def test_the_report_lists_each_contingency_move_with_its_triggers_and_the_robust
     match = f.match("elite", "a_m", "opp_m", date(2026, 8, 23), "va")
     node = "a_m/cup/r2"
     plan = ContingencyPlan(
-        fallbacks={match.key: Fallback(date(2026, 9, 2), "va", None, (node,), "reserve_date")}
+        fallbacks={
+            match.key: Fallback(
+                date(2026, 9, 2), "va", None, (node,), "reserve_date", residual_risk=0.125
+            )
+        }
     )
     commitments = f.commitment_set(
         f.commitment(
@@ -2844,7 +2869,10 @@ def test_the_report_lists_each_contingency_move_with_its_triggers_and_the_robust
         and "+10 days" in html
         and "reserve date" in html
     )
-    assert "80% of outcomes feasible" in html
+    assert "about 80% of 10 sampled outcomes feasible" in html
+    assert "may still clash in 13% of outcomes" in html
+    ((fallback,),) = [m["g"] for m in _report_data(html)["options"][0]["matches"]]
+    assert fallback["r"] == "13%"
     assert "min_rest_days" in html and "at most 3" in html
     assert _report_data(html)["maybe"] == {
         "2026-08-20": [f"{world.team_label('a_m')}: NM Cup: Round 2, if they advance (p=0.50)"]

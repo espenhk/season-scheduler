@@ -259,7 +259,7 @@ class LocalSearchScheduler:
             if not reported_empty_domains:
                 reported_empty_domains = True
                 if outcome.stuck_note:
-                    notes.append(outcome.stuck_note)
+                    notes.append(info(outcome.stuck_note))
             total_iterations += outcome.iterations
             overall_stats += outcome.stats
             candidates.append(outcome.candidate)
@@ -412,10 +412,11 @@ def _run_restart(
         Grounds(request.world, request.season),
     )
     stuck = domains.empty_fixtures([m for m in working if m.key not in pinned])
+    # About the draw before any search: one the search cannot place breaks a hard rule.
     stuck_note = (
-        f"{len(stuck)} fixture(s) have no day in their round's slot that clears "
-        f"the blackouts and hard commitments, e.g. {stuck[0].key} — a data or "
-        "planning problem the search cannot fix"
+        f"In the first starting draw, {len(stuck)} fixture(s) had no open day in their round, "
+        f"e.g. {stuck[0].key}; the search moves such fixtures, and one it could not place "
+        "shows as a broken hard rule on its option"
         if stuck
         else None
     )

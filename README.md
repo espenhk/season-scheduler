@@ -256,10 +256,13 @@ time" below.
     deterministic seconds of single-worker sub-solves (at least 400 iterations'
     worth), so the same seed gives the same schedule. No option ever scores
     below the annealed one it started from. Needs OR-Tools.
-- **`terminliste/report/`** — Jinja2 → one self-contained HTML file. Tabs
-  between candidate schedules, a score header, ranked "biggest upsides /
-  biggest problems", a full per-rule breakdown table, and a calendar grid
-  with dual-club back-to-back home days highlighted.
+- **`terminliste/report/`** — Jinja2 → one self-contained HTML file. A card per
+  option with the numbers that separate them, then the chosen option's score
+  header, "biggest upsides / biggest problems", per-rule breakdown and schedule:
+  rounds, month, weeks, list, club timeline and one ground beside its closed
+  days, filtered by club, men or women, competitions or rule. Rule badges and
+  figures open the rule's configured value (#234; review in
+  [docs/report-ux-review.md](docs/report-ux-review.md)).
 - **`terminliste/external_schedule.py`** — loads a CSV or JSON schedule from
   anywhere (a real league's published fixtures, a hand-drafted proposal) and
   scores it against the same rules, so `cli.py score` can point out exactly
@@ -925,7 +928,7 @@ known venue on its own fixture rows the way the round-level note does.
 
 `python cli.py rules [--season N]` lists every rule with its configured values, the season's
 dates to avoid and required fixtures, and the fixed values in the code; the report has the same
-list in a folded "Rules and their values" section. Both come from
+list in a "Rules and their values" dialog, opened from a corner button or a rule's name. Both come from
 `terminliste/scoring/rule_list.py`, which reads the loaded data and the constraint registry.
 `terminliste/scoring/origins.py` says which values are NFF/FIFA requirements or the owner's
 choice (per [docs/nff-scheduling-rules.md](docs/nff-scheduling-rules.md)); everything else is a

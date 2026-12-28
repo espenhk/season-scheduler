@@ -964,7 +964,7 @@ def build_rule_list(world: World, season: Season) -> RuleList:
         season_id=season.id,
         intro=(
             f"The {season.year} season. Values marked “{REQUIREMENT}” or “{OWNER}” were settled "
-            f"that way (see {SOURCE_DOC}); everything unmarked is a {DEFAULT}."
+            f"that way (see {SOURCE_DOC}); everything else is a {DEFAULT}."
         ),
         sections=(
             *builder.rule_sections(),

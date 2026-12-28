@@ -17,7 +17,14 @@ sync_api = pytest.importorskip("playwright.sync_api")
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 WIDTHS = (360, 390, 430)
-VIEWS = ("by-competition", "month-calendar", "combined-calendar", "combined-list", "club-timeline")
+VIEWS = (
+    "by-competition",
+    "month-calendar",
+    "combined-calendar",
+    "combined-list",
+    "club-timeline",
+    "ground",
+)
 
 # The elements past the right edge (outermost only), and the boxes that scroll sideways themselves.
 MEASURE = """() => {
@@ -120,6 +127,9 @@ def states(page):
     yield "opened"
     _open_details(page)
     yield "folded sections open"
+    _press(page.locator(".rules-open"))
+    yield "rules dialog"
+    _press(page.locator(".rules-close"))
     for number in range(1, page.locator(".tabs .tab").count() + 1):
         _press(page.locator(f"#tab-{number}"))
         panel = f"#panel-{number}"
@@ -145,7 +155,9 @@ def states(page):
                 yield f"{label}, fixture detail"
                 _choose(select, "")
                 continue
-            if view == "month-calendar":
+            if view == "ground":
+                _choose(page.locator(f"{body} .ground-select"), "lerkendal_stadion")
+            elif view == "month-calendar":
                 _press(page.locator(f"{body} .cal-day[data-date]").nth(2))
             elif view in ("by-competition", "combined-calendar"):
                 main = _first_visible(page, f"{body} .fx-main")

@@ -16,7 +16,14 @@ axe_api = pytest.importorskip("axe_playwright_python.sync_playwright")
 
 from report_support import DAY, control_label  # noqa: E402
 
-VIEWS = ("by-competition", "month-calendar", "combined-calendar", "combined-list", "club-timeline")
+VIEWS = (
+    "by-competition",
+    "month-calendar",
+    "combined-calendar",
+    "combined-list",
+    "club-timeline",
+    "ground",
+)
 VIEWPORTS = {"desktop": {"width": 1280, "height": 900}, "phone": {"width": 390, "height": 844}}
 
 
@@ -112,10 +119,15 @@ def _walk_the_page(page, club="club_a"):
                 _open_filters(page, panel)
                 page.select_option(f"{panel} .club-select", club)
                 body.locator(".tl-main").first.click()
+            elif view == "ground":
+                body.locator(".ground-select").select_option(index=1)
             found += _violations(page, f"{panel} {view}")
         page.click(f"{panel} .legend-toggle")
         found += _violations(page, f"{panel} legend")
         page.click(f"{panel} .legend-toggle")
+        page.click(".rules-open")
+        found += _violations(page, f"{panel} rules dialog")
+        page.click(".rules-close")
     return found
 
 
@@ -263,7 +275,7 @@ def test_names_read_in_order_with_separators(browser, rules_url, other_months_ur
     _view(desktop, "by-competition")
     strip = desktop.locator("#panel-1 .strip-cell")
     assert _accessible_name(strip.nth(0)) == "Round 1: +11.5 pts · 1 game · 1 hard break. 1 +12"
-    assert _accessible_name(strip.nth(1)) == "Round 2: 0 pts · 1 game. 2 0"
+    assert _accessible_name(strip.nth(3)) == "Round 2: 0 pts · 1 game. 2 0"
     desktop.context_ref.close()
 
     phone = _open(browser, rules_url, viewport="phone")
@@ -306,7 +318,6 @@ def test_the_competitions_reset_chip_name_holds_its_visible_text(browser, rules_
     page = _open(browser, rules_url, viewport="phone")
     _open_filters(page, "#panel-1")
     page.locator('#panel-1 .kind-btn[data-kind="cup"]').click()
-    page.locator("#panel-1 .filters-toggle").click()  # the chip shows once the filters fold away
     chip = page.locator("#panel-1 .kind-clear")
     assert chip.is_visible()
     _assert_name_holds_visible_text(chip)
@@ -352,7 +363,7 @@ def test_arrow_keys_move_between_option_tabs_and_enter_opens_one(kb):
 def test_the_view_switcher_is_a_labelled_radio_group_with_arrow_key_selection(kb):
     group = kb.get_by_role("radiogroup", name="View")
     radios = group.get_by_role("radio")
-    assert radios.count() == 5
+    assert radios.count() == 6
 
     def checked():
         return [
@@ -362,19 +373,26 @@ def test_the_view_switcher_is_a_labelled_radio_group_with_arrow_key_selection(kb
         ]
 
     assert checked() == ["by-competition"]
-    assert [r.get_attribute("tabindex") for r in radios.all()] == ["0", "-1", "-1", "-1", "-1"]
+    assert [r.get_attribute("tabindex") for r in radios.all()] == [
+        "0",
+        "-1",
+        "-1",
+        "-1",
+        "-1",
+        "-1",
+    ]
     radios.first.focus()
     kb.keyboard.press("ArrowRight")
     assert checked() == ["month-calendar"]
     assert kb.evaluate("document.activeElement.dataset.view") == "month-calendar"
     assert kb.locator('#panel-1 .view-pane[data-view="month-calendar"]').is_visible()
     kb.keyboard.press("End")
-    assert checked() == ["club-timeline"]
+    assert checked() == ["ground"]
     kb.keyboard.press("ArrowRight")  # wraps
     assert checked() == ["by-competition"]
     kb.keyboard.press("ArrowLeft")
-    assert checked() == ["club-timeline"]
-    assert [r.get_attribute("tabindex") for r in radios.all()] == ["-1", "-1", "-1", "-1", "0"]
+    assert checked() == ["ground"]
+    assert [r.get_attribute("tabindex") for r in radios.all()] == ["-1"] * 5 + ["0"]
 
 
 # -- skip link ----------------------------------------------------------------

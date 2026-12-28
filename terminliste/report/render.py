@@ -135,6 +135,8 @@ def render_report(
     )
     env.filters["short_date"] = short_date
     env.filters["standalone_date"] = _standalone_date
+    env.filters["breakable"] = _breakable
+    env.filters["rule_name"] = rule_name
     template = env.get_template("season.html.j2")
 
     # Every team's marker is filled from its club's colour, dual club or not;
@@ -219,6 +221,7 @@ def render_report(
         },
         "preferred": _preferred_days(world, competitions),
         "moveKinds": [KIND_LABELS[kind] for kind in KIND_ORDER],
+        "closures": _closures(world, season),
         # Dates a team plays only if it advances: one line per team and round.
         "maybe": maybe_by_day(world, season, commitments or CommitmentSet()),
         "shared": [payload.shared_entry_wire(entry) for entry in shared_entries],
@@ -232,15 +235,19 @@ def render_report(
         season=season,
         result=result,
         banner_notes=[
-            {"text": str(n), "severity": severity_of(n)}
+            {"text": _named_fixtures(world, str(n)), "severity": severity_of(n)}
             for n in result.notes
             if severity_of(n) != "info"
         ],
-        info_notes=[str(n) for n in result.notes if severity_of(n) == "info"],
+        info_notes=[
+            _named_fixtures(world, str(n)) for n in result.notes if severity_of(n) == "info"
+        ],
         data_caveat=_data_caveat(world),
         run_facts=_run_facts(result),
         options=options,
         comparison=comparison,
+        overview=_overview(options, comparison),
+        events_doc_url=_events_doc_url(season),
         solver_groups=_solver_groups(result, solved, _leagues(world)),
         search_stats=_search_stats_view(result.search_stats, _leagues(world)),
         all_clubs=sorted(world.clubs.values(), key=lambda c: c.name),
@@ -267,6 +274,24 @@ def render_report(
     output_path.parent.mkdir(parents=True, exist_ok=True)
     output_path.write_text(_drop_indentation(html), encoding="utf-8")
     return output_path
+
+
+_FIXTURE_KEY = re.compile(r"\b(\w+):(\d+):(\w+)-(\w+)\b")
+
+
+def _named_fixtures(world: World, note: str) -> str:
+    """A solver note with its fixture keys written as matches a reader knows."""
+
+    def name(found: re.Match) -> str:
+        competition, round_index, home, away = found.groups()
+        if competition not in world.competitions or not {home, away} <= world.teams.keys():
+            return found[0]
+        return (
+            f"{world.team_label(home)} v {world.team_label(away)} "
+            f"({world.competition(competition).name} round {int(round_index) + 1})"
+        )
+
+    return _FIXTURE_KEY.sub(name, note)
 
 
 _VERBATIM_BLOCK = re.compile(r"(<(script|style)\b.*?</\2\b[^>]*>)", re.DOTALL | re.IGNORECASE)
@@ -476,6 +501,11 @@ def _build_option(
         "full": full_diagnostics,
         "feasible": score.feasible,
         "hard_violations": score.hard_violations,
+        "hard_broken": [
+            {"id": r.constraint_id, "name": rule_name(r.constraint_id), "count": r.count}
+            for r in score.hard_results()
+            if r.count
+        ],
         "soft_total": score.soft_total,
         "points": score.points,
         "band": _score_band(score.points),
@@ -694,10 +724,9 @@ def _fixture_diff(world: World, baseline: list[Match], other: list[Match]) -> di
     }
 
 
-# A lead or trail is named in an option's summary only when its gap is at least
-# this share of the table's largest gap, so rows that barely separate the
-# options stay out of the summary.
-_SUMMARY_GAP_SHARE = 0.10
+# A lead or trail is named from this many soft points; a fixed figure, so a weak
+# option cannot widen what counts as level for the others.
+_SUMMARY_GAP = 10.0
 # Per option and per side (leads, trails), so the summary stays a line or two.
 _SUMMARY_NAMES = 3
 
@@ -724,7 +753,8 @@ def _gaps(numbers: list[float | None]) -> list[float | None]:
 def _option_summaries(
     soft: list[tuple[str, list[float | None]]], hard_counts: list[int]
 ) -> list[str]:
-    """One summary per option: the rules it leads on and trails on, by how much.
+    """One summary per option: the rules it leads on and trails on, by how much; one with
+    no gap that large names where it trails most.
 
     `soft` is (rule name, soft points per option); `hard_counts` the hard-rule
     violations per option. Hard-rule gaps are counted, not weighed, and are
@@ -732,8 +762,6 @@ def _option_summaries(
     """
     count = len(hard_counts)
     soft_gaps = [(name, _gaps(numbers)) for name, numbers in soft]
-    largest = max((abs(g) for _, gaps in soft_gaps for g in gaps if g is not None), default=0.0)
-    threshold = _SUMMARY_GAP_SHARE * largest
     hard = _gaps([-c for c in hard_counts])  # fewer violations is a lead
     summaries = []
     for i in range(count):
@@ -746,7 +774,7 @@ def _option_summaries(
                 trails.append(((0, 0.0), f"Hard-rule violations ({int(-hard[i])} more)"))
         for name, gaps in soft_gaps:
             gap = gaps[i]
-            if not gap or abs(gap) < threshold:
+            if not gap or abs(gap) < _SUMMARY_GAP:
                 continue
             text = f"{name} ({_gap_text(gap)})"
             if gap > 0:
@@ -761,7 +789,11 @@ def _option_summaries(
         if trail_names:
             pieces.append("trails on " + ", ".join(trail_names))
         if not pieces:
-            summaries.append("No row sets it apart.")
+            behind = sorted((gaps[i], name) for name, gaps in soft_gaps if (gaps[i] or 0) < 0)
+            worst = ", ".join(f"{name} ({_gap_text(gap)})" for gap, name in behind[:2])
+            summaries.append(
+                f"No large gaps; trails most on {worst}." if behind else "Behind on no rule."
+            )
             continue
         sentence = "; ".join(pieces)
         summaries.append(sentence[0].upper() + sentence[1:] + ".")
@@ -886,6 +918,7 @@ def _comparison_view(
         ]
         headline_rows.append(
             row(headline_labels[rule_id], [contribution(i, rule_id) for i in range(count)], shown)
+            | {"rule": rule_id}
         )
 
     on_assumed = [
@@ -915,14 +948,18 @@ def _comparison_view(
                     numbers,
                     [_signed(n) if n is not None else "—" for n in numbers],
                     subs=[_events(n) if n else "" for n in events],
-                ),
+                )
+                | {"rule": rule_id},
                 numbers,
             )
         )
     soft_rows.sort(key=lambda entry: (-entry[0], entry[1]["label"]))
     quiet.sort()
 
-    sections = [{"title": "Overall", "rows": [score_row, fixture_row][: 2 if diffs else 1]}]
+    soft_totals = [option["soft_total"] for option in options]
+    soft_row = row("Soft points", soft_totals, [f"{total:.0f}" for total in soft_totals])
+    overall = [score_row, soft_row] + ([fixture_row] if diffs else [])
+    sections = [{"title": "Overall", "rows": overall}]
     sections += _published_rows(candidates, evaluations, solved)
     if headline_rows:
         sections.append({"title": "Headline numbers", "rows": headline_rows})
@@ -965,6 +1002,103 @@ def _comparison_view(
             for option, diff in zip(options[1:solved], diffs, strict=True)
         ],
     }
+
+
+# -- the overview cards a reader chooses from (#234) ------------------------------
+
+
+def _holds_up(option: dict) -> dict | None:
+    """The share of cup and European outcomes the option stays feasible in."""
+    robustness = option["robustness"]
+    if not robustness:
+        return None
+    about = "about " if robustness["mode"] == "sampled" else ""
+    return {
+        "share": f"{about}{robustness['feasible_pct']}%",
+        "outcomes": robustness["report"].outcomes,
+        "mode": robustness["mode"],
+    }
+
+
+def _overview(options: list[dict], comparison: dict | None) -> list[dict] | None:
+    """One card per option, or None with one option."""
+    if comparison is None:
+        return None
+    labels: dict[str, str] = {}
+    for option in options:
+        for headline in option["headlines"]:
+            labels.setdefault(headline["rule"], headline["label"])
+    return [
+        {
+            "label": option["label"],
+            "seed": column["seed"],
+            "tag": option["tag"],
+            "published": bool(option["published"]),
+            "points_text": option["points_text"],
+            "points": option["points"],
+            "band": option["band"],
+            "hard_violations": option["hard_violations"],
+            "hard_broken": option["hard_broken"],
+            "numbers": [
+                {
+                    "label": label,
+                    "value": {h["rule"]: h["value"] for h in option["headlines"]}.get(rule_id, "—"),
+                }
+                for rule_id, label in labels.items()
+            ],
+            "holds": _holds_up(option),
+            "assumed_weekday": bool(
+                option["published"] and (option["published"]["split"] or {}).get("weekday_assumed")
+            ),
+            "summary": column["summary"],
+        }
+        for option, column in zip(options, comparison["columns"], strict=True)
+    ]
+
+
+def _closures(world: World, season: Season) -> dict:
+    """The days the season closes, as [first, last, reason, verified]: `venues` per
+    ground (its other events among them) and `all` for every ground, whose rows end
+    with the gender and competitions they are limited to ("" and [] for neither)."""
+    venues: dict[str, list[list]] = defaultdict(list)
+    for one in season.venue_blackouts:
+        day = one.date.isoformat()
+        venues[one.venue].append([day, day, one.reason, one.verified])
+    for span in season.venue_blackout_ranges:
+        venues[span.venue].append(
+            [span.start.isoformat(), span.end.isoformat(), span.reason, span.verified]
+        )
+    everywhere = [
+        [one.date.isoformat(), one.date.isoformat(), one.reason, one.verified, "", []]
+        for one in season.global_blackouts
+    ]
+    everywhere += [
+        [
+            span.start.isoformat(),
+            span.end.isoformat(),
+            span.reason,
+            span.verified,
+            span.gender or "",
+            span.competitions,
+        ]
+        for span in season.global_blackout_ranges
+    ]
+    return {
+        "venues": {v: sorted(rows) for v, rows in sorted(venues.items()) if v in world.venues},
+        "all": sorted(everywhere),
+    }
+
+
+def _events_doc_url(season: Season) -> str | None:
+    """The season's notes on events at the grounds, those without a date included."""
+    name = f"docs/stadium-events-{season.year}.md"
+    root = Path(__file__).resolve().parents[2]
+    return f"{REPO_URL}/blob/main/{name}" if (root / name).exists() else None
+
+
+def _breakable(label: str) -> Markup:
+    """A solver label a narrow tab may break after its "+" (local+cpsat)."""
+    return Markup("+<wbr>").join(label.split("+"))
 
 
 def _playoff_views(world: World, season: Season) -> list[dict]:
@@ -1682,7 +1816,10 @@ def _competition_views(world: World, entries: list[dict]) -> list[dict]:
                         "text": f"{_round_date_label(round_entries)} · leg {round_entries[0]['leg']}",
                         "matches": round_entries,
                     }
-                    for round_index, round_entries in sorted(rounds.items())
+                    # In playing order: a round's number is its pairing's, not its date.
+                    for round_index, round_entries in sorted(
+                        rounds.items(), key=lambda kv: (min(e["date"] for e in kv[1]), kv[0])
+                    )
                 ],
             }
         )

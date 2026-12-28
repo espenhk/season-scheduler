@@ -635,6 +635,7 @@ def test_a_click_without_pointer_type_still_shows_the_tooltip_first_on_a_no_hove
     assert page.input_value(".lens-select") == PAIR
 
     # Enter (detail 0) selects at once.
+    page.click("#panel-1 .filters-toggle")
     page.click(".lens-clear")
     badge = _club_a_men(_view(page, "combined-calendar"), ".fx").locator(
         f'.flag[data-rule="{PAIR}"]'
@@ -687,8 +688,9 @@ def test_the_bar_stays_in_view_and_summarises_the_selected_option(short_page):
 def test_the_bar_controls_drive_the_view_club_and_rule_filters_and_chips_clear_them(short_page):
     _show_cups_and_europe(short_page)
     page = short_page
-    page.evaluate("window.scrollTo(0, document.documentElement.scrollHeight)")
     _view(page, "combined-calendar")
+    # Well into the schedule; the page goes on below it with the run's notes and the rules.
+    page.evaluate("document.querySelector('#panel-1 .view-pane:not([hidden])').scrollIntoView()")
     page.select_option("#panel-1 .club-select", "club_b")
     page.select_option("#panel-1 .lens-select", PAIR)
     assert _rect(page, "#panel-1 .controls")["top"] == 0
@@ -790,12 +792,14 @@ def test_the_phone_bar_stays_compact_collapses_its_filters_and_never_overflows(t
     assert fields.is_visible()
     page.check("#panel-1 .lens-only")
     assert not fields.is_visible() and "1" in toggle.inner_text()
-    assert page.locator("#panel-1 .lens-clear").is_visible()
+    # The bar names the filter; its chip is with the fields.
+    assert page.locator("#panel-1 .bar-active").inner_text() == "Back-to-back home days (only)"
     assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
 
+    toggle.tap()
     page.tap("#panel-1 .lens-clear")
     assert page.input_value("#panel-1 .lens-select") == ""
-    assert page.evaluate("document.activeElement.classList.contains('filters-toggle')")
+    assert page.locator("#panel-1 .bar-active").is_hidden()
 
 
 def test_focus_and_anchors_leave_room_for_the_bar(page):
@@ -806,19 +810,19 @@ def test_focus_and_anchors_leave_room_for_the_bar(page):
     assert padding >= height
 
 
-def test_all_five_phone_view_buttons_fit_the_bar_without_scrolling(browser, report_url):
+def test_all_six_phone_view_buttons_fit_the_bar_without_scrolling(browser, report_url):
     for width in (390, 360):
         context = browser.new_context(viewport={"width": width, "height": 800}, has_touch=True)
         page = context.new_page()
         page.goto(report_url)
         boxes = [b.bounding_box() for b in page.locator("#panel-1 .view-btn").all()]
-        assert len(boxes) == 5
+        assert len(boxes) == 6
         assert all(b["x"] >= 0 and b["x"] + b["width"] <= width for b in boxes)
         assert len({round(b["y"]) for b in boxes}) == 1
         assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
         strip = page.locator("#panel-1 .view-toggle")
         assert strip.evaluate("e => e.scrollWidth <= e.clientWidth")
-        assert page.get_by_role("radio", name="Combined calendar").count() >= 1
+        assert page.get_by_role("radio", name="Weeks").count() >= 1
         context.close()
 
 
@@ -834,10 +838,14 @@ def test_phone_filters_close_after_a_change_a_real_scroll_and_escape(touch_page)
     fields = page.locator("#panel-1 .bar-fields")
 
     _open_phone_filters(page)
-    page.select_option("#panel-1 .club-select", "club_b")
-    assert not fields.is_visible() and toggle.get_attribute("aria-expanded") == "false"
-    assert page.locator("#panel-1 .club-clear").is_visible()
-    assert page.evaluate("document.activeElement.classList.contains('filters-toggle')")
+    page.select_option("#panel-1 .club-select", "club_a")
+    page.wait_for_timeout(100)
+    # Still open, so Women can be picked next.
+    assert fields.is_visible()
+    page.tap('#panel-1 .gender-btn[data-gender="women"]')
+    assert fields.is_visible() and page.locator("#panel-1 .club-clear").is_visible()
+    toggle.tap()
+    assert not fields.is_visible()
 
     # A small nudge (e.g. focus scrolling) keeps it open; a real scroll closes it.
     toggle.tap()
@@ -957,7 +965,10 @@ def test_the_season_strip_has_a_button_per_round_in_both_league_rows(page):
     strip = page.locator("#panel-1 .season-strip")
     _view(page, "by-competition")
     assert strip.is_visible()
-    assert strip.locator(".strip-caption").inner_text() == "Net points per round — click to jump"
+    assert (
+        strip.locator(".strip-caption").inner_text()
+        == "Net points per round, in playing order — click to jump"
+    )
     assert strip.locator(".strip-cells").evaluate_all(
         "els => els.every(e => e.scrollWidth <= e.clientWidth)"
     )
@@ -1036,7 +1047,7 @@ def test_a_round_with_only_midweek_games_is_tagged(midweek_page):
         == "Midweek: every game falls Monday to Thursday"
     )
     # The strip cell's name is the parts joined with " · ", midweek last.
-    assert page_label(midweek_page, 2) == "Round 3: 0 pts · 1 game · midweek"
+    assert page_label(midweek_page, 1) == "Round 3: 0 pts · 1 game · midweek"
 
 
 @pytest.fixture
@@ -1053,7 +1064,8 @@ def rules_page(browser, rules_url):
 
 def test_round_labels_count_costs_and_repeated_badges_and_flag_hard_breaks(rules_page):
     body = _view(rules_page, "by-competition")
-    round_four = body.locator(".round").nth(3)  # Eliteserien round 4: two short-rest games
+    # Eliteserien round 4, third by date: two short-rest games.
+    round_four = body.locator(".round").nth(2)
     summary = " ".join(round_four.locator(".rsum").inner_text().split())
     assert (
         summary.startswith("−")
@@ -1061,7 +1073,7 @@ def test_round_labels_count_costs_and_repeated_badges_and_flag_hard_breaks(rules
     )
     assert round_four.locator(".rnet.cost").count() == 1  # a net below zero reads amber
     assert (
-        page_label(rules_page, 3)
+        page_label(rules_page, 2)
         == "Round 4: −24 pts · 2 games · 2 with costs · 2 × Comfortable rest · midweek"
     )
     # Hard breaks show as a count in the label and as a badge on the season strip.
@@ -1408,24 +1420,30 @@ def test_a_tie_with_no_venue_decided_is_marked_and_never_paired(tbd_url, browser
     context.close()
 
 
-def test_a_team_filter_narrows_every_view_and_the_timeline_to_one_lane(page):
+def _gender(page, side):
+    page.click(f'#panel-1 .gender-btn[data-gender="{side}"]')
+
+
+def _pressed_gender(page):
+    return page.get_attribute('#panel-1 .gender-btn[aria-pressed="true"]', "data-gender")
+
+
+def test_the_gender_switch_narrows_every_view_and_the_timeline_to_one_lane(page):
     _show_cups_and_europe(page)
     data = _wire(page)
     women = next(
         tid for tid, t in data["teams"].items() if t["club"] == "club_a" and t["gender"] == "women"
     )
     page.select_option("#panel-1 .club-select", "club_a")
-    select = page.locator("#panel-1 .team-select")
-    assert page.locator("#panel-1 .team-filter").is_visible()
-    assert _texts(select.locator("option")) == ["All", "Men", "Women"]
+    assert _texts(page.locator("#panel-1 .gender-btn")) == ["Both", "Men", "Women"]
 
-    select.select_option(women)
+    _gender(page, "women")
     shown = sum(1 for m in data["options"][0]["matches"] if women in (m["h"], m["a"])) + sum(
         1 for e in data["shared"] if e["t"] == women
     )
     total = len(data["options"][0]["matches"]) + len(data["shared"])
     assert page.inner_text("#panel-1 .scope-count") == f"{shown} of {total} fixtures shown"
-    assert "With Women picked" in page.inner_text("#panel-1 .scope-text")
+    assert "With the women’s team picked" in page.inner_text("#panel-1 .scope-text")
     assert page.locator("#panel-1 .tl-lane").all_text_contents() == [data["teams"][women]["label"]]
 
     _view(page, "combined-list")
@@ -1434,9 +1452,9 @@ def test_a_team_filter_narrows_every_view_and_the_timeline_to_one_lane(page):
         == shown
     )
 
-    page.click("#panel-1 .team-clear")
-    assert select.input_value() == ""
-    assert page.locator("#panel-1 .team-clear").is_hidden()
+    page.click("#panel-1 .gender-clear")
+    assert _pressed_gender(page) == ""
+    assert page.locator("#panel-1 .gender-clear").is_hidden()
     club_total, _ = _club_fixture_count(data, "club_a")
     assert (
         page.locator('#panel-1 .view-pane[data-view="combined-list"] tbody tr.fx-row').count()
@@ -1446,16 +1464,22 @@ def test_a_team_filter_narrows_every_view_and_the_timeline_to_one_lane(page):
     assert page.locator("#panel-1 .tl-lane").count() == 2
 
 
-def test_a_hidden_team_is_lifted_when_a_list_row_points_at_its_fixture(page):
+def test_the_gender_switch_works_without_a_club(page):
+    _view(page, "combined-list")
+    _gender(page, "women")
     data = _wire(page)
-    men = next(
-        tid for tid, t in data["teams"].items() if t["club"] == "club_a" and t["gender"] == "men"
-    )
+    women = {tid for tid, t in data["teams"].items() if t["gender"] == "women"}
+    rows = page.locator('#panel-1 .view-pane[data-view="combined-list"] tbody tr.fx-row')
+    assert rows.count() == sum(1 for m in data["options"][0]["matches"] if m["h"] in women)
+    assert "gender=women" in page.url
+
+
+def test_a_hidden_team_is_lifted_when_a_list_row_points_at_its_fixture(page):
     page.select_option("#panel-1 .club-select", "club_a")
     item = page.locator('#panel-1 .scope-card details.item[data-rule="' + PAIR + '"]')
     lifted = False
     for i in range(2):
-        page.select_option("#panel-1 .team-select", men)
+        _gender(page, "men")
         if not item.evaluate("e => e.open"):
             item.locator("summary").click()
         row = item.locator(".occ-row").nth(i)
@@ -1463,7 +1487,7 @@ def test_a_hidden_team_is_lifted_when_a_list_row_points_at_its_fixture(page):
         flashed = page.locator("#panel-1 .view-pane:not([hidden]) .flash")
         flashed.wait_for()
         assert flashed.is_visible()
-        lifted = lifted or page.input_value("#panel-1 .team-select") == ""
+        lifted = lifted or _pressed_gender(page) == ""
     assert lifted
 
 
@@ -1646,7 +1670,7 @@ def test_the_comparison_fits_a_phone_screen_without_overflow(browser, report_url
     page.on("console", lambda m: page.problems.append(m.text) if m.type == "error" else None)
     page.on("pageerror", lambda e: page.problems.append(str(e)))
     page.goto(report_url)
-    assert page.locator(".compare").is_visible()
+    page.tap(".compare > summary")
     assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
     # The table fits its own wrapper, so it never has to scroll sideways on a phone.
     assert page.evaluate(
@@ -1672,7 +1696,7 @@ def test_switching_options_keeps_the_round_in_view(page):
     assert _first_visible_round(page, "#panel-2") == before
 
 
-def test_on_a_phone_the_summaries_move_below_a_short_table_header(browser, report_url):
+def test_a_phone_gets_the_comparison_folded_under_the_cards(browser, report_url):
     context = browser.new_context(
         viewport={"width": 390, "height": 844}, has_touch=True, is_mobile=True
     )
@@ -1681,22 +1705,24 @@ def test_on_a_phone_the_summaries_move_below_a_short_table_header(browser, repor
     page.on("console", lambda m: page.problems.append(m.text) if m.type == "error" else None)
     page.on("pageerror", lambda e: page.problems.append(str(e)))
     page.goto(report_url)
-    # Header cells stay short: the summaries are not in them on a phone.
-    assert page.locator(".cmp .cmp-what").first.is_hidden()
+    assert page.locator(".compare .cmp").is_hidden()
+    assert page.locator(".card-numbers").first.is_visible()
+    page.tap(".compare > summary")
+    assert page.locator(".compare .cmp").is_visible()
     tallest = page.evaluate(
         "Math.max(...[...document.querySelectorAll('.cmp thead th')].map(th => th.getBoundingClientRect().height))"
     )
     assert tallest <= 120
-    assert page.locator(".cmp-phone-summary li").count() == 2
-    assert page.locator(".cmp-phone-summary").is_visible()
     assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
     assert page.problems == []
     context.close()
 
 
-def test_the_summaries_sit_in_the_header_on_a_wide_screen(page):
-    assert page.locator(".cmp .cmp-what").first.is_visible()
-    assert page.locator(".cmp-phone-summary").is_hidden()
+def test_a_desktop_gets_the_comparison_open_and_can_fold_it(page):
+    assert page.locator(".compare .cmp").is_visible()
+    page.click(".compare > summary")
+    assert page.locator(".compare .cmp").is_hidden()
+    assert page.locator(".card-numbers").first.is_visible()
 
 
 # -- month view: counts, jump bar, other dates, day steps, arrow keys (#36) ------
@@ -1903,7 +1929,7 @@ def _visible_pane(page):
 
 
 def test_the_page_opens_on_the_two_leagues_with_cups_and_europe_switched_off(page):
-    buttons = page.locator("#panel-1 .kind-btn")
+    buttons = page.locator("#panel-1 .kind-btn[data-kind]")
     assert _texts(buttons) == ["Leagues", "Cups", "Europe"]
     assert [b.get_attribute("aria-pressed") for b in buttons.all()] == ["true", "false", "false"]
     assert page.locator("#panel-1 .kind-clear").is_hidden()
@@ -2126,10 +2152,11 @@ def test_a_phone_counts_the_competitions_switched_on_and_its_clear_chip_resets_t
     assert page.text_content("#panel-1 .filters-toggle") == "Filters"
     _open_filters(page)
     page.click('#panel-1 .kind-btn[data-kind="cup"]')
-    page.click("#panel-1 .filters-toggle")  # close, so the chip is in the bar
     assert page.text_content("#panel-1 .filters-toggle") == "Filters 1"
+    assert page.text_content("#panel-1 .bar-active") == "Leagues + Cups"
     chip = page.locator("#panel-1 .kind-clear")
     assert chip.is_visible() and chip.text_content().strip() == "Shown: Leagues + Cups ×"
+    page.click("#panel-1 .filters-toggle")
     # The option label is whole, not cut off with an ellipsis.
     label_fits = page.evaluate(
         """() => { const o = document.querySelector('#panel-1 .bar-opt');
@@ -2137,6 +2164,7 @@ def test_a_phone_counts_the_competitions_switched_on_and_its_clear_chip_resets_t
           return r.getBoundingClientRect().width <= o.clientWidth + 0.5; }"""
     )
     assert label_fits
+    _open_filters(page)
     chip.click()
     assert page.locator("#panel-1 .kind-clear").is_hidden()
     _open_filters(page)
@@ -2241,9 +2269,7 @@ def test_keyboard_focus_still_shows_a_rules_tooltip(page):
     page.evaluate(
         "document.querySelectorAll('#panel-1 .section-list > details').forEach(d => d.open = true)"
     )
-    page.locator(
-        "#panel-1 table.breakdown summary, #panel-1 .section-list > details > summary"
-    ).last.focus()
+    page.locator("#panel-1 .section-list > details > summary", has_text="Full score").focus()
     for _ in range(40):
         if page.evaluate("document.activeElement.classList.contains('info-icon')"):
             break

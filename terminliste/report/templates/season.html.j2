@@ -28,11 +28,92 @@
   .warn-title { display: inline; margin: 0; font-size: 14px; }
   .coverage-notes { margin: 0; }
   .coverage-notes > summary { font-weight: 400; padding: 0; }
-  details.rules-list { margin-top: 16px; border: 1px solid var(--line); border-radius: 8px; padding: 0 16px; font-size: 14px; }
-  details.rules-list > summary { padding: 12px 0; }
-  .rules-body { white-space: pre-line; max-width: 90ch; padding-bottom: 12px; }
-  .rules-body h3 { margin: 18px 0 2px; font-size: 14px; }
-  .rules-body h4 { margin: 10px 0 0; font-size: 14px; }
+  /* -- rules and settings: a dialog over the page, opened from the corner button or a rule's name -- */
+  .rules-open {
+    position: fixed; right: 12px; bottom: 12px; z-index: 15; min-height: 44px; padding: 0 16px; border-radius: 22px;
+    font: inherit; font-size: 14px; font-weight: 700; cursor: pointer;
+    background: var(--ink); color: var(--on-ink); border: 2px solid var(--panel); box-shadow: 0 3px 12px rgba(0, 0, 0, 0.3);
+  }
+  .rules-short { display: none; }
+  .rules-dialog {
+    width: min(760px, calc(100% - 24px)); max-height: calc(100% - 32px); padding: 0; font-size: 14px;
+    border: 1px solid var(--control-line); border-radius: 10px; background: var(--panel); color: var(--ink);
+  }
+  .rules-dialog::backdrop { background: rgba(0, 0, 0, 0.55); }
+  .rules-head {
+    position: sticky; top: 0; z-index: 1; display: flex; justify-content: space-between; align-items: center; gap: 12px;
+    padding: 8px 16px; background: var(--panel); border-bottom: 1px solid var(--line);
+  }
+  .rules-head h2 { margin: 0; font-size: 16px; }
+  .rules-head .bar-btn { min-height: 44px; min-width: 64px; }
+  .rules-body { max-width: 90ch; padding: 0 16px 16px; }
+  details.rules-page { margin: 16px 0 0; border: 1px solid var(--line); border-radius: 8px; font-size: 14px; }
+  .rules-page > summary { padding: 12px 16px; min-height: 44px; }
+  .rules-page > summary h2 { display: inline; margin: 0; font-size: 16px; }
+  .rules-body a, a.rule-link, .ground-intro a, .solvers .desc a { color: var(--accent); }
+  .rules-text { white-space: pre-line; margin: 2px 0 0; }
+  .rules-body h3 { margin: 22px 0 2px; font-size: 15px; }
+  .rules-body h4 { margin: 0; font-size: 14px; }
+  .rule-entry { margin-top: 12px; padding: 4px 8px; margin-inline: -8px; border-radius: 6px; scroll-margin-top: 72px; }
+  .rule-entry:focus { outline: 2px solid var(--accent); background: var(--tint-accent); }
+  .rule-cell { font-weight: 700; }
+  .origin { font-size: 12px; font-weight: 400; color: var(--muted); }
+  .rule-entry-actions { margin: 4px 0 0; color: var(--muted); font-size: 13px; }
+  .value-link { font-size: 12.5px; font-weight: 600; margin-left: 8px; display: inline-block; }
+  .name.rule-link, .cmp a.rule-link { color: var(--ink); text-decoration: underline; text-decoration-color: var(--control-line); text-underline-offset: 3px; }
+  html { scroll-padding-bottom: 64px; }
+
+  /* -- the overview: one card per option -- */{# (#234) #}
+  .overview { margin: 22px 0 0; }
+  .overview h2 { margin: 0; font-size: 18px; letter-spacing: -0.01em; }
+  .overview > .desc { margin: 4px 0 0; }
+  .cards { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr)); }
+  .card { display: flex; flex-direction: column; min-width: 0; padding: 14px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; }
+  .card-published { border: 1px dashed var(--muted); }
+  .card h3 { margin: 0; font-size: 16px; overflow-wrap: anywhere; }
+  .card .cmp-tag { vertical-align: 2px; }
+  .card p { margin: 0; }
+  .card-note { font-size: 12.5px; color: var(--muted); }
+  .card-score { display: flex; align-items: baseline; gap: 10px; }
+  .card-hard { font-size: 13px; font-weight: 600; }
+  .card-hard.ok { color: var(--good-ink); }
+  .card-hard.fail { color: var(--bad-ink); }
+  .card-numbers { margin: 10px 0; }
+  .card-numbers div { display: flex; gap: 8px; align-items: baseline; }
+  .card-numbers dd { margin: 0; font-weight: 700; font-size: 17px; min-width: 2.9em; text-align: right; font-variant-numeric: tabular-nums; }
+  .card-numbers dt { font-size: 13px; color: var(--ink-2); }
+  .card .card-holds { font-size: 13.5px; margin-bottom: 10px; }
+  .card-holds b { font-size: 17px; white-space: nowrap; }
+  .card .card-summary { font-size: 12.5px; color: var(--muted); line-height: 1.4; margin-bottom: 10px; }
+  .card .card-seed { font-size: 12px; color: var(--muted); margin-bottom: 8px; }
+  .card-open {
+    margin-top: auto; min-height: 44px; font: inherit; font-weight: 700; cursor: pointer; border-radius: 8px;
+    border: 1px solid var(--accent); background: var(--accent); color: var(--on-accent);
+  }
+  details.compare, details.solvers { margin: 16px 0 0; border: 1px solid var(--line); border-radius: 8px; padding: 0 16px; }
+  details.compare[open], details.solvers[open] { padding-bottom: 14px; }
+  .compare > summary h2, .solvers > summary h2 { display: inline; margin: 0; font-size: 16px; }
+  .compare > summary, .solvers > summary { padding: 12px 0; min-height: 44px; }
+
+  /* -- one ground by date -- */
+  .ground-pick { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 10px 0 0; font-size: 13px; }
+  .ground-pick select { font: inherit; min-height: 44px; max-width: 100%; padding: 5px 8px; border-radius: 6px; border: 1px solid var(--control-line); background: var(--panel); color: var(--ink); }
+  .ground-rows { list-style: none; margin: 12px 0 0; padding: 0; }
+  .ground-row { display: grid; grid-template-columns: 130px minmax(0, 1fr); gap: 4px 12px; padding: 8px 6px; border-bottom: 1px solid var(--line); font-size: 13.5px; }
+  .ground-date { font-weight: 700; font-variant-numeric: tabular-nums; }
+  .ground-closed { background: var(--tint-neutral); }
+  .ground-maybe { color: var(--muted); }
+  .ground-clash { background: var(--tint-bad); }
+  .ground-row .flags { margin-top: 4px; }
+  .ground-row.lens-hit { box-shadow: inset 0 0 0 2px var(--accent); }
+  .ground-note { display: block; font-size: 12.5px; color: var(--muted); }
+  .ground-word { font-weight: 700; }
+  /* A timeline lane is narrow on a phone, so names and the ground button wrap. */
+  .detail-rules { display: block; margin-top: 4px; min-width: 0; white-space: normal; overflow-wrap: anywhere; }
+  .detail-rules .lens-link { white-space: normal; max-width: 100%; }
+  .detail-rules a { display: inline-block; margin-right: 10px; }
+  .bar-value { display: inline-flex; align-items: center; text-decoration: none; }
+  .schedule-start { scroll-margin-top: calc(-1 * var(--bar-h) - 8px); }
   .hardbox {
     margin-top: 22px; padding: 16px 18px; border-radius: 8px;
     border: 1px solid var(--bad-line); background: var(--tint-bad);
@@ -96,10 +177,6 @@
   {% endif %}
   .cmp-seed { color: var(--muted); font-size: 12px; font-weight: 400; margin-left: 6px; white-space: nowrap; }
   .cmp .cmp-tag { white-space: normal; margin: 4px 0 0; }
-  .cmp-what {
-    margin-top: 6px; font-size: 12.5px; font-weight: 400; color: var(--muted); line-height: 1.4;
-    text-transform: none; letter-spacing: 0;
-  }
   .cmp tbody + tbody tr:first-child th { border-top: 1px solid var(--line); }
   .cmp tr.cmp-section th {
     background: var(--surface); font-size: 12px; text-transform: uppercase; letter-spacing: 0.05em;
@@ -109,7 +186,7 @@
   .cmp-val { font-weight: 500; }
   .cmp-sub { display: block; font-size: 12px; color: var(--muted); }
   .cmp-best {
-    display: inline-block; margin-left: 6px; font-size: 12px; font-weight: 700;
+    display: inline-block; margin-right: 6px; font-size: 12px; font-weight: 700;
     text-transform: uppercase; letter-spacing: 0.04em; color: var(--good-ink); white-space: nowrap;
   }
   .cmp td.is-best { background: var(--tint-good-strong); }
@@ -137,15 +214,11 @@
     .compare .cmp thead th { flex: 1 1 130px; border: 1px solid var(--line); border-radius: 8px; }
     .compare .cmp thead th.cmp-measure { display: none; }
     .solvers .cmp thead { display: none; }
-    .cmp .cmp-what { display: none; }
     .cmp-tag-long { display: none; }
     .cmp-tag-short { display: inline; }
     .cmp .cmp-tag { white-space: nowrap; }
-    .cmp-phone-summary { display: block; margin: 12px 0 0; padding-left: 18px; font-size: 13.5px; }
-    .cmp-phone-summary li { margin: 4px 0; }
   }
   .cmp-quiet { margin: 10px 0 0; }
-  @media (min-width: 601px) { .cmp-phone-summary { display: none; } }
   .cmp-diffs { margin-top: 12px; }
   .cmp-diff { margin-top: 6px; }
   .cmp-diff summary { font-size: 14px; }
@@ -313,8 +386,8 @@
   .fairness-row .fname { font-weight: 600; font-size: 13.5px; }
   .fairness-row .flag { font-size: 12px; color: var(--warn-ink); font-weight: 700; }
   .fairness-bars { margin-top: 10px; display: flex; flex-direction: column; gap: 5px; }
-  .fairness-bar { display: grid; grid-template-columns: 150px 1fr 28px; align-items: center; gap: 8px; font-size: 12.5px; }
-  .fairness-bar .flabel { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .fairness-bar { display: grid; grid-template-columns: minmax(0, 190px) minmax(40px, 1fr) 28px; align-items: center; gap: 8px; font-size: 12.5px; }
+  .fairness-bar .flabel { color: var(--muted); overflow-wrap: anywhere; line-height: 1.3; }
   .fairness-bar .ftrack { display: block; background: var(--tint-neutral); border-radius: 4px; height: 8px; overflow: hidden; }
   .fairness-bar .ffill { display: block; background: var(--accent); height: 100%; border-radius: 4px; }
   .fairness-bar .fcount { text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); }
@@ -344,7 +417,7 @@
   .bar-btn:hover, .bar-btn[aria-expanded="true"] { border-color: var(--accent); color: var(--accent); }
   .bar-btn:focus-visible, .chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   .filters-toggle { display: none; }
-  .bar-filters { grid-area: filt; display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; }
+  .bar-filters { grid-area: filt; display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }
   .bar-fields { display: contents; }
   .bar-chips { display: flex; gap: 6px; flex-wrap: wrap; min-width: 0; }
   .chip {
@@ -360,9 +433,8 @@
     font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; white-space: nowrap;
     border: 1px solid var(--line); background: var(--panel); color: var(--ink); padding: 1px 8px; border-radius: 14px;
   }
-  /* The clear chip is for a phone with Filters closed; there the Show buttons are out of sight. */
+  /* The clear chip is for the folded bar, where the chips stand for the filters. */
   .kind-clear { display: none; }
-  @media (max-width: 600px) { .controls:not(.filters-open) .kind-clear:not([hidden]) { display: inline-block; } }
   /* The line above a view that names what is hidden, and its button. */
   .kind-hint { margin: 10px 0 0; font-size: 12.5px; color: var(--muted); }
   .kind-hint-btn {
@@ -399,7 +471,6 @@
     border: 1px solid var(--line); background: var(--panel); color: var(--ink);
     padding: 6px 12px; border-radius: 20px; cursor: pointer; font-size: 12.5px; font-weight: 600;
   }
-  .view-short { display: none; }
   .view-btn.active { background: var(--ink); color: var(--on-ink); border-color: var(--ink); }
   .club-filter { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
   .club-filter select {
@@ -407,9 +478,12 @@
     background: var(--panel); color: var(--ink);
   }
 
-  .lens-filter select { max-width: 260px; }
+  .club-filter select { max-width: 170px; }
+  .lens-filter select { max-width: 220px; }
+  .bar-active { display: none; }
   .lens-only { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); }
   .lens-only:has(input:disabled) { opacity: 0.55; }
+  .round-order { margin: 4px 0 8px; font-size: 12.5px; color: var(--muted); }
   .lens-caption {
     margin-top: 12px; display: flex; gap: 12px; align-items: baseline; flex-wrap: wrap;
     padding: 8px 12px; border-left: 3px solid var(--accent); background: var(--tint-accent);
@@ -869,6 +943,7 @@
   .section-list:not(:has(> details:not([hidden]))) { display: none; }
   .section-list > details { margin: 0; }
   .contingency-table { margin: 4px 0 8px; }
+  .cont-risk { display: block; font-size: 12px; font-weight: 700; color: var(--warn-ink); }
   .cont-link { color: var(--accent); font-weight: 600; }
   .cont-chips { display: flex; flex-wrap: wrap; gap: 4px; margin: 0; padding: 0; list-style: none; }
   .cont-chip { font-size: 12px; padding: 0 8px; border-radius: 9px; background: var(--move-tint); color: var(--move-ink); border: 1px dashed var(--move-line); }
@@ -885,7 +960,7 @@
     background: none; border: 0; border-radius: 7px; padding: 7px 12px 7px 10px;
   }
   .ghost-main:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-  .ghost-body { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; opacity: 0.85; }
+  .ghost-body { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; }
   .ghost-mark { color: var(--move-ink); font-weight: 700; }
   .ghost-when { color: var(--move-ink); font-size: 12.5px; font-weight: 600; }
   .ghost-why { color: var(--muted); font-size: 12px; white-space: normal; max-width: 44ch; }
@@ -931,17 +1006,103 @@
     /* The bar keeps the option's name and score; everything you press or filter by goes. */
     .controls { position: static; display: block; margin: 16px 0 12px; padding: 6px 0; box-shadow: none; break-before: page; }
     .bar-actions, .view-toggle, .bar-filters, .tabs, .season-strip, .jump-cal, .kind-hint, .lens-caption,
-    .scope-banner, .comp-jump, .list-tools, .day-step, .month-jump, .info-icon { display: none; }
+    .scope-banner, .comp-jump, .list-tools, .day-step, .month-jump, .info-icon, .rules-open, .rules-dialog, .card-open { display: none; }
     .cal-wrap, .view-pane { overflow: visible; }
     .comp > summary, .view-pane[data-view="combined-list"] thead th { position: static; }
     .round, .fx, .fx-group, .tl-row, .month, .day-row, .fx-table tr, .day-detail { break-inside: avoid; }
     .day-head, .comp > summary, .date-row { break-after: avoid; }
     thead { display: table-header-group; }
     /* A folded <details> prints only its summary unless its content is forced visible. */
-    .coverage-notes::details-content { content-visibility: visible; }
+    .coverage-notes::details-content, .rules-page::details-content { content-visibility: visible; }
+  }
+
+  /* The fallback table's six columns need more than 640px, so tables turn into cards early. */
+  @media (max-width: 700px) {
+    /* The breakdown tables become one card per rule. */
+    table.breakdown, .breakdown tbody { display: block; }
+    .breakdown thead { display: none; }
+    .breakdown tr { display: block; padding: 10px 0; border-bottom: 1px solid var(--line); }
+    .breakdown td { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 3px 0; border: 0; text-align: right; }
+    .breakdown td:first-child { display: block; text-align: left; }
+    .breakdown td[data-label]::before {
+      content: attr(data-label); color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; flex: none;
+    }
+    .breakdown td.col-extra { display: block; text-align: left; }
+    .breakdown td.col-extra::before { display: block; margin-bottom: 2px; }
+    .breakdown tr.violated { background: var(--tint-bad); }
+    .breakdown tr.violated td { background: none; }
+  }
+
+  /* -- the sticky bar's targets are full size wherever a thumb may land, without a taller bar -- */{# (#234) #}
+  @media (max-width: 600px), (pointer: coarse) {
+    .controls .bar-btn, .controls .view-btn, .controls .kind-btn, .controls .chip, .controls .club-filter select,
+    .controls .lens-only, .scope-banner .chip { min-height: 44px; }
+    .controls .bar-btn, .controls .view-btn, .controls .kind-btn { min-width: 44px; }
+    .controls .lens-only { display: flex; }
+    .move-choice label { min-height: 44px; }
+    .rule-link.value-link { padding: 12px 0; }
+    .detail-rules a, .card-hard a { display: inline-block; padding: 12px 0; }
+  }
+
+  /* -- the folded bar: filters behind a button, on touch screens and narrow windows (#234) */
+  @media (max-width: 760px), (pointer: coarse) and (max-width: 1024px) {
+    .controls {
+      padding: 6px var(--panel-pad); gap: 4px 8px;
+      grid-template-columns: minmax(0, 1fr) auto;
+      grid-template-areas: "sum actions" "views views" "filt filt";
+    }
+    .bar-opt { font-size: 12.5px; }
+    .bar-score { font-size: 14px; }
+    /* Name over score, so the four 44px buttons fit beside them at 360px. */
+    .bar-summary { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0 4px; line-height: 1.25; }
+    .bar-opt { grid-column: 1 / -1; white-space: nowrap; }
+    .bar-summary .badge { text-transform: none; letter-spacing: 0; font-size: 12px; padding: 1px 6px; justify-self: start; align-self: center; white-space: nowrap; }
+    .bar-actions { gap: 2px; }
+    .bar-btn { padding: 3px 4px; font-size: 12px; }
+    .bar-btn-text, .legend-toggle .caret, .export-toggle .caret { display: none; }
+    .filters-toggle { display: inline-block; }
+    /* All the views fit one row. */
+    .view-toggle { flex-wrap: nowrap; gap: 2px; width: 100%; }
+    .view-btn { flex: 1 1 0; padding: 4px 0; font-size: 12px; white-space: nowrap; }
+    .controls .view-btn { min-width: 0; border-radius: 8px; }
+    /* No grid row of its own: the closed fields add nothing to the bar's height. */
+    .bar-filters { display: contents; }
+    .bar-fields { display: none; }
+    /* An overlay below the bar, so opening the filters never makes the bar tall. */
+    .controls.filters-open .bar-fields {
+      display: grid; gap: 6px; position: absolute; left: 8px; right: 8px; top: 100%; max-height: 62vh; overflow-y: auto;
+      padding: 10px; background: var(--panel); border: 1px solid var(--line); border-radius: 0 0 8px 8px; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+    }
+    .kind-filter { gap: 3px; }
+    .club-filter { min-width: 0; display: grid; grid-template-columns: 96px minmax(0, 1fr); }
+    .club-filter select, .lens-filter select { max-width: none; min-width: 0; width: 100%; }
+    /* The active filters head the overlay, each with its remove button. */
+    .bar-chips { order: -1; }
+    .controls.filters-open .kind-clear:not([hidden]) { display: inline-block; }
+    /* The closed bar names the active filters in place of its badge, so it gains no row. */
+    .controls.has-filters .bar-summary { grid-template-columns: minmax(0, 1fr) auto; }
+    .controls.has-filters .bar-summary .badge { display: none; }
+    .controls.has-filters .bar-opt { grid-column: 1; }
+    .controls.has-filters .bar-active {
+      display: block; grid-column: 1 / -1; min-width: 0; overflow: hidden; text-overflow: ellipsis;
+      font-size: 12px; font-weight: 600; color: var(--accent);
+    }
   }
 
   @media (max-width: 600px) {
+    .controls.has-filters .bar-summary { grid-template-columns: minmax(0, 1fr) auto; }
+    .controls.has-filters .bar-summary .badge { display: none; }
+    .controls.has-filters .bar-opt { grid-column: 1; }
+    .controls.has-filters .bar-active {
+      display: block; grid-column: 1 / -1; min-width: 0; overflow: hidden; text-overflow: ellipsis;
+      font-size: 12px; font-weight: 600; color: var(--accent);
+    }
+  }
+
+  @media (max-width: 600px) {
+    /* The bar's labels, small enough for six views and four buttons at 360px. */
+    .controls .bar-btn, .controls .view-btn { font-size: 11.5px; }
+    .controls .bar-summary .badge { font-size: 11px; }
     .round { grid-template-columns: 1fr; gap: 4px; }
     .fx { white-space: normal; max-width: 100%; }
     .fx-main { flex-wrap: wrap; }
@@ -984,33 +1145,8 @@
     .fx-row.edge-good { border-left-color: var(--good); }
     .fx-row.edge-cost { border-left-color: var(--warn); border-left-style: dashed; }
     .fx-row.edge-broken { border-left-color: var(--bad); border-left-style: double; }
-    .fairness-bar { grid-template-columns: 110px 1fr 24px; }
+    .fairness-bar { grid-template-columns: minmax(0, 130px) minmax(40px, 1fr) 24px; }
     :root { --panel-pad: 12px; }
-    .controls {
-      padding: 6px 12px; gap: 4px 8px;
-      grid-template-columns: minmax(0, 1fr) auto;
-      grid-template-areas: "sum actions" "views views" "filt filt";
-    }
-    .bar-opt { font-size: 12.5px; }
-    .bar-score { font-size: 14px; }
-    .bar-summary { gap: 4px; min-width: max-content; }
-    .bar-summary .badge { text-transform: none; letter-spacing: 0; font-size: 11px; padding: 1px 6px; }
-    .bar-actions { gap: 2px; }
-    .bar-btn { padding: 3px 6px; font-size: 11.5px; }
-    /* Pills reach 32 px tall for a thumb; the label size stays. */
-    .bar-btn, .view-btn { min-height: 32px; }
-    .bar-btn-text, .legend-toggle .caret, .export-toggle .caret { display: none; }
-    .controls.filters-open .bar-chips { display: none; }
-    .filters-toggle { display: inline-block; }
-    /* Short labels so all four views fit one row. */
-    .view-toggle { flex-wrap: nowrap; gap: 4px; width: 100%; }
-    .view-btn { flex: 1 1 auto; padding: 4px 6px; font-size: 12px; white-space: nowrap; }
-    .view-full { display: none; }
-    .view-short { display: inline; }
-    .bar-fields { display: none; }
-    .controls.filters-open .bar-fields { display: grid; gap: 6px; width: 100%; }
-    .club-filter { min-width: 0; display: grid; grid-template-columns: 96px minmax(0, 1fr); }
-    .club-filter select, .lens-filter select { max-width: none; min-width: 0; width: 100%; }
     .occ-row { grid-template-columns: auto 1fr auto; }
     .occ-detail { grid-column: 1 / -1; }
     .month-grid { min-width: 0; }
@@ -1020,6 +1156,10 @@
     .tl-fx { padding: 4px 5px; font-size: 12px; }
     .tl-date { font-size: 12px; }
     .tl-tag { font-size: 10px; }
+
+    .ground-row { grid-template-columns: minmax(0, 1fr); }
+    .rules-long { display: none; }
+    .rules-short { display: inline; }
 
     /* -- phones (#40): the page opens on the month calendar; the rest is made compact -- */
     .wrap { padding: 20px 12px 60px; }
@@ -1031,7 +1171,7 @@
     .tab .tag-long { display: none; }
     .tab .tag-short { display: inline; }
     /* Five tabs leave about 60px each, so a long solver name breaks. */
-    .tab { min-width: 0; overflow-wrap: anywhere; }
+    .tab { min-width: 0; overflow-wrap: anywhere; font-size: 12px; padding-inline: 1px; }
     .headlines { flex-direction: column; gap: 6px; margin-top: 14px; }
     .headline { display: flex; align-items: baseline; gap: 10px; }
     .headline .v { font-size: 20px; min-width: 3.2em; }
@@ -1097,28 +1237,15 @@
     .fx-row td:nth-child(5), .fx-row td:nth-child(2) { color: var(--muted); font-size: 12px; }
     .fx-row td:nth-child(5):empty { display: none; }
 
-    /* The breakdown tables become one card per rule. */
-    table.breakdown, .breakdown tbody { display: block; }
-    .breakdown thead { display: none; }
-    .breakdown tr { display: block; padding: 10px 0; border-bottom: 1px solid var(--line); }
-    .breakdown td { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 3px 0; border: 0; text-align: right; }
-    .breakdown td:first-child { display: block; text-align: left; }
-    .breakdown td[data-label]::before {
-      content: attr(data-label); color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; flex: none;
-    }
-    .breakdown td.col-extra { display: block; text-align: left; }
-    .breakdown td.col-extra::before { display: block; margin-bottom: 2px; }
-    .breakdown tr.violated { background: var(--tint-bad); }
-    .breakdown tr.violated td { background: none; }
-
     /* -- nothing is wider than the screen, and controls take a thumb {# (#227) #}-- */
     body { overflow-wrap: break-word; }
     .flag { white-space: normal; max-width: 100%; }
-    .month-jump { flex-wrap: wrap; overflow: visible; }
+    .month-jump { flex-wrap: wrap; overflow: visible; gap: 4px; }
+    .month-jump button { padding-inline: 8px; }
     summary { min-height: 44px; align-content: center; }
     /* The sticky bar's own pills and filters stay smaller, so it does not crowd the screen. */
     .jump-cal, .expand-all, .export-actions .bar-btn, .scope-banner .chip, .lens-link, .kind-hint-btn,
-    .comp-jump-btn, .month-jump button, .day-step button, .cmp-open, .fx-group-toggle, .tl-club-btn,
+    .comp-jump-btn, .month-jump button, .day-step button, .cmp-open, .fx-group-toggle, .tl-club-btn, .card-open,
     .list-filter, .move-choice label { min-height: 44px; }
     .cmp-open, .scope-banner .chip, .month-jump button { min-width: 44px; }
     .export-actions a.bar-btn { align-content: center; }
@@ -1164,7 +1291,7 @@
 {% endif %}
     <span class="name-block">
       <span class="name-row">
-        <span class="name">{{ row.name }}</span>
+        {% if compact %}<a class="name rule-link" href="#rule-{{ row.id }}">{{ row.name }}</a>{% else %}<span class="name">{{ row.name }}</span>{% endif %}
         {# Inside a <summary> an icon button would be a control within a control, and the description is printed just below anyway. #}
         <span class="info-wrap">
           {% if compact %}
@@ -1187,7 +1314,7 @@
   </summary>
   <div class="item-body">
     {% if row.share is not none %}<div class="desc">Raw score change <span class="raw" data-raw="{{ row.id }}">{{ '%+.1f'|format(row.total) }}</span></div>{% endif %}
-    <div class="rule-actions">{{ lens_link(row) }}</div>
+    <div class="rule-actions">{{ lens_link(row) }} {{ value_link(row) }}</div>
     {% if row.pinned %}<div class="rule-fixtures"></div>{% endif %}
     {% if row.occurrences %}
     {% if row.pinned %}<div class="desc">Other events, not tied to one fixture:</div>{% endif %}
@@ -1207,6 +1334,7 @@
 {% endif %}
 {% endmacro %}
 {% macro lens_link(row) %}{% if row.pinned %}<button type="button" class="lens-link" data-rule="{{ row.id }}">Show in calendar</button>{% else %}<span class="desc">Not tied to one fixture, so nothing to show in the calendar.</span>{% endif %}{% endmacro %}
+{% macro value_link(row) %}<a class="rule-link value-link" href="#rule-{{ row.id }}" aria-label="Rule and value: {{ row.name }}">Rule and value</a>{% endmacro %}
 {% macro fixture_list(row) %}{% if row.pinned %}<details class="fx-list" data-rule="{{ row.id }}"><summary>{{ row.pinned }} fixture{{ '' if row.pinned == 1 else 's' }}, by team</summary><div class="rule-fixtures"></div></details>{% endif %}{% endmacro %}
 <div class="wrap">
 
@@ -1217,8 +1345,8 @@
     This page scores one supplied fixture list against the same hard rules and soft preferences the generator uses.
     Read the score first, then the rule rows for what costs points, then the calendar.
     {% else %}
-    The generator proposes season fixture lists for related leagues and optimises one thing in particular: clubs that field a team in more than one league get back-to-back home weekends, rather than clashing or being planned independently.
-    Compare the options below, then open one to see its rules, calendar and per-club views.
+    Proposed fixture lists for both leagues, planned together so that a club’s two teams can play at home on back-to-back days.
+    {% if overview %}Pick one below, then open its schedule to look at one club, one ground or one rule.{% else %}Below are its rules, calendar, club and ground views.{% endif %}
     {% endif %}
   </p>
   <div class="sub">
@@ -1234,35 +1362,107 @@
 <div class="notes {{ note.severity }}" role="{{ 'alert' if note.severity == 'error' else 'note' }}">{{ note.text }}</div>
 {% endfor %}
 
-{% if warnings or data_caveat %}
-<div class="warnings">
-  {% if warnings %}
-  <details class="coverage-notes">
-    <summary>
-      <h2 class="warn-title">Coverage notes: {{ warnings|length }} warning{{ '' if warnings|length == 1 else 's' }}</h2>
-      {# In the summary so it shows while the list is folded. #}
-      {% if data_caveat %}<div>⚠ {{ data_caveat }}</div>{% endif %}
-    </summary>
-    {% for warning in warnings %}<div>⚠ {{ warning }}</div>{% endfor %}
-  </details>
-  {% else %}
-  <h2 class="warn-title">Coverage notes</h2>
-  <div>⚠ {{ data_caveat }}</div>
-  {% endif %}
-</div>
+{% if overview %}
+<section class="overview" aria-labelledby="overview-title">
+  <h2 id="overview-title">Choose a schedule</h2>
+  <p class="desc">Each card is one complete fixture list, scored 0–100 by the same rules.</p>
+  <ul class="cards">
+    {% for card in overview %}
+    <li class="card{% if card.published %} card-published{% endif %}">
+      <h3>{{ card.label|breakable }}{% if card.tag %} <span class="cmp-tag{% if card.published %} tab-comparison{% endif %}">{{ card.tag }}</span>{% endif %}</h3>
+      {% if card.published %}<p class="card-note">For comparison only: not a solver result, never ranked.</p>{% endif %}
+      <p class="card-score"><span class="total">{{ card.points_text }}<small>/ 100</small></span> <span class="card-band gauge-{{ card.band }}"><span class="gauge-label">{{ card.band }}</span></span></p>
+      {% if card.hard_broken %}
+      <p class="card-hard fail">Breaks hard rules ({{ card.hard_violations }}):
+        {% for rule in card.hard_broken %}<a class="rule-link" href="#rule-{{ rule.id }}">{{ rule.name }}</a> ×{{ rule.count }}{{ ', ' if not loop.last }}{% endfor %}</p>
+      {% else %}
+      <p class="card-hard ok">✓ Breaks no hard rule</p>
+      {% endif %}
+      <dl class="card-numbers">
+        {% for number in card.numbers %}<div><dd>{{ number.value }}</dd><dt>{{ number.label }}</dt></div>{% endfor %}
+      </dl>
+      {% if card.holds %}
+      <p class="card-holds">Holds in <b>{{ card.holds.share }}</b> of {{ card.holds.outcomes }} {{ card.holds.mode }} cup and European outcomes.</p>
+      {% else %}
+      <p class="card-note">Cup and European outcomes: not computed{{ ' for a published list' if card.published }}.</p>
+      {% endif %}
+      {% if card.assumed_weekday %}<p class="card-note">The preferred-weekday figure rests largely on days we assumed.</p>{% endif %}
+      <p class="card-summary">{{ card.summary }}</p>
+      {% if card.seed %}<p class="card-seed">run seed {{ card.seed }}</p>{% endif %}
+      <button type="button" class="card-open" data-option="{{ loop.index0 }}">Open this schedule<span class="sr-only">: {{ card.label }}</span></button>
+    </li>
+    {% endfor %}
+  </ul>
+</section>
 {% endif %}
 
-<details class="rules-list">
-  <summary><h2 class="warn-title">{{ rules_title }}</h2></summary>
-  <div class="rules-body">{{ rules.intro }} <a href="{{ rules_doc_url }}">Read the source document</a>.
-  {%- for section in rules.sections %}<h3>{{ section.title }}</h3>{{ section.intro }}
-  {%- for entry in section.entries %}<h4>{{ entry.heading }}</h4>{{ entry.body }}{% endfor %}
-  {%- endfor %}</div>
+{% if comparison %}
+<details class="compare">
+  <summary><h2 id="compare-title">Compare the {{ options|length }} options rule by rule</h2></summary>
+  {% if comparison.published %}
+  <p class="desc">The published list is shown for comparison: it is never ranked or marked best.</p>
+  {% endif %}
+  <p class="desc">Each rule row is the soft points that rule adds; higher is better. The score row is the 0–100 result. The best value on a row is shaded and marked “best”; a row where every option is level is left unmarked.</p>
+  <div class="cmp-wrap">
+    <table class="cmp">
+      <thead>
+        <tr>
+          <th scope="col" class="cmp-measure"><span class="sr-only">Measure</span></th>
+          {% for col in comparison.columns %}
+          <th scope="col">
+            <button type="button" class="cmp-open" data-option="{{ col.index }}">{{ col.label }}</button>
+            {% if col.seed %}<span class="cmp-seed">seed {{ col.seed }}</span>{% endif %}
+            {% if col.tag %}<span class="cmp-tag{% if col.published %} tab-comparison{% endif %}"><span class="cmp-tag-long">{{ col.tag }}</span><span class="cmp-tag-short">{{ col.tag_short }}</span></span>{% endif %}
+          </th>
+          {% endfor %}
+        </tr>
+      </thead>
+      {% for section in comparison.sections %}
+      <tbody>
+        <tr class="cmp-section"><th scope="rowgroup" colspan="{{ comparison.columns|length + 1 }}">{{ section.title }}</th></tr>
+        {% for row in section.rows %}
+        <tr>
+          <th scope="row" class="cmp-measure">{% if row.rule %}<a class="rule-link" href="#rule-{{ row.rule }}">{{ row.label }}</a>{% else %}{{ row.label }}{% endif %}</th>
+          {% for cell in row.cells %}
+          <td class="cmp-cell{% if cell.best %} is-best{% endif %}" data-label="{{ comparison.columns[loop.index0].label }}">
+            {% if cell.best %}<span class="cmp-best">best</span>{% endif %}<span class="cmp-val">{{ cell.text }}</span>
+            {% if cell.sub %}<span class="cmp-sub">{{ cell.sub }}</span>{% endif %}
+          </td>
+          {% endfor %}
+        </tr>
+        {% endfor %}
+      </tbody>
+      {% endfor %}
+    </table>
+  </div>
+  {% if comparison.quiet %}
+  <p class="desc cmp-quiet">No effect in any option: {{ comparison.quiet|join(', ') }}.</p>
+  {% endif %}
+  {% if comparison.diffs %}
+  <div class="cmp-diffs">
+    {% for diff in comparison.diffs %}
+    <details class="cmp-diff">
+      <summary>{{ diff.label }}: {{ diff.count }} of {{ diff.total }} league fixtures differ from {{ comparison.baseline }}</summary>
+      <p class="desc">{{ diff.breakdown }}</p>
+      {% if diff.fixtures %}
+      <ul class="cmp-list">
+        {% for item in diff.fixtures %}
+        <li><span class="cmp-date">{{ item.date }}</span>{{ item.fixture }} <span class="desc">({{ item.detail }})</span></li>
+        {% endfor %}
+      </ul>
+      {% endif %}
+      {% if diff.more %}<div class="more">…and {{ diff.more }} more</div>{% endif %}
+    </details>
+    {% endfor %}
+  </div>
+  {% endif %}
 </details>
+{% endif %}
+
 {% if solver_groups %}
 
-<section class="solvers" aria-labelledby="solvers-title">
-  <h2 id="solvers-title">Solvers side by side</h2>
+<details class="solvers">
+  <summary><h2 id="solvers-title">Solvers side by side: run time and search effort</h2></summary>
   <p class="desc">Every option is scored by the same rules, best first in the tabs{% if comparison and comparison.published %}, with the published list, which is not ranked, last{% endif %}. A solver is timed for its whole run, not per option, so its time is shown once per solver. The rule effects are the hard rules broken and the three biggest soft movers; <a href="#compare-title">the comparison table</a> has every rule.</p>
   {% for group in solver_groups %}
   <h3>{{ group.solver }}{% if group.status == 'ok' %} <small>· {{ group.rows|length }} option{{ '' if group.rows|length == 1 else 's' }} in {{ group.elapsed }} (whole run)</small>{% endif %}</h3>
@@ -1294,76 +1494,25 @@
   </div>
   {% endif %}
   {% endfor %}
-</section>
+</details>
 {% endif %}
 
-{% if comparison %}
-<section class="compare" aria-labelledby="compare-title">
-  <h2 id="compare-title">Compare the {{ options|length }} options</h2>
-  {% if comparison.published %}
-  <p class="desc">The published list is shown for comparison: it is never ranked or marked best.</p>
+{% if warnings or data_caveat %}
+<div class="warnings">
+  {% if warnings %}
+  <details class="coverage-notes">
+    <summary>
+      <h2 class="warn-title">Coverage notes: {{ warnings|length }} warning{{ '' if warnings|length == 1 else 's' }}</h2>
+      {# In the summary so it shows while the list is folded. #}
+      {% if data_caveat %}<div>⚠ {{ data_caveat }}</div>{% endif %}
+    </summary>
+    {% for warning in warnings %}<div>⚠ {{ warning }}</div>{% endfor %}
+  </details>
+  {% else %}
+  <h2 class="warn-title">Coverage notes</h2>
+  <div>⚠ {{ data_caveat }}</div>
   {% endif %}
-  <p class="desc">Each rule row is the soft points that rule adds; higher is better. The score row is the 0–100 result. The best value on a row is shaded and marked “best”; a row where every option is level is left unmarked.</p>
-  <div class="cmp-wrap">
-    <table class="cmp">
-      <thead>
-        <tr>
-          <th scope="col" class="cmp-measure"><span class="sr-only">Measure</span></th>
-          {% for col in comparison.columns %}
-          <th scope="col">
-            <button type="button" class="cmp-open" data-option="{{ col.index }}">{{ col.label }}</button>
-            {% if col.seed %}<span class="cmp-seed">seed {{ col.seed }}</span>{% endif %}
-            {% if col.tag %}<span class="cmp-tag{% if col.published %} tab-comparison{% endif %}"><span class="cmp-tag-long">{{ col.tag }}</span><span class="cmp-tag-short">{{ col.tag_short }}</span></span>{% endif %}
-            <div class="cmp-what">{{ col.summary }}</div>
-          </th>
-          {% endfor %}
-        </tr>
-      </thead>
-      {% for section in comparison.sections %}
-      <tbody>
-        <tr class="cmp-section"><th scope="rowgroup" colspan="{{ comparison.columns|length + 1 }}">{{ section.title }}</th></tr>
-        {% for row in section.rows %}
-        <tr>
-          <th scope="row" class="cmp-measure">{{ row.label }}</th>
-          {% for cell in row.cells %}
-          <td class="cmp-cell{% if cell.best %} is-best{% endif %}" data-label="{{ comparison.columns[loop.index0].label }}">
-            <span class="cmp-val">{{ cell.text }}</span>{% if cell.best %}<span class="cmp-best">best</span>{% endif %}
-            {% if cell.sub %}<span class="cmp-sub">{{ cell.sub }}</span>{% endif %}
-          </td>
-          {% endfor %}
-        </tr>
-        {% endfor %}
-      </tbody>
-      {% endfor %}
-    </table>
-  </div>
-  {% if comparison.quiet %}
-  <p class="desc cmp-quiet">No effect in any option: {{ comparison.quiet|join(', ') }}.</p>
-  {% endif %}
-  <ul class="cmp-phone-summary">
-    {% for col in comparison.columns %}
-    <li><b>{{ col.label }}</b> {{ col.summary }}</li>
-    {% endfor %}
-  </ul>
-  {% if comparison.diffs %}
-  <div class="cmp-diffs">
-    {% for diff in comparison.diffs %}
-    <details class="cmp-diff">
-      <summary>{{ diff.label }}: {{ diff.count }} of {{ diff.total }} league fixtures differ from {{ comparison.baseline }}</summary>
-      <p class="desc">{{ diff.breakdown }}</p>
-      {% if diff.fixtures %}
-      <ul class="cmp-list">
-        {% for item in diff.fixtures %}
-        <li><span class="cmp-date">{{ item.date }}</span>{{ item.fixture }} <span class="desc">({{ item.detail }})</span></li>
-        {% endfor %}
-      </ul>
-      {% endif %}
-      {% if diff.more %}<div class="more">…and {{ diff.more }} more</div>{% endif %}
-    </details>
-    {% endfor %}
-  </div>
-  {% endif %}
-</section>
+</div>
 {% endif %}
 
 <div class="tabs" role="tablist" aria-label="Schedule options">
@@ -1371,7 +1520,7 @@
   <button class="tab{% if option.published %} tab-published{% endif %}" role="tab" id="tab-{{ loop.index }}" data-panel="panel-{{ loop.index }}"
           aria-controls="panel-{{ loop.index }}" tabindex="{{ 0 if loop.first else -1 }}"
           aria-selected="{{ 'true' if loop.first else 'false' }}">
-    <span>{{ option.label }}<span class="sr-sep">, </span></span>{% if option.seed %}<span class="tab-seed">seed {{ option.seed }}<span class="sr-sep">, </span></span>{% endif %}{% if option.tag %}<span class="tab-tag{% if option.published %} tab-comparison{% endif %}"><span class="tag-long">{{ option.tag }}<span class="sr-sep">, </span></span><span class="tag-short">{{ option.tag_short }}<span class="sr-sep">, </span></span></span>{% endif %}<span class="score"><span class="sr-sep">score </span>{{ option.points_text }}</span>
+    <span>{{ option.label|breakable }}<span class="sr-sep">, </span></span>{% if option.seed %}<span class="tab-seed">seed {{ option.seed }}<span class="sr-sep">, </span></span>{% endif %}{% if option.tag %}<span class="tab-tag{% if option.published %} tab-comparison{% endif %}"><span class="tag-long">{{ option.tag }}<span class="sr-sep">, </span></span><span class="tag-short">{{ option.tag_short }}<span class="sr-sep">, </span></span></span>{% endif %}<span class="score"><span class="sr-sep">score </span>{{ option.points_text }}</span>
   </button>
   {% endfor %}
 </div>
@@ -1443,7 +1592,7 @@
     {% else %}
       <span class="badge fail">{{ option.hard_violations }} hard violation{{ '' if option.hard_violations == 1 else 's' }}</span>
     {% endif %}
-    <button type="button" class="bar-btn jump-cal">Jump to calendar ↓</button>
+    <button type="button" class="bar-btn jump-cal">Jump to schedule ↓</button>
   </div>
   {% if option.moves %}
   <p class="moved-note" hidden></p>
@@ -1538,7 +1687,7 @@
         <span class="delta">{{ row.count }} violation{{ '' if row.count == 1 else 's' }}</span>
       </div>
       <div class="rule-desc phone-desc">{{ row.description }}</div>
-      <div class="rule-actions">{{ lens_link(row) }}</div>
+      <div class="rule-actions">{{ lens_link(row) }} {{ value_link(row) }}</div>
       {{ fixture_list(row) }}
       {% if row.examples %}
       <ul class="examples">{% for example in row.examples %}<li>{{ example }}</li>{% endfor %}</ul>
@@ -1610,7 +1759,7 @@
         <tr {% if row.kind == 'hard' and row.count %}class="violated"{% endif %}>
           <td>
             <span class="name-row">
-              <b>{{ row.name }}</b>
+              <a class="rule-link rule-cell" href="#rule-{{ row.id }}">{{ row.name }}</a>
               <span class="info-wrap">
                 <button type="button" class="info-icon" aria-label="{{ row.name }} description">i</button>
                 <span class="tooltip" aria-hidden="true">{{ row.description }}</span>
@@ -1641,15 +1790,15 @@
   {% if option.robustness %}
   {% set rb = option.robustness %}
   <details class="season-part robustness">
-    <summary>Robustness — does the plan hold if teams advance? ({{ rb.feasible_pct }}% of outcomes feasible)</summary>
-    <p class="desc">{{ rb.report.outcomes }} {{ rb.mode }} cup and European outcomes, each re-scored with its fallback moves applied: {{ rb.feasible_pct }}% stay feasible. Moves per outcome: expected {{ '%.1f'|format(rb.report.expected_moves) }}, at most {{ rb.report.max_moves }}. Points: mean {{ '%.0f'|format(rb.report.mean_points) }}, lowest {{ '%.0f'|format(rb.report.min_points) }}, base plan {{ '%.0f'|format(rb.report.base_points) }}.</p>
+    <summary>Robustness — does the plan hold if teams advance? ({% if rb.mode == 'sampled' %}about {{ rb.feasible_pct }}% of {{ rb.report.outcomes }} sampled outcomes{% else %}{{ rb.feasible_pct }}% of outcomes{% endif %} feasible)</summary>
+    <p class="desc">{{ rb.report.outcomes }} {{ rb.mode }} cup and European outcomes, each re-scored with its fallback moves applied: {{ 'about ' if rb.mode == 'sampled' }}{{ rb.feasible_pct }}% stay feasible{% if rb.mode == 'sampled' %} (a sample, so the figure can be a few points off){% endif %}. Moves per outcome: expected {{ '%.1f'|format(rb.report.expected_moves) }}, at most {{ rb.report.max_moves }}. Points: mean {{ '%.0f'|format(rb.report.mean_points) }}, lowest {{ '%.0f'|format(rb.report.min_points) }}, base plan {{ '%.0f'|format(rb.report.base_points) }}.</p>
     {% if rb.worst %}
     <p class="desc">Worst case, every team goes as far as it can ({{ rb.worst.moves }} move{{ '' if rb.worst.moves == 1 else 's' }}): {% if rb.worst.feasible %}feasible{% else %}{{ rb.worst.violations }} hard violation{{ '' if rb.worst.violations == 1 else 's' }} ({{ rb.worst.rules|join(', ') }}){% endif %}, {{ rb.worst.points }}/100.</p>
     {% endif %}
     {% if rb.failing %}
     <h4 class="group-head">Rules that fail most often</h4>
     <ul class="examples">
-      {% for rule in rb.failing %}<li><b>{{ rule.id }}</b> in {{ rule.pct }}% of outcomes, {{ rule.mean }} violations on average{% if rule.description %} — {{ rule.description }}{% endif %}</li>{% endfor %}
+      {% for rule in rb.failing %}<li><a class="rule-link" href="#rule-{{ rule.id }}"><b>{{ rule.id|rule_name }}</b></a> in {{ rule.pct }}% of outcomes, {{ rule.mean }} violations on average{% if rule.description %} — {{ rule.description }}{% endif %}</li>{% endfor %}
     </ul>
     {% endif %}
   </details>
@@ -1703,7 +1852,7 @@
           <td class="cont-day" data-label="To">{{ row.to }}</td>
           <td class="cont-day" data-label="Shift">{{ row.shift }}</td>
           <td class="cont-if" data-label="If"><ul class="cont-chips">{% for t in row.triggers %}<li class="cont-chip">{{ t.team }}: {{ t.round }} <b>{{ t.pct }}%</b></li>{% endfor %}</ul></td>
-          <td data-label="Kind">{{ row.kind }}</td>
+          <td data-label="Kind">{% if row.risk %}<span>{{ row.kind }}<span class="cont-risk">⚠ may still clash in {{ row.risk }} of outcomes</span></span>{% else %}{{ row.kind }}{% endif %}</td>
         </tr>
       {% endfor %}
       </tbody>
@@ -1732,6 +1881,7 @@
 
   <noscript><div class="warnings">This report draws its fixtures with JavaScript; enable it to see them.</div></noscript>
 
+  <div class="schedule-start"></div>
   <div class="controls">
     <div class="bar-summary">
       <span class="bar-opt">{{ option.label }}</span>
@@ -1741,6 +1891,7 @@
       {% else %}
         <span class="badge fail">{{ option.hard_violations }} hard violation{{ '' if option.hard_violations == 1 else 's' }}</span>
       {% endif %}
+      <span class="bar-active"></span>
     </div>
     <div class="bar-actions">
       <button type="button" class="bar-btn back-to-score" aria-label="Back to score"><span aria-hidden="true">↑</span><span class="bar-btn-text"> Score</span></button>
@@ -1814,11 +1965,12 @@
       <button type="button" class="bar-btn filters-toggle" aria-expanded="false" aria-controls="filters-{{ loop.index }}">Filters</button>
     </div>
     <div class="view-toggle" role="radiogroup" aria-label="View">
-      <button type="button" class="view-btn" role="radio" aria-checked="false" tabindex="-1" data-view="by-competition" aria-label="By competition"><span class="view-full">By competition</span><span class="view-short" aria-hidden="true">Rounds</span></button>
-      <button type="button" class="view-btn" role="radio" aria-checked="false" tabindex="-1" data-view="month-calendar" aria-label="Month calendar"><span class="view-full">Month calendar</span><span class="view-short" aria-hidden="true">Month</span></button>
-      <button type="button" class="view-btn" role="radio" aria-checked="false" tabindex="-1" data-view="combined-calendar" aria-label="Combined calendar"><span class="view-full">Combined · calendar</span><span class="view-short" aria-hidden="true">Calendar</span></button>
-      <button type="button" class="view-btn" role="radio" aria-checked="false" tabindex="-1" data-view="combined-list" aria-label="Combined list"><span class="view-full">Combined · list</span><span class="view-short" aria-hidden="true">List</span></button>
-      <button type="button" class="view-btn" role="radio" aria-checked="false" tabindex="-1" data-view="club-timeline" aria-label="Club timeline"><span class="view-full">Club timeline</span><span class="view-short" aria-hidden="true">Timeline</span></button>
+      <button type="button" class="view-btn" role="radio" aria-checked="false" tabindex="-1" data-view="by-competition" title="By competition: each league round by round">Rounds</button>
+      <button type="button" class="view-btn" role="radio" aria-checked="false" tabindex="-1" data-view="month-calendar" title="Month calendar">Month</button>
+      <button type="button" class="view-btn" role="radio" aria-checked="false" tabindex="-1" data-view="combined-calendar" title="Combined · calendar: every competition, week by week">Weeks</button>
+      <button type="button" class="view-btn" role="radio" aria-checked="false" tabindex="-1" data-view="combined-list" title="Combined · list: one searchable table">List</button>
+      <button type="button" class="view-btn" role="radio" aria-checked="false" tabindex="-1" data-view="club-timeline" title="Club timeline: one club’s two teams side by side">Club</button>
+      <button type="button" class="view-btn" role="radio" aria-checked="false" tabindex="-1" data-view="ground" title="Every match at one ground, with its closed days">Ground</button>
     </div>
     <div class="bar-filters">
       <div class="bar-fields" id="filters-{{ loop.index }}">
@@ -1829,6 +1981,12 @@
           <button type="button" class="kind-btn" data-kind="cup" aria-pressed="false">Cups</button>
           <button type="button" class="kind-btn" data-kind="european" aria-pressed="false">Europe</button>
         </div>
+        <div class="kind-filter gender-filter" role="group" aria-label="Teams shown">
+          <span class="kind-label" aria-hidden="true">Teams</span>
+          <button type="button" class="kind-btn gender-btn" data-gender="" aria-pressed="true">Both</button>
+          <button type="button" class="kind-btn gender-btn" data-gender="men" aria-pressed="false">Men</button>
+          <button type="button" class="kind-btn gender-btn" data-gender="women" aria-pressed="false">Women</button>
+        </div>
         <label class="club-filter">
           Club
           <select class="club-select">
@@ -1838,23 +1996,19 @@
             {% endfor %}
           </select>
         </label>
-        {# Shown by report.js for a dual club only: all of its fixtures, or one team's. #}
-        <label class="club-filter team-filter" hidden>
-          Team
-          <select class="team-select"><option value="">All</option></select>
-        </label>
         {# Options are filled in by report.js from the rules this option has fixtures for. #}
         <label class="club-filter lens-filter">
           Highlight rule
           <select class="lens-select"><option value="">No rule</option></select>
         </label>
-        <label class="lens-only"><input type="checkbox" class="lens-only-box" disabled> Only show matching</label>
-      </div>
+        <label class="lens-only"><input type="checkbox" class="lens-only-box" disabled> Only matching</label>
       <div class="bar-chips">
         <button type="button" class="chip club-clear" hidden><span class="chip-text"></span> <span aria-hidden="true">×</span></button>
-        <button type="button" class="chip team-clear" hidden><span class="chip-text"></span> <span aria-hidden="true">×</span></button>
+        <button type="button" class="chip gender-clear" hidden><span class="chip-text"></span> <span aria-hidden="true">×</span></button>
         <button type="button" class="chip lens-clear" hidden><span class="chip-text"></span> <span aria-hidden="true">×</span></button>
         <button type="button" class="chip kind-clear" hidden><span class="chip-text"></span> <span aria-hidden="true">×</span></button>
+        <a class="chip bar-value rule-link" href="#rules" hidden>Rule and value</a>
+      </div>
       </div>
     </div>
   </div>
@@ -1904,6 +2058,12 @@
 
   <div class="cal-wrap view-pane" data-view="combined-list" hidden>
     <p class="kind-hint" hidden><span class="kind-hint-text"></span> <button type="button" class="kind-hint-btn"></button></p>
+    <div class="pane-body"></div>
+  </div>
+
+  <div class="cal-wrap view-pane" data-view="ground" hidden>
+    <p class="desc ground-intro">Every match at one ground by date, beside the days the season closes it, to check for collisions. The filters above do not apply here.
+      {% if events_doc_url %}<a href="{{ events_doc_url }}">Events with no date yet</a> are not listed.{% endif %}</p>
     <div class="pane-body"></div>
   </div>
 
@@ -2058,7 +2218,35 @@
   </div>
 </details>
 
+
+<details class="rules-page">
+  <summary><h2>{{ rules_title }}</h2></summary>
+  <div class="rules-body">
+    <p>{{ rules.intro }} <a href="{{ rules_doc_url }}">Read the source document</a>.</p>
+    <p class="desc">This page was made with solver {{ run_facts.solver }}{% if run_facts.base_seed is not none %}, seed {{ run_facts.base_seed }}{% endif %}{% if run_facts.requested_iterations %}, {{ '{:,}'.format(run_facts.requested_iterations) }} iterations{% endif %}. Season {{ season.start|standalone_date }} – {{ season.end|standalone_date }}.</p>
+    {% for section in rules.sections %}
+    <h3>{{ section.title }}</h3>
+    <p class="rules-text">{{ section.intro }}</p>
+    {% for entry in section.entries %}
+    <section class="rule-entry"{% if entry.rule_id %} id="rule-{{ entry.rule_id }}" data-entry="{{ entry.rule_id }}" tabindex="-1"{% endif %}>
+      <h4>{{ entry.title }}{% if entry.tag %} <span class="origin">[{{ entry.tag }}]</span>{% elif entry.rule_id %} <span class="origin">project default</span>{% endif %}</h4>
+      <p class="rules-text">{{ entry.body }}</p>
+      {% if entry.rule_id %}<p class="rule-entry-actions" hidden></p>{% endif %}
+    </section>
+    {% endfor %}
+    {% endfor %}
+  </div>
+</details>
 </main>
+
+<button type="button" class="rules-open" aria-haspopup="dialog" aria-controls="rules" aria-label="Rules and settings"><span class="rules-long">Rules and settings</span><span class="rules-short" aria-hidden="true">Rules</span></button>
+<dialog class="rules-dialog" id="rules" aria-labelledby="rules-title">
+  <div class="rules-head">
+    <h2 id="rules-title" tabindex="-1">{{ rules_title }}</h2>
+    <button type="button" class="bar-btn rules-close">Close</button>
+  </div>
+</dialog>
+<noscript><style>.rules-open { display: none; }</style></noscript>
 
 <footer>
   Generated by <a href="{{ header.repo_url }}">terminliste</a>.
