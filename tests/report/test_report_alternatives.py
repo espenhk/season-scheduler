@@ -75,7 +75,7 @@ def _alternatives(matches):
     ]
 
 
-def _render(folder, with_alternatives=True):
+def _render(folder, with_alternatives=True, extra_rows=0, json_name=None):
     world, season = _world()
     ctx = EvalContext(world=world, season=season, travel=_FixedTravel(), detail=True)
     comps = [world.competition("elite"), world.competition("topp")]
@@ -83,12 +83,17 @@ def _render(folder, with_alternatives=True):
     candidates = []
     for label in ("Option 1", "Option 2"):
         matches = _matches()
+        alternatives = _alternatives(matches) if with_alternatives else []
+        for n in range(extra_rows):
+            extra = f.match("elite", "b_m", "opp_m", date(2026, 8, 1 + n), "vb", round_index=2 + n)
+            matches.append(extra)
+            alternatives.append(MoveAlternative(extra, _tie("b_m"), None, reason="full"))
         candidates.append(
             Candidate(
                 matches=matches,
                 score=evaluate(matches, constraints, ctx),
                 label=label,
-                move_alternatives=_alternatives(matches) if with_alternatives else [],
+                move_alternatives=alternatives,
             )
         )
     path = render_report(
@@ -96,6 +101,7 @@ def _render(folder, with_alternatives=True):
         season,
         SolverResult(candidates=candidates, solver="test"),
         folder / "report.html",
+        json_name=json_name,
     )
     return path, candidates[0].score
 
@@ -124,7 +130,7 @@ def page(browser, moves_page):
 def test_the_section_lists_one_row_per_match_with_its_ties_and_choice(moves_page):
     html = moves_page[0].read_text(encoding="utf-8")
 
-    assert "Matches between European legs: 3 that could move" in html
+    assert "Matches between European legs: 2 that could move, 1 with no valid date" in html
     # Two options, each with three matches: two ties share the Saturday one.
     assert html.count('class="move-row"') == 6
     assert html.count('type="checkbox" class="move-box"') == 4
@@ -141,7 +147,7 @@ def test_a_match_with_no_valid_date_says_why_and_has_no_box(moves_page):
 def test_a_season_with_no_alternatives_has_no_section(tmp_path):
     html = _render(tmp_path, with_alternatives=False)[0].read_text(encoding="utf-8")
 
-    assert "Matches between European legs" not in html
+    assert "Matches between European legs:" not in html
     assert '"alternatives"' not in html
 
 
@@ -216,7 +222,7 @@ def test_every_list_view_shows_the_moved_date(page, view):
 
     moved = body.locator(".moved-tag")
     assert moved.count() >= 1
-    assert moved.first.inner_text() == "moved from Sat 6 Jun"
+    assert moved.first.inner_text() == f"moved from Sat 6 Jun · +{SOFT_DELTA} pts"
     if view == "by-competition":
         round_one = body.locator(".round").first
         assert NEW_DATE in round_one.locator(".rlabel").inner_text()
@@ -310,3 +316,47 @@ def test_the_section_has_no_accessibility_violations_when_ticked(page):
     found = axe_api.Axe().run(page).response["violations"]
 
     assert [(v["id"], [n["target"] for n in v["nodes"]]) for v in found] == []
+
+
+def test_a_moved_match_drops_its_old_badges_and_net_until_unticked(page):
+    body = _view(page, "combined-list")
+    row = body.locator('[id="fx-elite-2026-06-06-a_m-opp_m"]')
+    before = row.inner_text()
+    assert row.locator(".flag").count() > 0
+
+    _boxes(page).first.check()
+
+    assert row.locator(".flag").count() == 0
+    assert row.get_attribute("data-rules") == "" and row.get_attribute("data-delta") == "0"
+    assert row.locator(".fx-score").inner_text() == "–"
+    assert f"+{SOFT_DELTA} pts" in row.locator(".moved-tag").inner_text()
+    card = _view(page, "by-competition").locator('[id="fx-elite-2026-06-06-a_m-opp_m"]')
+    assert "Net " not in card.locator(".sr-only").first.text_content()
+    assert f"a change of +{SOFT_DELTA} points" in card.text_content()
+
+    _boxes(page).first.uncheck()
+
+    _view(page, "combined-list")
+    assert row.inner_text() == before
+
+
+def test_a_linked_tick_opens_the_folded_section_and_is_noted_beside_the_score(browser, tmp_path):
+    path, score = _render(tmp_path, extra_rows=4, json_name="report.json")
+    page = browser.new_page()
+    page.goto(path.as_uri())
+    section, note = page.locator("#panel-1 .moves"), page.locator("#panel-1 .moved-note")
+    assert section.get_attribute("open") is None and note.is_hidden()
+
+    page.goto(path.as_uri() + "#option=1&view=combined-list&moved=elite-2026-06-06-a_m-opp_m")
+    page.reload()
+
+    assert section.get_attribute("open") is not None
+    assert f"Includes 1 moved match; {score.points:.1f} as generated" in note.inner_text()
+
+    section.locator(":scope > summary").click()
+    assert note.is_visible()
+    page.click("#panel-1 .export-toggle")
+    assert (
+        "JSON is the schedule as generated" in page.locator("#panel-1 .export-panel").inner_text()
+    )
+    page.close()

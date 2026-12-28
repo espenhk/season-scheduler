@@ -934,6 +934,7 @@
   .gauge-weak .gauge-label { color: var(--bad-ink); }
 
   /* -- matches between European legs: what a ticked box moves -- */
+  .moved-note { margin: 6px 0 0; font-size: 13px; font-weight: 600; color: var(--accent); }
   .moves { margin: 20px 0 0; border: 1px solid var(--line); border-radius: 8px; padding: 0 16px; }
   .moves > summary { padding: 12px 0; }
   .moves > summary h3 { display: inline; margin: 0; }
@@ -1459,6 +1460,9 @@
     {% endif %}
     <button type="button" class="bar-btn jump-cal">Jump to calendar ↓</button>
   </div>
+  {% if option.moves %}
+  <p class="moved-note" hidden></p>
+  {% endif %}
 
   <details class="how-scored">
     <summary>How is this scored?</summary>
@@ -1486,8 +1490,9 @@
   {% if option.moves %}
   {% set panel_no = loop.index %}
   <details class="moves"{% if option.moves|length <= 6 %} open{% endif %}>
-    <summary><h3>Matches between European legs: {{ option.moves|length }} that could move</h3></summary>
-    <p class="desc">Each of these league matches is scheduled between the two legs of a European tie. Each has one other date, picked to cost the other rules as little as possible.<span class="moves-js" hidden> Tick a box to see the season with that match moved.</span></p>
+    {% set stuck = option.moves|rejectattr('to')|list|length %}
+    <summary><h3>Matches between European legs: {{ option.moves|length - stuck }} that could move{% if stuck %}, {{ stuck }} with no valid date{% endif %}</h3></summary>
+    <p class="desc">Each of these league matches is scheduled between the two legs of a European tie. Where one can move, it has one other date, picked to cost the other rules as little as possible.<span class="moves-js" hidden> Tick a box to see the season with that match moved.</span></p>
     <ul class="move-list">
       {% for row in option.moves %}
       <li class="move-row" data-move="{{ row.uid }}">
@@ -1505,7 +1510,7 @@
         {% if row.rules %}
         <details class="move-rules">
           <summary>Change by rule</summary>
-          <ul>{% for rule in row.rules %}<li>{{ rule.name }} {{ rule.delta }}</li>{% endfor %}</ul>
+          <p>{% for rule in row.rules %}{{ rule.name }} {{ rule.delta }}{{ '' if loop.last else ' · ' }}{% endfor %}</p>
         </details>
         {% endif %}
         {% if row.clashes %}
@@ -1527,7 +1532,7 @@
         <thead><tr><th>Rule</th><th class="num">As generated</th><th class="num">With ticked moves</th></tr></thead>
         <tbody></tbody>
       </table>
-      <p class="desc moves-caveat" hidden>Approximate when several are ticked. Fixture badges, headline numbers, fairness, a club’s own scorecard, the option comparison and the contingency list still describe the schedule as generated.</p>
+      <p class="desc moves-caveat" hidden>Approximate when several are ticked. A moved match shows no badges. Other badges, headline numbers, fairness, a club’s own scorecard, the option comparison and the contingency list still describe the schedule as generated.</p>
     </div>
   </details>
   {% endif %}
@@ -1816,6 +1821,7 @@
             {% if header.json_name %}<a class="bar-btn" href="{{ header.json_name }}" download>JSON, whole run</a>{% endif %}
           </div>
           <p class="desc">The CSV can be scored again with <code>cli.py score</code>. Choose a club or team first for just its games.</p>
+          {% if option.moves and header.json_name %}<p class="desc">The CSV and calendar follow ticked moves; the JSON is the schedule as generated.</p>{% endif %}
           <p class="desc export-note" role="status"></p>
         </div>
       </div>

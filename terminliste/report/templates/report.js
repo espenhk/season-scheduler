@@ -268,7 +268,7 @@
       (fx.time ? ' ' + fx.time : '');
     var parts = [when, matchupText(fx)];
     if (fx.venue) parts.push(fx.venue);
-    if (fx.movedFrom) parts.push('moved from ' + longDateUnpadded(fx.movedFrom).slice(0, -5));
+    if (fx.movedFrom) parts.push('moved from ' + longDateUnpadded(fx.movedFrom).slice(0, -5) + ', a change of ' + signed(fx.moveDelta) + ' points');
     var text = parts.join(', ') + '. ' + comp + (fx.kind === 'league' ? ' round ' + fx.roundNo : ', ' + fx.round) + '.';
     if (fx.broken) text += ' Breaks a hard rule.';
     else if (fx.flags.length) text += ' Net ' + signed(fx.delta) + ' points.';
@@ -302,8 +302,8 @@
   // Marks a fixture drawn on the date a ticked box moved it to (#194).
   function movedTag(fx) {
     if (!fx.movedFrom) return null;
-    var node = el('span', 'moved-tag', 'moved from ' + shortDate(fx.movedFrom));
-    node.title = 'Originally ' + longDate(fx.movedFrom);
+    var node = el('span', 'moved-tag', 'moved from ' + shortDate(fx.movedFrom) + ' · ' + signed(fx.moveDelta) + ' pts');
+    node.title = 'Originally ' + longDate(fx.movedFrom) + '; soft points the move changes';
     return node;
   }
 
@@ -522,7 +522,7 @@
 
   // The "Combined · list" score column: the fixture's visible net points.
   function scoreCell(fx) {
-    var cell = el('td', 'fx-score ' + netClass(fx.delta), netText(fx.delta));
+    var cell = el('td', 'fx-score ' + netClass(fx.delta), fx.movedFrom ? '–' : netText(fx.delta));
     cell.title = 'Net points from this fixture’s rule badges';
     return cell;
   }
@@ -2016,6 +2016,9 @@
     return sums;
   };
 
+  // What a fixture carries that depends on the day it is played.
+  var ON_DATE = ['date', 'moves', 'noFallback', 'flags', 'rules', 'delta', 'broken', 'tint'];
+
   // Brings the fixtures in line with the ticks and drops what was worked out from the old dates.
   Option.prototype.applyMoves = function () {
     var moves = this.alternatives();
@@ -2026,16 +2029,21 @@
       if (on === !!fx.movedFrom) return;
       changed = true;
       if (on) {
-        // The planned fallbacks were for the old date, so a moved match shows none.
-        fx.original = { date: fx.date, moves: fx.moves, noFallback: fx.noFallback };
+        // Badges, net and planned fallbacks all describe the old date, so a moved match shows none.
+        fx.original = {};
+        ON_DATE.forEach(function (name) { fx.original[name] = fx[name]; });
         fx.movedFrom = fx.date;
+        fx.moveDelta = moves[fx.uid].delta;
         fx.date = moves[fx.uid].to;
         fx.moves = [];
         fx.noFallback = null;
+        fx.flags = [];
+        fx.rules = [];
+        fx.delta = 0;
+        fx.broken = false;
+        fx.tint = '';
       } else {
-        fx.date = fx.original.date;
-        fx.moves = fx.original.moves;
-        fx.noFallback = fx.original.noFallback;
+        ON_DATE.forEach(function (name) { fx[name] = fx.original[name]; });
         fx.movedFrom = fx.original = null;
       }
     });
@@ -2223,6 +2231,11 @@
     this.showPoints(uids.length ? points : null);
     this.showRuleFigures(totals);
 
+    var note = this.panel.querySelector('.moved-note');
+    note.hidden = !uids.length;
+    note.textContent = uids.length ? 'Includes ' + plural(uids.length, 'moved match', 'moved matches') + '; ' +
+      score.points.toFixed(1) + ' as generated. See “Matches between European legs” below.' : '';
+
     var status = section.querySelector('.moves-status');
     var text = '';
     if (uids.length) {
@@ -2284,7 +2297,8 @@
     var byRule = {};
     this.fx.forEach(function (fx) {
       if (fx.clubs.indexOf(club) === -1) return;
-      fx.flags.forEach(function (flag) {
+      // The club's figures stay as generated, so a moved match still counts (#194).
+      (fx.original ? fx.original.flags : fx.flags).forEach(function (flag) {
         if (flag.rule.inv) return;
         flag.items.forEach(function (item) {
           if (!names[item.group]) return;
@@ -3322,6 +3336,8 @@
       this.fx.forEach(function (fx) { if (keys.indexOf(fx.key) !== -1) this.tick(fx.uid); }, this);
       // The fixtures take the new dates now, so a linked day can be found.
       this.applyMoves();
+      var section = panel.querySelector('.moves');
+      if (section && this.tickedUids().length) section.open = true;
     }
     if (found.club && DATA.clubs[found.club] !== undefined) state.club = found.club;
     if (state.club && found.team && DATA.teams[found.team] && DATA.teams[found.team].club === state.club) state.team = found.team;
@@ -3563,7 +3579,7 @@
     var detail = item.detail + (item.n > 1 ? ' (1 of ' + item.n + ' fixtures sharing this)' : '');
     append(
       button,
-      el('span', 'occ-date', shortDate(fx.date)),
+      el('span', 'occ-date', shortDate(fx.movedFrom || fx.date)),
       el('span', 'occ-fx', fx.home.name + (fx.away ? ' v ' + fx.away.name : ' ' + versusText(fx))),
       el('span', 'occ-delta ' + gain, flag.rule.hard ? 'broken' : item.delta === 0 ? '' : signed(item.delta)),
       el('span', 'occ-detail', detail)
