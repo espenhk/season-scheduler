@@ -2053,6 +2053,18 @@
     this.refreshRuleLists();
   };
 
+  // Every flag item of a rule across the option, as {fx, flag, item}.
+  Option.prototype.allRuleItems = function (ruleId) {
+    var out = [];
+    this.fx.forEach(function (fx) {
+      fx.flags.forEach(function (flag) {
+        if (flag.rule.id !== ruleId) return;
+        flag.items.forEach(function (item) { out.push({ fx: fx, flag: flag, item: item }); });
+      });
+    });
+    return out;
+  };
+
   // The fixture lists under the rules were built from the old badges: open ones are
   // rebuilt, closed ones emptied so they build again when opened. The club card redraws itself.
   Option.prototype.refreshRuleLists = function () {
@@ -3608,18 +3620,6 @@
     );
     return append(el('li'), button);
   }
-
-  // Every flag item of a rule across the option, as {fx, flag, item}.
-  Option.prototype.allRuleItems = function (ruleId) {
-    var out = [];
-    this.fx.forEach(function (fx) {
-      fx.flags.forEach(function (flag) {
-        if (flag.rule.id !== ruleId) return;
-        flag.items.forEach(function (item) { out.push({ fx: fx, flag: flag, item: item }); });
-      });
-    });
-    return out;
-  };
 
   // Lists a rule's fixtures grouped by team (or dual club), biggest group first,
   // each group headed by its count. With a club selected, only its share.
