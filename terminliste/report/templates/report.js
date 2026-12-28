@@ -268,6 +268,7 @@
       (fx.time ? ' ' + fx.time : '');
     var parts = [when, matchupText(fx)];
     if (fx.venue) parts.push(fx.venue);
+    if (fx.movedFrom) parts.push('moved from ' + longDateUnpadded(fx.movedFrom).slice(0, -5) + ', a change of ' + signed(fx.moveDelta) + ' points');
     var text = parts.join(', ') + '. ' + comp + (fx.kind === 'league' ? ' round ' + fx.roundNo : ', ' + fx.round) + '.';
     if (fx.broken) text += ' Breaks a hard rule.';
     else if (fx.flags.length) text += ' Net ' + signed(fx.delta) + ' points.';
@@ -295,6 +296,14 @@
   function named(who, className) {
     var node = el('span', className, who.name);
     node.title = who.full;
+    return node;
+  }
+
+  // Marks a fixture drawn on the date a ticked box moved it to (#194).
+  function movedTag(fx) {
+    if (!fx.movedFrom) return null;
+    var node = el('span', 'moved-tag', 'moved from ' + shortDate(fx.movedFrom) + ' · ' + signed(fx.moveDelta) + ' pts');
+    node.title = 'Originally ' + longDate(fx.movedFrom) + '; soft points the move changes';
     return node;
   }
 
@@ -513,7 +522,7 @@
 
   // The "Combined · list" score column: the fixture's visible net points.
   function scoreCell(fx) {
-    var cell = el('td', 'fx-score ' + netClass(fx.delta), netText(fx.delta));
+    var cell = el('td', 'fx-score ' + netClass(fx.delta), fx.movedFrom ? '–' : netText(fx.delta));
     cell.title = 'Net points from this fixture’s rule badges';
     return cell;
   }
@@ -537,6 +546,7 @@
         append(visual, el('span', 'vs', versusText(fx)));
       }
     }
+    append(visual, movedTag(fx));
     return append(card, fixtureControl('fx-main', visual, fixtureSentence(fx)), flagBox(fx));
   }
 
@@ -603,7 +613,9 @@
         append(visual, el('span', 'vs', versusText(fx)));
       }
     }
-    append(team, visual, el('span', 'sr-only', matchupText(fx)));
+    var moved = movedTag(fx);
+    if (moved) append(visual, space(), moved);
+    append(team, visual, el('span', 'sr-only', matchupText(fx) + (moved ? ', moved from ' + longDate(fx.movedFrom) : '')));
     return append(
       row,
       el('td', 'fx-time', fx.time || '–'),
@@ -636,6 +648,7 @@
       }
     }
     if (fx.time) main.appendChild(el('span', 'd', fx.time));
+    append(main, movedTag(fx));
     return append(row, main, el('span', 'sr-only', fixtureSentence(fx)), flagBox(fx));
   }
 
@@ -1052,7 +1065,7 @@
     var root = document.createDocumentFragment();
     var jumpState = ctx.opt.state;
     var shown = [];
-    ctx.opt.data.byCompetition.concat(DATA.sharedByCompetition).forEach(function (view) {
+    ctx.opt.calendar().byCompetition.concat(DATA.sharedByCompetition).forEach(function (view) {
       // Under a filter a round (or a whole competition) with nothing left collapses rather than leaving a bare heading.
       var rounds = view.rounds.filter(function (round) {
         return !ctx.filtering || !round.ids.length || ctx.visible(round.ids).length;
@@ -1098,7 +1111,7 @@
   function combinedCalendarView(ctx) {
     var root = document.createDocumentFragment();
     var any = false;
-    ctx.opt.data.weeks.forEach(function (week) {
+    ctx.opt.calendar().weeks.forEach(function (week) {
       var shown = ctx.visible(week.ids);
       var moves = weekMoves(ctx, week.start);
       if (!shown.length && !moves.length) return;
@@ -1220,7 +1233,7 @@
   // week grid; the rest are listed under "Other dates". The day detail opens as
   // a block directly under the week row (or other-dates row) that holds the day.
   function monthCalendarView(ctx) {
-    var data = ctx.opt.data;
+    var data = ctx.opt.calendar();
     var state = ctx.opt.state;
     var days = {};
     data.days.forEach(function (day) { days[day.date] = day; });
@@ -1591,7 +1604,8 @@
       el('span', 'tl-visual'),
       append(el('span', 'tl-top'), competitionTag(fx), venue),
       el('span', 'tl-opp', opponentText(fx, teamId)),
-      el('span', 'tl-gap', (fx.time ? fx.time + ' · ' : '') + gapText)
+      el('span', 'tl-gap', (fx.time ? fx.time + ' · ' : '') + gapText),
+      movedTag(fx)
     );
     return append(card, fixtureControl('tl-main', visual, fixtureSentence(fx) + ' ' + gapText + '.'), flagBox(fx));
   }
@@ -1753,6 +1767,8 @@
     this.panel = panel;
     this.fx = null;
     this.stats = null;
+    // The uids of the ticked moves (#194): the option's own, whatever the filters do.
+    this.ticked = {};
     // The date last read off the calendar, kept as the reader scrolls: switching
     // tabs means scrolling up to them, when no fixture is on screen any more.
     this.anchor = '';
@@ -1962,6 +1978,335 @@
     });
   };
 
+  // --------------------------------------------- moved matches (#194)
+  //
+  // A ticked box puts one league match on its precomputed other date and adds the
+  // stored deltas to the score. Nothing is solved here: the server worked out each
+  // move and which pairs collide. Fixtures are changed in place, so every view,
+  // count and export reads the new date.
+
+  // uid -> {to, delta, rules: [[rule index, delta]], clashes: [uid]}
+  Option.prototype.alternatives = function () {
+    if (!this.altIndex) {
+      var index = this.altIndex = {};
+      ((this.data.alternatives || {}).moves || []).forEach(function (row) {
+        index[row[0]] = { to: row[1], delta: row[2], rules: row[3], clashes: row[4] };
+      });
+    }
+    return this.altIndex;
+  };
+
+  Option.prototype.tickedUids = function () {
+    return Object.keys(this.ticked).map(Number).sort(function (a, b) { return a - b; });
+  };
+
+  // Ticks `uid` unless it has no date or collides with a ticked move.
+  Option.prototype.tick = function (uid) {
+    var move = this.alternatives()[uid];
+    var ticked = this.ticked;
+    if (move && !move.clashes.some(function (other) { return ticked[other]; })) ticked[uid] = true;
+  };
+
+  Option.prototype.ruleDeltas = function () {
+    var moves = this.alternatives();
+    var sums = {};
+    this.tickedUids().forEach(function (uid) {
+      moves[uid].rules.forEach(function (r) { sums[r[0]] = (sums[r[0]] || 0) + r[1]; });
+    });
+    return sums;
+  };
+
+  // What a fixture carries that depends on the day it is played.
+  var ON_DATE = ['date', 'moves', 'noFallback', 'flags', 'rules', 'delta', 'broken', 'tint'];
+
+  // Brings the fixtures in line with the ticks and drops what was worked out from the old dates.
+  Option.prototype.applyMoves = function () {
+    var moves = this.alternatives();
+    var ticked = this.ticked;
+    var changed = false;
+    this.fx.forEach(function (fx) {
+      var on = !!ticked[fx.uid];
+      if (on === !!fx.movedFrom) return;
+      changed = true;
+      if (on) {
+        // Badges, net and planned fallbacks all describe the old date, so a moved match shows none.
+        fx.original = {};
+        ON_DATE.forEach(function (name) { fx.original[name] = fx[name]; });
+        fx.movedFrom = fx.date;
+        fx.moveDelta = moves[fx.uid].delta;
+        fx.date = moves[fx.uid].to;
+        fx.moves = [];
+        fx.noFallback = null;
+        fx.flags = [];
+        fx.rules = [];
+        fx.delta = 0;
+        fx.broken = false;
+        fx.tint = '';
+      } else {
+        ON_DATE.forEach(function (name) { fx[name] = fx.original[name]; });
+        fx.movedFrom = fx.original = null;
+      }
+    });
+    if (!changed) return;
+    this.days = this.moveDates = this.moved = this.stats = null;
+    this.buildLensOptions();
+    this.refreshRuleLists();
+  };
+
+  // Every flag item of a rule across the option, as {fx, flag, item}.
+  Option.prototype.allRuleItems = function (ruleId) {
+    var out = [];
+    this.fx.forEach(function (fx) {
+      fx.flags.forEach(function (flag) {
+        if (flag.rule.id !== ruleId) return;
+        flag.items.forEach(function (item) { out.push({ fx: fx, flag: flag, item: item }); });
+      });
+    });
+    return out;
+  };
+
+  // The fixture lists under the rules were built from the old badges: open ones are
+  // rebuilt, closed ones emptied so they build again when opened. The club card redraws itself.
+  Option.prototype.refreshRuleLists = function () {
+    var opt = this;
+    var moved = this.tickedUids().length > 0;
+    var outside = function (selector) {
+      return Array.prototype.filter.call(opt.panel.querySelectorAll(selector), function (node) { return !node.closest('.scope-card'); });
+    };
+    outside('details.fx-list').forEach(function (list) {
+      var seen = {};
+      opt.allRuleItems(list.dataset.rule).forEach(function (entry) { seen[entry.fx.uid] = true; });
+      setText(list.querySelector('summary'), moved ? plural(Object.keys(seen).length, 'fixture', 'fixtures') + ', by team' : null);
+    });
+    outside('.rule-fixtures').forEach(function (mount) {
+      if (!mount.firstChild) return;
+      mount.textContent = '';
+      var details = mount.closest('details[data-rule]');
+      if (details.open) opt.fillRuleList(mount, details.dataset.rule);
+    });
+  };
+
+  function isoWeek(iso) {
+    var day = new Date(Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10)));
+    var monday = shiftIso(iso, -((day.getUTCDay() + 6) % 7));
+    var year = +shiftIso(monday, 3).slice(0, 4);
+    var first = Date.UTC(year, 0, 4);
+    var week1 = first - ((new Date(first).getUTCDay() + 6) % 7) * 86400000;
+    return { start: monday, label: 'Week ' + (Math.round((Date.parse(monday) - week1) / 604800000) + 1) + ', ' + year };
+  }
+
+  function dateRange(fixtures) {
+    var dates = fixtures.map(function (fx) { return fx.date; }).sort();
+    if (!dates.length) return '';
+    var first = shortDate(dates[0]);
+    var last = shortDate(dates[dates.length - 1]);
+    return first === last ? first : first + ' – ' + last;
+  }
+
+  // The wire's rounds, weeks and days with the ticked moves applied.
+  Option.prototype.calendar = function () {
+    var data = this.data;
+    var uids = this.tickedUids();
+    if (!uids.length) return data;
+    if (this.moved) return this.moved;
+    var fx = this.fx;
+    var at = function (uid) { return fx[uid]; };
+    var has = function (ids) { return uids.some(function (uid) { return ids.indexOf(uid) !== -1; }); };
+    var keep = function (ids) { return ids.filter(function (uid) { return uids.indexOf(uid) === -1; }); };
+
+    var byCompetition = data.byCompetition.map(function (view) {
+      return Object.assign({}, view, {
+        rounds: view.rounds.map(function (round) {
+          if (!has(round.ids)) return round;
+          // The heading's dates follow the match; its leg stays.
+          return Object.assign({}, round, { text: round.text.replace(/^.*?(?= · )/, dateRange(round.ids.map(at))) });
+        })
+      });
+    });
+
+    var weeks = data.weeks.map(function (week) {
+      return Object.assign({}, week, { ids: keep(week.ids), touched: has(week.ids) });
+    });
+    var days = data.days.map(function (day) {
+      return Object.assign({}, day, { ids: keep(day.ids), touched: has(day.ids) });
+    });
+    uids.forEach(function (uid) {
+      var date = fx[uid].date;
+      var found = isoWeek(date);
+      var week = weeks.filter(function (w) { return w.start === found.start; })[0];
+      if (!week) weeks.push(week = { start: found.start, label: found.label, ids: [] });
+      week.ids.push(uid);
+      week.touched = true;
+      var day = days.filter(function (d) { return d.date === date; })[0];
+      if (!day) days.push(day = { date: date, label: longDateUnpadded(date), ids: [], comps: [] });
+      day.ids.push(uid);
+      day.touched = true;
+    });
+    weeks.sort(function (a, b) { return a.start < b.start ? -1 : 1; });
+    weeks.forEach(function (week) { if (week.touched) week.dates = dateRange(week.ids.map(at)); });
+    days = days.filter(function (day) { return day.ids.length; });
+    days.sort(function (a, b) { return a.date < b.date ? -1 : 1; });
+    var name = function (comp) { return DATA.competitions[comp].name; };
+    days.forEach(function (day) {
+      if (!day.touched) return;
+      day.comps = day.ids.map(function (uid) { return fx[uid].comp; })
+        .filter(function (comp, i, all) { return all.indexOf(comp) === i; })
+        .sort(function (a, b) { return name(a) < name(b) ? -1 : 1; });
+    });
+    this.moved = Object.assign({}, data, { byCompetition: byCompetition, weeks: weeks, days: days });
+    return this.moved;
+  };
+
+  // The 0-100 score at `raw` soft points, on the same curve the server uses.
+  function pointsAt(score, raw) {
+    if (!score.feasible) return score.points;
+    var x = raw / score.n / DATA.curve.scale;
+    var sigmoid = x >= 0 ? 1 / (1 + Math.exp(-x)) : Math.exp(x) / (1 + Math.exp(x));
+    return DATA.curve.ceiling + (100 - DATA.curve.ceiling) * Math.max(sigmoid, DATA.curve.floor);
+  }
+
+  function setText(node, text) {
+    if (node.originalText === undefined) node.originalText = node.textContent;
+    node.textContent = text === null ? node.originalText : text;
+  }
+
+  function plainSigned(value) {
+    var text = value.toFixed(1);
+    return text.charAt(0) === '-' ? text : '+' + text;
+  }
+
+  // The option's score wherever it is shown; null text puts the generated one back.
+  Option.prototype.showPoints = function (points) {
+    var on = points !== null;
+    var text = on ? points.toFixed(1) : null;
+    var tab = document.querySelectorAll('.tab')[DATA.options.indexOf(this.data)];
+    [tab.querySelector('.score'), this.panel.querySelector('.total'), this.panel.querySelector('.bar-score')].forEach(function (node) {
+      // The number is the one bare text node among the labels around it.
+      var number = Array.prototype.filter.call(node.childNodes, function (child) { return child.nodeType === 3 && /\d/.test(child.textContent); })[0];
+      setText(number, text);
+    });
+    var tag = tab.querySelector('.tab-tag');
+    if (tag) tag.hidden = on;
+    var gauge = this.panel.querySelector('.gauge');
+    var shown = on ? points : this.data.alternatives.score.points;
+    var band = shown >= DATA.curve.strong ? 'strong' : shown >= DATA.curve.fair ? 'fair' : 'weak';
+    gauge.className = 'gauge gauge-' + band;
+    gauge.querySelector('.gauge-fill').style.width = shown.toFixed(1) + '%';
+    gauge.querySelector('.gauge-label').textContent = band;
+  };
+
+  // Rule shares, bars and raw figures in the season-wide scorecard.
+  Option.prototype.showRuleFigures = function (totals) {
+    var gross = 0;
+    var helped = 0;
+    var hurt = 0;
+    Object.keys(totals).forEach(function (index) {
+      gross += Math.abs(totals[index]);
+      if (totals[index] > 0) helped += totals[index];
+      else hurt += totals[index];
+    });
+    var byId = {};
+    Object.keys(totals).forEach(function (index) { byId[DATA.rules[index].id] = totals[index]; });
+    var moved = this.tickedUids().length > 0;
+    this.panel.querySelectorAll('.season-part [data-score]').forEach(function (node) {
+      var total = byId[node.getAttribute('data-score')];
+      if (total === undefined) return;
+      if (!node.original) node.original = node.cloneNode(true);
+      var source = moved ? contributionNode(total, gross ? 100 * Math.abs(total) / gross : 0, 0) : node.original.cloneNode(true);
+      node.className = source.className;
+      node.textContent = '';
+      while (source.firstChild) node.appendChild(source.firstChild);
+    });
+    this.panel.querySelectorAll('.season-part [data-raw]').forEach(function (node) {
+      var total = byId[node.getAttribute('data-raw')];
+      if (total !== undefined) setText(node, moved ? plainSigned(total) : null);
+    });
+    var sum = this.panel.querySelector('[data-soft-sum]');
+    if (!sum) return;
+    var figures = sum.querySelectorAll('b');
+    [helped, hurt, helped + hurt].forEach(function (value, i) {
+      setText(figures[i], moved ? plainSigned(value).replace('-', '−') : null);
+    });
+    setText(this.panel.querySelector('[data-gross]'), moved ? gross.toFixed(1) : null);
+    var share = gross ? 100 * helped / (helped - hurt) : 0;
+    var gain = this.panel.querySelector('.split-gain');
+    var cost = this.panel.querySelector('.split-cost');
+    if (!gain.original) gain.original = [gain.style.width, cost.style.width];
+    gain.style.width = moved ? share.toFixed(1) + '%' : gain.original[0];
+    cost.style.width = moved ? (100 - share).toFixed(1) + '%' : gain.original[1];
+  };
+
+  Option.prototype.renderMoves = function () {
+    var section = this.panel.querySelector('.moves');
+    if (!section) return;
+    var ticked = this.ticked;
+    var moves = this.alternatives();
+    section.querySelector('.moves-js').hidden = false;
+    section.querySelectorAll('.move-row').forEach(function (row) {
+      var uid = +row.getAttribute('data-move');
+      var box = row.querySelector('.move-box');
+      if (!box) return;
+      var blocked = moves[uid].clashes.some(function (other) { return ticked[other]; });
+      box.hidden = false;
+      box.checked = !!ticked[uid];
+      box.disabled = blocked;
+      var clashing = blocked || (!!ticked[uid] && moves[uid].clashes.length > 0);
+      row.classList.toggle('clashing', clashing);
+    });
+    if (!this.data.alternatives) return;
+
+    var score = this.data.alternatives.score;
+    var uids = this.tickedUids();
+    var delta = uids.reduce(function (sum, uid) { return sum + moves[uid].delta; }, 0);
+    var changes = this.ruleDeltas();
+    var totals = {};
+    score.soft.forEach(function (r) { totals[r[0]] = r[1] + (changes[r[0]] || 0); });
+    var points = pointsAt(score, score.raw + delta);
+    this.showPoints(uids.length ? points : null);
+    this.showRuleFigures(totals);
+
+    var note = this.panel.querySelector('.moved-note');
+    note.hidden = !uids.length;
+    note.textContent = uids.length ? 'Includes ' + plural(uids.length, 'moved match', 'moved matches') + '; ' +
+      score.points.toFixed(1) + ' as generated. See “Matches between European legs” below.' : '';
+
+    var status = section.querySelector('.moves-status');
+    var text = '';
+    if (uids.length) {
+      text = plural(uids.length, 'match', 'matches') + ' moved: score ' + points.toFixed(1) + ' out of 100 (' +
+        score.points.toFixed(1) + ' as generated), soft points ' + plainSigned(delta).replace('-', '−') + '.';
+      this.wasMoved = true;
+    } else if (this.wasMoved) {
+      text = 'No match moved: score ' + score.points.toFixed(1) + ' out of 100, as generated.';
+    }
+    // Written only on a change, so a redraw for a filter is not announced again.
+    if (status.textContent !== text) status.textContent = text;
+
+    var table = section.querySelector('.moves-rules-table');
+    var body = table.tBodies[0];
+    body.textContent = '';
+    score.soft.forEach(function (r) {
+      if (!changes[r[0]]) return;
+      append(body, append(
+        el('tr'),
+        el('td', '', ruleName(DATA.rules[r[0]])),
+        labelled(el('td', 'num', plainSigned(r[1]).replace('-', '−')), 'As generated'),
+        labelled(el('td', 'num', plainSigned(totals[r[0]]).replace('-', '−')), 'With ticked moves')
+      ));
+    });
+    table.hidden = !body.firstChild;
+    section.querySelector('.moves-caveat').hidden = !uids.length;
+  };
+
+  document.addEventListener('change', function (e) {
+    var box = e.target;
+    if (!box.classList || !box.classList.contains('move-box')) return;
+    var opt = optionOf(box);
+    if (box.checked) opt.tick(+box.value);
+    else delete opt.ticked[box.value];
+    opt.render();
+  });
+
   // ------------------------------------------------------- club scorecard
   //
   // With a club selected, the upsides, problems and breakdown are rebuilt from
@@ -1986,7 +2331,8 @@
     var byRule = {};
     this.fx.forEach(function (fx) {
       if (fx.clubs.indexOf(club) === -1) return;
-      fx.flags.forEach(function (flag) {
+      // The club's figures stay as generated, so a moved match still counts (#194).
+      (fx.original ? fx.original.flags : fx.flags).forEach(function (flag) {
         if (flag.rule.inv) return;
         flag.items.forEach(function (item) {
           if (!names[item.group]) return;
@@ -2278,7 +2624,8 @@
     this.data.matches.forEach(function (m) {
       (m.q || []).forEach(function (quiet) { entry(DATA.rules[quiet[0]]).onDay++; });
     });
-    this.data.totals.forEach(function (t) { entry(DATA.rules[t[0]]).total = t[1]; });
+    var moved = this.ruleDeltas();
+    this.data.totals.forEach(function (t) { entry(DATA.rules[t[0]]).total = t[1] + (moved[t[0]] || 0); });
     this.stats = stats;
     return stats;
   };
@@ -2300,6 +2647,7 @@
         (ruleName(a.rule) < ruleName(b.rule) ? -1 : 1);
     });
     var select = this.lensSelect;
+    while (select.options.length > 1) select.remove(1);
     list.forEach(function (s) {
       var text = ruleName(s.rule) + ' (';
       if (s.rule.inv) text += s.fixtures + ' off-day';
@@ -2343,7 +2691,7 @@
     if (!this.days) {
       this.days = {};
       var days = this.days;
-      this.data.days.forEach(function (day) { days[day.date] = day; });
+      this.calendar().days.forEach(function (day) { days[day.date] = day; });
     }
     return this.days;
   };
@@ -2532,7 +2880,7 @@
     if (!shown) return;
     strip.appendChild(el('div', 'strip-caption', 'Net points per round — click to jump'));
     var self = this;
-    this.data.byCompetition.forEach(function (view) {
+    this.calendar().byCompetition.forEach(function (view) {
       var cells = el('div', 'strip-cells');
       view.rounds.forEach(function (round) { cells.appendChild(stripCell(self, ctx, round)); });
       append(strip, append(el('div', 'strip-row'), el('span', 'strip-name', view.name), cells));
@@ -2602,6 +2950,7 @@
       this.buildLensOptions();
     }
     var state = this.state;
+    this.applyMoves();
     // A lens carried over from another option may name a rule this one never scores.
     if (state.rule && !(this.ruleStats()[state.rule] || {}).fixtures) {
       state.rule = '';
@@ -2635,6 +2984,7 @@
     this.markLens(this.activeBody());
     this.renderStrip(ctx);
     this.renderExport();
+    this.renderMoves();
     refreshRove(this.panel);
     syncHash();
   };
@@ -2900,7 +3250,8 @@
     var panel = this.panel;
     panel.querySelector('.export-scope').textContent =
       this.exportScope().text + ': ' + plural(csv, 'league fixture', 'league fixtures') + ' in the CSV, ' +
-      plural(calendar, 'fixture', 'fixtures') + ' in the calendar.';
+      plural(calendar, 'fixture', 'fixtures') + ' in the calendar' +
+      (this.tickedUids().length ? ', with the ticked moves applied' : '') + '.';
     panel.querySelector('.export-csv').disabled = !csv;
     panel.querySelector('.export-ics').disabled = !calendar;
     panel.querySelector('.export-note').textContent = '';
@@ -2978,6 +3329,8 @@
     if (!sameKinds(state.kinds, DEFAULT_KINDS)) pairs.push(['show', state.kinds.join(',')]);
     if (state.query.trim()) pairs.push(['q', state.query.trim().slice(0, HASH_TEXT_MAX)]);
     if (state.date && state.view === 'month-calendar') pairs.push(['date', state.date]);
+    var moved = opt.tickedUids().map(function (uid) { return opt.fx[uid].key; });
+    if (moved.length) pairs.push(['moved', moved.join(',')]);
     if (opt.target && opt.target.sig === stateSignature(state)) pairs.push(['target', opt.target.id]);
     return '#' + pairs.map(function (pair) {
       return pair[0] + '=' + encodeURIComponent(pair[1]).replace(/%2C/g, ',');
@@ -3010,6 +3363,16 @@
     state.open = previous.open;
     state.closed = previous.closed;
     this.target = null;
+    // A link to a fixture alone (the contingency table's) leaves the ticks as they are.
+    if (found.moved !== undefined || !found.target) {
+      var keys = (found.moved || '').split(',');
+      this.ticked = {};
+      this.fx.forEach(function (fx) { if (keys.indexOf(fx.key) !== -1) this.tick(fx.uid); }, this);
+      // The fixtures take the new dates now, so a linked day can be found.
+      this.applyMoves();
+      var section = panel.querySelector('.moves');
+      if (section && this.tickedUids().length) section.open = true;
+    }
     if (found.club && DATA.clubs[found.club] !== undefined) state.club = found.club;
     if (state.club && found.team && DATA.teams[found.team] && DATA.teams[found.team].club === state.club) state.team = found.team;
     if (found.rule && DATA.rules.some(function (rule) { return rule.id === found.rule; })) {
@@ -3021,7 +3384,7 @@
     var views = Array.prototype.map.call(panel.querySelectorAll('.view-btn'), function (button) { return button.dataset.view; });
     // The timeline draws one club, so without one it is not a view to land on.
     if (views.indexOf(found.view) !== -1 && (found.view !== 'club-timeline' || state.club)) state.view = found.view;
-    if (/^\d{4}-\d{2}-\d{2}$/.test(found.date || '') && this.data.days.some(function (day) { return day.date === found.date; })) {
+    if (/^\d{4}-\d{2}-\d{2}$/.test(found.date || '') && this.calendar().days.some(function (day) { return day.date === found.date; })) {
       state.date = found.date;
     }
     state.query = (found.q || '').slice(0, HASH_TEXT_MAX);
@@ -3250,7 +3613,7 @@
     var detail = item.detail + (item.n > 1 ? ' (1 of ' + item.n + ' fixtures sharing this)' : '');
     append(
       button,
-      el('span', 'occ-date', shortDate(fx.date)),
+      el('span', 'occ-date', shortDate(fx.movedFrom || fx.date)),
       el('span', 'occ-fx', fx.home.name + (fx.away ? ' v ' + fx.away.name : ' ' + versusText(fx))),
       el('span', 'occ-delta ' + gain, flag.rule.hard ? 'broken' : item.delta === 0 ? '' : signed(item.delta)),
       el('span', 'occ-detail', detail)
@@ -3258,22 +3621,11 @@
     return append(el('li'), button);
   }
 
-  // Every flag item of a rule across the option, as {fx, flag, item}.
-  Option.prototype.allRuleItems = function (ruleId) {
-    var out = [];
-    this.fx.forEach(function (fx) {
-      fx.flags.forEach(function (flag) {
-        if (flag.rule.id !== ruleId) return;
-        flag.items.forEach(function (item) { out.push({ fx: fx, flag: flag, item: item }); });
-      });
-    });
-    return out;
-  };
-
   // Lists a rule's fixtures grouped by team (or dual club), biggest group first,
   // each group headed by its count. With a club selected, only its share.
   Option.prototype.fillRuleList = function (mount, ruleId) {
-    var club = this.state.club;
+    // A season-wide row's list stays season-wide, even while a club hides it.
+    var club = mount.closest('.season-part') ? '' : this.state.club;
     var stats = this.ruleStats()[ruleId];
     var entries = club ? this.clubItems(club)[ruleId] || [] : this.allRuleItems(ruleId);
     var groups = {};

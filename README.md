@@ -693,6 +693,14 @@ match between its legs:
 Entries with the same `match` are one move seen from several ties. Deltas of
 several moves need not add up. `cli.py explain` lists them.
 
+The report lists the same matches in each option, with a checkbox per match
+(#194). Ticking one moves it in every view and in the CSV and calendar export,
+and adds the stored deltas to the score and rule figures. A moved match drops
+the badges of its old date and shows the change instead. A move that collides
+with a ticked one is disabled. Ticks are kept per option and in the page link.
+Other badges, headline numbers, fairness, the club scorecard, the option
+comparison and the contingency table still describe the generated schedule.
+
 #### Scenario evaluation (#10)
 
 `terminliste/scenarios.py` checks the base plan *together with* its moves. An

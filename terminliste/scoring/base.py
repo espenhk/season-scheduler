@@ -38,7 +38,7 @@ SOFT_SCALE = 3.0
 
 # Keeps a feasible schedule strictly above INFEASIBLE_CEILING: `_sigmoid`
 # underflows to exactly 0.0 for extreme negative soft scores.
-_MIN_SATURATION = 1e-9
+MIN_SATURATION = 1e-9
 
 
 def _sigmoid(x: float) -> float:
@@ -53,7 +53,7 @@ def _sigmoid(x: float) -> float:
 
 def points_for_soft_per_match(per_match: float) -> float:
     """The 0-100 score of a feasible schedule with this soft reward per match."""
-    saturation = max(_sigmoid(per_match / SOFT_SCALE), _MIN_SATURATION)
+    saturation = max(_sigmoid(per_match / SOFT_SCALE), MIN_SATURATION)
     return INFEASIBLE_CEILING + (100.0 - INFEASIBLE_CEILING) * saturation
 
 
@@ -197,7 +197,7 @@ class Score:
     @property
     def soft_saturation(self) -> float:
         """The soft score on a 0-1 curve: 0.5 at zero soft per match."""
-        return max(_sigmoid(self.soft_per_match / SOFT_SCALE), _MIN_SATURATION)
+        return max(_sigmoid(self.soft_per_match / SOFT_SCALE), MIN_SATURATION)
 
     @property
     def points(self) -> float:

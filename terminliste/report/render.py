@@ -35,6 +35,7 @@ from ..rounds.cup_schedule import NEUTRAL_CUP_VENUE, CupRoundPlacement, CupSched
 from ..rounds.european_schedule import ResolvedLegs
 from ..scoring.base import (
     INFEASIBLE_CEILING,
+    MIN_SATURATION,
     SOFT_SCALE,
     ConstraintResult,
     Event,
@@ -55,6 +56,7 @@ from ..scoring.soft import PreferredWeekday
 from ..slot_planner import SlotPlan, search_space_log10
 from ..solvers.base import Candidate, SearchStats, SolverResult, SolverRun, severity_of
 from . import payload
+from .alternatives_view import alternatives_view
 from .contingency_view import (
     KIND_LABELS,
     KIND_ORDER,
@@ -188,6 +190,13 @@ def render_report(
         ),
         "export": {"season": season.id},
         "tint": {"good": TINT_GOOD, "cost": TINT_COST},
+        "curve": {
+            "ceiling": INFEASIBLE_CEILING,
+            "scale": SOFT_SCALE,
+            "floor": MIN_SATURATION,
+            "strong": SCORE_STRONG,
+            "fair": SCORE_FAIR,
+        },
         "preferred": _preferred_days(world, competitions),
         "moveKinds": [KIND_LABELS[kind] for kind in KIND_ORDER],
         # Dates a team plays only if it advances: one line per team and round.
@@ -411,11 +420,17 @@ def _build_option(
     headlines = _headlines(world, candidate)
     club_headlines = _club_headlines(world, candidate, dual_club_ids)
     fairness = _fairness_rows(world, candidate)
-    month_calendar, month_calendar_details = _month_calendar_view(combined_entries)
+    moves, move_data = alternatives_view(
+        world, candidate, {e["key"]: e["uid"] for e in entries}, rule_index
+    )
+    # Every date a ticked move can reach needs its week and month to exist (#194).
+    move_days = [a.to_date for a in candidate.move_alternatives if a.to_date]
+    month_calendar, month_calendar_details = _month_calendar_view(combined_entries, move_days)
     shown_competitions = {entry["competition_id"] for entry in combined_entries}
     gross = _gross_movement(score)
     return {
         "label": candidate.label,
+        "moves": moves,
         "calendar_legend": [
             {**row, "cls": payload.competition_class(row["id"])}
             for row in _calendar_legend(world, competition_colors, shown_competitions)
@@ -466,7 +481,7 @@ def _build_option(
             league_views=_competition_views(world, entries),
             combined_calendar=_combined_calendar_view(
                 combined_entries,
-                [d.to_date for e in move_index.by_match for d in e.moves],
+                [d.to_date for e in move_index.by_match for d in e.moves] + move_days,
             ),
             combined_list=_combined_list_view(combined_entries),
             month_calendar=month_calendar,
@@ -477,6 +492,7 @@ def _build_option(
             club_unpinned=_club_unpinned(world, candidate, rule_index),
             club_ranks=_club_ranks(fairness),
             move_triggers=move_triggers,
+            alternatives=move_data,
             fairness=fairness,
             limit=limit,
             full=full_diagnostics,
@@ -1578,7 +1594,9 @@ def _combined_list_view(entries: list[dict]) -> list[dict]:
     )
 
 
-def _month_calendar_view(entries: list[dict]) -> tuple[list[dict], list[dict]]:
+def _month_calendar_view(
+    entries: list[dict], extra_days: list[date] | None = None
+) -> tuple[list[dict], list[dict]]:
     """A month-grid calendar (espenhk/espenhk-hobby-projects#77): one cell per day, with at most one dot per
     competition that has something on it.
 
@@ -1596,8 +1614,9 @@ def _month_calendar_view(entries: list[dict]) -> tuple[list[dict], list[dict]]:
         by_day[entry["date"]].append(entry)
 
     months: list[dict] = []
-    cursor = date(min(by_day).year, min(by_day).month, 1)
-    last = date(max(by_day).year, max(by_day).month, 1)
+    spanned = [*by_day, *(extra_days or ())]
+    cursor = date(min(spanned).year, min(spanned).month, 1)
+    last = date(max(spanned).year, max(spanned).month, 1)
     while cursor <= last:
         months.append(_month_grid(cursor))
         cursor = (
