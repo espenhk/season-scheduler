@@ -28,6 +28,7 @@ from .origins import (
     MAY_16_AGREEMENT,
     OPEN_DATES,
     OWNER,
+    OWNER_HOME_DATES,
     REQUIREMENT,
     RULES,
     SOURCE_DOC,
@@ -581,6 +582,8 @@ class _Builder:
         for r in sorted(self.season.fixed_requirements, key=lambda r: (r.date, r.home_team)):
             agreed = (r.date.month, r.date.day) == (5, 16) and r.home_team in MAY_16_AGREEMENT
             origin = Origin(REQUIREMENT) if agreed else Origin()
+            if r.hard and (r.date, r.home_team) in OWNER_HOME_DATES:
+                origin = Origin(OWNER)
             if agreed:
                 self.notes.setdefault("required", {})[
                     "The 16 May agreement with Rosenborg and Brann is from SINTEF's 2017 "

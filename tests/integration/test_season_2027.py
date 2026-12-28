@@ -37,10 +37,10 @@ def test_the_promoted_clubs_replace_the_relegated_ones():
     assert "toppserien_2026" not in world.competitions
 
 
-def test_the_womens_world_cup_stops_toppserien_to_the_final():
+def test_toppserien_restarts_before_the_womens_world_cup_ends():
     world, season = _frame()
-    assert _blocked(world, season, "toppserien_2027", date(2027, 7, 25))
-    assert not _blocked(world, season, "toppserien_2027", date(2027, 7, 31))
+    assert _blocked(world, season, "toppserien_2027", date(2027, 7, 16))
+    assert not _blocked(world, season, "toppserien_2027", date(2027, 7, 17))
     # Eliteserien plays on: it restarts after its own break while the World Cup runs.
     assert not _blocked(world, season, "eliteserien_2027", date(2027, 7, 17))
 
@@ -71,7 +71,8 @@ def test_cup_results_already_played_cut_the_eliminated_clubs():
 def test_lillestrom_is_not_at_home_while_the_pitch_is_laid():
     world, season = _frame()
     blocked = season.venue_blacked_out_dates[world.team("lillestrom_m").home_venue]
-    assert {date(2027, 3, 12), date(2027, 3, 22)} <= set(blocked)
+    assert {date(2027, 3, 12), date(2027, 4, 3)} <= set(blocked)
+    assert date(2027, 4, 4) not in blocked
 
 
 def test_the_leagues_keep_their_report_colours():
