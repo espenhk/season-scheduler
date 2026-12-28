@@ -70,7 +70,22 @@ round's slot; `leg_ordering` judges those by their original round and
 calendar breaks, and `data/` entries it contradicts. Those are findings, not
 noise.
 
-### What worked for sourcing it
+`eliteserien_toppserien_2027` — NFF's published 2027 lists of 22 December 2026,
+both leagues in full, a comparison for our own plan and never planning input.
+NFF names a day for only 132 of the 372 matches. The other 240 sit on the
+league's preferred weekday in their round's window, marked `provisional`, with
+no kickoff time; the sidecar says which hard violations are artefacts of that and
+which are deliberate differences between our rules and NFF's plan.
+
+## Provisional days
+
+A CSV row with `provisional` set to `true` has a `date` the source does not
+publish. It is scored like any other row, and the report adds a "Provisional
+days" table: for each rule that looks at the day, how many violations or points
+rest on assumed days. Rules that only look at rounds and match order
+(`DAY_INDEPENDENT_RULES` in `terminliste/baseline.py`) are not split.
+
+### What worked for sourcing the 2026 list
 
 - **Primary source: NFF's own calendar export**, the "Last ned til Excel"
   link on each league's fotball.no page:
@@ -104,7 +119,7 @@ noise.
 
 1. **Get the fixtures.** Export or scrape the published list into
    `sources/<id>.csv` with the columns `competition,date,home_team,away_team`
-   (plus optional `venue`, `round` and `kickoff_time`). Give `round` whenever
+   (plus optional `venue`, `round`, `kickoff_time` and `provisional`). Give `round` whenever
    the source has it: without it rounds are inferred from the dates, and a
    league where that is ambiguous (a postponed match, an incomplete round) is
    scored without the round-keyed rules. Ids must match `data/` — `cli.py validate` lists

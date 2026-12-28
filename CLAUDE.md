@@ -65,11 +65,10 @@ and `score` all run fully offline with no external dependencies beyond
 `scripts/refresh_baselines.py` re-scores the real fixture lists committed
 under `baselines/` and rewrites their reports; run it (and commit the diff)
 after any change that could move a schedule's score, and note that its
-`--check` mode is asserted by the test suite. The committed 2026 baseline is
-currently round 1 only — `baselines/SOURCING_FIXTURES.md` has the recommended
-API and `scripts/fetch_real_schedule.py` usage for extending it to a full
-season from a machine with real network access (the cloud sandbox's egress
-policy blocks every fixture source, so that path is written but unverified).
+`--check` mode is asserted by the test suite. Two are committed: the played 2026
+season, and NFF's published 2027 lists, where matches without a published day sit on
+an assumed one marked `provisional`. They are comparisons only, never input to `data/`
+or a solver. `baselines/SOURCING_FIXTURES.md` covers sourcing a list.
 Club/venue data in `data/` is marked `verified: false` — assembled from web
 search rather than a fetchable source, so check it before relying on it for
 anything real. See `README.md` for the full architecture writeup, the

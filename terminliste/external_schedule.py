@@ -63,6 +63,8 @@ class RawEntry:
     kickoff_time: str | None = None
     locked: bool = False
     moved: bool = False
+    # The source publishes no day for it; `date` is an assumption (#196).
+    provisional: bool = False
 
 
 # (competition id, date, home team id, away team id): one row of a schedule.
@@ -85,6 +87,8 @@ class ExternalSchedule:
     unknown_rounds: frozenset[str] = frozenset()
     # The notes of leagues whose rows give rounds that cannot be used.
     bad_given_rounds: tuple[str, ...] = ()
+    # Keys of the rows marked `provisional`.
+    provisional: frozenset[str] = frozenset()
 
 
 def load_external_schedule(path: Path, world: World) -> tuple[list[Match], list[str]]:
@@ -127,15 +131,24 @@ def load_schedule(
     _mark_rearranged(entries, rearranged, path)
     rounds = _assign_rounds(entries, world)
     matches = _build_matches(entries, world, rounds.by_index)
+    provisional = frozenset(m.key for m, e in zip(matches, entries, strict=True) if e.provisional)
+    notes = list(rounds.notes)
+    if provisional:
+        notes.append(
+            f"{len(provisional)} of {len(matches)} matches have a provisional day, assumed where "
+            f"the source publishes none; what a day-level rule says about them is not a verdict "
+            f"on the source"
+        )
     return ExternalSchedule(
         matches=matches,
-        warnings=[*_coverage_warnings(world, entries), *rounds.notes],
+        warnings=[*_coverage_warnings(world, entries), *notes],
         locked=frozenset(m.key for m, e in zip(matches, entries, strict=True) if e.locked),
         has_rounds=bool(entries)
         and not rounds.unknown
         and all(e.round_number is not None for e in entries),
         unknown_rounds=frozenset(rounds.unknown),
         bad_given_rounds=tuple(rounds.bad_given),
+        provisional=provisional,
     )
 
 
@@ -193,6 +206,7 @@ def _parse_csv(path: Path) -> list[RawEntry]:
                     kickoff_time=(row.get("kickoff_time") or "").strip() or None,
                     locked=_parse_flag(row.get("locked")),
                     moved=_parse_flag(row.get("moved")),
+                    provisional=_parse_flag(row.get("provisional")),
                 )
             )
     return entries
@@ -228,6 +242,7 @@ def _parse_json(path: Path, option: str | None = None) -> list[RawEntry]:
                     ),
                     locked=_parse_flag(row.get("locked")),
                     moved=_parse_flag(row.get("moved")),
+                    provisional=_parse_flag(row.get("provisional")),
                 )
             )
         except KeyError as exc:

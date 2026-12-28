@@ -43,8 +43,18 @@ from .model.schema import Match
 from .model.travel import ApiTravelModel
 from .rounds.cup_schedule import CupSchedulingError
 from .rounds.european_schedule import EuropeanCascadeError
-from .scoring.base import EvalContext, Score, evaluate
+from .scoring.base import ConstraintResult, EvalContext, Score, evaluate
 from .scoring.registry import build_constraints
+
+# Rules whose verdict rests on rounds and match order, not on which day of its
+# round a match is played; every other rule is split out on provisional days.
+DAY_INDEPENDENT_RULES = (
+    "grass_away_round_one",
+    "home_away_balance",
+    "home_away_breaks",
+    "rematch_gap",
+    "season_start_finish",
+)
 
 
 class BaselineError(Exception):
@@ -85,6 +95,20 @@ class BaselineEvaluation:
     matches: list[Match]
     warnings: list[str]
     score: Score
+    # Keys of the matches whose day the source does not publish (#196).
+    provisional: frozenset[str] = frozenset()
+
+
+def provisional_share(result: ConstraintResult, provisional: frozenset[str]) -> tuple[int, float]:
+    """How much of a rule rests on assumed days: the events touching one, and
+    their points, split across an event's matches as the report splits them."""
+    if result.constraint_id in DAY_INDEPENDENT_RULES:
+        return 0, 0.0
+    touching = [(e, len(provisional.intersection(e.match_keys))) for e in result.events]
+    return (
+        sum(1 for _, hits in touching if hits),
+        sum(e.delta * hits / len(e.match_keys) for e, hits in touching if hits),
+    )
 
 
 def discover_baselines(sources_dir: Path, season_id: str | None = None) -> list[BaselineSource]:
@@ -236,6 +260,7 @@ def evaluate_baseline(source: BaselineSource, world: World) -> BaselineEvaluatio
         matches=matches,
         warnings=[*schedule.warnings, *cup_warnings],
         score=evaluate(matches, constraints, ctx),
+        provisional=schedule.provisional,
     )
 
 
@@ -268,6 +293,19 @@ def _json_payload(evaluation: BaselineEvaluation) -> dict:
     whose score moved is a one-line diff, not a reordered table.
     """
     source, score = evaluation.source, evaluation.score
+    provisional = evaluation.provisional
+    extra = {}
+    if provisional:
+        shares = {r.constraint_id: provisional_share(r, provisional) for r in score.results}
+        extra = {
+            "provisional_matches": len(provisional),
+            "provisional_hard_violations": sum(
+                shares[r.constraint_id][0] for r in score.hard_results()
+            ),
+            "soft_total_on_published_days": round(
+                score.soft_total - sum(shares[r.constraint_id][1] for r in score.soft_results()), 2
+            ),
+        }
     return {
         "id": source.id,
         "name": source.name,
@@ -280,6 +318,7 @@ def _json_payload(evaluation: BaselineEvaluation) -> dict:
         "hard_violations": score.hard_violations,
         "expected_hard_violations": source.expected_hard_violations,
         "soft_total": round(score.soft_total, 2),
+        **extra,
         "points": round(score.points, 1),
         "coverage_warnings": evaluation.warnings,
         "breakdown": [
@@ -301,6 +340,7 @@ def _json_payload(evaluation: BaselineEvaluation) -> dict:
                 "away": m.away_team,
                 "venue": m.venue,
                 **({"moved": True} if m.moved else {}),
+                **({"provisional": True} if m.key in provisional else {}),
             }
             for m in sorted(
                 evaluation.matches, key=lambda m: (m.date, m.competition_id, m.home_team)
@@ -344,6 +384,9 @@ def _markdown(evaluation: BaselineEvaluation, world: World) -> str:
     lines.append(f"- **Hard violations:** {score.hard_violations}")
     lines.append(f"- **Soft score:** {score.soft_total:.1f}")
     lines.append("")
+
+    if evaluation.provisional:
+        lines.extend(_provisional_section(evaluation))
 
     if source.expected_hard_violations:
         lines.append(
@@ -390,7 +433,7 @@ def _markdown(evaluation: BaselineEvaluation, world: World) -> str:
     lines.append("| --- | --- | --- | --- | --- |")
     for match in sorted(evaluation.matches, key=lambda m: (m.date, m.competition_id, m.home_team)):
         lines.append(
-            f"| {match.date.isoformat()} "
+            f"| {match.date.isoformat()}{' (assumed)' if match.key in evaluation.provisional else ''} "
             f"| {world.competition(match.competition_id).name} "
             f"| {world.team_label(match.home_team)} "
             f"| {world.team_label(match.away_team)} "
@@ -407,12 +450,40 @@ def _markdown(evaluation: BaselineEvaluation, world: World) -> str:
     return "\n".join(lines)
 
 
+def _provisional_section(evaluation: BaselineEvaluation) -> list[str]:
+    score, provisional = evaluation.score, evaluation.provisional
+    lines = [
+        "## Provisional days",
+        "",
+        f"{len(provisional)} of {len(evaluation.matches)} matches have no published day and are "
+        "scored on an assumed one. What the day-level rules say about them:",
+        "",
+        "| Rule | All | On assumed days |",
+        "| --- | ---: | ---: |",
+    ]
+    for result in score.hard_results():
+        hits, _ = provisional_share(result, provisional)
+        if hits:
+            lines.append(f"| `{result.constraint_id}` (violations) | {result.count} | {hits} |")
+    on_assumed = 0.0
+    for result in sorted(score.soft_results(), key=lambda r: r.constraint_id):
+        hits, points = provisional_share(result, provisional)
+        on_assumed += points
+        if hits:
+            lines.append(f"| `{result.constraint_id}` | {result.total:.1f} | {points:.1f} |")
+    lines.append(f"| Soft score | {score.soft_total:.1f} | {on_assumed:.1f} |")
+    lines.append("")
+    return lines
+
+
 __all__ = [
     "BaselineError",
     "BaselineEvaluation",
     "BaselineSource",
+    "DAY_INDEPENDENT_RULES",
     "discover_baselines",
     "evaluate_baseline",
     "load_baseline",
+    "provisional_share",
     "write_reports",
 ]

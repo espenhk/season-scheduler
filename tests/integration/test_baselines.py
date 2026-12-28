@@ -21,9 +21,12 @@ from terminliste.baseline import (
     discover_baselines,
     evaluate_baseline,
     load_baseline,
+    provisional_share,
 )
+from terminliste.external_schedule import load_schedule
 from terminliste.model.loader import load_world
 from terminliste.rounds.cup_schedule import CupSchedulingError
+from terminliste.scoring.base import ConstraintResult, Event
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
 SOURCES_DIR = PROJECT_ROOT / "baselines" / "sources"
@@ -114,6 +117,7 @@ def test_writes_to_an_out_of_tree_reports_dir_do_not_crash_on_the_display_path(t
     assert result.returncode == 0, result.stderr
     assert (tmp_path / "out" / "eliteserien_toppserien_2026.json").exists()
     assert (tmp_path / "out" / "eliteserien_toppserien_2026.md").exists()
+    assert (tmp_path / "out" / "eliteserien_toppserien_2027.md").exists()
 
 
 _DECLARED_COUNT_RE = re.compile(r"^(\w+)\s*\((\d+)\)")
@@ -330,3 +334,27 @@ def test_rearranged_matches_break_no_leg_order_or_reserve_date_rule(world, sourc
         assert sum(m.moved for m in evaluation.matches) == len(source.rearranged)
         counts = {r.constraint_id: r.count for r in evaluation.score.hard_results()}
         assert counts["leg_ordering"] == counts["reserve_date_unused"] == 0
+
+
+def test_a_row_without_a_kickoff_time_loads_and_provisional_rows_are_listed(world, tmp_path):
+    csv_path = tmp_path / "s.csv"
+    csv_path.write_text(
+        "competition,date,home_team,away_team,round,kickoff_time,provisional\n"
+        "eliteserien_2027,2027-05-30,brann_m,hamkam_m,10,,true\n"
+        "eliteserien_2027,2027-05-16,brann_m,kristiansund_m,8,17:00,\n",
+        encoding="utf-8",
+    )
+    schedule = load_schedule(csv_path, world.for_season(2027))
+    assumed, published = schedule.matches
+    assert (assumed.kickoff_time, published.kickoff_time) == (None, "17:00")
+    assert schedule.provisional == {assumed.key}
+    assert any("provisional day" in w for w in schedule.warnings)
+
+
+def test_provisional_share_splits_day_level_events_and_skips_round_level_rules():
+    events = [Event(delta=-4.0, detail="d", match_keys=("a", "b"))]
+    day_level = ConstraintResult("rest_comfort", "soft", -4.0, 1, events)
+    round_level = ConstraintResult("home_away_breaks", "soft", -4.0, 1, events)
+    assert provisional_share(day_level, frozenset({"a"})) == (1, -2.0)
+    assert provisional_share(day_level, frozenset()) == (0, 0)
+    assert provisional_share(round_level, frozenset({"a"})) == (0, 0.0)
