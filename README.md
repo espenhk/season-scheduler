@@ -7,7 +7,7 @@ Toppserien (women) 2026 — six clubs field a team in both, which is the
 coupling this project exists to handle well.
 
 The latest generated season reports are published at
-<https://espenhk.github.io/season-scheduler/> (a landing page linking `/<season>/`), rebuilt by CI after the tests pass on a merge to
+<https://espenhk.github.io/season-scheduler/> (a landing page with a card per season, linking `/<season>/`, in the report's style), rebuilt by CI after the tests pass on a merge to
 `main` (docs-only merges skip it; see `scripts/publish_web.py`) with a fixed iteration count, so the
 same seed reproduces the same page; the seeds and iteration count are in the
 report's "How this schedule was generated" section and the JSON twin.
@@ -39,8 +39,10 @@ To rebuild an older season, run the workflow by hand with its `season` input.
 holidays), not from where NFF placed matches (#191). It lists the rest of the 2026-27 cups and
 UEFA competitions, both 2027-28 editions, the cup results already played (`known_outcomes`) and
 a blackout of Åråsen to 3 April; many dates and all the odds are projections or estimates,
-marked in the data files (#192). Toppserien stops from 7 June and restarts with NFF on 17 July,
-before the Women's World Cup ends on 25 July. Easter Sunday is
+marked in the data files (#192). Known events at the grounds are blacked out on their own days,
+searched per ground in [docs/stadium-events-2027.md](docs/stadium-events-2027.md) (#235).
+Toppserien stops from 7 June and restarts with NFF on 17 July, before the Women's World Cup ends
+on 25 July. Easter Sunday is
 discouraged rather than closed and 23 June is open. The midweek round slots and reserve
 dates are this project's own, but for 23 June (NFF's round 13) and 1 December (its day for
 postponed Eliteserien matches).
@@ -775,24 +777,29 @@ reused as they are.
   fixed, so it returns one option. The soft `schedule_stability` rule
   (`-10` per fixture off its old date, only present in a re-plan) keeps what the
   new frame does not touch where it was.
-- A match can be left with no valid fallback on any day of its slot (a certain
-  European date now rules out the days it used to fall back to). The local and
-  `alns` solvers then move that one match out of the slot. A date must lift the
-  violation and break no other hard rule, and is picked like this (#220):
+- A result can leave a match that no day of its slot satisfies: too close to a
+  cup or European date (`cup_round_conflict`, `european_commitment_conflict`),
+  or with no valid fallback (`contingency_coverage`). The local and `alns`
+  solvers then move that one match out of the slot. `contingency_collision` is
+  outcome-dependent too but needs no move of its own: the planner leaves a match
+  uncovered sooner than give it a clashing fallback. A date must lift a
+  violation and break no other hard rule, and is picked like this (#220, #245):
   - The **decision day** is the day it is known whether the match has to move:
-    the last leg of the round leading to the one that would force it (the latest
-    of them, with several), and never before `--freeze-before`, which is also
-    the day when nothing earlier in the outcome tree dates it. Draw dates are
-    not in the data.
-  - A move of **one day** earlier or later comes first whenever it is valid and
-    falls after the decision day, however short the notice.
+    the `--freeze-before` date when the round forcing it is already certain.
+    Otherwise it is the last leg of the round leading to that one (the latest of
+    them, with several), and never before `--freeze-before`, which is also the
+    day when nothing earlier in the outcome tree dates it. Draw dates are not in
+    the data.
+  - A date at most **one day** from the published one comes first whenever it is
+    valid and falls after the decision day, however short the notice.
   - Otherwise the date is at least **7 days** after the decision day, and dates
     (weekends, reserve dates, extra slots and "NFF move" midweeks) are ranked by
     soft score plus a **notice bonus**, so travelling fans can plan: nothing at
     7 days, rising evenly to 20 points at 28 days. Ties go to the date nearest
     the old one. The three numbers are `reschedule_*` in `contingency_policy`.
-  - With no such date the violation stays. The match is moved now, not held as
-    a fallback, comes out marked `moved`, and a later revision keeps it there.
+  - With no such date the violation stays and the run says why. A repaired match
+    is moved now, not held as a fallback, comes out marked `moved`, and a later
+    revision keeps it there.
 - The CLI, the report ("Changes since the input schedule") and the JSON
   (`replan`) list the matches moved (from, to), the contingent rounds the results
   made certain or ruled out, and the number of fallback dates before and after.

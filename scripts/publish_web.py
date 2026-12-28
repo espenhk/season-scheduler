@@ -18,7 +18,6 @@ site/ is gitignored; the publish-pages workflow uploads it as the Pages artifact
 from __future__ import annotations
 
 import argparse
-import html
 import subprocess
 import sys
 import tempfile
@@ -33,6 +32,7 @@ SITE_DIR = PROJECT_ROOT / "site"
 sys.path.insert(0, str(PROJECT_ROOT))
 
 from terminliste.model.loader import load_world  # noqa: E402
+from terminliste.report.landing import render_landing  # noqa: E402
 from terminliste.solvers.multi import parse_solver_names, parse_top_n  # noqa: E402
 
 
@@ -121,33 +121,6 @@ def _keep(base_url: str, season: str, out: Path) -> bool:
     return True
 
 
-def _landing_page(seasons: list[str]) -> str:
-    links = "\n".join(
-        f'  <li><a href="{html.escape(s)}/">{html.escape(s)} season</a> '
-        f'(<a href="{html.escape(s)}/{html.escape(s)}.json">JSON</a>)</li>'
-        for s in seasons
-    )
-    return f"""<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="color-scheme" content="light dark">
-<title>Terminliste: proposed fixture lists</title>
-<style>body {{ font: 1.1rem/1.6 system-ui, sans-serif; max-width: 40rem; margin: 2rem auto; padding: 0 1rem; }}</style>
-</head>
-<body>
-<main>
-<h1>Proposed fixture lists</h1>
-<ul>
-{links}
-</ul>
-</main>
-</body>
-</html>
-"""
-
-
 def main() -> int:
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
@@ -217,7 +190,7 @@ def main() -> int:
                 (Path(tmp) / name / filename).replace(target / filename)
 
     published = sorted((p.parent.name for p in SITE_DIR.glob("*/index.html")), reverse=True)
-    (SITE_DIR / "index.html").write_text(_landing_page(published), encoding="utf-8")
+    render_landing(world, SITE_DIR, published)
     print(f"\nPublished {', '.join(published)} under {SITE_DIR}")
     return 0
 

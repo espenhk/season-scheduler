@@ -7,13 +7,20 @@ while it is still in infeasible territory.
 
 from __future__ import annotations
 
+from collections.abc import Iterator
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 from typing import ClassVar
 
 from ..contingency import ContingencyPlanner
-from ..model.schema import WEEKDAYS, Competition, FixedRequirement, FullRoundRequirement
-from ..rounds.commitments import CommitmentSet, CommitmentSource
+from ..model.schema import (
+    WEEKDAYS,
+    Competition,
+    FixedRequirement,
+    FullRoundRequirement,
+    Match,
+)
+from ..rounds.commitments import Commitment, CommitmentSet, CommitmentSource
 from .base import Constraint, ConstraintResult, EvalContext, Event, ScheduleIndex
 
 
@@ -489,30 +496,33 @@ class CommitmentConflict:
                         penalty -= self.weight * hit[0]
             return ConstraintResult(self.id, "hard", penalty, count, events)
 
+        for team_id, match, commitment in self.clashes(index):
+            rest_days = abs((match.date - commitment.date).days) - 1
+            count += 1
+            shortfall = commitment.min_rest_days - rest_days
+            penalty -= self.weight * shortfall
+            events.append(
+                Event(
+                    delta=-self.weight * shortfall,
+                    detail=(
+                        f"{ctx.world.team_label(team_id)} plays {match.date} in "
+                        f"{match.competition_id}, {rest_days} rest day(s) from "
+                        f"{commitment.label} on {commitment.date} — needs "
+                        f"{commitment.min_rest_days}"
+                    ),
+                    match_keys=(match.key,),
+                )
+            )
+
+        return ConstraintResult(self.id, "hard", penalty, count, events)
+
+    def clashes(self, index: ScheduleIndex) -> Iterator[tuple[str, Match, Commitment]]:
+        """Every (team, match, commitment) closer than the commitment allows."""
         for team_id, commitments in self._by_team.items():
             for match in index.by_team.get(team_id, ()):
                 for commitment in commitments:
-                    rest_days = abs((match.date - commitment.date).days) - 1
-                    if rest_days >= commitment.min_rest_days:
-                        continue
-                    count += 1
-                    shortfall = commitment.min_rest_days - rest_days
-                    penalty -= self.weight * shortfall
-                    if ctx.detail:
-                        events.append(
-                            Event(
-                                delta=-self.weight * shortfall,
-                                detail=(
-                                    f"{ctx.world.team_label(team_id)} plays {match.date} in "
-                                    f"{match.competition_id}, {rest_days} rest day(s) from "
-                                    f"{commitment.label} on {commitment.date} — needs "
-                                    f"{commitment.min_rest_days}"
-                                ),
-                                match_keys=(match.key,),
-                            )
-                        )
-
-        return ConstraintResult(self.id, "hard", penalty, count, events)
+                    if abs((match.date - commitment.date).days) - 1 < commitment.min_rest_days:
+                        yield team_id, match, commitment
 
 
 @dataclass

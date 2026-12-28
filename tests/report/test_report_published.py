@@ -72,7 +72,7 @@ def test_the_solver_options_are_the_same_with_and_without_it(built):
     extra = with_list["options"].pop()
     try:
         for data in (with_list, without):
-            data.pop("elapsed_s")
+            del data["elapsed_s"], data["generated_at"]
         assert json.dumps(with_list) == json.dumps(without)
     finally:
         with_list["options"].append(extra)

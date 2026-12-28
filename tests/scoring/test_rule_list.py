@@ -38,6 +38,12 @@ def test_every_soft_rule_says_whether_it_rewards_or_penalises():
     assert soft <= set(rule_list.EFFECTS)
 
 
+def test_single_closed_days_at_a_ground_share_a_line(world):
+    text = _text(world.for_season("2027"), "2027")
+    assert "- OBOS-ligaen — Sparebanken Norge Arena Kristiansand: Mon 12 Apr, Sun 25 Apr, " in text
+    assert "- Sun 21 Mar: Women's cup: Tromsø v Brann — Romssa Arena" in text
+
+
 def test_a_rule_added_to_the_registry_is_listed(world, monkeypatch):
     monkeypatch.setitem(registry.CONSTRAINT_DESCRIPTIONS, "brand_new_rule", "Something new.")
     assert "Something new." in _text(world, "2027")

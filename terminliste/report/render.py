@@ -2197,6 +2197,7 @@ def write_json(
     output_path: Path,
     locked: frozenset[str] = frozenset(),
     season_id: str | None = None,
+    generated_at: datetime | None = None,
     published: Sequence[PublishedList] = (),
 ) -> Path:
     """Machine-readable twin of the HTML, for diffing and test snapshots.
@@ -2207,6 +2208,7 @@ def write_json(
     stats = result.search_stats
     payload = {
         **({"season": season_id} if season_id else {}),
+        "generated_at": (generated_at or datetime.now(UTC)).isoformat(timespec="seconds"),
         "solver": result.solver,
         "base_seed": result.base_seed,
         "requested_iterations": result.requested_iterations,

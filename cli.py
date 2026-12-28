@@ -469,7 +469,11 @@ def cmd_generate(args: argparse.Namespace) -> int:
         published=published,
     )
     write_json(
-        result, json_path, replan.locked_keys if replan else frozenset(), season.id, published
+        result,
+        json_path,
+        replan.locked_keys if replan else frozenset(),
+        season.id,
+        published=published,
     )
 
     _print_summary(result)
