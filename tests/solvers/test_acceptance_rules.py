@@ -17,7 +17,7 @@ from terminliste.solvers.settings import LocalSearchSettings
 # Digest of the schedules, move counts and scores two seeds give with the annealing rule, taken
 # on main at f387c99 without the seam (the same digest comes out of that tree and of this one). The settings the seam does not touch
 # are pinned below, including the team swap off, since an operator's own behaviour is part of what the digest
-# covers (#151 changed it). Supported Pythons: the digest is the same on 3.11, 3.12 and 3.13. It
+# covers (#151 changed it). It
 # changes only when the annealing rule or the search it drives changes on purpose (the
 # Metropolis test, the cooling, an RNG draw in `_anneal`) or when something the pinned settings
 # cannot pin does (the restarts' starting schedule, #140). To print a new one:
@@ -45,8 +45,7 @@ def _solve(seed: int = 7, iterations: int = 1_500, **settings):
 
 
 def _rounded(value):
-    """Scores to six places: Python 3.12 sums floats with compensated summation, so a final
-    `evaluate` differs from 3.11's in the last bit while the search itself is identical."""
+    """Scores to six places, so the digest pins the search, not the last bit of a float total."""
     if isinstance(value, float):
         return round(value, 6)
     if isinstance(value, (list, tuple)):

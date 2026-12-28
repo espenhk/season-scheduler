@@ -119,7 +119,7 @@ def test_a_suite_asked_for_by_several_rules_runs_once():
 
 def test_global_paths_collapse_to_the_whole_tree():
     assert sel.select(["data/clubs.yaml", "terminliste/report/render.py"]) == ["."]
-    assert sel.matrix(["."])["include"][0] == {"suite": ".", "cpsat": True, "python": "3.11"}
+    assert sel.matrix(["."])["include"] == [{"suite": ".", "cpsat": True, "python": "3.13"}]
 
 
 def test_unclaimed_paths_run_everything_and_prose_runs_nothing():
@@ -137,16 +137,10 @@ def test_only_the_solver_and_integration_suites_get_cpsat():
     assert got == {"report": False, "solvers": True, "integration": True, "scripts": False}
 
 
-def test_only_the_full_run_also_uses_the_newest_python():
-    full = sel.matrix(["."])["include"]
-    assert [(e["suite"], e["python"]) for e in full] == [(".", "3.11"), (".", "3.13")]
-    assert {e["python"] for e in sel.matrix(["report", "solvers"])["include"]} == {"3.11"}
-
-
 def test_main_prints_a_matrix(capsys):
     assert sel.main(["terminliste/report/x.py"]) == 0
     assert json.loads(capsys.readouterr().out) == {
-        "include": [{"suite": "report", "cpsat": False, "python": "3.11"}]
+        "include": [{"suite": "report", "cpsat": False, "python": "3.13"}]
     }
 
 
