@@ -64,3 +64,6 @@ weights:
   grass_season_edge: 1.5
 
 comfortable_rest_days: 5
+
+# A late Sunday kickoff is penalised when the away trip home by road is this long.
+long_travel_hours: 4.0

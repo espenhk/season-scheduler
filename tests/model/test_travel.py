@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import math
+from dataclasses import replace
 
 import pytest
 
+from terminliste.model.schema import TravelOverride
 from terminliste.model.travel import (
     AIR_OVERHEAD_HOURS,
     UNTRAVELABLE_THRESHOLD_HOURS,
@@ -34,19 +36,35 @@ def test_oslo_bergen_great_circle_is_roughly_right(world):
     assert 280 <= km <= 330
 
 
-def test_override_takes_precedence_over_road_times_and_air(world, tmp_path):
-    travel = ApiTravelModel(world, ground_times_path=tmp_path / "travel_times.yml")
-    # travel_overrides.yml sets Bergen-Oslo to 7.5h by train; the air-travel
-    # estimate for this distance is much smaller and would win the min()
-    # if the override didn't take precedence.
-    overridden = travel.hours("brann_stadion", "intility_arena")
-    assert overridden == 7.5
+def _with_override(world, hours):
+    override = TravelOverride(a="brann_stadion", b="intility_arena", hours=hours)
+    return replace(world, travel_overrides=[override])
 
 
-def test_null_override_means_unreachable(world, tmp_path):
-    travel = ApiTravelModel(world, ground_times_path=tmp_path / "travel_times.yml")
-    hours = travel.hours("romssa_arena", "intility_arena")
-    assert math.isinf(hours)
+def test_override_takes_precedence_over_road_times_and_air(world):
+    travel = ApiTravelModel(_with_override(world, 7.5))
+    assert travel.hours("brann_stadion", "intility_arena") == 7.5
+    assert travel.road_hours("brann_stadion", "intility_arena") == 7.5
+
+
+def test_null_override_means_unreachable(world):
+    travel = ApiTravelModel(_with_override(world, None))
+    assert math.isinf(travel.hours("brann_stadion", "intility_arena"))
+    assert math.isinf(travel.road_hours("brann_stadion", "intility_arena"))
+
+
+def test_long_pair_is_flown_but_keeps_its_road_time(world):
+    travel = ApiTravelModel(world)
+    assert travel.hours("brann_stadion", "intility_arena") < 3.0
+    assert travel.road_hours("brann_stadion", "intility_arena") > 7.0
+
+
+def test_committed_overrides_say_why_they_differ_from_the_road_time(world):
+    road = ApiTravelModel(replace(world, travel_overrides=[]))
+    for override in world.travel_overrides:
+        assert override.note
+        measured = road.road_hours(override.a, override.b)
+        assert override.hours is None or abs(override.hours - measured) >= 0.25
 
 
 def test_uncovered_nearby_pair_falls_back_to_air_estimate(world, tmp_path):
@@ -60,8 +78,7 @@ def test_uncovered_nearby_pair_falls_back_to_air_estimate(world, tmp_path):
 
 
 def test_uncovered_distant_pair_gets_a_sensible_flight_estimate(world, tmp_path):
-    """Trondheim-Stavanger has no curated override; without a road time on
-    file, the model should still report a finite, reachable flight time
+    """Trondheim-Stavanger without a road time on file: the model should still report a finite, reachable flight time
     rather than treating the pair as unreachable. Explicit empty path for the
     same reason as the nearby-pair test above."""
     travel = ApiTravelModel(world, ground_times_path=tmp_path / "travel_times.yml")
