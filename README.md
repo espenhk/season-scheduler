@@ -42,7 +42,8 @@ a blackout of Åråsen for Lillestrøm's first two rounds; many dates and all th
 projections or estimates, marked in the data files (#192). Toppserien stops from 7 June to the
 Women's World Cup final on 25 July, longer than NFF's own break. Easter Sunday is
 discouraged rather than closed and 23 June is open. The midweek round slots and reserve
-dates are this project's own, not published NFF dates.
+dates are this project's own, but for 23 June (NFF's round 13) and 1 December (its day for
+postponed Eliteserien matches).
 
 ## Quickstart
 
