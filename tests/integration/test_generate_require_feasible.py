@@ -107,6 +107,7 @@ def test_publish_web_requires_feasible(monkeypatch, tmp_path):
     assert publish_web.main() == 0
     cmd, kw = calls[0]
     assert "--require-feasible" in cmd
+    assert "--with-baseline" in cmd  # always shown (#228)
     assert kw["check"] is True
     assert (tmp_path / "2026" / "index.html").read_text() == "new html"
     assert (tmp_path / "2026" / "2026.json").read_text() == "new json"
@@ -129,6 +130,21 @@ def test_publish_web_passes_every_solver_through(monkeypatch, tmp_path):
     cmd = calls[0]
     passed = [cmd[i + 1] for i, arg in enumerate(cmd) if arg == "--solver"]
     assert passed == ["local", "cpsat", "alns"]
+
+
+def test_publish_web_can_leave_the_published_list_off(monkeypatch, tmp_path):
+    calls = []
+
+    def fake_run(cmd, **kw):
+        calls.append(cmd)
+        (_out_dir(cmd) / "2026.html").write_text("html")
+        (_out_dir(cmd) / "2026.json").write_text("json")
+
+    monkeypatch.setattr(publish_web, "SITE_DIR", tmp_path)
+    monkeypatch.setattr(publish_web.subprocess, "run", fake_run)
+    monkeypatch.setattr(sys, "argv", ["publish_web.py", "--no-baseline"])
+    assert publish_web.main() == 0
+    assert "--with-baseline" not in calls[0]
 
 
 def test_publish_web_iterations_replace_the_time_budget(monkeypatch, tmp_path):

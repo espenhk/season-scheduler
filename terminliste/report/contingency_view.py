@@ -7,6 +7,7 @@ from __future__ import annotations
 import math
 import re
 from collections import defaultdict
+from collections.abc import Container
 from dataclasses import dataclass, field
 from datetime import date
 
@@ -188,6 +189,7 @@ def contingency_view(
     matches: list[Match],
     commitments: CommitmentSet,
     index: MoveIndex | None = None,
+    provisional: Container[str] = (),
 ) -> dict | None:
     """The plan's moves as one row per match and destination, in date order;
     each row names its triggers as chips with their probability."""
@@ -202,7 +204,8 @@ def contingency_view(
                 {
                     "fixture": _fixture_label(world, match),
                     "key": fixture_key(match),
-                    "from": day_label(match.date),
+                    "from": day_label(match.date)
+                    + (" (assumed)" if match.key in provisional else ""),
                     "to": day_label(move.to_date),
                     "shift": shift_text((move.to_date - match.date).days),
                     "kind": KIND_LABELS[move.kind],

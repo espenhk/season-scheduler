@@ -77,6 +77,7 @@ def build_season_report(season: str, out: Path) -> str:
             "2",
             "--scenarios",
             "20",
+            "--with-baseline",
             "--seed",
             "1",
             "--out",

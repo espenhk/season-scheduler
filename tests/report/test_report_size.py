@@ -2,7 +2,8 @@
 
 The 2026 season and the newest one are built for real (a one-second search is enough: the
 page's size depends on the fixtures and their badges, not on how well they were placed), and the
-newest one once more as a four-solver comparison (#230), and the pages measured. The limits, in `terminliste/report/limits.py`, are a sanity ceiling
+newest one once more as a four-solver comparison (#230), each with the published list's
+tab (#228), and the pages measured. The limits, in `terminliste/report/limits.py`, are a sanity ceiling
 against runaway growth, such as an accidental per-fixture duplication, not a target.
 
 Live nodes are counted for every option in its default view and in the busiest one, the
@@ -75,6 +76,8 @@ def season_page(request, tmp_path_factory):
             "42",
             "--time-budget",
             "1",
+            # As the Pages build has it (#228).
+            "--with-baseline",
             "--out",
             str(out),
         ],

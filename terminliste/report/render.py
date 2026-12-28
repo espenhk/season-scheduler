@@ -18,7 +18,7 @@ import math
 import re
 import subprocess
 from collections import defaultdict
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from dataclasses import replace
 from datetime import UTC, date, datetime
 from pathlib import Path
@@ -26,6 +26,7 @@ from pathlib import Path
 from jinja2 import Environment, FileSystemLoader
 from markupsafe import Markup
 
+from ..baseline import BaselineEvaluation, PublishedList, assumed_rows, assumed_totals
 from ..display import short_date
 from ..frame import build_playoff_weeks
 from ..model.calendar import SeasonCalendar, build_calendar, calendars_by_competition
@@ -103,6 +104,7 @@ def render_report(
     json_name: str | None = None,
     generated_at: datetime | None = None,
     commitments: CommitmentSet | None = None,
+    published: Sequence[PublishedList] = (),
 ) -> Path:
     """Render a solver result (or a single scored schedule) as one HTML page.
 
@@ -120,6 +122,9 @@ def render_report(
 
     `commitments` word the contingency table's triggers and mark the days a
     team plays only if it advances.
+
+    `published` lists are drawn as options after the solver's, marked as
+    comparisons and left out of every "best" (#228).
     """
     env = Environment(
         loader=FileSystemLoader(TEMPLATE_DIR),
@@ -153,9 +158,11 @@ def render_report(
     )
     calendar_legend = _calendar_legend(world, competition_colors)
     teams = payload.team_table(world)
-    rule_ids = _rule_ids(result.candidates)
+    candidates = [*result.candidates, *(p.candidate for p in published)]
+    evaluations = [p.evaluation for p in published]
+    rule_ids = _rule_ids(candidates)
     rule_index = {rule_id: i for i, rule_id in enumerate(rule_ids)}
-    hard_ids = {r.constraint_id for c in result.candidates for r in c.score.hard_results()}
+    hard_ids = {r.constraint_id for c in candidates for r in c.score.hard_results()}
 
     options = [
         _build_option(
@@ -168,14 +175,22 @@ def render_report(
             rule_index,
             full_diagnostics,
             commitments or CommitmentSet(),
+            evaluation,
         )
-        for candidate in result.candidates
+        for candidate, evaluation in zip(
+            candidates, [None] * len(result.candidates) + evaluations, strict=True
+        )
     ]
 
-    for option, (points_text, tag) in zip(options, _score_marks(options), strict=True):
+    solved = options[: len(result.candidates)]
+    for option, (points_text, tag) in zip(solved, _score_marks(solved), strict=True):
         option["points_text"] = points_text
         option["tag"] = tag
-    comparison = _comparison_view(world, result.candidates, options, rule_ids)
+    decimals = 1 if any("." in o["points_text"] for o in solved) else 0
+    for option in options[len(solved) :]:
+        option["points_text"] = f"{option['points']:.{decimals}f}"
+        option["tag"] = "comparison"
+    comparison = _comparison_view(world, candidates, options, rule_ids, evaluations)
 
     competitions = payload.competition_table(
         shared_entries + [e for option in options for e in option["league_entries"]],
@@ -222,7 +237,7 @@ def render_report(
         run_facts=_run_facts(result),
         options=options,
         comparison=comparison,
-        solver_groups=_solver_groups(result, options, _leagues(world)),
+        solver_groups=_solver_groups(result, solved, _leagues(world)),
         search_stats=_search_stats_view(result.search_stats, _leagues(world)),
         all_clubs=sorted(world.clubs.values(), key=lambda c: c.name),
         warnings=warnings or [],
@@ -232,7 +247,7 @@ def render_report(
         season_exclusions=_season_exclusions(world, season),
         slot_views=_slot_views(world, season, result),
         flag_legend=_flag_legend(options, hard_ids, _leagues(world)),
-        description=_description(world, season, result),
+        description=_description(world, season, result, published),
         club_key=_club_key(world),
         band_strong=SCORE_STRONG,
         band_fair=SCORE_FAIR,
@@ -277,12 +292,15 @@ def _default_title(world: World, season: Season) -> str:
     return f"{_league_names(world, season)} {season.year} — proposed fixture list"
 
 
-def _description(world: World, season: Season, result: SolverResult) -> str:
+def _description(
+    world: World, season: Season, result: SolverResult, published: Sequence[PublishedList]
+) -> str:
     """The page's meta description (#39)."""
     options = len(result.candidates)
     return (
         f"{_league_names(world, season)} {season.year}: "
-        f"{options} scored fixture list{'' if options == 1 else 's'}, "
+        f"{options} scored fixture list{'' if options == 1 else 's'}"
+        f"{' beside the published one' if published else ''}, "
         "with the rules each one satisfies or bends, and calendar and per-club views."
     )
 
@@ -412,10 +430,14 @@ def _build_option(
     rule_index: dict[str, int],
     full_diagnostics: bool = False,
     commitments: CommitmentSet | None = None,
+    evaluation: BaselineEvaluation | None = None,
 ) -> dict:
     score = candidate.score
     limit = 200 if full_diagnostics else 4
     entries = _match_entries(world, candidate, dual_club_ids, competition_colors)
+    if evaluation:
+        for entry in entries:
+            entry["window"] = evaluation.provisional.get(entry["key"])
     commitments = commitments or CommitmentSet()
     move_index = MoveIndex(world, candidate.contingency_plan, candidate.matches, commitments)
     move_triggers, move_wire = moves_wire(move_index)
@@ -436,8 +458,14 @@ def _build_option(
     month_calendar, month_calendar_details = _month_calendar_view(combined_entries, move_days)
     shown_competitions = {entry["competition_id"] for entry in combined_entries}
     gross = _gross_movement(score)
+    if evaluation:
+        for row in moves:
+            row["assumed"] = any(
+                e["uid"] == row["uid"] and e["window"] is not None for e in entries
+            )
     return {
         "label": candidate.label,
+        "published": _published_view(world, evaluation) if evaluation else None,
         "moves": moves,
         "calendar_legend": [
             {**row, "cls": payload.competition_class(row["id"])}
@@ -475,7 +503,12 @@ def _build_option(
         "soft": _soft_summary(score, gross, world, pinned),
         "fairness": fairness,
         "contingency": contingency_view(
-            world, candidate.contingency_plan, candidate.matches, commitments, move_index
+            world,
+            candidate.contingency_plan,
+            candidate.matches,
+            commitments,
+            move_index,
+            evaluation.provisional if evaluation else {},
         ),
         "robustness": robustness_view(candidate.robustness),
         "replan": replan_view(world, candidate.replan),
@@ -504,7 +537,45 @@ def _build_option(
             fairness=fairness,
             limit=limit,
             full=full_diagnostics,
+            published=evaluation is not None,
         ),
+    }
+
+
+def _published_view(world: World, evaluation: BaselineEvaluation) -> dict:
+    """The explanation at the top of a published list's panel."""
+    source, score = evaluation.source, evaluation.score
+    split = None
+    if evaluation.provisional:
+        assumed, published_soft = assumed_totals(evaluation)
+        split = {
+            "matches": len(evaluation.provisional),
+            "hard_any_day": score.hard_violations - assumed,
+            "hard_assumed": assumed,
+            "soft_published": published_soft,
+            "rows": [
+                [
+                    (rule_name(rule_id) if rule_id else "Soft score")
+                    + (" (violations)" if violations else ""),
+                    total,
+                    share,
+                ]
+                for rule_id, violations, total, share in assumed_rows(evaluation)
+            ],
+        }
+    return {
+        "name": source.name,
+        "contains": source.contains,
+        "sources": source.sources,
+        "retrieved": source.retrieved,
+        "verified": source.verified,
+        "coverage": source.coverage,
+        "matches": len(evaluation.matches),
+        "hard": score.hard_violations,
+        "soft": score.soft_total,
+        "split": split,
+        "expected": source.expected_hard_violations,
+        "warnings": evaluation.warnings,
     }
 
 
@@ -685,8 +756,57 @@ def _option_summaries(
     return summaries
 
 
+def _published_rows(
+    candidates: list[Candidate], evaluations: list[BaselineEvaluation], solved: int
+) -> list[dict]:
+    """How many of each solver option's league fixtures sit where a published
+    list has them: on its day, or, where it publishes none, inside its window."""
+    sections = []
+    for evaluation in evaluations:
+        days: dict[tuple, set[date]] = defaultdict(set)
+        windows: dict[tuple, list[tuple[date, date]]] = defaultdict(list)
+        for match in evaluation.matches:
+            fixture = (match.competition_id, match.home_team, match.away_team)
+            window = evaluation.provisional.get(match.key)
+            if window:
+                windows[fixture].append(window)
+            else:
+                days[fixture].add(match.date)
+
+        def on_day(match: Match, days=days) -> bool:
+            return match.date in days.get(
+                (match.competition_id, match.home_team, match.away_team), ()
+            )
+
+        def in_window(match: Match, windows=windows) -> bool:
+            fixture = (match.competition_id, match.home_team, match.away_team)
+            return any(start <= match.date <= end for start, end in windows.get(fixture, ()))
+
+        label = evaluation.source.label
+        published_days = len(evaluation.matches) - len(evaluation.provisional)
+        measures = [(f"Same date as in {label}", on_day, published_days)]
+        if evaluation.provisional:
+            measures.append(
+                ("In its round window (no day published)", in_window, len(evaluation.provisional))
+            )
+        rows = []
+        for text, test, out_of in measures:
+            cells = [
+                {"text": f"{sum(map(test, c.matches))} of {out_of}", "sub": "", "best": False}
+                for c in candidates[:solved]
+            ]
+            cells += [{"text": "—", "sub": "", "best": False}] * (len(candidates) - solved)
+            rows.append({"label": text, "cells": cells, "best": [False] * len(candidates)})
+        sections.append({"title": f"Fixtures in common with {label}", "rows": rows})
+    return sections
+
+
 def _comparison_view(
-    world: World, candidates: list[Candidate], options: list[dict], rule_ids: list[str]
+    world: World,
+    candidates: list[Candidate],
+    options: list[dict],
+    rule_ids: list[str],
+    evaluations: Sequence[BaselineEvaluation] = (),
 ) -> dict | None:
     """The side-by-side table of the options, or None with one option.
 
@@ -694,10 +814,14 @@ def _comparison_view(
     best value is the one that adds most (or costs least). Hard-rule violations
     are the exception: fewer is better. Rules that add nothing in any option
     are listed once, not as rows.
+
+    The last `len(evaluations)` candidates are published lists: shown in every
+    row, but never marked best or counted in the summaries (#228).
     """
     if len(candidates) < 2:
         return None
     count = len(candidates)
+    solved = count - len(evaluations)
     results = [{r.constraint_id: r for r in c.score.results} for c in candidates]
     kinds: dict[str, str] = {}
     for per_option in results:
@@ -709,7 +833,7 @@ def _comparison_view(
         return None if result is None else round(result.total, 1)
 
     def row(label, numbers, texts, subs=None, higher_is_better=True) -> dict:
-        best = _best(numbers, higher_is_better)
+        best = _best(numbers[:solved], higher_is_better) + [False] * (count - solved)
         cells = [
             {"text": texts[i], "sub": subs[i] if subs else "", "best": best[i]}
             for i in range(count)
@@ -722,14 +846,15 @@ def _comparison_view(
         [option["points_text"] for option in options],
     )
 
-    diffs = [_fixture_diff(world, candidates[0].matches, c.matches) for c in candidates[1:]]
+    diffs = [_fixture_diff(world, candidates[0].matches, c.matches) for c in candidates[1:solved]]
     fixture_row = {
         "label": f"Fixtures that differ from {options[0]['label']}",
         "cells": [{"text": "baseline", "sub": "", "best": False}]
         + [
             {"text": f"{diff['count']} of {diff['total']}", "sub": "", "best": False}
             for diff in diffs
-        ],
+        ]
+        + [{"text": "—", "sub": "", "best": False}] * (count - solved),
         "best": [False] * count,
     }
 
@@ -751,10 +876,14 @@ def _comparison_view(
             row(headline_labels[rule_id], [contribution(i, rule_id) for i in range(count)], shown)
         )
 
+    on_assumed = [
+        f"{assumed_totals(e)[0]} on assumed days" if e.provisional else "" for e in evaluations
+    ]
     hard_row = row(
         "Hard-rule violations",
         [option["hard_violations"] for option in options],
         [str(option["hard_violations"]) for option in options],
+        subs=[""] * solved + on_assumed,
         higher_is_better=False,
     )
 
@@ -781,7 +910,8 @@ def _comparison_view(
     soft_rows.sort(key=lambda entry: (-entry[0], entry[1]["label"]))
     quiet.sort()
 
-    sections = [{"title": "Overall", "rows": [score_row, fixture_row]}]
+    sections = [{"title": "Overall", "rows": [score_row, fixture_row][: 2 if diffs else 1]}]
+    sections += _published_rows(candidates, evaluations, solved)
     if headline_rows:
         sections.append({"title": "Headline numbers", "rows": headline_rows})
     sections.append({"title": "Hard rules", "rows": [hard_row]})
@@ -789,10 +919,15 @@ def _comparison_view(
         {"title": "Soft points by rule, largest movement first", "rows": [e[1] for e in soft_rows]}
     )
 
-    summaries = _option_summaries(
-        [(entry[1]["label"], entry[2]) for entry in soft_rows],
-        [option["hard_violations"] for option in options],
+    summaries = (
+        _option_summaries(
+            [(entry[1]["label"], entry[2][:solved]) for entry in soft_rows],
+            [option["hard_violations"] for option in options[:solved]],
+        )
+        if solved > 1
+        else ["The only solver option, so no value is marked best."]
     )
+    summaries += ["Published list, for comparison only."] * (count - solved)
     columns = []
     for i, option in enumerate(options):
         tag = option["tag"]
@@ -802,7 +937,10 @@ def _comparison_view(
                 "label": option["label"],
                 "seed": candidates[i].seed or None,
                 "tag": tag,
-                "tag_short": None if tag is None else ("top" if tag == "top score" else "tied"),
+                "tag_short": {None: None, "top score": "top", "comparison": "list"}.get(
+                    tag, "tied"
+                ),
+                "published": i >= solved,
                 "summary": summaries[i],
             }
         )
@@ -811,9 +949,10 @@ def _comparison_view(
         "sections": sections,
         "quiet": quiet,
         "baseline": options[0]["label"],
+        "published": count - solved,
         "diffs": [
             {"label": option["label"], **diff}
-            for option, diff in zip(options[1:], diffs, strict=True)
+            for option, diff in zip(options[1:solved], diffs, strict=True)
         ],
     }
 
@@ -2058,11 +2197,13 @@ def write_json(
     output_path: Path,
     locked: frozenset[str] = frozenset(),
     season_id: str | None = None,
+    published: Sequence[PublishedList] = (),
 ) -> Path:
     """Machine-readable twin of the HTML, for diffing and test snapshots.
 
     `locked` are the keys of a re-plan's locked matches, written back as
-    `locked: true` so the next re-plan keeps them frozen (#13)."""
+    `locked: true` so the next re-plan keeps them frozen (#13). `published`
+    lists follow the solver's options, tagged `solver: baseline` (#228)."""
     stats = result.search_stats
     payload = {
         **({"season": season_id} if season_id else {}),
@@ -2079,57 +2220,82 @@ def write_json(
             else {"search_stats": _stats_json(stats)}
         ),
         "options": [
-            {
-                "label": candidate.label,
-                **(
-                    {"solver": candidate.solver, "index": candidate.index}
-                    if candidate.solver
-                    else {}
-                ),
-                "seed": candidate.seed,
-                "hard_violations": candidate.score.hard_violations,
-                "soft_total": round(candidate.score.soft_total, 2),
-                "points": round(candidate.score.points, 1),
-                "breakdown": [
-                    {
-                        "constraint": r.constraint_id,
-                        "kind": r.kind,
-                        "total": round(r.total, 2),
-                        "count": r.count,
-                    }
-                    for r in candidate.score.results
-                ],
-                "matches": [
-                    {
-                        "date": m.date.isoformat(),
-                        "competition": m.competition_id,
-                        "round": m.round_index + 1,
-                        "leg": m.leg,
-                        "home": m.home_team,
-                        "away": m.away_team,
-                        "venue": m.venue,
-                        "kickoff_time": m.kickoff_time,
-                        **({"locked": True} if m.key in locked else {}),
-                        **({"moved": True} if m.moved else {}),
-                    }
-                    for m in candidate.matches
-                ],
-                **(
-                    {"contingency_plan": candidate.contingency_plan.to_dict(candidate.matches)}
-                    if candidate.contingency_plan is not None
-                    else {}
-                ),
-                **(
-                    {"robustness": candidate.robustness.to_dict()}
-                    if candidate.robustness is not None
-                    else {}
-                ),
-                **({"replan": candidate.replan.to_dict()} if candidate.replan is not None else {}),
-                "move_alternatives": [a.to_dict() for a in candidate.move_alternatives],
-            }
-            for candidate in result.candidates
+            *(_option_json(c, locked) for c in result.candidates),
+            *(_published_json(p, locked) for p in published),
         ],
     }
     output_path.parent.mkdir(parents=True, exist_ok=True)
     output_path.write_text(json.dumps(payload, indent=2), encoding="utf-8")
     return output_path
+
+
+def _option_json(candidate: Candidate, locked: frozenset[str]) -> dict:
+    return {
+        "label": candidate.label,
+        **({"solver": candidate.solver, "index": candidate.index} if candidate.solver else {}),
+        "seed": candidate.seed,
+        "hard_violations": candidate.score.hard_violations,
+        "soft_total": round(candidate.score.soft_total, 2),
+        "points": round(candidate.score.points, 1),
+        "breakdown": [
+            {
+                "constraint": r.constraint_id,
+                "kind": r.kind,
+                "total": round(r.total, 2),
+                "count": r.count,
+            }
+            for r in candidate.score.results
+        ],
+        "matches": [
+            {
+                "date": m.date.isoformat(),
+                "competition": m.competition_id,
+                "round": m.round_index + 1,
+                "leg": m.leg,
+                "home": m.home_team,
+                "away": m.away_team,
+                "venue": m.venue,
+                "kickoff_time": m.kickoff_time,
+                **({"locked": True} if m.key in locked else {}),
+                **({"moved": True} if m.moved else {}),
+            }
+            for m in candidate.matches
+        ],
+        **(
+            {"contingency_plan": candidate.contingency_plan.to_dict(candidate.matches)}
+            if candidate.contingency_plan is not None
+            else {}
+        ),
+        **(
+            {"robustness": candidate.robustness.to_dict()}
+            if candidate.robustness is not None
+            else {}
+        ),
+        **({"replan": candidate.replan.to_dict()} if candidate.replan is not None else {}),
+        "move_alternatives": [a.to_dict() for a in candidate.move_alternatives],
+    }
+
+
+def _published_json(published: PublishedList, locked: frozenset[str]) -> dict:
+    """A published list's option: as a solver's, plus its provenance, the
+    published/assumed split and the window of each match on an assumed day."""
+    evaluation = published.evaluation
+    option = _option_json(published.candidate, locked)
+    provenance: dict = {
+        "id": evaluation.source.id,
+        "sources": evaluation.source.sources,
+        "retrieved": evaluation.source.retrieved,
+        "verified": evaluation.source.verified,
+    }
+    if evaluation.provisional:
+        assumed, published_soft = assumed_totals(evaluation)
+        provenance |= {
+            "provisional_matches": len(evaluation.provisional),
+            "provisional_hard_violations": assumed,
+            "soft_total_on_published_days": round(published_soft, 2),
+        }
+        for row, match in zip(option["matches"], published.candidate.matches, strict=True):
+            if window := evaluation.provisional.get(match.key):
+                row["provisional"] = True
+                row["window_start"], row["window_end"] = (day.isoformat() for day in window)
+    return {**option, "published": provenance}
