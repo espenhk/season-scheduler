@@ -130,7 +130,7 @@ def test_a_run_with_the_partial_moves_and_the_random_draw_off_is_pinned_to_its_o
     fingerprint = sorted(sorted((m.key, str(m.date)) for m in c.matches) for c in result.candidates)
     # Change the hash only when the four-operator search is meant to change.
     assert hashlib.sha256(repr(fingerprint).encode()).hexdigest() == (
-        "d153e4b0acf9011b4a799557ee24833bb02b81947dffc383f4a64b232ec80036"
+        "c0c2a10e5c73457928708b7e5c7bfa9fcc2edadfc71ee9e6117cc2469f00871d"
     )
 
 

@@ -46,6 +46,7 @@ from .soft import (
     RestComfort,
     RivalryFixtureOnDate,
     ScheduleStability,
+    SeasonStartFinish,
     SoftVenuePreference,
     TvTimeSpread,
 )
@@ -114,6 +115,10 @@ def build_constraints(
             ConsecutiveAwayDays(competitions=competitions),
             HomeAwayBreaks(competitions=competitions),
             HomeAwayBalance(competitions=competitions),
+            SeasonStartFinish(
+                competitions=competitions,
+                exempt=frozenset(e.team for e in season.start_finish_exemptions),
+            ),
             RestComfort(competitions=competitions),
             SoftVenuePreference(competitions=competitions),
             GrassAwayRoundOne(competitions=competitions),
@@ -168,6 +173,7 @@ CONSTRAINT_DESCRIPTIONS: dict[str, str] = {
     "consecutive_away_days": "A club's two teams away on back-to-back days, within travel range.",
     "home_away_breaks": "Runs of three or more consecutive home or away matches.",
     "home_away_balance": "Home and away spread evenly within each half of the season.",
+    "season_start_finish": "A team does not open with two home or two away matches, or open and close the season on the same side.",
     "rest_comfort": "Rest gaps at or above the comfortable target, not just the legal minimum.",
     "soft_venue_preference": "Matches avoid dates that are legal but discouraged.",
     "final_round_same_slot": "Every league's final round shares one date and kickoff time.",
@@ -205,6 +211,7 @@ RULE_NAMES: dict[str, str] = {
     "consecutive_away_days": "Back-to-back away days",
     "home_away_breaks": "Long home or away runs",
     "home_away_balance": "Home and away balance",
+    "season_start_finish": "Season start and finish",
     "rest_comfort": "Comfortable rest",
     "soft_venue_preference": "Discouraged dates",
     "final_round_same_slot": "Final round in one slot",
@@ -242,6 +249,7 @@ BADGE_LABELS: dict[str, str] = {
     "consecutive_away_days": "away pair",
     "home_away_breaks": "long run",
     "home_away_balance": "imbalance",
+    "season_start_finish": "start/finish",
     "rest_comfort": "short rest",
     "soft_venue_preference": "discouraged date",
     "final_round_same_slot": "final-round slot",
@@ -272,6 +280,7 @@ COVERAGE_UNITS: dict[str, str] = {
     "consecutive_home_days": "home matches of two-team clubs",
     "rest_comfort": "gaps",
     "home_away_balance": "team half-seasons",
+    "season_start_finish": "season starts and finishes",
 }
 
 
