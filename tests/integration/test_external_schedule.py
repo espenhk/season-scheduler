@@ -7,13 +7,20 @@ import json
 import os
 import subprocess
 import sys
+from datetime import date
 from pathlib import Path
 
 import pytest
 
-from terminliste.external_schedule import ExternalScheduleError, load_external_schedule
+from terminliste.external_schedule import (
+    ExternalScheduleError,
+    load_external_schedule,
+    load_schedule,
+)
+from terminliste.report.render import write_json
 from terminliste.scoring.base import EvalContext, evaluate
 from terminliste.scoring.registry import build_constraints
+from terminliste.solvers.base import Candidate, SolverResult
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
 
@@ -670,3 +677,46 @@ def test_unknown_rounds_keep_the_tv_time_collision_penalty():
         -2.0,
         1,
     )
+
+
+def _two_meetings(tmp_path, moved: str) -> Path:
+    """Round 8's match, played after the reverse fixture of round 24."""
+    path = tmp_path / "moved.csv"
+    rows = [
+        "competition,date,home_team,away_team,round,moved",
+        f"eliteserien_2026,2026-05-20,brann_m,viking_m,8,{moved}",
+        "eliteserien_2026,2026-04-30,viking_m,brann_m,24,",
+    ]
+    path.write_text("\n".join(rows) + "\n", encoding="utf-8")
+    return path
+
+
+def test_the_moved_column_is_read_and_orders_the_legs_by_round(tmp_path, world):
+    plain, _ = load_external_schedule(_two_meetings(tmp_path, ""), world)
+    assert [(m.moved, m.leg) for m in plain] == [(False, 2), (False, 1)]
+
+    marked, _ = load_external_schedule(_two_meetings(tmp_path, "true"), world)
+    assert [(m.moved, m.leg, m.round_index) for m in marked] == [(True, 1, 7), (False, 2, 23)]
+
+
+def test_rearranged_matches_are_marked_and_must_name_a_row(tmp_path, world):
+    path = _two_meetings(tmp_path, "")
+    ref = ("eliteserien_2026", date(2026, 5, 20), "brann_m", "viking_m")
+
+    loaded = load_schedule(path, world, rearranged=frozenset({ref}))
+    assert [m.moved for m in loaded.matches] == [True, False]
+
+    wrong = ("eliteserien_2026", date(2026, 5, 21), "brann_m", "viking_m")
+    with pytest.raises(ExternalScheduleError, match="no row for rearranged"):
+        load_schedule(path, world, rearranged=frozenset({wrong}))
+
+
+def test_the_schedule_json_carries_moved(tmp_path, world, season):
+    matches, _ = load_external_schedule(_two_meetings(tmp_path, "true"), world)
+    score = evaluate(matches, [], EvalContext(world=world, season=season, travel=None))
+    result = SolverResult(candidates=[Candidate(matches, score, "Option 1")], solver="local")
+
+    out = write_json(result, tmp_path / "out.json", season_id=season.id)
+    again, _ = load_external_schedule(out, world)
+
+    assert [m.moved for m in again] == [True, False]

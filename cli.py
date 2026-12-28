@@ -39,6 +39,7 @@ SCHEDULES_ROOT = PROJECT_ROOT / "schedules"
 
 sys.path.insert(0, str(PROJECT_ROOT))
 
+from terminliste.baseline import BaselineError, rearranged_beside  # noqa: E402
 from terminliste.contingency import plan_for  # noqa: E402
 from terminliste.external_schedule import (  # noqa: E402
     ExternalScheduleError,
@@ -452,10 +453,11 @@ def _replan_or_exit(world, competitions, args):
             sys.exit(1)
         return None
     try:
-        schedule = load_schedule(Path(args.from_schedule), world, args.from_option)
+        path = Path(args.from_schedule)
+        schedule = load_schedule(path, world, args.from_option, rearranged_beside(path))
         freeze = date.fromisoformat(args.freeze_before) if args.freeze_before else None
         return build_replan_spec(competitions, schedule, freeze)
-    except (ExternalScheduleError, ReplanError, ValueError) as exc:
+    except (BaselineError, ExternalScheduleError, ReplanError, ValueError) as exc:
         print(f"FAIL: {exc}", file=sys.stderr)
         sys.exit(1)
 
@@ -495,8 +497,9 @@ def cmd_score(args: argparse.Namespace) -> int:
     travel = ApiTravelModel(world)
 
     try:
-        schedule = load_schedule(Path(args.schedule), world)
-    except ExternalScheduleError as exc:
+        path = Path(args.schedule)
+        schedule = load_schedule(path, world, rearranged=rearranged_beside(path))
+    except (BaselineError, ExternalScheduleError) as exc:
         print(f"FAIL: {exc}", file=sys.stderr)
         return 1
 
@@ -611,6 +614,7 @@ def _robustness_from_json(option, world, season, competitions, frame, ctx, *, co
             date=m["date"],
             venue=m["venue"],
             kickoff_time=m.get("kickoff_time"),
+            moved=m.get("moved", False),
         )
         for m in option["matches"]
     ]

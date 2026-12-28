@@ -289,7 +289,9 @@ def test_verified_must_be_a_real_bool_not_a_coerced_scalar(tmp_path, bad_verifie
         load_baseline(sidecar)
 
 
-@pytest.mark.parametrize("list_field", ["sources", "expected_hard_violations", "competitions"])
+@pytest.mark.parametrize(
+    "list_field", ["sources", "expected_hard_violations", "competitions", "rearranged_matches"]
+)
 def test_scalar_string_in_a_list_field_is_rejected(tmp_path, list_field):
     """A sentence where a YAML list was expected must be rejected outright,
     not iterated into one entry per character."""
@@ -308,3 +310,23 @@ def test_grass_season_edge_fires_on_the_committed_baseline(world, sources):
         result = evaluation.score.result("grass_season_edge")
         assert result.count >= 1
         assert result.total < 0
+
+
+def test_a_rearranged_entry_without_a_date_is_rejected(tmp_path):
+    sidecar = tmp_path / "bad.yml"
+    (tmp_path / "bad.csv").write_text("competition,date,home_team,away_team\n", encoding="utf-8")
+    entry = {"competition": "c", "home_team": "a", "away_team": "b"}
+    sidecar.write_text(
+        yaml.safe_dump(_base_sidecar_fields(rearranged_matches=[entry], schedule_file="bad.csv")),
+        encoding="utf-8",
+    )
+    with pytest.raises(BaselineError, match="rearranged_matches"):
+        load_baseline(sidecar)
+
+
+def test_rearranged_matches_break_no_leg_order_or_reserve_date_rule(world, sources):
+    for source in sources:
+        evaluation = evaluate_baseline(source, world)
+        assert sum(m.moved for m in evaluation.matches) == len(source.rearranged)
+        counts = {r.constraint_id: r.count for r in evaluation.score.hard_results()}
+        assert counts["leg_ordering"] == counts["reserve_date_unused"] == 0

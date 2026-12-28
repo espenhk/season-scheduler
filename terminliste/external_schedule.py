@@ -8,7 +8,9 @@ answer "what's wrong with this schedule" without touching the solver.
 The format is minimal — competition, date, home team, away team, venue
 optional — because a real-world source rarely carries our `round_index`/`leg`
 bookkeeping. Both are inferred when absent. `leg` comes from the order each
-pair meets, which is what `leg_ordering` checks. `round_index` comes from
+pair meets, which is what `leg_ordering` checks — by original round instead for a
+pair with a moved match. A match is moved only when its row says so (`moved`) or
+the caller lists it (`rearranged`), never because of its date (#186). `round_index` comes from
 grouping a league's dates into matchdays in which every team plays once; the
 rules in `ROUND_KEYED_RULES`, the round shaping of `tv_time_spread` and the
 contingency planner's final-round exemption read it, so a league whose dates
@@ -59,6 +61,11 @@ class RawEntry:
     leg: int | None = None
     kickoff_time: str | None = None
     locked: bool = False
+    moved: bool = False
+
+
+# (competition id, date, home team id, away team id): one row of a schedule.
+MatchRef = tuple[str, date, str, str]
 
 
 @dataclass
@@ -91,10 +98,16 @@ def load_external_schedule(path: Path, world: World) -> tuple[list[Match], list[
     return loaded.matches, loaded.warnings
 
 
-def load_schedule(path: Path, world: World, option: str | None = None) -> ExternalSchedule:
+def load_schedule(
+    path: Path,
+    world: World,
+    option: str | None = None,
+    rearranged: frozenset[MatchRef] = frozenset(),
+) -> ExternalSchedule:
     """`load_external_schedule` that also keeps the `locked` rows and says
     whether rounds were given. A JSON file may be a previous `generate`'s
     output; `option` names which of its options to read (the first by default).
+    `rearranged` marks matches as moved; one that names no row raises.
     """
     path = Path(path)
     if not path.exists():
@@ -110,6 +123,7 @@ def load_schedule(path: Path, world: World, option: str | None = None) -> Extern
         )
 
     _validate_entries(world, entries, path)
+    _mark_rearranged(entries, rearranged, path)
     rounds = _assign_rounds(entries, world)
     matches = _build_matches(entries, world, rounds.by_index)
     return ExternalSchedule(
@@ -176,7 +190,8 @@ def _parse_csv(path: Path) -> list[RawEntry]:
                     round_number=_optional_int(row.get("round"), path, line_number, "round"),
                     leg=_optional_int(row.get("leg"), path, line_number, "leg"),
                     kickoff_time=(row.get("kickoff_time") or "").strip() or None,
-                    locked=_parse_locked(row.get("locked")),
+                    locked=_parse_flag(row.get("locked")),
+                    moved=_parse_flag(row.get("moved")),
                 )
             )
     return entries
@@ -210,7 +225,8 @@ def _parse_json(path: Path, option: str | None = None) -> list[RawEntry]:
                     kickoff_time=(
                         str(row["kickoff_time"]).strip() if row.get("kickoff_time") else None
                     ),
-                    locked=_parse_locked(row.get("locked")),
+                    locked=_parse_flag(row.get("locked")),
+                    moved=_parse_flag(row.get("moved")),
                 )
             )
         except KeyError as exc:
@@ -241,7 +257,7 @@ def _optional_int(raw: object, path: Path, where: object, name: str) -> int | No
         ) from None
 
 
-def _parse_locked(raw: object) -> bool:
+def _parse_flag(raw: object) -> bool:
     return raw is True or str(raw).strip().lower() in ("1", "true", "yes", "y")
 
 
@@ -281,6 +297,18 @@ def _validate_entries(world: World, entries: list[RawEntry], path: Path) -> None
         raise ExternalScheduleError(f"{path}: {len(errors)} problem(s):\n  - {preview}{more}")
 
 
+def _mark_rearranged(entries: list[RawEntry], rearranged: frozenset[MatchRef], path: Path) -> None:
+    unused = set(rearranged)
+    for entry in entries:
+        ref = (entry.competition_id, entry.date, entry.home_team, entry.away_team)
+        if ref in rearranged:
+            entry.moved = True
+            unused.discard(ref)
+    if unused:
+        listed = "; ".join(f"{c} {d} {h} v {a}" for c, d, h, a in sorted(unused))
+        raise ExternalScheduleError(f"{path}: no row for rearranged match(es): {listed}")
+
+
 def _build_matches(
     entries: list[RawEntry], world: World, round_by_index: dict[int, int]
 ) -> list[Match]:
@@ -299,6 +327,7 @@ def _build_matches(
                 date=entry.date,
                 venue=venue,
                 kickoff_time=entry.kickoff_time,
+                moved=entry.moved,
             )
         )
     return matches
@@ -306,6 +335,9 @@ def _build_matches(
 
 def _assign_legs(entries: list[RawEntry]) -> dict[int, int]:
     """First meeting of a pair is leg 1, second leg 2, and so on.
+
+    A pair with a moved match is ordered by original round where every row of it
+    gives one, so a postponed first meeting stays leg 1.
 
     Orientation-independent — A-home-v-B and B-home-v-A are the same pair
     meeting — so this reads legs correctly whichever side was drawn at home.
@@ -318,7 +350,13 @@ def _assign_legs(entries: list[RawEntry]) -> dict[int, int]:
 
     leg_by_index: dict[int, int] = {}
     for indexes in order.values():
-        indexes_sorted = sorted(indexes, key=lambda i: entries[i].date)
+        by_round = any(entries[i].moved for i in indexes) and all(
+            entries[i].round_number is not None for i in indexes
+        )
+        indexes_sorted = sorted(
+            indexes,
+            key=lambda i: (entries[i].round_number if by_round else 0, entries[i].date),
+        )
         for leg, index in enumerate(indexes_sorted, start=1):
             leg_by_index[index] = leg
     return leg_by_index
