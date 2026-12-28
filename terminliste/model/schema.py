@@ -357,9 +357,9 @@ class RoundLayout(BaseModel):
     preferred weekday, a hard shape (#249), and the matches wanted on other days.
     """
 
-    early_kickoff_time: str = "14:00"
-    main_kickoff_time: str = "17:00"
-    late_kickoff_time: str = "19:15"
+    early_kickoff_time: str
+    main_kickoff_time: str
+    late_kickoff_time: str
     # Each off day and the kickoff of a match played on it.
     off_days: dict[Weekday, str] = Field(default_factory=dict)
     off_day_matches: int = Field(default=2, ge=0)

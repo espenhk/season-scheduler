@@ -10,7 +10,6 @@ import pytest
 
 from terminliste.contingency import ContingencyPlan, ContingencyPlanner, Fallback
 from terminliste.frame import build_season_frame
-from terminliste.model.schema import RoundLayout
 from terminliste.model.travel import ApiTravelModel
 from terminliste.report.render import write_json
 from terminliste.rounds.commitments import CommitmentSet
@@ -116,7 +115,7 @@ def test_a_fallback_off_the_main_day_leaves_the_round_layout_unbroken():
     teams = [f.team(f"t{i}", f"c{i}", f"v{i}") for i in range(1, 9)]
     clubs = [f.club(f"c{i}", [t]) for i, t in enumerate(teams, start=1)]
     league = f.competition(
-        "league", [t.id for t in teams], min_rest_days=3, round_layout=RoundLayout()
+        "league", [t.id for t in teams], min_rest_days=3, round_layout=f.round_layout()
     )
     world = f.world(clubs, [f.venue(f"v{i}") for i in range(1, 9)], [league])
     season = f.season(competitions=["league"])
@@ -228,3 +227,51 @@ def test_the_robustness_is_written_to_the_json(
         "top_failing_rules",
         "worst_case",
     } <= set(robustness)
+
+
+def test_a_fallback_for_one_club_keeps_clear_of_the_other_clubs_european_date():
+    """Sun 18 Oct must move if t2 reaches Tuesday the 20th. Saturday the 17th
+    would do for t2, but t1 may play on Thursday the 15th (#262)."""
+    league_day, thursday = date(2026, 10, 18), date(2026, 10, 15)
+    teams = [f.team(f"t{i}", f"c{i}", f"v{i}") for i in (1, 2)]
+    clubs = [f.club(f"c{i}", [t]) for i, t in enumerate(teams, start=1)]
+    league = f.competition("league", ["t1", "t2"], min_rest_days=2)
+    world = f.world(clubs, [f.venue("v1"), f.venue("v2")], [league])
+    season = f.season(competitions=["league"])
+    trees = []
+    for team, day in (("t1", thursday), ("t2", date(2026, 10, 20))):
+        tree = OutcomeTree(team)
+        # A played qualifier first, so the round that counts is only maybe reached.
+        for node, when, on_win in (
+            (f"{team}/qualifier", date(2026, 7, 1), f"{team}/europe"),
+            (f"{team}/europe", day, None),
+        ):
+            tree.add(
+                OutcomeNode(
+                    node_id=node,
+                    team_id=team,
+                    competition_id="europe",
+                    round_id=node,
+                    source="uefa",
+                    min_rest_days=2,
+                    legs=((node, when),),
+                    on_win=on_win,
+                    win_probability=0.5,
+                ),
+                root=on_win is not None,
+            )
+        tree.finalize()
+        trees.append(tree)
+    commitments = CommitmentSet(c for t in trees for c in t.commitments(hard_threshold=0.9))
+    matches = [f.match("league", "t1", "t2", league_day, "v1")]
+    ctx = EvalContext(world=world, season=season, travel=_Travel())
+    planner = ContingencyPlanner(world, season, [league], commitments)
+    plan = planner.analyse(ScheduleIndex(matches)).plan
+    evaluator = ScenarioEvaluator(world, season, [league], trees, commitments, ctx)
+
+    fallback = plan.fallbacks[matches[0].key]
+    score, moves = evaluator.score(matches, plan, frozenset({"t1/europe", "t2/europe"}))
+
+    assert moves == 1
+    assert score.hard_violations == 0
+    assert fallback.residual_risk == 0

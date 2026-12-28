@@ -680,7 +680,16 @@ Fri-Mon weekend, or of its Tuesday-Thursday for a midweek match (`same_slot`),
 a `Season.reserve_dates` midweek (`reserve_date`), or the next Saturday or
 Sunday (`next_free_slot`). A
 `same_slot` fallback may go earlier within the weekend; the other kinds go
-forward only, within `max_fallback_days` after the base date. A fallback must be valid in the
+forward only, within `max_fallback_days` after the base date. Among valid
+dates the first one, in that order, that is also clear of every cup or European
+date either team may still reach together with the trigger is taken; when none
+is, the one least likely to be too close to such a date (teams counted as
+independent), kept on the fallback as `residual_risk` (#262).
+`expected_disruption` prices that share of the move as if there were no
+fallback. A date a team is sure to play around in one branch or another (two
+league phases, say; "sure" as `hard_threshold` has it) is not valid at all, so
+`contingency_coverage` fails it; a round that is only possible never fails a
+date. A fallback must be valid in the
 scenario where its trigger is reached: rest against the team's other matches
 and hard commitments, plus every commitment that can come along with the
 trigger, one match per day, blackouts, venue booking, a dual club's home

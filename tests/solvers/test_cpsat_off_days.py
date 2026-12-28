@@ -8,7 +8,6 @@ from types import SimpleNamespace
 import factories as f
 import pytest
 
-from terminliste.model.schema import RoundLayout
 from terminliste.solvers import cpsat
 
 cp_model = pytest.importorskip("ortools.sat.python.cp_model")
@@ -20,7 +19,7 @@ def test_the_best_round_has_one_friday_and_one_monday_match():
     comp = f.competition(
         "comp",
         [f"t{i}" for i in range(1, 9)],
-        round_layout=RoundLayout(off_days={"friday": "19:00", "monday": "19:00"}),
+        round_layout=f.round_layout(off_days={"friday": "19:00", "monday": "19:00"}),
         weights={"preferred_weekday": 4.0, "off_day_layout": 4.0},
     )
     model = cp_model.CpModel()

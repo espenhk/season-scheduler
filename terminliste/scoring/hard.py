@@ -560,7 +560,8 @@ class ContingencyCoverage:
 
     Valid means rest, one match per day, venue and global blackouts, venue
     booking, club home clashes and leg order all hold on the fallback date,
-    counting the commitments that come along with the trigger.
+    counting the commitments that come along with the trigger, and neither team
+    being sure to play around it in one branch or another (#262).
     """
 
     delta_scope: ClassVar[str | None] = "contingency"

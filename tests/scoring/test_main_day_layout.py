@@ -7,13 +7,15 @@ from datetime import date
 import factories as f
 import pytest
 
-from terminliste.model.schema import FixedRequirement, RoundLayout
+from terminliste.model.schema import FixedRequirement
 from terminliste.scoring.base import EvalContext, evaluate
 from terminliste.scoring.hard import MainDayLayout
 
 SUNDAY = date(2026, 6, 7)
 COMP = f.competition(
-    "comp", [f"t{i}" for i in range(1, 13)], round_layout=RoundLayout(off_days={"friday": "19:00"})
+    "comp",
+    [f"t{i}" for i in range(1, 13)],
+    round_layout=f.round_layout(off_days={"friday": "19:00"}),
 )
 
 
