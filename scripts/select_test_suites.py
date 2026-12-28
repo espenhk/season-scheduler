@@ -87,6 +87,7 @@ RULES: list[tuple[list[str], list[str]]] = [
         [
             "terminliste/scoring/**",
             "terminliste/contingency.py",
+            "terminliste/alternatives.py",
             "terminliste/scenarios.py",
             "terminliste/rounds/commitments.py",
             "terminliste/rounds/outcome_tree.py",
