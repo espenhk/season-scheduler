@@ -8,7 +8,7 @@ from datetime import date, timedelta
 import factories as f
 
 import cli
-from terminliste.alternatives import apply_moves, find_move_alternatives, repair_uncovered
+from terminliste.alternatives import apply_moves, find_move_alternatives, repair_stuck
 from terminliste.external_schedule import load_schedule
 from terminliste.model.schema import (
     ContingencyPolicy,
@@ -250,9 +250,19 @@ def test_the_cheapest_date_wins_across_the_leg_boundary():
     assert find()[0].to_date == early_sunday
 
 
-def _repair(open_days, *, commitment_day=SUN, known=None, earliest=None):
+def _repair(
+    open_days,
+    *,
+    commitment_day=SUN,
+    known=None,
+    earliest=None,
+    certain=False,
+    published=None,
+    stuck=None,
+):
     """Where a re-plan moves a match on `SUN` that has no spare date, with only
-    `open_days` to choose from and its trigger settled on `known`."""
+    `open_days` to choose from and its trigger settled on `known`. A `certain`
+    round makes the match itself break a rule, not just lack a fallback."""
     teams = [f.team(f"t{i}", f"c{i}", f"v{i}") for i in range(1, 3)]
     clubs = [f.club(f"c{i}", [t]) for i, t in enumerate(teams, start=1)]
     league = f.competition("league", [t.id for t in teams], min_rest_days=2)
@@ -266,7 +276,13 @@ def _repair(open_days, *, commitment_day=SUN, known=None, earliest=None):
         **_only_open(*open_days),
     )
     maybe = f.commitment(
-        "t1", commitment_day, hard=False, probability=0.5, competition_id="uecl", node_id="t1/q3"
+        "t1",
+        commitment_day,
+        hard=certain,
+        probability=1.0 if certain else 0.5,
+        competition_id="uecl",
+        node_id="t1/q3",
+        source="uefa",
     )
     commitments = f.commitment_set(maybe)
     trees = ()
@@ -274,14 +290,22 @@ def _repair(open_days, *, commitment_day=SUN, known=None, earliest=None):
         tree = OutcomeTree("t1")
         for node_id, day, on_win in (("t1/q2", known, "t1/q3"), ("t1/q3", commitment_day, None)):
             node = OutcomeNode(
-                node_id, "t1", "uecl", node_id, "uefa", 2, ((node_id, day),), on_win=on_win
+                node_id,
+                "t1",
+                "uecl",
+                node_id,
+                "uefa",
+                2,
+                ((node_id, day),),
+                on_win=on_win,
+                known_reached=certain and on_win is None,
             )
             tree.add(node, root=node_id == "t1/q2")
         trees = ({"t1": tree.finalize()},)
     constraints = build_constraints(world, season, [league], commitments)
     ctx = EvalContext(world=world, season=season, travel=_Travel())
     match = _match()
-    moves = repair_uncovered(
+    moves, left = repair_stuck(
         world,
         season,
         [league],
@@ -292,7 +316,10 @@ def _repair(open_days, *, commitment_day=SUN, known=None, earliest=None):
         frozenset(),
         earliest,
         trees,
+        {match.key: published} if published else None,
     )
+    if stuck is not None:
+        stuck.update(left)
     return moves.get(match.key)
 
 
@@ -313,6 +340,7 @@ def test_a_moved_match_is_a_week_past_the_day_its_trigger_is_known():
     # A result already in is known on the day of the re-plan.
     week = [SUN + timedelta(days=6), SUN + timedelta(days=7)]
     assert _repair(week, known=date(2026, 7, 1), earliest=SUN) == week[1]
+    assert _repair([week[0]], known=date(2026, 7, 1), earliest=SUN) is None
 
 
 def test_more_notice_wins_between_dates_that_score_the_same():
@@ -322,3 +350,28 @@ def test_more_notice_wins_between_dates_that_score_the_same():
     assert _repair([sooner, later], known=date(2026, 8, 9)) == later
     # Both past full notice, so the date nearer the old one.
     assert _repair([sooner, later], known=date(2026, 7, 20)) == sooner
+
+
+def test_a_certain_round_is_decided_on_the_day_of_the_replan():
+    week = [SUN + timedelta(days=6), SUN + timedelta(days=7)]
+    later = date(2026, 8, 30)
+
+    # The tree alone would date the round to 30 August.
+    assert _repair(week, known=later, earliest=SUN) is None
+    assert _repair(week, known=later, earliest=SUN, certain=True) == week[1]
+
+
+def test_a_one_day_move_is_measured_from_the_published_date():
+    monday, later = date(2026, 8, 10), date(2026, 9, 6)
+    friday = date(2026, 8, 7)
+
+    # The search left the match on Sunday; fans know Friday, three days from Monday.
+    assert _repair([monday, later], commitment_day=friday, known=SUN, published=friday) == later
+
+
+def test_a_match_with_no_valid_date_stays_and_says_why():
+    stuck = {}
+    moved = _repair([SUN + timedelta(days=5)], certain=True, earliest=SUN, stuck=stuck)
+
+    assert moved is None
+    assert "too little notice (1 dates)" in stuck[_match().key]
