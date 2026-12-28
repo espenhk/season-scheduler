@@ -14,6 +14,7 @@ from dataclasses import dataclass, field, replace
 from datetime import date
 from typing import Protocol
 
+from ..alternatives import MoveAlternative
 from ..contingency import ContingencyPlan
 from ..frame import SeasonFrame
 from ..model.calendar import SeasonCalendar
@@ -140,6 +141,8 @@ class Candidate:
     robustness: RobustnessReport | None = None
     # What a re-plan changed against the schedule it revised (#13).
     replan: ReplanDiff | None = None
+    # Other dates for league matches between two European legs (#193).
+    move_alternatives: list[MoveAlternative] = field(default_factory=list)
 
     def assignment(self) -> dict[str, object]:
         """Fixture -> date, the fingerprint used for diversity checks. A fixture is

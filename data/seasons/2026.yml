@@ -190,6 +190,12 @@ extra_round_slots:
   - {date: 2026-10-07, kind: midweek, competitions: [eliteserien_2026], reason: "Midweek round", verified: false}
   - {date: 2026-11-18, kind: midweek, competitions: [eliteserien_2026], reason: "Midweek round", verified: false}
 
+# Midweeks a single match may be brought forward to, when it sits between two
+# European legs (#193). NFF moves such matches to April or May when the list is
+# made (docs/nff-scheduling-rules.md).
+move_midweeks:
+  - {start: 2026-04-01, end: 2026-05-31, reason: "NFF's E-cup moves"}
+
 # Catch-up midweeks kept free of league fixtures: the fallback for a match
 # displaced by a later cup or UEFA round (#9). Placeholders chosen clear of cup
 # and UEFA dates, the midweek round candidates above and the FIFA windows;

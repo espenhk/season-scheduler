@@ -403,7 +403,9 @@ class ContingencyTracker:
         team_days = footprint.team_days
         venue_days = footprint.venue_days
         home_days = footprint.home_days
-        for home, away, venue, day, _round in states:
+        for home, away, venue, day, round_index in states:
+            if round_index in footprint.rounds:
+                return True
             if (venue, day) in venue_days or (home, day) in home_days:
                 return True
             days = team_days.get(home)
