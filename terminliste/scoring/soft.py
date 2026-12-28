@@ -17,7 +17,14 @@ from datetime import date, timedelta
 from typing import ClassVar
 
 from ..contingency import ContingencyPlanner
-from ..model.schema import WEEKDAYS, Competition, Match, RivalryFixture, minutes
+from ..model.schema import (
+    WEEKDAYS,
+    Competition,
+    HigherRiskPairing,
+    Match,
+    RivalryFixture,
+    minutes,
+)
 from ..rounds.commitments import TwoLeggedTie
 from .base import ConstraintResult, EvalContext, Event, ScheduleIndex
 
@@ -851,6 +858,65 @@ class SoftVenuePreference:
                         detail=(
                             f"{ctx.world.team_label(match.home_team)} v "
                             f"{ctx.world.team_label(match.away_team)} on {match.date} — {reason}"
+                        ),
+                        match_keys=(match.key,),
+                        team_ids=(match.home_team, match.away_team),
+                    )
+                )
+
+        return ConstraintResult(self.id, "soft", total, count, events)
+
+
+@dataclass
+class HigherRiskMatchDay:
+    """Penalise a configured higher-risk fixture on a weekday it should avoid (#246)."""
+
+    delta_scope: ClassVar[str | None] = "match"
+    pairings: list[HigherRiskPairing]
+    competitions: list[Competition]
+    id: str = "higher_risk_match_day"
+    kind: str = "soft"
+    weight: float = 10.0
+    _avoided: dict[tuple[str, str], HigherRiskPairing] = field(default_factory=dict, init=False)
+    _weight_by_competition: dict[str, float] = field(default_factory=dict, init=False)
+
+    def __post_init__(self) -> None:
+        for pairing in self.pairings:
+            for sides in pairing.orientations:
+                self._avoided[sides] = pairing
+        for competition in self.competitions:
+            self._weight_by_competition[competition.id] = competition.weights.get(
+                "higher_risk_match_day", self.weight
+            )
+
+    def avoided(self, home_team: str, away_team: str, day: date) -> HigherRiskPairing | None:
+        """The pairing this match on `day` goes against, if any."""
+        pairing = self._avoided.get((home_team, away_team))
+        if pairing is None or WEEKDAYS[day.weekday()] not in pairing.avoid_weekdays:
+            return None
+        return pairing
+
+    def evaluate(self, index: ScheduleIndex, ctx: EvalContext) -> ConstraintResult:
+        total = 0.0
+        count = 0
+        events: list[Event] = []
+
+        for match in index.matches:
+            pairing = self.avoided(match.home_team, match.away_team, match.date)
+            if pairing is None:
+                continue
+            weight = self._weight_by_competition.get(match.competition_id, self.weight)
+            total -= weight
+            count += 1
+            if ctx.detail:
+                events.append(
+                    Event(
+                        delta=-weight,
+                        detail=(
+                            f"{ctx.world.team_label(match.home_team)} v "
+                            f"{ctx.world.team_label(match.away_team)} on "
+                            f"{WEEKDAYS[match.date.weekday()].capitalize()} {match.date} — "
+                            f"{pairing.reason}"
                         ),
                         match_keys=(match.key,),
                         team_ids=(match.home_team, match.away_team),

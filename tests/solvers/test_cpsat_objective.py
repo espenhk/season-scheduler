@@ -11,7 +11,12 @@ import factories as f
 import pytest
 from test_solver_contract import HAS_ORTOOLS, _get_scheduler, _small_world
 
-from terminliste.model.schema import FixedRequirement, RivalryFixture
+from terminliste.model.schema import (
+    WEEKDAYS,
+    FixedRequirement,
+    HigherRiskPairing,
+    RivalryFixture,
+)
 from terminliste.model.travel import ApiTravelModel
 from terminliste.scoring.base import EvalContext, evaluate
 from terminliste.scoring.registry import build_constraints
@@ -88,6 +93,7 @@ _SOFT_WEIGHTS = (
     "soft_venue_preference",
     "grass_away_round_one",
     "grass_season_edge",
+    "higher_risk_match_day",
 )
 
 
@@ -126,6 +132,15 @@ def _isolated(rule_id: str, priced: bool):
                 competition="men",
                 team_even_year_home="m2",
                 team_odd_year_home="m3",
+            )
+        ],
+        # Sunday is the one day left to the pair, so only pricing gets it every time.
+        higher_risk_matches=[
+            HigherRiskPairing(
+                home_team="m4",
+                away_team="m5",
+                avoid_weekdays=[d for d in WEEKDAYS if d != "sunday"],
+                reason="test",
             )
         ],
     )
@@ -184,6 +199,17 @@ def test_pricing_a_rivalry_fixture_lands_it_on_its_date():
     )
 
     assert (priced.count, unpriced.count) == (1, 0)
+
+
+@needs_ortools
+def test_pricing_a_higher_risk_match_keeps_it_off_the_avoided_days():
+    priced, unpriced = (
+        _isolated("higher_risk_match_day", True),
+        _isolated("higher_risk_match_day", False),
+    )
+
+    assert priced.count == 0
+    assert unpriced.count > 0
 
 
 @needs_ortools

@@ -953,6 +953,9 @@ with a long trip home by road — `long_travel_hours` in each competition's YAML
 4h in both leagues; `late_from` is tunable in code),
 `rivalry_fixture_on_date` (a fixed annual pairing, home side alternating by
 year — `Season.rivalry_fixtures`; Bodø/Glimt vs Tromsø IL on May 16),
+`higher_risk_match_day` (a configured higher-risk fixture on a weekday it
+should avoid, e.g. on police advice — `Season.higher_risk_matches`, both ways
+unless it says otherwise; Lillestrøm v Rosenborg off Saturdays, #246),
 `schedule_stability` (only in a re-plan, #13: a fixture off the date it had in
 the schedule being revised), `expected_disruption` (the expected cost of the
 fallback moves, weighted by the chance each cup or UEFA round is reached),
@@ -994,8 +997,8 @@ by in a generated schedule.
 `home_away_balance`, `season_start_finish`, `rest_comfort`,
 `soft_venue_preference`, `home_between_european_legs`,
 `grass_away_round_one`, `grass_season_edge`, `fixed_requirement_preferred`,
-`rivalry_fixture_on_date`, `off_day_layout` and the free off-day matches of
-`preferred_weekday`, `expected_disruption` (steering away from days near a
+`rivalry_fixture_on_date`, `higher_risk_match_day`, `off_day_layout` and the free
+off-day matches of `preferred_weekday`, `expected_disruption` (steering away from days near a
 commitment a team only maybe reaches; the fallbacks are planned after solving)
 and, in a re-plan, `schedule_stability`. At Level 1 `grass_season_edge` is priced
 on each slot's kindest day; Level 2 prices the actual day. Not modelled:

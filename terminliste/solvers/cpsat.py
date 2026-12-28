@@ -2134,6 +2134,14 @@ def _build_level_two(
             if d in discouraged:
                 terms.append((-_scaled(venue_weight), var))
 
+    risk = prices.rule("higher_risk_match_day")
+    for item in placed if risk else ():
+        competition = competitions[item.fixture.competition_id]
+        weight = prices.competition("higher_risk_match_day", competition)
+        for d, var in days[item.index].items():
+            if risk.avoided(item.fixture.home_team, item.fixture.away_team, d):
+                terms.append((-_scaled(weight), var))
+
     _price_off_days(cp_model, problem, model, placed, days, terms)
 
     # Same price scale as the scorer's `expected_disruption`, so a day near a

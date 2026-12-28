@@ -40,6 +40,7 @@ from .soft import (
     ExpectedDisruption,
     GrassAwayRoundOne,
     GrassSeasonEdge,
+    HigherRiskMatchDay,
     HomeAwayBalance,
     HomeAwayBreaks,
     HomeBetweenEuropeanLegs,
@@ -160,6 +161,11 @@ def build_constraints(
             RivalryFixtureOnDate(fixtures=season.rivalry_fixtures, season_year=season.year)
         )
 
+    if season.higher_risk_matches:
+        constraints.append(
+            HigherRiskMatchDay(pairings=season.higher_risk_matches, competitions=competitions)
+        )
+
     if reference is not None:
         constraints.append(ScheduleStability(reference=dict(reference)))
 
@@ -204,6 +210,7 @@ CONSTRAINT_DESCRIPTIONS: dict[str, str] = {
     "main_day_layout": "A round's matches on its main day kick off early, at the main time and late: one late, at least one early and most at the main time.",
     "off_day_layout": "A round has its matches on other days, one on each.",
     "kickoffs_apart": "The two leagues do not kick off close together. No solver searches kickoff times: only the choice of slot for a match with no set time can follow this.",
+    "higher_risk_match_day": "A higher-risk match keeps off the weekdays listed for it.",
     "schedule_stability": "When a schedule is revised, matches keep the dates they had.",
 }
 
@@ -246,6 +253,7 @@ RULE_NAMES: dict[str, str] = {
     "main_day_layout": "Main-day kickoff layout",
     "off_day_layout": "Matches on other days",
     "kickoffs_apart": "Kickoffs apart",
+    "higher_risk_match_day": "Higher-risk match day",
     "schedule_stability": "Schedule stability",
 }
 
@@ -288,6 +296,7 @@ BADGE_LABELS: dict[str, str] = {
     "main_day_layout": "kickoff layout",
     "off_day_layout": "off-day layout",
     "kickoffs_apart": "kickoffs clash",
+    "higher_risk_match_day": "higher-risk day",
     "schedule_stability": "moved",
 }
 

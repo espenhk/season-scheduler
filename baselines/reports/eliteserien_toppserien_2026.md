@@ -89,6 +89,7 @@ Those hard violations are known and explained in the sidecar (an artefact of the
 | `season_start_finish` | -56.0 | 7 |
 | `expected_disruption` | -45.1 | 10 |
 | `kickoffs_apart` | -27.0 | 38 |
+| `higher_risk_match_day` | 0.0 | 0 |
 | `off_day_layout` | 4.0 | 1 |
 | `home_between_european_legs` | 15.0 | 2 |
 | `grass_away_round_one` | 20.0 | 5 |
