@@ -8,10 +8,17 @@ from datetime import date, timedelta
 import factories as f
 
 import cli
-from terminliste.alternatives import apply_moves, find_move_alternatives
+from terminliste.alternatives import apply_moves, find_move_alternatives, repair_uncovered
 from terminliste.external_schedule import load_schedule
-from terminliste.model.schema import DatedNote, ExtraRoundSlot, MidweekWindow, VenueBlackout
+from terminliste.model.schema import (
+    ContingencyPolicy,
+    DatedNote,
+    ExtraRoundSlot,
+    MidweekWindow,
+    VenueBlackout,
+)
 from terminliste.report.render import write_json
+from terminliste.rounds.outcome_tree import OutcomeNode, OutcomeTree
 from terminliste.scoring.base import EvalContext, evaluate
 from terminliste.scoring.registry import build_constraints
 from terminliste.solvers import Candidate, SolverResult
@@ -241,3 +248,77 @@ def test_the_cheapest_date_wins_across_the_leg_boundary():
     _, find, _ = _setup(_tie("t1"), _second_leg_match(), **opened)
 
     assert find()[0].to_date == early_sunday
+
+
+def _repair(open_days, *, commitment_day=SUN, known=None, earliest=None):
+    """Where a re-plan moves a match on `SUN` that has no spare date, with only
+    `open_days` to choose from and its trigger settled on `known`."""
+    teams = [f.team(f"t{i}", f"c{i}", f"v{i}") for i in range(1, 3)]
+    clubs = [f.club(f"c{i}", [t]) for i, t in enumerate(teams, start=1)]
+    league = f.competition("league", [t.id for t in teams], min_rest_days=2)
+    world = f.world(clubs, [f.venue("v1"), f.venue("v2")], [league])
+    # Reserve dates only, and none on file: nothing exposed can be covered.
+    season = f.season(
+        competitions=["league"],
+        start=date(2026, 7, 1),
+        end=date(2026, 9, 30),
+        contingency_policy=ContingencyPolicy(fallback_kinds=["reserve_date"]),
+        **_only_open(*open_days),
+    )
+    maybe = f.commitment(
+        "t1", commitment_day, hard=False, probability=0.5, competition_id="uecl", node_id="t1/q3"
+    )
+    commitments = f.commitment_set(maybe)
+    trees = ()
+    if known:
+        tree = OutcomeTree("t1")
+        for node_id, day, on_win in (("t1/q2", known, "t1/q3"), ("t1/q3", commitment_day, None)):
+            node = OutcomeNode(
+                node_id, "t1", "uecl", node_id, "uefa", 2, ((node_id, day),), on_win=on_win
+            )
+            tree.add(node, root=node_id == "t1/q2")
+        trees = ({"t1": tree.finalize()},)
+    constraints = build_constraints(world, season, [league], commitments)
+    ctx = EvalContext(world=world, season=season, travel=_Travel())
+    match = _match()
+    moves = repair_uncovered(
+        world,
+        season,
+        [league],
+        commitments,
+        constraints,
+        ctx,
+        [match],
+        frozenset(),
+        earliest,
+        trees,
+    )
+    return moves.get(match.key)
+
+
+def test_a_one_day_move_comes_before_any_notice():
+    monday, later = date(2026, 8, 10), date(2026, 9, 6)
+
+    # A Friday tie leaves the Monday clear, a day after the outcome and the old date.
+    assert _repair([monday, later], commitment_day=date(2026, 8, 7), known=SUN) == monday
+    assert _repair([monday, later], commitment_day=date(2026, 8, 7), known=monday) == later
+
+
+def test_a_moved_match_is_a_week_past_the_day_its_trigger_is_known():
+    six, seven = date(2026, 8, 22), date(2026, 8, 23)
+    known = seven - timedelta(days=7)
+
+    assert _repair([six, seven], known=known) == seven
+    assert _repair([six], known=known) is None
+    # A result already in is known on the day of the re-plan.
+    week = [SUN + timedelta(days=6), SUN + timedelta(days=7)]
+    assert _repair(week, known=date(2026, 7, 1), earliest=SUN) == week[1]
+
+
+def test_more_notice_wins_between_dates_that_score_the_same():
+    sooner, later = date(2026, 8, 23), date(2026, 8, 30)
+
+    assert _repair([sooner, later]) == sooner
+    assert _repair([sooner, later], known=date(2026, 8, 9)) == later
+    # Both past full notice, so the date nearer the old one.
+    assert _repair([sooner, later], known=date(2026, 7, 20)) == sooner

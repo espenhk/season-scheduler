@@ -1,24 +1,27 @@
-"""Other dates for the league match between two European qualifying legs (#193).
+"""Single matches moved on their own to a date outside their round's slot.
 
-For each two-legged qualifying or play-off tie, the match a team plays between
-the legs could be moved on its own: both teams move, the rest of its round
-stays. The best date breaks no hard rule the schedule does not already break
-and costs the least soft score. Computed on a finished schedule, which is left
-untouched.
+Both teams move and the rest of the round stays. A date must break no hard rule
+the schedule does not already break. Computed on a finished schedule, which is
+left untouched. Two callers: the other dates for a league match between two
+European qualifying legs, the one costing the least soft score (#193), and a
+re-plan's way out for a match no slot day gives a fallback, which also has to
+give travelling fans notice (#220).
 """
 
 from __future__ import annotations
 
 import math
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import date, timedelta
 from itertools import combinations
 from typing import Any
 
-from .contingency import ContingencyPlanner
+from .contingency import ContingencyPlanner, plan_for
 from .model.loader import World
 from .model.schema import Competition, Match, Season
 from .rounds.commitments import CommitmentSet, TwoLeggedTie, qualifying_ties
+from .rounds.outcome_tree import OutcomeTree
 from .scoring.base import Constraint, EvalContext, ScheduleIndex, Score, evaluate
 
 _WEEKEND = frozenset({4, 5, 6, 0})  # Fri-Mon
@@ -81,6 +84,34 @@ def apply_moves(matches: list[Match], moves: dict[str, date]) -> list[Match]:
         m.model_copy(update={"date": moves[m.key], "moved": True}) if m.key in moves else m
         for m in matches
     ]
+
+
+@dataclass(frozen=True)
+class _Notice:
+    """What a forced move owes travelling fans (#220): `decided` is the day the
+    need for it is known, None when nothing dates it."""
+
+    decided: date | None
+    min_days: int
+    full_days: int
+    weight: float
+
+    def one_day(self, match: Match, day: date) -> bool:
+        """A move to the day before or after needs no new travel plans, so it
+        is preferred and owes no notice beyond falling after the decision."""
+        return abs((day - match.date).days) == 1 and (self.decided is None or day > self.decided)
+
+    def too_short(self, match: Match, day: date) -> bool:
+        if self.decided is None or self.one_day(match, day):
+            return False
+        return (day - self.decided).days < self.min_days
+
+    def bonus(self, day: date) -> float:
+        """Nothing at `min_days` of notice, `weight` from `full_days` on."""
+        if self.decided is None:
+            return 0.0
+        over = (day - self.decided).days - self.min_days
+        return self.weight * min(max(over / (self.full_days - self.min_days), 0.0), 1.0)
 
 
 class _Finder:
@@ -163,16 +194,24 @@ class _Finder:
     def _score(self, moves: dict[str, date]) -> Score:
         return evaluate(apply_moves(self.matches, moves), self.constraints, self.ctx)
 
-    def best_date(self, match: Match) -> tuple[date | None, Score | None, str | None]:
+    def best_date(
+        self, match: Match, notice: _Notice | None = None
+    ) -> tuple[date | None, Score | None, str | None]:
+        """The valid date with the best soft score. With `notice`, for a forced
+        move: the date must lower the number of hard violations and be far
+        enough ahead, a one-day move comes first, and the notice it gives counts
+        with the score."""
         if match.key in self.frozen or (self.earliest and match.date < self.earliest):
             return None, None, "the match is frozen by the re-plan"
         if not self.planner.movable(match):
             return None, None, "a final round, pinned fixture or required full round cannot move"
-        best: tuple[tuple[float, int, date], date, Score] | None = None
+        best: tuple[tuple[bool, float, int, date], date, Score] | None = None
         blocked: dict[str, int] = {}
         for day in self._candidates(match):
             # No leg bounds: the match moved counts in its original round (#186).
             reason = self.planner.invalid_reason(match, day, (), self.index)
+            if reason is None and notice is not None and notice.too_short(match, day):
+                reason = "too little notice"
             if reason is not None:
                 reason = _category(reason)
             else:
@@ -180,8 +219,15 @@ class _Finder:
                 broken = self._new_violations(score)
                 if broken:
                     reason = f"breaks {', '.join(broken)}"
+                elif notice and score.hard_violations >= self.base.hard_violations:
+                    reason = "still no fallback"
                 else:
-                    rank = (-score.soft_total, abs((day - match.date).days), day)
+                    distance = abs((day - match.date).days)
+                    later, value = False, score.soft_total
+                    if notice:
+                        later = not notice.one_day(match, day)
+                        value += notice.bonus(day)
+                    rank = (later, -value, distance, day)
                     if best is None or rank < best[0]:
                         best = (rank, day, score)
                     continue
@@ -221,6 +267,64 @@ def _category(reason: str) -> str:
     if reason.endswith("is at home the same day"):
         return "the club's other team is at home"
     return reason
+
+
+def repair_uncovered(
+    world: World,
+    season: Season,
+    competitions: list[Competition],
+    commitments: CommitmentSet,
+    constraints: list[Constraint],
+    ctx: EvalContext,
+    matches: list[Match],
+    pinned: frozenset[str],
+    earliest: date | None = None,
+    trees: Sequence[Mapping[str, OutcomeTree]] = (),
+) -> dict[str, date]:
+    """Match key -> new date for each match left without a fallback that a move
+    out of its round's slot fixes; `pinned` matches stay. `trees` date the
+    outcomes that force a move; `earliest` is when results already in were."""
+    policy = season.contingency_policy
+    moves: dict[str, date] = {}
+    while True:
+        current = apply_moves(matches, moves)
+        plan = plan_for(current, constraints)
+        if plan is None or not plan.uncovered:
+            return moves
+        finder = _Finder(
+            world, season, competitions, commitments, constraints, ctx, current, pinned, earliest
+        )
+        by_key = {m.key: m for m in current}
+        for key in plan.uncovered:
+            notice = _Notice(
+                _decision_day(trees, plan.uncovered_triggers[key], earliest),
+                policy.reschedule_min_notice_days,
+                policy.reschedule_full_notice_days,
+                policy.reschedule_notice_weight,
+            )
+            day = finder.best_date(by_key[key], notice)[0]
+            if day is not None:
+                moves[key] = day
+                break
+        else:
+            return moves
+
+
+def _decision_day(
+    trees: Sequence[Mapping[str, OutcomeTree]],
+    triggers: tuple[str, ...],
+    earliest: date | None,
+) -> date | None:
+    """The day it is known whether a match must move: the last of its triggers'
+    days, and never before the re-plan's own (#220)."""
+    days = [
+        tree.known_on(node_id)
+        for by_team in trees
+        for tree in by_team.values()
+        for node_id in triggers
+        if node_id in tree.nodes
+    ]
+    return max((day for day in [earliest, *days] if day is not None), default=None)
 
 
 def find_move_alternatives(
@@ -272,4 +376,4 @@ def find_move_alternatives(
     return found
 
 
-__all__ = ["MoveAlternative", "apply_moves", "find_move_alternatives"]
+__all__ = ["MoveAlternative", "apply_moves", "find_move_alternatives", "repair_uncovered"]

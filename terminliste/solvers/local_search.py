@@ -5,7 +5,8 @@ rescoring, and keeping the change if it helped (or, early on, sometimes even if
 it did not — that is what lets it climb out of a local optimum).
 
 Rounds sit in fixed slots chosen up front (`slot_planner.py`), so no move can
-take a match out of its round's slot (#7). Six move operators span different
+take a match out of its round's slot (#7); only a finished re-plan may, for a
+match left without a fallback (#220). Six move operators span different
 scales:
 
 * `shift_day` moves one match to another day of its round's slot — fine.
@@ -43,17 +44,20 @@ rather than one more blind draw.
 
 from __future__ import annotations
 
+import contextlib
 import multiprocessing
 import os
 import queue
 import random
+import threading
 import time
 from bisect import bisect_left
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from concurrent.futures import FIRST_COMPLETED, ProcessPoolExecutor, wait
 from dataclasses import asdict, dataclass, field, replace
 from datetime import date
 
+from ..alternatives import apply_moves, repair_uncovered
 from ..contingency import plan_for
 from ..model.calendar import SeasonCalendar, build_calendar, calendars_by_competition
 from ..model.schema import WEEKDAYS, Match
@@ -284,7 +288,10 @@ class LocalSearchScheduler:
             total_iterations += polish_iterations
             overall_stats += polish_stats
 
-        # Polishing can lift a later pick above an earlier one.
+        if replan is not None:
+            _move_uncovered(chosen, request, notes)
+
+        # Polishing and re-plan moves can lift a later pick above an earlier one.
         chosen.sort(key=lambda c: c.score.sort_key)
         for position, candidate in enumerate(chosen, start=1):
             candidate.label = f"Option {position}"
@@ -448,7 +455,7 @@ def _run_restart(
 _progress_queue: multiprocessing.Queue | None = None
 
 
-def _init_worker(progress_queue: multiprocessing.Queue) -> None:
+def _init_worker(progress_queue: multiprocessing.Queue | None) -> None:
     global _progress_queue
     _progress_queue = progress_queue
 
@@ -476,25 +483,24 @@ def _run_restarts(
         return [_run_restart(request, calendar, by_competition, job) for job in jobs]
 
     progress = request.progress
-    updates = multiprocessing.Queue()
+    # Without a callback nothing reads the updates, so the workers send none.
+    updates = multiprocessing.Queue() if progress is not None else None
     # A callback can't be pickled; workers send updates through the queue instead.
     shipped = replace(request, progress=None)
     outcomes: list[_RestartOutcome | None] = [None] * len(jobs)
 
     def forward() -> None:
+        if updates is None:
+            return
         while True:
             try:
                 update = updates.get_nowait()
             except queue.Empty:
                 return
-            if progress is not None:
-                progress(update)
+            progress(update)
 
-    with ProcessPoolExecutor(
-        max_workers=workers,
-        initializer=_init_worker,
-        initargs=(updates,),
-    ) as pool:
+    pool = ProcessPoolExecutor(max_workers=workers, initializer=_init_worker, initargs=(updates,))
+    try:
         pending = {
             pool.submit(_run_restart_in_worker, shipped, calendar, by_competition, job): index
             for index, job in enumerate(jobs)
@@ -504,8 +510,35 @@ def _run_restarts(
             forward()
             for future in done:
                 outcomes[pending.pop(future)] = future.result()
-    forward()
+    finally:
+        _shut_down(pool, updates, forward)
     return [o for o in outcomes if o is not None]
+
+
+def _shut_down(
+    pool: ProcessPoolExecutor,
+    updates: multiprocessing.Queue | None,
+    forward: Callable[[], None],
+) -> None:
+    """Shut the pool down while still reading the progress queue.
+
+    A worker cannot exit until its queued updates are written, and a write to a full pipe
+    blocks until the parent reads, so a plain `shutdown()` can wait forever (#219).
+    """
+    closer = threading.Thread(target=pool.shutdown, kwargs={"cancel_futures": True})
+    closer.start()
+    try:
+        while closer.is_alive():
+            forward()
+            closer.join(0.05)
+        forward()
+    finally:
+        # Only left alive if the callback raised: discard the rest so the workers can exit.
+        while closer.is_alive():
+            with contextlib.suppress(queue.Empty):
+                while updates is not None:
+                    updates.get_nowait()
+            closer.join(0.05)
 
 
 def _kickoffs(request: SolveRequest) -> dict[str, str | None] | None:
@@ -618,6 +651,46 @@ def _polish_candidates(
             info(f"polish phase refined {improved} of {len(chosen)} shortlisted candidate(s)")
         )
     return total_iterations, stats
+
+
+def _move_uncovered(chosen: list[Candidate], request: SolveRequest, notes: list[str]) -> None:
+    """A revision may have a match that no day of its slot leaves a fallback for,
+    which no annealing move can repair: move it out of the slot (#220)."""
+    replan = request.replan
+    frame = request.frame
+    trees = (frame.cup_trees, frame.uefa_trees) if frame else ()
+    moved = 0
+    for candidate in chosen:
+        moves = repair_uncovered(
+            request.world,
+            request.season,
+            request.competitions,
+            request.commitments,
+            request.constraints,
+            request.ctx,
+            candidate.matches,
+            replan.pinned_keys,
+            replan.freeze_before,
+            trees,
+        )
+        if not moves:
+            continue
+        matches = apply_moves(candidate.matches, moves)
+        matches.sort(key=lambda m: (m.date, m.competition_id, m.home_team))
+        candidate.matches = assign_kickoff_times(
+            matches, request.competitions, request.season.fixed_requirements, _kickoffs(request)
+        )
+        candidate.score = evaluate(
+            candidate.matches, request.constraints, _with_detail(request.ctx)
+        )
+        moved += 1
+    if moved:
+        notes.append(
+            info(
+                f"{moved} option(s) moved a match out of its round's slot, "
+                "as no day in the slot left it a fallback date"
+            )
+        )
 
 
 def _with_detail(ctx: EvalContext) -> EvalContext:

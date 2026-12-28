@@ -770,6 +770,24 @@ reused as they are.
   fixed, so it returns one option. The soft `schedule_stability` rule
   (`-10` per fixture off its old date, only present in a re-plan) keeps what the
   new frame does not touch where it was.
+- A match can be left with no valid fallback on any day of its slot (a certain
+  European date now rules out the days it used to fall back to). The local and
+  `alns` solvers then move that one match out of the slot. A date must lift the
+  violation and break no other hard rule, and is picked like this (#220):
+  - The **decision day** is the day it is known whether the match has to move:
+    the last leg of the round leading to the one that would force it (the latest
+    of them, with several), and never before `--freeze-before`, which is also
+    the day when nothing earlier in the outcome tree dates it. Draw dates are
+    not in the data.
+  - A move of **one day** earlier or later comes first whenever it is valid and
+    falls after the decision day, however short the notice.
+  - Otherwise the date is at least **7 days** after the decision day, and dates
+    (weekends, reserve dates, extra slots and "NFF move" midweeks) are ranked by
+    soft score plus a **notice bonus**, so travelling fans can plan: nothing at
+    7 days, rising evenly to 20 points at 28 days. Ties go to the date nearest
+    the old one. The three numbers are `reschedule_*` in `contingency_policy`.
+  - With no such date the violation stays. The match is moved now, not held as
+    a fallback, comes out marked `moved`, and a later revision keeps it there.
 - The CLI, the report ("Changes since the input schedule") and the JSON
   (`replan`) list the matches moved (from, to), the contingent rounds the results
   made certain or ruled out, and the number of fallback dates before and after.
