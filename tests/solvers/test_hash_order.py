@@ -87,6 +87,7 @@ def _generate(out: Path, hash_seed: str | None, launcher: list[str], *flags: str
     )
     data = json.loads((out / "2026.json").read_text())
     data.pop("elapsed_s", None)
+    data.pop("generated_at", None)
     if (out / "costs.sha1").exists():
         data["cost_digest"] = (out / "costs.sha1").read_text()
     return data
