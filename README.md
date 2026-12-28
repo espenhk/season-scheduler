@@ -771,7 +771,10 @@ commitments" above.
 penalty negative), and shown ranked in the report:
 `preferred_weekday`, `consecutive_home_days`, `consecutive_away_days` (scaled
 by travel time, capped at an 8h default), `home_away_breaks`,
-`home_away_balance`, `rest_comfort`, `soft_venue_preference`,
+`home_away_balance`, `season_start_finish` (a team should not open with two
+home or two away matches, nor open and close the season on the same side;
+`Season.start_finish_exemptions` excuses a team, with a reason),
+`rest_comfort`, `soft_venue_preference`,
 `home_between_european_legs` (a home league match between the legs of a
 two-legged UEFA qualifying or play-off tie, scaled by the chance the tie is
 played; a round's `stage` excludes mini-tournaments and main-tournament
@@ -808,8 +811,9 @@ generated schedule.
 
 **What CP-SAT optimises** (`--solver cpsat`). Soft rules in its objective:
 `preferred_weekday`, `consecutive_home_days`, `home_away_breaks`,
-`home_away_balance`, `rest_comfort`, `soft_venue_preference`,
-`home_between_european_legs`, `grass_away_round_one`, `grass_season_edge`, `fixed_requirement_preferred`,
+`home_away_balance`, `season_start_finish`, `rest_comfort`,
+`soft_venue_preference`, `home_between_european_legs`,
+`grass_away_round_one`, `grass_season_edge`, `fixed_requirement_preferred`,
 `rivalry_fixture_on_date`, `expected_disruption` (steering away from days near a
 commitment a team only maybe reaches; the fallbacks are planned after solving)
 and, in a re-plan, `schedule_stability`. At Level 1 `grass_season_edge` is priced

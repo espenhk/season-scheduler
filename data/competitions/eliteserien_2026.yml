@@ -90,6 +90,7 @@ weights:
   consecutive_home_days: 25.0
   consecutive_away_days: 15.0
   home_away_breaks: 8.0
+  season_start_finish: 8.0
   home_away_balance: 6.0
   home_between_european_legs: 10.0
   rest_comfort: 3.0

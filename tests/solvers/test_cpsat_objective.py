@@ -83,6 +83,7 @@ _SOFT_WEIGHTS = (
     "consecutive_home_days",
     "home_away_breaks",
     "home_away_balance",
+    "season_start_finish",
     "rest_comfort",
     "soft_venue_preference",
     "grass_away_round_one",
@@ -143,6 +144,16 @@ def test_pricing_grass_away_round_one_puts_more_grass_clubs_away():
     priced, unpriced = (
         _isolated("grass_away_round_one", True),
         _isolated("grass_away_round_one", False),
+    )
+
+    assert priced.total > unpriced.total
+
+
+@needs_ortools
+def test_pricing_season_start_finish_cuts_the_penalty():
+    priced, unpriced = (
+        _isolated("season_start_finish", True),
+        _isolated("season_start_finish", False),
     )
 
     assert priced.total > unpriced.total
