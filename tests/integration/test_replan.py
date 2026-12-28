@@ -47,7 +47,7 @@ def _cli(*args: str) -> subprocess.CompletedProcess:
 
 
 def _generate(*args: str) -> subprocess.CompletedProcess:
-    return _cli("generate", "--top-n", "1", "--iterations", "30000", *args)
+    return _cli("generate", "--season", "2026", "--top-n", "1", "--iterations", "30000", *args)
 
 
 def _option(path: Path) -> dict:
@@ -224,7 +224,7 @@ def test_a_second_replan_from_the_output_keeps_the_locked_row(work, local):
     ],
 )
 def test_bad_replan_arguments_fail_before_solving(args, message):
-    run = _cli("generate", *args)
+    run = _cli("generate", "--season", "2026", *args)
     assert run.returncode == 1
     assert message in run.stderr
 
@@ -232,7 +232,7 @@ def test_bad_replan_arguments_fail_before_solving(args, message):
 def test_an_outcome_naming_no_round_is_rejected(work):
     folder, _, _ = work
     (folder / "bad.yml").write_text("brann_m:\n  conference_league_2026: {q9: won}\n")
-    run = _cli("generate", "--outcomes", str(folder / "bad.yml"))
+    run = _cli("generate", "--season", "2026", "--outcomes", str(folder / "bad.yml"))
 
     assert run.returncode == 1
     assert "q9" in run.stderr
@@ -243,7 +243,7 @@ def test_a_partial_schedule_is_refused(work):
     partial = copy.deepcopy(json.loads((folder / "stale.json").read_text()))
     partial["options"][0]["matches"] = partial["options"][0]["matches"][:50]
     (folder / "partial.json").write_text(json.dumps(partial))
-    run = _cli("generate", "--from-schedule", str(folder / "partial.json"))
+    run = _cli("generate", "--season", "2026", "--from-schedule", str(folder / "partial.json"))
 
     assert run.returncode == 1
     assert "not a complete season" in run.stderr
@@ -254,7 +254,7 @@ def test_a_schedule_with_an_unusable_given_round_names_that_problem(work):
     bad = json.loads((folder / "stale.json").read_text())
     bad["options"][0]["matches"][0]["round"] = 99
     (folder / "bad_round.json").write_text(json.dumps(bad))
-    run = _cli("generate", "--from-schedule", str(folder / "bad_round.json"))
+    run = _cli("generate", "--season", "2026", "--from-schedule", str(folder / "bad_round.json"))
 
     assert run.returncode == 1
     assert "outside 1-" in run.stderr
@@ -267,6 +267,8 @@ def test_a_replan_refuses_to_overwrite_the_schedule_it_revises(work):
     before = (folder / "base" / "2026.json").read_text()
     run = _cli(
         "generate",
+        "--season",
+        "2026",
         "--from-schedule",
         str(folder / "base" / "2026.json"),
         "--out",

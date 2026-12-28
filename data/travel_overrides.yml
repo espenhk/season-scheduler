@@ -36,6 +36,12 @@ overrides:
   - {a: aasane_arena, b: koteng_arena, hours: 14.0, note: "Bergen–Trondheim, no direct route"}
   - {a: sr_bank_arena, b: aasane_arena, hours: 5.0, note: "Stavanger–Bergen, ferries"}
 
+  # Arna Idrettspark is in Bergen, so it takes every value Åsane Arena has.
+  - {a: arna_idrettspark, b: intility_arena, hours: 7.5, note: "Bergen–Oslo by train"}
+  - {a: arna_idrettspark, b: lerkendal_stadion, hours: 14.0, note: "Bergen–Trondheim, no direct route"}
+  - {a: arna_idrettspark, b: koteng_arena, hours: 14.0, note: "Bergen–Trondheim, no direct route"}
+  - {a: sr_bank_arena, b: arna_idrettspark, hours: 5.0, note: "Stavanger–Bergen, ferries"}
+
   # Over the mountains: great-circle badly understates these.
   - {a: brann_stadion, b: intility_arena, hours: 7.5, note: "Bergen–Oslo by train"}
   - {a: brann_stadion, b: lerkendal_stadion, hours: 14.0, note: "Bergen–Trondheim, no direct route"}

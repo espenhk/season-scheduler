@@ -1,0 +1,46 @@
+"""The 2027 frame's own decisions (#191): breaks, holidays and who plays."""
+
+from __future__ import annotations
+
+from datetime import date
+from pathlib import Path
+
+from terminliste.model.loader import load_world
+
+DATA_ROOT = Path(__file__).resolve().parent.parent.parent / "data"
+
+
+def _frame():
+    world = load_world(DATA_ROOT).for_season("2027")
+    season = world.season("2027")
+    return world, season
+
+
+def _blocked(world, season, competition_id: str, day: date) -> bool:
+    competition = world.competition(competition_id)
+    scoped = season.scoped_blackout_dates(competition)
+    return day in scoped or day in season.blacked_out_dates
+
+
+def test_the_promoted_clubs_replace_the_relegated_ones():
+    world, _ = _frame()
+    men = set(world.competition("eliteserien_2027").teams)
+    assert {"stromsgodset_m", "haugesund_m"} <= men
+    assert not {"aalesund_m", "start_m"} & men
+    assert "toppserien_2026" not in world.competitions
+
+
+def test_the_womens_world_cup_stops_toppserien_to_the_final():
+    world, season = _frame()
+    assert _blocked(world, season, "toppserien_2027", date(2027, 7, 25))
+    assert not _blocked(world, season, "toppserien_2027", date(2027, 7, 31))
+    # Eliteserien plays on: it restarts after its own break while the World Cup runs.
+    assert not _blocked(world, season, "eliteserien_2027", date(2027, 7, 17))
+
+
+def test_easter_sunday_is_discouraged_and_23_june_is_open():
+    world, season = _frame()
+    easter = date(2027, 3, 28)
+    assert easter not in season.blacked_out_dates
+    assert easter in season.discouraged_dates_for(None)
+    assert not _blocked(world, season, "eliteserien_2027", date(2027, 6, 23))

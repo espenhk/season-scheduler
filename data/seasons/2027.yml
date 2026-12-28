@@ -1,0 +1,135 @@
+# The 2027 frame (#191): leagues only. Cup and European commitments are added
+# under #192. Dates come from the calendar frame (season limits, international
+# windows, breaks, holidays), never from where NFF placed matches.
+id: 2027
+year: 2027
+
+# Both leagues' outer envelope, from NFF's 2027 fixture articles (read 2026-12-28):
+# https://www.fotball.no/turneringer/eliteserien/2026/slik-spilles-eliteserien-2027/
+# https://www.fotball.no/turneringer/toppserien/2026/slik-spilles-toppserien-2027/
+start: 2027-03-13
+end: 2027-12-04
+
+competitions:
+  - eliteserien_2027
+  - toppserien_2027
+
+# Easter Sunday is 28 March 2027. It is discouraged rather than closed, and
+# 23 June is open (docs/nff-scheduling-rules.md).
+global_blackouts:
+  - {date: 2027-03-26, reason: "Langfredag (Good Friday)"}
+  - {date: 2027-05-17, reason: "Grunnlovsdagen — national day, no matches"}
+  - {date: 2027-12-24, reason: "Julaften"}
+
+# International windows, first day included, per FIFA's 2023-2030 men's and
+# 2026-2029 women's calendars (https://en.wikipedia.org/wiki/FIFA_International_Match_Calendar,
+# read 2026-12-28).
+global_blackout_ranges:
+  - {start: 2027-03-22, end: 2027-03-30, gender: men, reason: "FIFA window (men)"}
+  - {start: 2027-06-07, end: 2027-06-15, gender: men, reason: "FIFA window (men)"}
+  - {start: 2027-09-20, end: 2027-10-05, gender: men, reason: "FIFA window (men)"}
+  - {start: 2027-11-08, end: 2027-11-16, gender: men, reason: "FIFA window (men)"}
+  - {start: 2027-02-23, end: 2027-03-06, gender: women, reason: "FIFA window (women)"}
+  - {start: 2027-04-13, end: 2027-04-24, gender: women, reason: "FIFA window (women)"}
+  - {start: 2027-06-07, end: 2027-06-15, gender: women, reason: "FIFA window (women)"}
+  - {start: 2027-10-04, end: 2027-10-12, gender: women, reason: "FIFA window (women)"}
+  - {start: 2027-11-23, end: 2027-12-04, gender: women, reason: "FIFA window (women)"}
+  # NFF's Eliteserien summer break (the 2027 article's frame).
+  - {start: 2027-06-29, end: 2027-07-15, competitions: [eliteserien_2027], reason: "Summer break (Eliteserien)"}
+  # Norway is in the Women's World Cup (24 June - 25 July). The owner's decision
+  # is a break to the final, from the June window on: longer than NFF's own
+  # break, which ends 16 July (#191).
+  # https://www.fifa.com/en/tournaments/womens/womensworldcup/brazil-2027/articles/womens-world-cup-2027-who-has-qualified
+  - {start: 2027-06-07, end: 2027-07-25, competitions: [toppserien_2027], reason: "Women's World Cup break (Toppserien)"}
+
+discouraged_dates:
+  - {date: 2027-03-28, reason: "Første påskedag (Easter Sunday)"}
+
+# Fellesferie, weeks 28-30, is this project's own preference (#184). Unverified:
+# no official definition of the weeks was found.
+discouraged_ranges:
+  - {start: 2027-07-12, end: 2027-08-01, reason: "Fellesferie — low attendance"}
+
+# Åråsen gets a new pitch, so Lillestrøm start with two away matches, which
+# forces Sandefjord to start with two at home (NFF's 2027 Eliteserien article).
+start_finish_exemptions:
+  - {team: lillestrom_m, reason: "Two away matches to open: new pitch at Åråsen"}
+  - {team: sandefjord_m, reason: "Two home matches to open, as the consequence of Lillestrøm's two away"}
+
+# The May 16 home games and the full round follow the 2026 file's requirements.
+fixed_requirements:
+  - id: may16_2027_valerenga
+    date: 2027-05-16
+    home_team: valerenga_m
+    competition: eliteserien_2027
+    hard: true
+    reason: "May 16 — Vålerenga at home in Oslo on the eve of the national day"
+
+  - id: may16_2027_brann
+    date: 2027-05-16
+    home_team: brann_m
+    competition: eliteserien_2027
+    hard: true
+    reason: "May 16 — Brann at home in Bergen on the eve of the national day"
+
+  - id: may16_2027_rosenborg_m
+    date: 2027-05-16
+    home_team: rosenborg_m
+    competition: eliteserien_2027
+    hard: true
+    reason: "May 16 — Rosenborg at home at Lerkendal on the eve of the national day"
+
+  - id: may16_2027_viking
+    date: 2027-05-16
+    home_team: viking_m
+    competition: eliteserien_2027
+    hard: true
+    reason: "May 16 — Viking at home in Stavanger on the eve of the national day"
+
+full_round_requirements:
+  - id: may16_2027_full_round
+    date: 2027-05-16
+    competition: eliteserien_2027
+    hard: true
+    reason: "May 16 is a full Eliteserien round — every club plays on the eve of the national day"
+
+rivalry_fixtures:
+  - id: may16_2027_bodo_glimt_tromso
+    date: 2027-05-16
+    competition: eliteserien_2027
+    team_even_year_home: bodo_glimt_m
+    team_odd_year_home: tromso_m
+    weight: 20.0
+    reason: >-
+      The northern Norway derby on the national-day round; Tromsø host it in odd
+      years.
+
+# Single-day round candidates beyond the Fri-Mon weekends (#6). The April and May
+# midweeks give room to bring matches forward for clubs in Europe. Easter Monday
+# (29 March) is inside the men's window and before Toppserien starts, and Whit
+# Monday is 17 May. The midweek dates are this project's own, clear of the FIFA
+# windows, breaks, men's cup dates and UEFA qualifying dates; `verified: false`
+# because none is a published round.
+extra_round_slots:
+  - {date: 2027-05-06, kind: holiday, reason: "Kristi himmelfartsdag (Ascension Day)"}
+  - {date: 2027-04-28, kind: midweek, competitions: [eliteserien_2027], reason: "Midweek round", verified: false}
+  - {date: 2027-05-05, kind: midweek, reason: "Midweek round", verified: false}
+  - {date: 2027-05-26, kind: midweek, reason: "Midweek round", verified: false}
+  - {date: 2027-06-02, kind: midweek, reason: "Midweek round", verified: false}
+  - {date: 2027-06-23, kind: midweek, competitions: [eliteserien_2027], reason: "Midweek round", verified: false}
+  - {date: 2027-05-12, kind: midweek, competitions: [toppserien_2027], reason: "Midweek round", verified: false}
+  - {date: 2027-08-04, kind: midweek, competitions: [toppserien_2027], reason: "Midweek round", verified: false}
+  - {date: 2027-08-18, kind: midweek, competitions: [toppserien_2027], reason: "Midweek round", verified: false}
+  - {date: 2027-09-01, kind: midweek, reason: "Midweek round", verified: false}
+  - {date: 2027-09-15, kind: midweek, reason: "Midweek round", verified: false}
+  - {date: 2027-10-20, kind: midweek, reason: "Midweek round", verified: false}
+
+# Catch-up midweeks kept free of league fixtures (#9), this project's own.
+reserve_dates:
+  - {date: 2027-04-14, reason: "Catch-up midweek", verified: false}
+  - {date: 2027-05-19, reason: "Catch-up midweek", verified: false}
+  - {date: 2027-07-21, reason: "Catch-up midweek", verified: false}
+  - {date: 2027-09-08, reason: "Catch-up midweek", verified: false}
+  - {date: 2027-10-13, reason: "Catch-up midweek", verified: false}
+  - {date: 2027-11-03, reason: "Catch-up midweek", verified: false}
+  - {date: 2027-11-24, reason: "Catch-up midweek", verified: false}

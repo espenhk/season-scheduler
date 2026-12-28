@@ -4,19 +4,23 @@
 # beyond `senior` (second teams, youth) are already expressible — adding a
 # reserve side is a data edit here, not a code change.
 #
-# Six clubs field both a men's and a women's senior team (Aalesund, Bodø/Glimt,
-# Brann, Molde, Rosenborg, Vålerenga). Those pairs drive the club-level rules:
+# A club lists every team any season on file fields; which of them play is the
+# competition files' call. In 2026 six clubs play in both leagues (Aalesund,
+# Bodø/Glimt, Brann, Molde, Rosenborg, Vålerenga), in 2027 five (Brann,
+# Haugesund, Molde, Rosenborg, Vålerenga). Those pairs drive the club-level rules:
 # never both home on the same day, but back-to-back home days are a bonus.
 #
 # `home_venue` is the ground a team used most in NFF's 2026 fixture export
 # (baselines/raw/); single matches elsewhere are recorded per match in the
-# baseline CSV. Where a club's two teams name one venue, that venue can host only
+# baseline CSV. A team new in 2027 names the ground its own club or NFF's team
+# page gives for 2027. Where a club's two teams name one venue, that venue can host only
 # one of them a day. Rosenborg's two teams do not, and neither do Lillestrøm SK
 # and LSK Kvinner (#134).
 #
-# verified: false. The 22-club, 28-team roster and each club's city match the
-# team tables of Wikipedia's 2026 Eliteserien and 2026 Toppserien pages (read
-# 2026-12-10). Still unconfirmed:
+# verified: false. The 2026 roster and each club's city match the team tables of
+# Wikipedia's 2026 Eliteserien and 2026 Toppserien pages (read 2026-12-10); the
+# 2027 team lists match NFF's 2027 fixture articles (read 2026-12-28). Still
+# unconfirmed:
 #   - official club names and short names, which those tables abbreviate;
 #   - `color`, a best-effort primary kit colour adjusted so that clubs sharing a
 #     hue stay distinguishable in the report.
@@ -24,6 +28,8 @@ verified: false
 sources:
   - "https://en.wikipedia.org/wiki/2026_Eliteserien (team and stadium table; read 2026-12-10)"
   - "https://en.wikipedia.org/wiki/2026_Toppserien (team and stadium table; read 2026-12-10)"
+  - "https://www.fotball.no/turneringer/eliteserien/2026/slik-spilles-eliteserien-2027/ (team list; read 2026-12-28)"
+  - "https://www.fotball.no/turneringer/toppserien/2026/slik-spilles-toppserien-2027/ (team list; read 2026-12-28)"
 
 clubs:
   # -- clubs with both a men's and a women's senior team ---------------------
@@ -146,6 +152,8 @@ clubs:
     color: "#a32638"
     teams:
       - {id: start_m, gender: men, level: senior, home_venue: sor_arena}
+      # https://www.ikstartkvinner.no/siste-nytt/toppserien-2027
+      - {id: start_w, gender: women, level: senior, home_venue: sor_arena}
 
   - id: tromso
     name: Tromsø IL
@@ -170,6 +178,7 @@ clubs:
     city: Haugesund
     color: "#c68e17"
     teams:
+      - {id: haugesund_m, gender: men, level: senior, home_venue: haugesund_stadion}
       - {id: haugesund_w, gender: women, level: senior, home_venue: haugesund_stadion}
 
   - id: honefoss
@@ -213,3 +222,30 @@ clubs:
     color: "#0072ce"
     teams:
       - {id: stabak_w, gender: women, level: senior, home_venue: nadderud_stadion}
+
+  # -- clubs new in 2027 (#191) ---------------------------------------------
+  - id: stromsgodset
+    name: Strømsgodset
+    short_name: SIF
+    city: Drammen
+    color: "#1b2a6b"
+    teams:
+      - {id: stromsgodset_m, gender: men, level: senior, home_venue: marienlyst_stadion}
+
+  - id: arna_bjornar
+    name: Arna-Bjørnar
+    short_name: ABJ
+    city: Bergen
+    color: "#8c1c13"
+    teams:
+      # https://www.fotball.no/fotballdata/lag/hjem/?fiksId=344
+      - {id: arna_bjornar_w, gender: women, level: senior, home_venue: arna_idrettspark}
+
+  - id: aasane
+    name: Åsane
+    short_name: ÅSA
+    city: Bergen
+    color: "#ef7d00"
+    teams:
+      # https://www.fotball.no/fotballdata/lag/hjem/?fiksId=84496
+      - {id: aasane_w, gender: women, level: senior, home_venue: aasane_arena}
