@@ -3,7 +3,7 @@ name = "season-scheduler"
 version = "0.1.0"
 description = "Football league season scheduler (terminliste) for Eliteserien and Toppserien"
 authors = [{ name = "Espen H. Kristensen" }]
-requires-python = ">=3.11,<4.0"
+requires-python = ">=3.13,<4.0"
 dependencies = [
     "pydantic>=2.14.4",
     "pyyaml>=6.0.5",
@@ -34,7 +34,7 @@ ortools = ">=9.9"
 
 [tool.ruff]
 line-length = 100
-target-version = "py311"
+target-version = "py313"
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B"]  # pycodestyle, pyflakes, isort, pyupgrade, bugbear
@@ -45,7 +45,7 @@ ignore = [
 
 
 [tool.mypy]
-python_version = "3.11"
+python_version = "3.13"
 plugins = ["pydantic.mypy"]
 files = ["terminliste/model", "terminliste/scoring"]
 ignore_missing_imports = true
