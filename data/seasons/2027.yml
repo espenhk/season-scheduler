@@ -203,6 +203,16 @@ extra_round_slots:
   - {date: 2027-09-15, kind: midweek, reason: "Midweek round", verified: false}
   - {date: 2027-10-20, kind: midweek, reason: "Midweek round", verified: false}
 
+# Midweeks a single match may be brought forward to, when it sits between two
+# European legs (#193). This project's own, unverified: April and May, skipping
+# the men's cup quarter-final (21 April) and semi-final (12 May) weeks and the
+# days just before both cup finals (22 and 29 May). The women's cup quarter- and
+# semi-finals (7 April, 5 May) are not skipped.
+move_midweeks:
+  - {start: 2027-04-01, end: 2027-04-18, reason: "Bringing matches forward"}
+  - {start: 2027-04-26, end: 2027-05-09, reason: "Bringing matches forward"}
+  - {start: 2027-05-24, end: 2027-05-26, reason: "Bringing matches forward"}
+
 # Catch-up midweeks kept free of league fixtures (#9), this project's own, on
 # weeks without a UEFA date for a Norwegian club where the calendar allows:
 # 14 April only meets the Champions League quarter-final, which is unlikely to

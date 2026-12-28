@@ -2090,6 +2090,7 @@ def write_json(
                     else {}
                 ),
                 **({"replan": candidate.replan.to_dict()} if candidate.replan is not None else {}),
+                "move_alternatives": [a.to_dict() for a in candidate.move_alternatives],
             }
             for candidate in result.candidates
         ],

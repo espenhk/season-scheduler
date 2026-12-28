@@ -17,7 +17,8 @@ from datetime import date, timedelta
 from typing import TYPE_CHECKING, Any
 
 from .model.loader import World
-from .model.schema import Competition, FallbackKind, Match, Season
+from .model.schema import WEEKDAYS, Competition, FallbackKind, Match, Season
+from .model.slots import reserved_by_frame
 from .rounds.commitments import CommitmentSet
 
 if TYPE_CHECKING:
@@ -28,8 +29,11 @@ if TYPE_CHECKING:
 KIND_COST: dict[str, float] = {"same_slot": 1.0, "reserve_date": 2.0, "next_free_slot": 3.0}
 DAY_COST = 0.25
 
-# Friday to Monday: the span a league round occupies.
+# Friday to Monday: the span a league round occupies; a midweek round's is
+# Tuesday to Thursday.
 _WEEKEND_SPAN = 4
+_TUESDAY = 1
+_MIDWEEK_SPAN = 3
 
 
 @dataclass(frozen=True)
@@ -113,7 +117,8 @@ class PlanFootprint:
     `home_days` the (venue, day) and (sibling team, day) cells a candidate date
     is checked against; `leg_edges` the (competition, leg, "start"|"end")
     extremes the leg-order check reads; `keys` the exposed matches' keys, which
-    the plan looks matches up by.
+    the plan looks matches up by; `rounds` the round indexes whose days a
+    `day_quota` check counts.
     """
 
     team_days: dict[str, frozenset[date]]
@@ -121,6 +126,7 @@ class PlanFootprint:
     home_days: frozenset[tuple[str, date]]
     leg_edges: frozenset[tuple[str, int, str]]
     keys: frozenset[str]
+    rounds: frozenset[int] = frozenset()
 
     @classmethod
     def union(cls, parts: list[PlanFootprint]) -> PlanFootprint:
@@ -134,6 +140,7 @@ class PlanFootprint:
             home_days=frozenset().union(*(p.home_days for p in parts)),
             leg_edges=frozenset().union(*(p.leg_edges for p in parts)),
             keys=frozenset().union(*(p.keys for p in parts)),
+            rounds=frozenset().union(*(p.rounds for p in parts)),
         )
 
 
@@ -239,6 +246,11 @@ class ContingencyPlanner:
         self._competitions = {c.id: c for c in competitions}
         self._reserve_capacity = {r.date: r.capacity for r in season.reserve_dates}
         self._scoped_blackouts = {c.id: season.scoped_blackout_dates(c) for c in competitions}
+        # The play-off reservations and hard cup weekends the slot planner keeps
+        # league rounds off (#92).
+        self._skip_dates = {
+            c.id: self._frame_dates(c, commitments) for c in competitions if c.format == "league"
+        }
 
         self._min_rest: dict[str, int] = {}
         for competition in competitions:
@@ -316,6 +328,19 @@ class ContingencyPlanner:
             (r.date, r.competition) for r in season.full_round_requirements if r.hard
         }
 
+    def _frame_dates(self, competition: Competition, commitments: CommitmentSet) -> frozenset[date]:
+        playoffs = {day for p in competition.playoff_rounds if p.reserves_league for day in p.dates}
+        cup_weekends = {
+            c.date
+            for c in commitments
+            if c.source == "cup"
+            and c.hard
+            and _weekend_anchor(c.date) is not None
+            and c.team_id in self.world.teams
+            and self.world.teams[c.team_id].gender == competition.gender
+        }
+        return frozenset(playoffs | cup_weekends)
+
     # -- exposure -------------------------------------------------------------
 
     def triggers_of(self, match: Match) -> tuple[str, ...]:
@@ -339,7 +364,9 @@ class ContingencyPlanner:
         round, none of their matches is exempt from a fallback."""
         self._unknown_rounds = self._unknown_rounds | competition_ids
 
-    def _movable(self, match: Match) -> bool:
+    def movable(self, match: Match) -> bool:
+        """Whether the match may leave its date: not a final round, a pinned
+        fixture or part of a required full round."""
         competition = self._competitions.get(match.competition_id)
         if competition is None:
             return False
@@ -375,6 +402,11 @@ class ContingencyPlanner:
             return "blackout date"
         if day in season.venue_blacked_out_dates.get(match.venue, {}):
             return "venue blackout"
+        skip = self._skip_dates.get(match.competition_id, frozenset())
+        if reserved_by_frame(day, competition.id, season, skip):
+            return "cup weekend or play-off reservation"
+        if self._over_day_quota(match, day, competition, index):
+            return "day quota of the round is full"
 
         key = match.key
         for team_id in (match.home_team, match.away_team):
@@ -415,6 +447,24 @@ class ContingencyPlanner:
             if following is not None and day >= following[0]:
                 return "after the next leg starts"
         return None
+
+    def _over_day_quota(
+        self, match: Match, day: date, competition: Competition, index: ScheduleIndex
+    ) -> bool:
+        weekday = WEEKDAYS[day.weekday()]
+        if (
+            weekday not in competition.day_quota
+            or match.round_index in competition.day_quota_exempt_rounds
+        ):
+            return False
+        others = sum(
+            1
+            for m in index.by_competition.get(competition.id, ())
+            if m.round_index == match.round_index
+            and m.date.weekday() == day.weekday()
+            and m.key != match.key
+        )
+        return others >= competition.day_quota[weekday]
 
     def _clash(self, a: tuple[Match, Fallback], b: tuple[Match, Fallback]) -> str | None:
         """Why two fallbacks cannot both be played, or None. Fallbacks whose
@@ -480,12 +530,13 @@ class ContingencyPlanner:
         if kind == "same_slot":
             anchor = _weekend_anchor(base)
             if anchor is None:
-                return []
-            days = [
-                d
-                for d in (base + timedelta(days=n) for n in range(-3, 4))
-                if d != base and _weekend_anchor(d) == anchor
-            ]
+                tuesday = base - timedelta(days=base.weekday() - _TUESDAY)
+                span = [tuesday + timedelta(days=n) for n in range(_MIDWEEK_SPAN)]
+                # Reserve dates are their own kind, with a capacity.
+                span = [d for d in span if d not in self._reserve_capacity]
+            else:
+                span = [anchor + timedelta(days=n) for n in range(_WEEKEND_SPAN)]
+            days = [d for d in span if d != base]
             return sorted(days, key=lambda d: (abs((d - base).days), d < base))
         if kind == "reserve_date":
             return sorted(d for d in self._reserve_capacity if base < d <= horizon)
@@ -500,7 +551,11 @@ class ContingencyPlanner:
         venue_days: set[tuple[str, date]] = set()
         home_days: set[tuple[str, date]] = set()
         leg_edges: set[tuple[str, int, str]] = set()
+        rounds: set[int] = set()
         for match, _triggers in exposed:
+            competition = self._competitions.get(match.competition_id)
+            if competition is not None and competition.day_quota:
+                rounds.add(match.round_index)
             candidates: set[date] = set()
             for kind in self.policy.fallback_kinds:
                 candidates.update(self._candidates(match, kind))
@@ -520,6 +575,7 @@ class ContingencyPlanner:
             home_days=frozenset(home_days),
             leg_edges=frozenset(leg_edges),
             keys=frozenset(match.key for match, _ in exposed),
+            rounds=frozenset(rounds),
         )
 
     def leg_bounds_of(self, index: ScheduleIndex) -> dict[str, dict[int, tuple[date, date]]]:
@@ -556,7 +612,7 @@ class ContingencyPlanner:
         on_reserve: dict[date, list[Fallback]] = {}
         for match, triggers in exposed:
             fallback = None
-            if self._movable(match):
+            if self.movable(match):
                 fallback = self._pick(match, triggers, index, leg_bounds, chosen, on_reserve, cache)
             if fallback is None:
                 plan.uncovered.append(match.key)

@@ -39,7 +39,7 @@ tests having run first.
 | `terminliste/rounds/european_schedule.py` | **all** |
 | `terminliste/rounds/round_robin.py`, `terminliste/rounds/kickoff.py`, `terminliste/rounds/known_outcomes.py` | `rounds`, `solvers`, `integration` |
 | `terminliste/rounds/commitments.py`, `terminliste/rounds/outcome_tree.py` | `rounds`, `scoring`, `solvers`, `report`, `integration` |
-| `terminliste/scoring/**`, `terminliste/contingency.py`, `terminliste/scenarios.py` | `scoring`, `solvers`, `report`, `integration` |
+| `terminliste/scoring/**`, `terminliste/contingency.py`, `terminliste/alternatives.py`, `terminliste/scenarios.py` | `scoring`, `solvers`, `report`, `integration` |
 | `terminliste/solvers/**`, `terminliste/slot_planner.py`, `terminliste/frame.py`, `terminliste/replan.py` | `solvers`, `integration` |
 | `terminliste/solvers/local_search.py`, `terminliste/solvers/domains.py` | `scoring`, `solvers`, `report`, `integration` — `tests/scoring/test_incremental.py` drives the real operators |
 | `terminliste/report/**` | `report` |

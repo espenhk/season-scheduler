@@ -9,8 +9,10 @@ from pathlib import Path
 import pytest
 
 import cli
+from terminliste.alternatives import apply_moves
 from terminliste.frame import build_season_frame
 from terminliste.model.loader import load_world
+from terminliste.scoring.base import evaluate
 
 DATA_ROOT = Path(__file__).resolve().parent.parent.parent / "data"
 
@@ -79,9 +81,32 @@ def test_the_leagues_keep_their_report_colours():
         assert new.color == old.color
 
 
-def test_a_short_run_finds_a_schedule_with_no_hard_violations(tmp_path):
+def test_a_short_run_finds_a_schedule_with_no_hard_violations(tmp_path, monkeypatch):
+    searches = []
+    real = cli.find_move_alternatives
+
+    def spy(*args, **kwargs):
+        searches.append((args, real(*args, **kwargs)))
+        return searches[-1][1]
+
+    monkeypatch.setattr(cli, "find_move_alternatives", spy)
     argv = ["generate", "--season", "2027", "--seed", "42", "--iterations", "20000"]
     argv += ["--restarts", "4", "--workers", "1", "--top-n", "1", "--scenarios", "0"]
     assert cli.main([*argv, "--require-feasible", "--out", str(tmp_path)]) == 0
     option = json.loads((tmp_path / "2027.json").read_text(encoding="utf-8"))["options"][0]
     assert option["hard_violations"] == 0
+
+    [((_, _, _, _, constraints, ctx, matches), found)] = searches
+    assert option["move_alternatives"] == [a.to_dict() for a in found] != []
+    before = evaluate(matches, constraints, ctx)
+    for alternative in found:
+        assert alternative.to_date is not None, alternative.reason
+        after = evaluate(
+            apply_moves(matches, {alternative.match.key: alternative.to_date}), constraints, ctx
+        )
+        assert all(
+            a.count <= b.count
+            for b, a in zip(before.results, after.results, strict=True)
+            if a.kind == "hard"
+        )
+        assert alternative.total == after.soft_total - before.soft_total

@@ -43,6 +43,26 @@ class RoundSlot:
         return WEEKDAYS[self.default_day.weekday()]
 
 
+def reserved_by_frame(
+    day: date, competition_id: str, season: Season, skip_dates: frozenset[date]
+) -> bool:
+    """Whether a league match may not use `day` because of `skip_dates`, as
+    `candidate_slots` applies them: a declared extra slot is judged on its own
+    date, any other Fri-Mon day goes with its whole weekend (#92)."""
+    if day in skip_dates:
+        return True
+    if any(
+        extra.date == day and (not extra.competitions or competition_id in extra.competitions)
+        for extra in season.extra_round_slots
+    ):
+        return False
+    offset = (day.weekday() - _FRIDAY) % 7
+    if offset >= _WEEKEND_SPAN_DAYS:
+        return False
+    friday = day - timedelta(days=offset)
+    return any(friday + timedelta(days=i) in skip_dates for i in range(_WEEKEND_SPAN_DAYS))
+
+
 def candidate_slots(
     season: Season,
     competition: Competition,

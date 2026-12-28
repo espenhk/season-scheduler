@@ -634,14 +634,16 @@ if that cup or UEFA round is reached, the match has to move. `ContingencyPlanner
 evaluation, so there is no separate search move: the base plan simply scores
 badly until each exposed match has a place to go. Kinds are tried in the
 order of `contingency_policy.fallback_kinds`: another day of the match's own
-Fri-Mon weekend (`same_slot`), a `Season.reserve_dates` midweek
-(`reserve_date`), or the next Saturday or Sunday (`next_free_slot`). A
+Fri-Mon weekend, or of its Tuesday-Thursday for a midweek match (`same_slot`),
+a `Season.reserve_dates` midweek (`reserve_date`), or the next Saturday or
+Sunday (`next_free_slot`). A
 `same_slot` fallback may go earlier within the weekend; the other kinds go
 forward only, within `max_fallback_days` after the base date. A fallback must be valid in the
 scenario where its trigger is reached: rest against the team's other matches
 and hard commitments, plus every commitment that can come along with the
 trigger, one match per day, blackouts, venue booking, a dual club's home
-clash and leg order (moved matches aside). Final-round matches and matches pinned by a hard
+clash and leg order (moved matches aside). Like the slot planner it keeps off
+play-off reservations and hard cup weekends, and within `day_quota` (#92). Final-round matches and matches pinned by a hard
 requirement get no fallback. Reserve dates are kept free of league fixtures
 (`reserve_date_unused`, and the calendar never offers them), each hosts at most
 `capacity` displaced matches, and a cup round counts at most half its alive
@@ -659,6 +661,36 @@ Level 2 solve it runs the planner, bans the days of matches left uncovered and
 re-solves, and if repairs still leave matches uncovered it cuts that Level 1
 slot choice for their rounds, within the pass, and re-solves Level 1 (#53). A schedule can still fail coverage if the budget
 runs out first.
+
+#### Moving the match between two European legs (#193)
+
+The schedule assumes a league match between the legs of a two-legged qualifying
+or play-off tie is played there. `generate` also works out, for each finished
+option, where that one match could go instead (`terminliste/alternatives.py`):
+both teams move, the rest of the round stays, and the match counts as moved.
+Candidates are any earlier or later date in the league's window on a Fri-Mon
+day, a declared holiday or midweek slot, a reserve date, or a Tuesday-Thursday
+inside `Season.move_midweeks` (April and May, where NFF brings such matches
+forward), never between the legs of a tie either team may play or
+within rest of one. A date must pass the fallback validity check above, leg
+order aside since a moved match counts in its original round, and
+break no hard rule under the full scorer; the one losing least soft score wins.
+The schedule itself is not changed.
+
+Each option's `move_alternatives` in the JSON has one entry per team, tie and
+match between its legs:
+
+- `match` (key), `competition`, `round`, `home`, `away`, `from`, `venue`,
+  `kickoff_time`
+- `tie`: `team`, `competition`, `node`, `name`, `first_leg`, `second_leg`,
+  `probability`
+- `to`: the new date, or null with `reason` saying why none is valid
+- `delta`: `total` and `rules`, the soft-score change of this move alone
+- `collides_with`: other moves (`match`) that cannot be made together with this
+  one, and the hard `rules` both would break
+
+Entries with the same `match` are one move seen from several ties. Deltas of
+several moves need not add up. `cli.py explain` lists them.
 
 #### Scenario evaluation (#10)
 

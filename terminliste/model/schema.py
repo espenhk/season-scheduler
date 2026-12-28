@@ -715,6 +715,11 @@ class VenueBlackoutRange(_DateRangeNote):
     venue: str
 
 
+class MidweekWindow(_DateRangeNote):
+    """A span whose Tuesdays to Thursdays a single league match may be moved
+    to; no round is planned there (#193)."""
+
+
 class FullRoundRequirement(BaseModel):
     """Every team in a competition must have a match on this date — May 16 in
     Eliteserien is a full round, not just the marquee fixtures a
@@ -880,6 +885,7 @@ class Season(BaseModel):
     # Results already played when the data was written, as team -> competition ->
     # round -> won/lost/reached; `--outcomes` adds to them (#192).
     known_outcomes: dict[str, dict[str, dict[str, str]]] = Field(default_factory=dict)
+    move_midweeks: list[MidweekWindow] = Field(default_factory=list)
 
     @cached_property
     def reserve_date_set(self) -> frozenset[date]:
