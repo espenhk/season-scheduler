@@ -372,5 +372,6 @@ def test_a_match_with_no_fallback_in_its_slot_is_moved_out_of_it(tmp_path):
     assert revised["hard_violations"] == 0
     (match,) = [m for m in revised["matches"] if m.get("moved")]
     assert (match["home"], match["away"], match["round"]) == ("viking_m", "bodo_glimt_m", 23)
-    assert match["date"] >= FREEZE
+    # Bodø/Glimt's league phase forces the move, known after their 25 August play-off.
+    assert match["date"] >= "2026-09-01"
     assert match["date"] not in {f"2026-10-{day}" for day in (16, 17, 18, 19)}

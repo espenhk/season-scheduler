@@ -629,6 +629,8 @@ def _move_uncovered(chosen: list[Candidate], request: SolveRequest, notes: list[
     """A revision may have a match that no day of its slot leaves a fallback for,
     which no annealing move can repair: move it out of the slot (#220)."""
     replan = request.replan
+    frame = request.frame
+    trees = (frame.cup_trees, frame.uefa_trees) if frame else ()
     moved = 0
     for candidate in chosen:
         moves = repair_uncovered(
@@ -641,6 +643,7 @@ def _move_uncovered(chosen: list[Candidate], request: SolveRequest, notes: list[
             candidate.matches,
             replan.pinned_keys,
             replan.freeze_before,
+            trees,
         )
         if not moves:
             continue
