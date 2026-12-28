@@ -232,7 +232,7 @@ The system and the articles also disagree on a few matches. The baseline follows
 | `grass_away_round_one` 4, `grass_season_edge` 1.5 | Weak: pitches must be playable all season. Pitch work is handled per club | Keep low; use venue blackouts for real pitch work |
 | `season_start_finish` 8 | Start/finish stated (2017); double start partly inferred (2027) | Weight is ours |
 | `preferred_weekday` 4 | TFK stated Saturday as Toppserien's match day in 2023 [TS23]; nothing for Eliteserien | Keep |
-| `main_day_layout` (hard), `off_day_layout` 4 | TV wishes are stated; no pattern is | The owner's choice of 28 December 2026 (#249); the bonus size is ours |
+| `main_day_layout` (hard), `off_day_layout` 4 | TV wishes are stated; no pattern is | The owner's choice of 28 December 2026 (#249), the 14:30 early match and Toppserien's afternoon kickoffs following NFF's usual times; the bonus size is ours |
 | `kickoffs_apart` 1, 120 minutes | NTF's stated aim (2022) | The owner's small preference (#247); the numbers are ours |
 | `late_kickoff_long_travel` 6, 8 h travel limit | Silent | Project choice |
 | `reserve_dates` | NFF has one for the men, 1 December | Keep the rest as ours. NFF's days for matches moved forward are listed above |

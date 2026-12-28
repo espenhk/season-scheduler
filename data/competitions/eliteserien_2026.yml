@@ -112,9 +112,10 @@ long_travel_hours: 4.0
 min_rematch_gap_rounds: 4
 
 # Kickoffs on a round's preferred weekday (a hard shape) and the matches wanted
-# on other days, the same times in both leagues: owner's choice, 28 Dec 2026 (#249).
+# on other days: owner's choice, 28 Dec 2026, with NFF's usual 14:30 for the
+# early match (#249).
 round_layout:
-  early_kickoff_time: "14:00"
+  early_kickoff_time: "14:30"
   main_kickoff_time: "17:00"
   late_kickoff_time: "19:15"
   off_days:  # each with its kickoff

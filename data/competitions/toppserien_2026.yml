@@ -97,14 +97,15 @@ long_travel_hours: 4.0
 min_rematch_gap_rounds: 4
 
 # Kickoffs on a round's preferred weekday (a hard shape) and the matches wanted
-# on other days, the same times in both leagues: owner's choice, 28 Dec 2026 (#249).
+# on other days: owner's choice, 28 Dec 2026, the main day in the afternoon as
+# NFF plays Toppserien Saturdays (#249).
 round_layout:
-  early_kickoff_time: "14:00"
-  main_kickoff_time: "17:00"
-  late_kickoff_time: "19:15"
+  early_kickoff_time: "13:00"
+  main_kickoff_time: "14:00"
+  late_kickoff_time: "16:00"
   off_days:  # each with its kickoff
     friday: "19:00"
-    sunday: "19:00"
+    sunday: "12:00"
   off_day_matches: 2
 
 # A kickoff in the other league on the same day closer than this counts, up to
