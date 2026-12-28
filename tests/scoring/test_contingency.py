@@ -478,3 +478,73 @@ def test_no_fallback_breaks_the_day_quota():
     match = f.match("league", "t1", "t2", SUN, "v1")
 
     assert _analyse(planner, [match]).plan.fallbacks[match.key].date != MON
+
+
+def test_with_no_date_clear_of_the_other_club_the_least_likely_clash_is_taken():
+    """t2 may play on either side of the weekend, so only Friday is left to
+    weigh: t2's two earlier dates can both happen, its branch cannot (#262)."""
+    blocked = [VenueBlackout(venue="v1", date=SUN + timedelta(days=n), reason="x") for n in (6, 7)]
+    reserve = date(2026, 9, 2)
+    planner, _, _ = _planner(
+        [
+            _maybe("t1", SUN + timedelta(days=2), "trigger"),
+            # Too close to Friday only, or to the reserve date only.
+            _maybe("t2", SUN - timedelta(days=4), "early", p=0.4),
+            _maybe("t2", SUN - timedelta(days=5), "earlier", p=0.3),
+            _maybe("t2", reserve, "a", p=0.3, exclusive=frozenset({"t2/uecl/b"})),
+            _maybe("t2", reserve, "b", p=0.3, exclusive=frozenset({"t2/uecl/a"})),
+        ],
+        season_args={
+            "venue_blackouts": blocked,
+            "reserve_dates": [ReserveDate(date=reserve)],
+            "contingency_policy": ContingencyPolicy(
+                fallback_kinds=["same_slot", "reserve_date"], max_fallback_days=14
+            ),
+        },
+    )
+    match = f.match("league", "t1", "t2", SUN, "v1")
+
+    fallback = _analyse(planner, [match]).plan.fallbacks[match.key]
+
+    # Friday: 0.4, the rounds coming together. Reserve date: 0.3 + 0.3.
+    assert (fallback.date, fallback.residual_risk) == (SUN - timedelta(days=2), pytest.approx(0.4))
+
+
+def test_the_residual_risk_is_written_with_the_move():
+    planner, _, _ = _planner(
+        [_maybe("t1", THU, "a")],
+    )
+    match = f.match("league", "t1", "t2", SUN, "v1")
+
+    move = _analyse(planner, [match]).plan.to_dict([match])["fallbacks"][0]
+
+    assert move["residual_risk"] == 0.0
+
+
+def test_a_date_taken_in_one_branch_or_another_is_no_fallback():
+    """Neither league phase alone is certain, but t2 plays one of the two, so
+    Monday is lost for sure; with one of them it is only possible (#262)."""
+    phases = [
+        _maybe("t2", MON + timedelta(days=1), "a", exclusive=frozenset({"t2/uecl/b"})),
+        _maybe("t2", MON + timedelta(days=1), "b", exclusive=frozenset({"t2/uecl/a"})),
+    ]
+    match = f.match("league", "t1", "t2", SUN, "v1")
+    both, _, _ = _planner([_maybe("t1", THU, "trigger"), *phases])
+    one, _, _ = _planner([_maybe("t1", THU, "trigger"), phases[0]])
+    index = ScheduleIndex([match])
+
+    reason = both.invalid_reason(match, MON, ("t1/uecl/trigger",), index)
+
+    assert "sure to play" in reason
+    assert one.invalid_reason(match, MON, ("t1/uecl/trigger",), index) is None
+
+
+def test_expected_disruption_prices_a_date_that_may_be_lost():
+    planner, _, _ = _planner([_maybe("t1", THU, "a")])
+    match = f.match("league", "t1", "t2", SUN, "v1")
+    safe = Fallback(MON, "v1", None, ("t1/uecl/a",), "same_slot")
+    risky = Fallback(MON, "v1", None, ("t1/uecl/a",), "same_slot", 0.5)
+
+    worst, cost = planner.move_cost(match, None), planner.move_cost(match, safe)
+
+    assert planner.move_cost(match, risky) == pytest.approx(cost + 0.5 * (worst - cost))
