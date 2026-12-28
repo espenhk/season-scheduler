@@ -9,6 +9,7 @@ publish_web.py flag. This script comes from the built commit, along with the fla
     SOLVERS              comma-separated (default local)
     SEASON               season id (default the newest)
     SITE_URL             the live site, which the other seasons are copied from
+    JOB_LIMIT_MINUTES    the job's timeout; a time-paced request must fit under it
     GITHUB_EVENT_NAME    set by Actions; anything but workflow_dispatch gets the fixed count
 
 Unset and empty mean the same, and unknown variables are ignored.
@@ -35,15 +36,32 @@ def publish_args(env: Mapping[str, str]) -> list[str]:
     minutes = float(env.get("TIME_BUDGET_MINUTES") or 1) or 1.0
     if minutes < 0:
         raise ValueError("TIME_BUDGET_MINUTES must be > 0")
-    pacing = (
-        ["--time-budget", str(minutes * 60)] if iterations == "0" else ["--iterations", iterations]
-    )
-    args = [*pacing, "--solver", env.get("SOLVERS") or "local"]
+    solvers = env.get("SOLVERS") or "local"
+    if iterations == "0":
+        _check_fits(minutes, solvers, env.get("JOB_LIMIT_MINUTES"))
+        pacing = ["--time-budget", str(minutes * 60)]
+    else:
+        pacing = ["--iterations", iterations]
+    args = [*pacing, "--solver", solvers]
     if env.get("SITE_URL"):
         args += ["--keep-from", env["SITE_URL"]]
     if env.get("SEASON"):
         args += ["--season", env["SEASON"]]
     return args
+
+
+def _check_fits(minutes: float, solvers: str, limit: str | None) -> None:
+    """Reject a time-paced request the job would be killed in the middle of (#236)."""
+    if not limit:
+        return
+    # Each solver gets the whole budget in turn; install and report need time on top.
+    count = len({name.strip() for name in solvers.split(",") if name.strip()})
+    if count * minutes >= float(limit):
+        raise ValueError(
+            f"{count} solver(s) x {minutes:g} min each = {count * minutes:g} min of solving, "
+            f"which does not fit in the job's {float(limit):g} minute limit; "
+            "lower time_budget_minutes or run fewer solvers"
+        )
 
 
 def main() -> int:

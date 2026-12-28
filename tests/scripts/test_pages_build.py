@@ -65,6 +65,37 @@ def test_a_bad_time_budget_fails_before_building(minutes, monkeypatch):
     assert pages.main() == 2
 
 
+TIMED = {**MANUAL, "ITERATIONS": "0", "JOB_LIMIT_MINUTES": "180"}
+
+
+@pytest.mark.parametrize(
+    ("solvers", "minutes"),
+    [("local", "180"), ("local,cpsat,local+cpsat,alns", "45"), ("local, alns", "100")],
+)
+def test_a_time_budget_that_cannot_fit_the_job_fails_before_building(
+    solvers, minutes, monkeypatch, capsys
+):
+    env = {**TIMED, "SOLVERS": solvers, "TIME_BUDGET_MINUTES": minutes}
+    monkeypatch.setattr(pages.os, "environ", env)
+    monkeypatch.setattr(pages.subprocess, "run", lambda *a, **kw: pytest.fail("built"))
+    assert pages.main() == 2
+    assert "does not fit in the job's 180 minute limit" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(
+    ("solvers", "minutes"),
+    [("local", "179"), ("local,cpsat,local+cpsat,alns", "40"), ("local,local", "100")],
+)
+def test_a_time_budget_under_the_job_limit_is_accepted(solvers, minutes):
+    env = {**TIMED, "SOLVERS": solvers, "TIME_BUDGET_MINUTES": minutes}
+    assert pages.publish_args(env)[0] == "--time-budget"
+
+
+def test_a_fixed_iteration_count_is_not_checked_against_the_job_limit():
+    env = {**TIMED, "ITERATIONS": "500", "TIME_BUDGET_MINUTES": "999"}
+    assert pages.publish_args(env)[:2] == ["--iterations", "500"]
+
+
 class _Parsed(Exception):
     pass
 
