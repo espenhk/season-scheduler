@@ -1,0 +1,96 @@
+"""Who settled each value in the rules list, per docs/nff-scheduling-rules.md (#195).
+
+Anything not named here is a project default. An entry holds the value it
+settled, so a value changed in the data stops carrying a mark that no longer
+applies to it.
+"""
+
+from __future__ import annotations
+
+from datetime import date
+from typing import NamedTuple
+
+REQUIREMENT = "NFF/FIFA requirement"
+OWNER = "owner's choice"
+DEFAULT = "project default"
+
+SOURCE_DOC = "docs/nff-scheduling-rules.md"
+
+
+class Origin(NamedTuple):
+    origin: str = DEFAULT
+    note: str = ""
+
+
+class Settled(NamedTuple):
+    value: object
+    origin: str
+    note: str = ""
+
+
+VALUES: dict[str, Settled] = {
+    "min_rest_days": Settled(
+        2,
+        DEFAULT,
+        "NFF's regulations ask for one free day; two is deliberately stricter",
+    ),
+    "european_min_rest_days": Settled(
+        2,
+        REQUIREMENT,
+        "SINTEF's 2017 description of NFF's list, for European qualifiers",
+    ),
+    "rounds_per_pairing": Settled(2, REQUIREMENT),
+    "long_travel_hours": Settled(4.0, OWNER),
+    "min_rematch_gap_rounds": Settled(4, OWNER, "NFF states no number"),
+    "page_limits": Settled((5_000_000, 900_000, 10_000), OWNER),
+}
+
+# The rule itself, whatever its weight.
+RULES: dict[str, Origin] = {
+    "one_match_per_team_per_day": Origin(REQUIREMENT),
+    "final_round_same_slot": Origin(REQUIREMENT),
+    "home_away_breaks": Origin(REQUIREMENT, "NFF minimises three in a row; the weight is ours"),
+    "season_start_finish": Origin(
+        REQUIREMENT,
+        "A team that starts at home finishes away: SINTEF 2017. Avoiding two home or two away "
+        "matches to open is partly our reading. The weight is ours",
+    ),
+}
+
+# (calendar list, text in the entry's reason) -> origin; the first match wins.
+CALENDAR: list[tuple[str, str, Origin]] = [
+    (
+        "closed",
+        "FIFA window",
+        Origin(OWNER, "FIFA sets the windows; closing their first day too is ours"),
+    ),
+    ("closed", "Women's World Cup", Origin(OWNER, "The World Cup break is longer than NFF's own")),
+    ("closed", "Summer break (Eliteserien)", Origin(REQUIREMENT)),
+    (
+        "closed",
+        "World Cup break (Eliteserien)",
+        Origin(DEFAULT, "The 3 July end of the Eliteserien World Cup break is unconfirmed"),
+    ),
+    ("discouraged", "Fellesferie", Origin(OWNER)),
+    ("discouraged", "Easter Sunday", Origin(OWNER)),
+]
+
+# Teams whose home match on 16 May rests on a stated agreement (SINTEF 2017).
+MAY_16_AGREEMENT = frozenset({"rosenborg_m", "brann_m"})
+
+# Dates deliberately left open, listed only while no blackout covers them.
+OPEN_DATES: dict[date, str] = {date(2027, 6, 23): "Sankthansaften is not closed"}
+
+
+def value_origin(key: str, value: object) -> Origin:
+    settled = VALUES.get(key)
+    if settled is None or settled.value != value:
+        return Origin()
+    return Origin(settled.origin, settled.note)
+
+
+def calendar_origin(kind: str, reason: str) -> Origin:
+    for listed, text, origin in CALENDAR:
+        if listed == kind and text in reason:
+            return origin
+    return Origin()

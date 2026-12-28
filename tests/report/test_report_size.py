@@ -28,11 +28,9 @@ from pathlib import Path
 import pytest
 
 from terminliste.model.loader import load_world
+from terminliste.report.limits import MAX_BYTES, MAX_GZIP_BYTES, MAX_NODES
 
 ROOT = Path(__file__).resolve().parents[2]
-MAX_BYTES = 5_000_000
-MAX_GZIP_BYTES = 900_000
-MAX_NODES = 10_000
 SEASONS = sorted({"2026", load_world(ROOT / "data").latest_season_id()})
 
 

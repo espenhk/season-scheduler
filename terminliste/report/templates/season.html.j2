@@ -137,6 +137,11 @@
   .warn-title { display: inline; margin: 0; font-size: 14px; }
   .coverage-notes { margin: 0; }
   .coverage-notes > summary { font-weight: 400; padding: 0; }
+  details.rules-list { margin-top: 16px; border: 1px solid var(--line); border-radius: 8px; padding: 0 16px; font-size: 14px; }
+  details.rules-list > summary { padding: 12px 0; }
+  .rules-body { white-space: pre-line; max-width: 90ch; padding-bottom: 12px; }
+  .rules-body h3 { margin: 18px 0 2px; font-size: 14px; }
+  .rules-body h4 { margin: 10px 0 0; font-size: 14px; }
   .hardbox {
     margin-top: 22px; padding: 16px 18px; border-radius: 8px;
     border: 1px solid var(--bad-line); background: var(--tint-bad);
@@ -1304,6 +1309,14 @@
   {% endif %}
 </div>
 {% endif %}
+
+<details class="rules-list">
+  <summary><h2 class="warn-title">{{ rules_title }}</h2></summary>
+  <div class="rules-body">{{ rules.intro }} <a href="{{ rules_doc_url }}">Read the source document</a>.
+  {%- for section in rules.sections %}<h3>{{ section.title }}</h3>{{ section.intro }}
+  {%- for entry in section.entries %}<h4>{{ entry.heading }}</h4>{{ entry.body }}{% endfor %}
+  {%- endfor %}</div>
+</details>
 {% if solver_groups %}
 
 <section class="solvers" aria-labelledby="solvers-title">

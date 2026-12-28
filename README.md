@@ -50,6 +50,7 @@ dates are this project's own, not published NFF dates.
 poetry install                     # or: pip install pydantic pyyaml jinja2 pytest
 
 python cli.py validate                              # data integrity, no solving (--season: one)
+python cli.py rules --season 2027                    # every rule and its configured value
 python cli.py generate --season 2026                 # solve, write schedules/2026.html (default: newest season)
 python cli.py generate --season 2026 --from-schedule schedules/2026.json \
     --freeze-before 2026-08-15 --outcomes results.yml  # re-plan, played rounds frozen
@@ -840,6 +841,16 @@ tournament fixture, which is honest but doesn't call out a final's actual,
 known venue on its own fixture rows the way the round-level note does.
 
 ## Constraints implemented
+
+`python cli.py rules [--season N]` lists every rule with its configured values, the season's
+dates to avoid and required fixtures, and the fixed values in the code; the report has the same
+list in a folded "Rules and their values" section. Both come from
+`terminliste/scoring/rule_list.py`, which reads the loaded data and the constraint registry.
+`terminliste/scoring/origins.py` says which values are NFF/FIFA requirements or the owner's
+choice (per [docs/nff-scheduling-rules.md](docs/nff-scheduling-rules.md)); everything else is a
+project default. A new rule is listed once it has a name and description in `registry.py`; a soft
+rule also needs a sentence saying what it earns or costs in `EFFECTS` (a test fails without one),
+and any value other than its weight needs a branch in `rule_lines`, both in `rule_list.py`.
 
 **Hard** (`terminliste/scoring/hard.py`) — a schedule with any of these
 present is not feasible, full stop:

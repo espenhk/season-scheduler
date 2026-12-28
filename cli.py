@@ -2,6 +2,7 @@
 """Terminliste — season scheduling for related football leagues.
 
     python cli.py validate                       # data integrity, no solving
+    python cli.py rules --season 2027            # every rule and its configured value
     python cli.py generate --season 2026          # solve and write a report
     python cli.py generate --season 2026 --from-schedule schedules/2026.json \\
         --freeze-before 2026-08-15 --outcomes results.yml   # re-plan, past rounds frozen
@@ -75,6 +76,7 @@ from terminliste.rounds.known_outcomes import KnownOutcomeError  # noqa: E402
 from terminliste.scenarios import evaluate_robustness  # noqa: E402
 from terminliste.scoring.base import EvalContext, Score, evaluate  # noqa: E402
 from terminliste.scoring.registry import build_constraints  # noqa: E402
+from terminliste.scoring.rule_list import build_rule_list, format_rule_list  # noqa: E402
 from terminliste.slot_planner import (  # noqa: E402
     SlotPlan,
     SlotPlanningError,
@@ -225,6 +227,17 @@ def _print_slot_plans(world, season, competitions, plans: dict[str, SlotPlan]) -
         )
         for warning in plan.warnings:
             print(f"  ⚠ {warning}")
+
+
+def cmd_rules(args: argparse.Namespace) -> int:
+    world, season = _season_world_or_exit(args.season)
+    try:
+        rules = build_rule_list(world, season)
+    except (CupSchedulingError, EuropeanCascadeError) as exc:
+        print(f"FAIL: {exc}", file=sys.stderr)
+        return 1
+    print(format_rule_list(rules), end="")
+    return 0
 
 
 def cmd_generate(args: argparse.Namespace) -> int:
@@ -931,6 +944,10 @@ def build_parser() -> argparse.ArgumentParser:
     p_validate = sub.add_parser("validate", help="check data files for referential integrity")
     p_validate.add_argument("--season", help="summarise one season only (default: all)")
     p_validate.set_defaults(func=cmd_validate)
+
+    p_rules = sub.add_parser("rules", help="list every rule and its configured value")
+    p_rules.add_argument("--season", help=SEASON_HELP)
+    p_rules.set_defaults(func=cmd_rules)
 
     p_generate = sub.add_parser("generate", help="solve a season and write an HTML + JSON report")
     p_generate.add_argument("--season", help=SEASON_HELP)
