@@ -11,22 +11,26 @@ from __future__ import annotations
 import re
 import subprocess
 import sys
+from datetime import date
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 import yaml
 
 from terminliste.baseline import (
     BaselineError,
+    assumed_day_share,
     discover_baselines,
     evaluate_baseline,
     load_baseline,
-    provisional_share,
 )
-from terminliste.external_schedule import load_schedule
+from terminliste.external_schedule import ExternalScheduleError, load_schedule
 from terminliste.model.loader import load_world
+from terminliste.model.schema import FixedRequirement, Match
 from terminliste.rounds.cup_schedule import CupSchedulingError
-from terminliste.scoring.base import ConstraintResult, Event
+from terminliste.scoring.base import ConstraintResult, Event, ScheduleIndex
+from terminliste.scoring.hard import FixedDateRequirement
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
 SOURCES_DIR = PROJECT_ROOT / "baselines" / "sources"
@@ -339,22 +343,79 @@ def test_rearranged_matches_break_no_leg_order_or_reserve_date_rule(world, sourc
 def test_a_row_without_a_kickoff_time_loads_and_provisional_rows_are_listed(world, tmp_path):
     csv_path = tmp_path / "s.csv"
     csv_path.write_text(
-        "competition,date,home_team,away_team,round,kickoff_time,provisional\n"
-        "eliteserien_2027,2027-05-30,brann_m,hamkam_m,10,,true\n"
-        "eliteserien_2027,2027-05-16,brann_m,kristiansund_m,8,17:00,\n",
+        "competition,date,home_team,away_team,round,kickoff_time,provisional,"
+        "window_start,window_end\n"
+        "eliteserien_2027,2027-05-30,brann_m,hamkam_m,10,,true,2027-05-28,2027-05-31\n"
+        "eliteserien_2027,2027-05-16,brann_m,kristiansund_m,8,17:00,,,\n",
         encoding="utf-8",
     )
     schedule = load_schedule(csv_path, world.for_season(2027))
     assumed, published = schedule.matches
     assert (assumed.kickoff_time, published.kickoff_time) == (None, "17:00")
-    assert schedule.provisional == {assumed.key}
+    assert schedule.provisional == {assumed.key: (date(2027, 5, 28), date(2027, 5, 31))}
     assert any("provisional day" in w for w in schedule.warnings)
 
 
-def test_provisional_share_splits_day_level_events_and_skips_round_level_rules():
-    events = [Event(delta=-4.0, detail="d", match_keys=("a", "b"))]
-    day_level = ConstraintResult("rest_comfort", "soft", -4.0, 1, events)
-    round_level = ConstraintResult("home_away_breaks", "soft", -4.0, 1, events)
-    assert provisional_share(day_level, frozenset({"a"})) == (1, -2.0)
-    assert provisional_share(day_level, frozenset()) == (0, 0)
-    assert provisional_share(round_level, frozenset({"a"})) == (0, 0.0)
+@pytest.mark.parametrize("window", [",", "2027-06-04,2027-06-06"])
+def test_a_provisional_date_outside_its_window_is_rejected(world, tmp_path, window):
+    csv_path = tmp_path / "s.csv"
+    csv_path.write_text(
+        "competition,date,home_team,away_team,provisional,window_start,window_end\n"
+        f"eliteserien_2027,2027-05-30,brann_m,hamkam_m,true,{window}\n",
+        encoding="utf-8",
+    )
+    with pytest.raises(ExternalScheduleError, match="window_start"):
+        load_schedule(csv_path, world.for_season(2027))
+
+
+def test_every_committed_provisional_date_is_inside_its_window(world, sources):
+    for source in sources:
+        evaluation = evaluate_baseline(source, world)
+        dates = {m.key: m.date for m in evaluation.matches}
+        for key, (start, end) in evaluation.provisional.items():
+            assert start <= dates[key] <= end, key
+
+
+def _match(day: date) -> Match:
+    return Match(
+        competition_id="c",
+        home_team="a",
+        away_team="b",
+        leg=1,
+        round_index=0,
+        date=day,
+        venue="v",
+    )
+
+
+class _Weekends:
+    """A violation for every match on a weekend."""
+
+    def evaluate(self, index, ctx):
+        events = [
+            Event(delta=-1.0, detail="weekend", match_keys=(m.key,))
+            for m in index.matches
+            if m.date.weekday() >= 5
+        ]
+        return ConstraintResult("weekends", "hard", -len(events), len(events), events)
+
+
+def test_a_violation_rests_on_an_assumed_day_only_if_the_window_holds_a_way_out():
+    match = _match(date(2027, 5, 30))  # a Sunday
+    result = _Weekends().evaluate(ScheduleIndex([match]), None)
+    for start, expected in ((date(2027, 5, 29), 0), (date(2027, 5, 28), 1)):
+        window = {match.key: (start, date(2027, 5, 30))}
+        assert assumed_day_share(_Weekends(), result, [match], window, None)[0] == expected
+
+
+def test_an_event_naming_no_match_is_attributed_by_moving_provisional_ones():
+    match = _match(date(2027, 7, 25))
+    requirement = FixedRequirement(
+        id="r", date=date(2027, 7, 24), home_team="a", competition="c", hard=False, weight=50.0
+    )
+    rule = FixedDateRequirement(requirements=[requirement], kind="soft")
+    ctx = SimpleNamespace(detail=True, world=SimpleNamespace(team_label=str))
+    result = rule.evaluate(ScheduleIndex([match]), ctx)
+    window = {match.key: (date(2027, 7, 23), date(2027, 7, 26))}
+    assert assumed_day_share(rule, result, [match], window, ctx) == (1, -50.0)
+    assert assumed_day_share(rule, result, [match], {}, ctx) == (0, 0.0)

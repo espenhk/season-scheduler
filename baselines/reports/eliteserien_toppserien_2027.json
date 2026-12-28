@@ -9,17 +9,17 @@
   "feasible": false,
   "hard_violations": 21,
   "expected_hard_violations": [
-    "blackout_dates (12): Toppserien rounds 8 (17-18 July) and 9 (24-25 July) fall inside our Women's World Cup break, which runs to the final on 25 July by the owner's decision; NFF's own break ends 16 July. Both days of both windows are inside it, so the assumed day does not matter.",
+    "blackout_dates (12): Toppserien rounds 8 (17-18 July) and 9 (24-25 July) fall inside our Women's World Cup break, which runs to the final on 25 July by the owner's decision; NFF's own break ends 16 July. Both days of both windows are inside it, so no day avoids them.",
     "european_commitment_conflict (2): an artefact of assumed days. Viking (round 15, 16-19 July) and Bodø/Glimt (round 19, 13-16 August) are put on the Sunday, one rest day before a Champions League qualifying first leg on the Tuesday; the Friday or Saturday of each window would be clear. NFF publishes no day for either match.",
-    "contingency_coverage (7): fallback dates our generator wants and a published list need not have. Six are round 10 matches on the assumed Sunday 30 May, the day after the 29 May men's cup final; the seventh is Viking v Fredrikstad, brought forward to 28 April, should Viking reach a Champions League semi-final. All are hypothetical: the baseline is scored without unknown cup or UEFA results, as `cli.py score` does."
+    "contingency_coverage (7): fallback dates our generator wants and a published list need not have. Six are round 10 matches (28-31 May), which violate on every day of that window because of the 29 May men's cup final; the seventh is Viking v Fredrikstad, brought forward to 28 April, should Viking reach a Champions League semi-final. All are hypothetical: the baseline is scored without unknown cup or UEFA results, as `cli.py score` does."
   ],
-  "soft_total": 1203.45,
-  "provisional_matches": 240,
-  "provisional_hard_violations": 20,
-  "soft_total_on_published_days": 136.27,
+  "soft_total": 1203.79,
+  "provisional_matches": 234,
+  "provisional_hard_violations": 2,
+  "soft_total_on_published_days": 227.42,
   "points": 0.1,
   "coverage_warnings": [
-    "240 of 372 matches have a provisional day, assumed where the source publishes none; what a day-level rule says about them is not a verdict on the source",
+    "234 of 372 matches have a provisional day, assumed where the source publishes none; what a day-level rule says about them is not a verdict on the source",
     "NM Cupen 2026/27 (kvinner): Round 2 override for Lyn Fotball falls on blackout date Thu 25 Feb",
     "NM Cupen 2027/28 (menn): Round 2 override for FK Bodø/Glimt falls on blackout date Wed 29 Sep"
   ],
@@ -39,7 +39,7 @@
     {
       "constraint": "consecutive_away_days",
       "kind": "soft",
-      "total": 125.46,
+      "total": 125.79,
       "count": 13
     },
     {
@@ -2653,7 +2653,7 @@
       "leg": 2,
       "home": "rosenborg_w",
       "away": "molde_w",
-      "venue": "koteng_arena",
+      "venue": "lerkendal_stadion",
       "provisional": true
     },
     {
@@ -3443,8 +3443,7 @@
       "leg": 2,
       "home": "brann_w",
       "away": "start_w",
-      "venue": "brann_stadion",
-      "provisional": true
+      "venue": "brann_stadion"
     },
     {
       "date": "2027-11-06",
@@ -3453,8 +3452,7 @@
       "leg": 2,
       "home": "haugesund_w",
       "away": "rosenborg_w",
-      "venue": "haugesund_stadion",
-      "provisional": true
+      "venue": "haugesund_stadion"
     },
     {
       "date": "2027-11-06",
@@ -3463,8 +3461,7 @@
       "leg": 2,
       "home": "honefoss_w",
       "away": "aalesund_w",
-      "venue": "aka_arena",
-      "provisional": true
+      "venue": "aka_arena"
     },
     {
       "date": "2027-11-06",
@@ -3473,8 +3470,7 @@
       "leg": 2,
       "home": "molde_w",
       "away": "lyn_w",
-      "venue": "aker_stadion",
-      "provisional": true
+      "venue": "aker_stadion"
     },
     {
       "date": "2027-11-06",
@@ -3483,8 +3479,7 @@
       "leg": 2,
       "home": "stabak_w",
       "away": "aasane_w",
-      "venue": "nadderud_stadion",
-      "provisional": true
+      "venue": "nadderud_stadion"
     },
     {
       "date": "2027-11-06",
@@ -3493,8 +3488,7 @@
       "leg": 2,
       "home": "valerenga_w",
       "away": "arna_bjornar_w",
-      "venue": "intility_arena",
-      "provisional": true
+      "venue": "intility_arena"
     },
     {
       "date": "2027-11-07",
