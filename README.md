@@ -327,7 +327,8 @@ host Molde at Lerkendal when the men host Molde the day before or after, and not
 otherwise, unless Koteng Arena is closed. It is not a rule for other double
 weekends and does not make this one happen. `Grounds.repair` settles the ground
 once dates are fixed and again when either match moves (greedy, local search, ALNS,
-move alternatives, unnamed rows of a schedule file). CP-SAT models the ground from
+move alternatives, unnamed rows of a schedule file). A re-plan's frozen matches keep
+their ground whatever the other match does. CP-SAT models the ground from
 the date alone and settles the pairing on the schedule it returns, which is then
 scored as usual. A fallback entry and a move alternative show the ground of the
 match they move, not of the other one.

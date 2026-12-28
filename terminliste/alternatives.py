@@ -302,6 +302,7 @@ def repair_stuck(
     earliest: date | None = None,
     trees: Sequence[Mapping[str, OutcomeTree]] = (),
     published: Mapping[str, date] | None = None,
+    frozen: frozenset[str] = frozenset(),
 ) -> tuple[dict[str, date], dict[str, str]]:
     """Moves out of a round's slot for matches a cup or European outcome leaves
     breaking a hard rule, and why each of the others stays.
@@ -313,8 +314,10 @@ def repair_stuck(
     policy = season.contingency_policy
     published = published or {}
     moves: dict[str, date] = {}
+    # `pinned` also holds open matches, whose ground still follows a pairing.
+    grounds = Grounds(world, season, frozen)
     while True:
-        current = apply_moves(matches, moves, Grounds(world, season))
+        current = apply_moves(matches, moves, grounds)
         forced = _forced(current, constraints)
         stuck: dict[str, str] = {}
         if not forced:
@@ -322,6 +325,7 @@ def repair_stuck(
         finder = _Finder(
             world, season, competitions, commitments, constraints, ctx, current, pinned, earliest
         )
+        finder.planner.grounds = grounds
         by_key = {m.key: m for m in current}
         for key, triggers in forced.items():
             match = by_key[key]
@@ -407,6 +411,7 @@ def find_move_alternatives(
     finder = _Finder(
         world, season, competitions, commitments, constraints, ctx, matches, frozen, earliest
     )
+    finder.planner.grounds = Grounds(world, season, frozen)
 
     best: dict[str, MoveAlternative] = {}
     moves: dict[str, date] = {}

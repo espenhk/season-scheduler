@@ -21,7 +21,9 @@ from .schema import Match, Season
 
 
 class Grounds:
-    def __init__(self, world: World, season: Season) -> None:
+    def __init__(self, world: World, season: Season, frozen: Collection[str] = ()) -> None:
+        # A revision's frozen matches, by key: a pairing never changes their ground.
+        self._frozen = frozenset(frozen)
         self._primary = {team_id: team.home_venue for team_id, team in world.teams.items()}
         self.alternates = {
             team_id: tuple(venues)
@@ -78,6 +80,7 @@ class Grounds:
 
         With `changed`, only pairs where one of the two matches is among those
         indexes are looked at, so a ground a published list names stays until then.
+        A frozen match is left where it is.
         """
         found: dict[int, str] = {}
         for pair in self.pairs:
@@ -92,6 +95,8 @@ class Grounds:
             ):
                 continue
             match = matches[match_at]
+            if self._frozen and match.key in self._frozen:
+                continue
             other_day = None if other_at is None else matches[other_at].date
             venue = self.paired(pair.home_team, pair.away_team, match.date, other_day)
             if venue != match.venue:

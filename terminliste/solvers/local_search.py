@@ -694,6 +694,7 @@ def _move_stuck(chosen: list[Candidate], request: SolveRequest, notes: list[str]
             replan.freeze_before,
             trees,
             replan.reference_dates,
+            frozen=replan.frozen_keys,
         )
         for key, reason in stuck.items():
             line = f"{key} still breaks a hard rule and was not moved out of its slot: {reason}"
@@ -701,7 +702,8 @@ def _move_stuck(chosen: list[Candidate], request: SolveRequest, notes: list[str]
                 notes.append(error(line))
         if not moves:
             continue
-        matches = apply_moves(candidate.matches, moves, Grounds(request.world, request.season))
+        grounds = Grounds(request.world, request.season, replan.frozen_keys)
+        matches = apply_moves(candidate.matches, moves, grounds)
         matches.sort(key=lambda m: (m.date, m.competition_id, m.home_team))
         candidate.matches = assign_kickoff_times(
             matches,
@@ -1014,7 +1016,7 @@ class _MoveSet:
         self._live = live
         self._base_weights = base_weights or LocalSearchSettings().operator_base_weights
         replan = request.replan
-        self._grounds = Grounds(request.world, request.season)
+        self._grounds = Grounds(request.world, request.season, replan.frozen_keys if replan else ())
         self._domains = DayDomains(
             calendars,
             request.commitments,

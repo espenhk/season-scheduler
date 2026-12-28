@@ -241,7 +241,11 @@ class _Problem:
         self.unfiltered = unfiltered
         self.world: World = request.world
         self.season = request.season
-        self.grounds = Grounds(request.world, request.season)
+        self.grounds = Grounds(
+            request.world,
+            request.season,
+            request.replan.frozen_keys if request.replan else (),
+        )
         self.commitments = request.commitments
         self.frame = request.frame or SeasonFrame.from_resolved(
             request.world, request.cup_schedules, request.commitments
