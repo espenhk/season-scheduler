@@ -10,7 +10,7 @@ this fills in `Match.kickoff_time` once a schedule's dates are fixed:
   (Tromsø's Midnight Sun Match) gets that time.
 * With a `Competition.round_layout`, a round's matches on the preferred weekday
   take the early, main and late times `MainDayLayout` requires (#249), and its
-  matches on the off days the off-day time.
+  matches on an off day that day's time.
 * Everything else gets one of `Competition.kickoff_slots`, picked by a stable
   hash of the fixture key so kickoffs don't move between identical runs, and
   clear of the other league's kickoffs that day where a slot allows (#247).
@@ -129,7 +129,7 @@ def assign_kickoff_times(
         elif on_main_day:
             main_days.setdefault(day_key, []).append(m)
         elif layout is not None and WEEKDAYS[m.date.weekday()] in layout.off_days:
-            put(m, layout.off_day_kickoff_time)
+            put(m, layout.off_days[WEEKDAYS[m.date.weekday()]])
         elif layout is not None and m.date.weekday() == WEEKDAYS.index(
             competition.preferred_weekday
         ):

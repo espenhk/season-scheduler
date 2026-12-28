@@ -360,13 +360,18 @@ class RoundLayout(BaseModel):
     early_kickoff_time: str = "14:00"
     main_kickoff_time: str = "17:00"
     late_kickoff_time: str = "19:15"
-    off_days: list[Weekday] = Field(default_factory=list)
+    # Each off day and the kickoff of a match played on it.
+    off_days: dict[Weekday, str] = Field(default_factory=dict)
     off_day_matches: int = Field(default=2, ge=0)
-    off_day_kickoff_time: str = "19:00"
 
-    @field_validator(
-        "early_kickoff_time", "main_kickoff_time", "late_kickoff_time", "off_day_kickoff_time"
-    )
+    @field_validator("off_days")
+    @classmethod
+    def _off_day_times_are_hh_mm(cls, v: dict[str, str]) -> dict[str, str]:
+        for kickoff in v.values():
+            _validate_hh_mm(kickoff)
+        return v
+
+    @field_validator("early_kickoff_time", "main_kickoff_time", "late_kickoff_time")
     @classmethod
     def _times_are_hh_mm(cls, v: str) -> str:
         _validate_hh_mm(v)
@@ -375,9 +380,9 @@ class RoundLayout(BaseModel):
     def main_day_fault(self, kickoffs: list[str], moved: int = 0) -> str | None:
         """What is wrong with the kickoffs of a round's main-day matches, or None.
 
-        One match takes the main time, two add the early one, and three or more
-        have exactly one late, at least one early and no fewer at the main time
-        than at the early one. Up to `moved` matches taken out of the round may
+        One match takes the main time, two add the early one and three the late
+        one. Four or more have exactly one late, at least one early and more at
+        the main time than at the early one. Up to `moved` matches taken out of the round may
         be the ones that would complete the shape.
         """
         early, main, late = (
@@ -393,7 +398,10 @@ class RoundLayout(BaseModel):
                 return counts == (0, 1, 0)
             if n == 2:
                 return counts == (1, 1, 0)
-            return sum(counts) == n and counts[2] == 1 and 1 <= counts[0] <= counts[1]
+            early_count, main_count, late_count = counts
+            if sum(counts) != n or late_count != 1 or early_count < 1:
+                return False
+            return main_count > early_count if n > 3 else main_count == 1
 
         if any(
             shaped([*kickoffs, *missing])
@@ -408,7 +416,9 @@ class RoundLayout(BaseModel):
             if n == 1
             else f"1 at {early} and 1 at {main}"
             if n == 2
-            else f"1 at {late}, at least 1 at {early} and the most at {main}"
+            else f"1 each at {early}, {main} and {late}"
+            if n == 3
+            else f"1 at {late}, at least 1 at {early} and more at {main} than at {early}"
         )
         return f"{found}; wanted {wanted}"
 

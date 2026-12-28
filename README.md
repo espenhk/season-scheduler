@@ -972,17 +972,18 @@ a schedule's dates are fixed:
 - a round's matches on the league's preferred weekday (Sunday in Eliteserien,
   Saturday in Toppserien) get the main-day shape of `round_layout` in the
   competition's YAML: 14:00, 17:00 and 19:15. One match plays at 17:00, two at
-  14:00 and 17:00; with three or more exactly one is at 19:15, the rest at 17:00
-  apart from one at 14:00. The 19:15 goes to the match with the shortest road
+  14:00 and 17:00; with three or more exactly one is at 19:15, one at 14:00 and
+  the rest at 17:00. The 19:15 goes to the match with the shortest road
   home for the away team, the 14:00 to the longest (#249);
-- off-day matches kick off at 19:00;
+- off-day matches kick off at the time `round_layout.off_days` gives that day
+  (19:00 on each);
 - everything else gets one of `Competition.kickoff_slots`, chosen
   deterministically per fixture, another slot than the hashed one when that
   keeps it further from the other league's kickoffs that day (#247).
 
 The hard rule `main_day_layout` checks the shape on any schedule: at least one
-match at 14:00, exactly one at 19:15 and no fewer at 17:00 than at 14:00 (with
-three or more). Outside it: matches on other days (midweek rounds, off-day and
+match at 14:00, exactly one at 19:15 and, from four matches, more at 17:00 than
+at 14:00 (three are one of each). Outside it: matches on other days (midweek rounds, off-day and
 moved matches, 16 May when it is not the main day), matches with a set kickoff,
 the final round, and in a re-plan a day with an announced match. A day where any
 match has no kickoff, as in a partly published list, is not judged.

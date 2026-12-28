@@ -13,7 +13,7 @@ from terminliste.scoring.hard import MainDayLayout
 
 SUNDAY = date(2026, 6, 7)
 COMP = f.competition(
-    "comp", [f"t{i}" for i in range(1, 13)], round_layout=RoundLayout(off_days=["friday"])
+    "comp", [f"t{i}" for i in range(1, 13)], round_layout=RoundLayout(off_days={"friday": "19:00"})
 )
 
 
@@ -44,7 +44,7 @@ def _broken(matches, **kwargs) -> int:
         ("17:00",),
         ("14:00", "17:00"),
         ("14:00", "17:00", "19:15"),
-        ("14:00", "14:00", "17:00", "17:00", "19:15"),
+        ("14:00", "14:00", "17:00", "17:00", "17:00", "19:15"),
     ],
 )
 def test_shapes_that_pass(kickoffs):
@@ -60,6 +60,8 @@ def test_shapes_that_pass(kickoffs):
         ("14:00", "17:00", "17:00"),
         ("14:00", "17:00", "19:15", "19:15"),
         ("14:00", "14:00", "17:00", "19:15"),
+        ("14:00", "14:00", "17:00", "17:00", "19:15"),
+        ("14:00", "14:00", "14:00", "17:00", "17:00", "17:00", "19:15"),
         ("14:30", "17:00", "19:15"),
     ],
 )

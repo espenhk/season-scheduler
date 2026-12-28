@@ -61,16 +61,16 @@ Those hard violations are known and explained in the sidecar (an artefact of the
 
 ### `main_day_layout` — 14
 
-- Eliteserien round 1 on 2027-03-14: 1 at 14:30, 3 at 17:00, 1 at 19:15; wanted 1 at 19:15, at least 1 at 14:00 and the most at 17:00
-- Eliteserien round 2 on 2027-03-21: 4 at 17:00, 1 at 19:15; wanted 1 at 19:15, at least 1 at 14:00 and the most at 17:00
-- Eliteserien round 3 on 2027-04-04: 3 at 17:00, 1 at 19:15; wanted 1 at 19:15, at least 1 at 14:00 and the most at 17:00
-- Eliteserien round 4 on 2027-04-11: 1 at 14:30, 3 at 17:00, 1 at 19:15; wanted 1 at 19:15, at least 1 at 14:00 and the most at 17:00
-- Eliteserien round 5 on 2027-04-18: 1 at 14:30, 3 at 17:00, 1 at 19:15; wanted 1 at 19:15, at least 1 at 14:00 and the most at 17:00
-- Eliteserien round 6 on 2027-04-25: 1 at 14:30, 4 at 17:00, 1 at 19:15; wanted 1 at 19:15, at least 1 at 14:00 and the most at 17:00
-- Eliteserien round 7 on 2027-05-02: 1 at 14:30, 4 at 17:00, 1 at 19:15; wanted 1 at 19:15, at least 1 at 14:00 and the most at 17:00
-- Eliteserien round 8 on 2027-05-16: 1 at 14:30, 6 at 17:00, 1 at 19:15; wanted 1 at 19:15, at least 1 at 14:00 and the most at 17:00
-- Eliteserien round 9 on 2027-05-23: 1 at 14:30, 4 at 17:00, 1 at 19:15; wanted 1 at 19:15, at least 1 at 14:00 and the most at 17:00
-- Toppserien round 1 on 2027-04-03: 3 at 14:00; wanted 1 at 19:15, at least 1 at 14:00 and the most at 17:00
+- Eliteserien round 1 on 2027-03-14: 1 at 14:30, 3 at 17:00, 1 at 19:15; wanted 1 at 19:15, at least 1 at 14:00 and more at 17:00 than at 14:00
+- Eliteserien round 2 on 2027-03-21: 4 at 17:00, 1 at 19:15; wanted 1 at 19:15, at least 1 at 14:00 and more at 17:00 than at 14:00
+- Eliteserien round 3 on 2027-04-04: 3 at 17:00, 1 at 19:15; wanted 1 at 19:15, at least 1 at 14:00 and more at 17:00 than at 14:00
+- Eliteserien round 4 on 2027-04-11: 1 at 14:30, 3 at 17:00, 1 at 19:15; wanted 1 at 19:15, at least 1 at 14:00 and more at 17:00 than at 14:00
+- Eliteserien round 5 on 2027-04-18: 1 at 14:30, 3 at 17:00, 1 at 19:15; wanted 1 at 19:15, at least 1 at 14:00 and more at 17:00 than at 14:00
+- Eliteserien round 6 on 2027-04-25: 1 at 14:30, 4 at 17:00, 1 at 19:15; wanted 1 at 19:15, at least 1 at 14:00 and more at 17:00 than at 14:00
+- Eliteserien round 7 on 2027-05-02: 1 at 14:30, 4 at 17:00, 1 at 19:15; wanted 1 at 19:15, at least 1 at 14:00 and more at 17:00 than at 14:00
+- Eliteserien round 8 on 2027-05-16: 1 at 14:30, 6 at 17:00, 1 at 19:15; wanted 1 at 19:15, at least 1 at 14:00 and more at 17:00 than at 14:00
+- Eliteserien round 9 on 2027-05-23: 1 at 14:30, 4 at 17:00, 1 at 19:15; wanted 1 at 19:15, at least 1 at 14:00 and more at 17:00 than at 14:00
+- Toppserien round 1 on 2027-04-03: 3 at 14:00; wanted 1 each at 14:00, 17:00 and 19:15
 - …and 4 more
 
 ### `contingency_coverage` — 7

@@ -447,7 +447,7 @@ class _Builder:
                         (r.early_kickoff_time, r.main_kickoff_time, r.late_kickoff_time)
                     ),
                 ),
-                "One match takes the main time, two add the early one",
+                "One match takes the main time, two add the early one and three the late one",
                 (
                     "The final round keeps its one shared time, a match with a set kickoff keeps it "
                     "and a moved match is outside the rule"
@@ -458,8 +458,8 @@ class _Builder:
                 *self.layout_lines(
                     "Matches a round on other days",
                     lambda r: (
-                        f"{r.off_day_matches}, on {_join(d.capitalize() for d in r.off_days)}, "
-                        f"kicking off at {r.off_day_kickoff_time}"
+                        f"{r.off_day_matches}, on "
+                        + _join(f"{day.capitalize()} at {time}" for day, time in r.off_days.items())
                     ),
                 ),
                 "These still count as on the preferred day for that rule",

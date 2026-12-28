@@ -726,7 +726,7 @@ def _layout_world():
         "comp",
         [t.id for t in teams],
         preferred_weekday="sunday",
-        round_layout=RoundLayout(off_days=["friday", "monday"]),
+        round_layout=RoundLayout(off_days={"friday": "19:00", "monday": "19:00"}),
         weights={"preferred_weekday": 4.0, "off_day_layout": 3.0},
     )
     world = f.world(clubs, [v], [comp])

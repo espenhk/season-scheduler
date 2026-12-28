@@ -102,9 +102,10 @@ round_layout:
   early_kickoff_time: "14:00"
   main_kickoff_time: "17:00"
   late_kickoff_time: "19:15"
-  off_days: [friday, sunday]
+  off_days:  # each with its kickoff
+    friday: "19:00"
+    sunday: "19:00"
   off_day_matches: 2
-  off_day_kickoff_time: "19:00"
 
 # A kickoff in the other league on the same day closer than this counts, up to
 # the daily cap in points; our own definition (#247).

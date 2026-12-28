@@ -194,6 +194,8 @@ class ScenarioEvaluator:
                     "date": moved[m.key].date,
                     "venue": moved[m.key].venue,
                     "kickoff_time": moved[m.key].kickoff_time,
+                    # Outside the round's layout, as any match moved on its own (#249).
+                    "moved": True,
                 }
             )
             if m.key in moved

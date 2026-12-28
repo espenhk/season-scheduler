@@ -63,7 +63,7 @@ SUNDAY = date(2026, 6, 7)
 
 
 def _league(**kwargs):
-    kwargs.setdefault("round_layout", RoundLayout(off_days=["friday", "monday"]))
+    kwargs.setdefault("round_layout", RoundLayout(off_days={"friday": "19:00", "monday": "19:00"}))
     return f.competition("comp", [f"t{i}" for i in range(1, 17)], **kwargs)
 
 
@@ -110,8 +110,9 @@ def test_assignment_does_not_depend_on_the_order_of_the_matches():
     assert forward == backward
 
 
-def test_off_day_matches_kick_off_at_the_off_day_time():
-    comp = _league(kickoff_slots=["11:00"])
+def test_off_day_matches_kick_off_at_their_days_time():
+    layout = RoundLayout(off_days={"friday": "19:00", "monday": "12:00"})
+    comp = _league(round_layout=layout, kickoff_slots=["11:00"])
     friday, saturday, monday = date(2026, 6, 5), date(2026, 6, 6), date(2026, 6, 8)
     matches = _round(3, friday)
     matches[1] = matches[1].model_copy(update={"date": saturday})
@@ -119,7 +120,7 @@ def test_off_day_matches_kick_off_at_the_off_day_time():
 
     result = assign_kickoff_times(matches, [comp])
 
-    assert [m.kickoff_time for m in result] == ["19:00", "11:00", "19:00"]
+    assert [m.kickoff_time for m in result] == ["19:00", "11:00", "12:00"]
 
 
 def test_a_fixed_kickoff_stays_and_the_rest_of_the_day_keeps_the_shape():
@@ -164,10 +165,12 @@ def test_the_final_round_keeps_its_one_shared_kickoff():
 
 def test_a_free_slot_avoids_the_other_leagues_kickoffs():
     comp = _league()
-    other = f.competition("other", ["a", "b"], kickoff_slots=["14:00", "18:00", "20:00"])
-    matches = [*_round(3), f.match("other", "a", "b", SUNDAY, "v9")]
+    other = f.competition("other", ["a", "b"], kickoff_slots=["21:30", "18:00"])
+    match = f.match("other", "a", "b", SUNDAY, "v9")
 
-    result = assign_kickoff_times(matches, [comp, other])
+    alone = assign_kickoff_times([match], [other])
+    together = assign_kickoff_times([*_round(3), match], [comp, other])
 
-    # 14:00, 17:00 and 19:15 are taken: 18:00 and 20:00 are each within two hours of one.
-    assert result[-1].kickoff_time in {"18:00", "20:00"}
+    # Its hashed slot is within two hours of 17:00 and 19:15; 21:30 is clear of all.
+    assert alone[0].kickoff_time == "18:00"
+    assert together[-1].kickoff_time == "21:30"

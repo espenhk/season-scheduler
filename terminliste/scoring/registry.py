@@ -207,7 +207,7 @@ CONSTRAINT_DESCRIPTIONS: dict[str, str] = {
     "grass_season_edge": "Home matches on grass stay clear of the coldest weeks of the season; the good period is shorter further north.",
     "late_kickoff_long_travel": "Away teams with a long trip avoid late Sunday kickoffs.",
     "rivalry_fixture_on_date": "A fixed yearly pairing is played on its date, with the home side alternating from year to year.",
-    "main_day_layout": "A round's matches on its main day kick off early, at the main time and late: one late, at least one early and most at the main time.",
+    "main_day_layout": "A round's matches on its main day kick off early, at the main time and late: from four matches, one late, at least one early and more at the main time than early.",
     "off_day_layout": "A round has its matches on other days, one on each.",
     "kickoffs_apart": "The two leagues do not kick off close together. No solver searches kickoff times: only the choice of slot for a match with no set time can follow this.",
     "higher_risk_match_day": "A higher-risk match keeps off the weekdays listed for it.",
