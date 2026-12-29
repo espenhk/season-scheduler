@@ -667,9 +667,12 @@ def cmd_explain(args: argparse.Namespace) -> int:
         print("FAIL: no matching option in that file.", file=sys.stderr)
         return 1
 
-    world, season = _season_world_or_exit(args.season or _schedule_season(payload, options))
-    wording = Wording(world, season)
+    # The season's data is only needed to name things and to sample outcomes.
+    wording = str
     scenarios = None
+    if args.scenarios or any(o.get("move_alternatives") for o in options):
+        world, season = _season_world_or_exit(args.season or _schedule_season(payload, options))
+        wording = Wording(world, season)
     if args.scenarios:
         competitions = [world.competition(c) for c in season.competitions]
         frame, _ = _build_frame_or_exit(world, season)

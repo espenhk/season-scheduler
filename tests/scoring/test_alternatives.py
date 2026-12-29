@@ -215,7 +215,8 @@ def test_the_json_carries_the_alternatives_and_older_files_still_load(tmp_path, 
     moved = apply_moves(reread, {stored["match"]: date.fromisoformat(stored["to"])})
     assert stored["delta"]["total"] == score(moved).soft_total - score(reread).soft_total
     assert cli.main(["explain", str(path)]) == 0
-    assert f"move to {stored['to']}" in capsys.readouterr().out
+    to = date.fromisoformat(stored["to"])
+    assert f"move to {to:%a} {to.day} {to:%b}" in capsys.readouterr().out
 
     del payload["options"][0]["move_alternatives"]
     path.write_text(json.dumps(payload), encoding="utf-8")
