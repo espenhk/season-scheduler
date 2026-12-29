@@ -121,9 +121,9 @@ first-time reader answer four questions from the folded page and at most one exp
 
 | Question | Where the page answers it |
 |---|---|
-| What does the schedule look like? | "The season at a glance" under the cards (rounds per month, double-headers, breaks), then the schedule, which opens at the first league round with earlier ties in a short block above |
-| What benefits does it offer? | Each card: score, hard rules, three counts with what they are out of, robustness, and its first sentence |
-| What tradeoffs are there? | Each card's "Gives up" and robustness sentences; "More" lists leads and trails with occurrences |
+| What does the schedule look like? | "The season at a glance" (one tap, under the cards: rounds per month, double-headers, breaks), then the schedule, which opens at the first league round with earlier ties in a short block above |
+| What benefits does it offer? | Each card: score, hard rules, robustness and "Better:"; the chosen card (and "More" on the others) has three counts with what they are out of |
+| What tradeoffs are there? | Each card's "Worse:" and robustness line; "More" lists leads and trails with occurrences |
 | What are the rules and their values? | "Rules" at the foot of the window, then Hard, Soft, Calendar or Fixed; each rule with its value and origin |
 
 ### What changed
@@ -132,10 +132,19 @@ first-time reader answer four questions from the folded page and at most one exp
 |---|---|
 | Options named `alns`, `local`, `cpsat` | The algorithms written out; a shorter form in the bar, the jump button and tables |
 | Robustness only inside "More" | On the folded card |
-| Counts with no denominator | "345 of 372 matches", "88 of 167 home matches" (of clubs with a team in both leagues) |
-| No plain statement of the tradeoff | Three sentences per option, built from the figures (`report/summaries.py`) |
+| Counts with no denominator | "345 of 372", "44 of 55 possible back-to-back home days" (only clubs with a team in both leagues) |
+| No plain statement of the tradeoff | At most two short sentences per option, built from the figures (`report/summaries.py`) |
 | The schedule opened on pre-season ties under codes like "UEFA26/27(m)" | Weeks and list open at the league, ties before it in their own block; full club names and competition tags in words |
 | January and February drawn as short lists (owner, on the live page) | Every month in the month calendar is the same grid; the jump to the schedule lands on the first league month |
 | No view of the season as a whole | The table above |
 | Rules one long scroll, pointing at a "Calendar" nobody could find | Section buttons; each pointer is a button to the entry; no later-year competition names |
+
+### Length (review of the first draft)
+
+A first draft made the folded phone page 1,200 px longer and put the schedule twice as far
+down. Now, at 390 px, the schedule starts no lower than before this pass (1,372 px against
+1,395 on 2027): counts show on the chosen card only, the season table is folded, the
+comparison follows the schedule, and a phone leaves the intro line and how the page was made
+to the foot. The block before the league folds a long list of clubs and is about half a
+screen. The month calendar shows rule points only when asked, with a key to its marks.
 

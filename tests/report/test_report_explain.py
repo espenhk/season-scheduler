@@ -12,13 +12,15 @@ import factories as f
 import pytest
 from report_support import _world, open_summaries, press_view
 
+from terminliste.model.calendar import build_calendar
 from terminliste.model.schema import GlobalBlackoutRange
-from terminliste.report.render import render_report
+from terminliste.report.render import possible_pairs, render_report
 from terminliste.scenarios import RobustnessReport
 from terminliste.scoring.base import EvalContext, evaluate
 from terminliste.scoring.hard import BlackoutDates
 from terminliste.scoring.soft import ConsecutiveAwayDays, ConsecutiveHomeDays, PreferredWeekday
-from terminliste.solvers.base import Candidate, SolverResult
+from terminliste.slot_planner import plan_slots
+from terminliste.solvers.base import Candidate, Note, SolverResult
 
 pytest.importorskip("playwright.sync_api")
 
@@ -78,6 +80,7 @@ def explain_url(tmp_path_factory):
             label=solver,
             solver=solver,
             robustness=_robustness(share),
+            slot_plans=plan_slots(world, season, comps, build_calendar(world, season)),
         )
         for solver, matches, share in (("alns", paired, 0.78), ("cpsat", apart, 1.0))
     ]
@@ -90,7 +93,16 @@ def explain_url(tmp_path_factory):
     path = render_report(
         world,
         season,
-        SolverResult(candidates=candidates, solver="alns + cpsat"),
+        SolverResult(
+            candidates=candidates,
+            solver="alns + cpsat",
+            notes=[
+                Note("alns: 400 sub-solves", "info"),
+                Note(
+                    "local+cpsat: cpsat level 1 (rounds -> slots), then local+cpsat again", "info"
+                ),
+            ],
+        ),
         tmp_path_factory.mktemp("explain") / "report.html",
         cup_schedules=[cup],
     )
@@ -120,33 +132,64 @@ def test_options_are_titled_by_their_algorithm_and_never_by_code_name(phone):
     assert phone.locator("#panel-1 .bar-opt").inner_text() == "Fix-and-optimise"
     open_summaries(phone)
     shown = phone.locator("body").inner_text() + phone.locator(".rules-page").text_content()
-    found = re.search(r".{80}\b(alns|cpsat)\b.{80}", shown, re.S)
+    generated = phone.locator("details.generation").text_content()
+    assert "Slots of Fix-and-optimise" in generated and "CP-SAT level 1" in generated
+    found = re.search(r".{0,80}\b(alns|cpsat)\b.{0,80}", shown + generated, re.S)
     assert not found, found and found[0]
+    # One name per algorithm, the card's.
+    assert "Local search + CP-SAT" not in shown + generated
 
 
-def test_robustness_is_on_the_folded_card(phone):
-    card = phone.locator(".card").first
-    assert card.locator(".card-more").get_attribute("open") is None
-    assert (
-        "Still breaks no hard rule in about 78% of 200 sampled cup and European outcomes"
-        in card.locator(".tab").inner_text()
-    )
+def test_robustness_is_on_each_folded_card_once(phone):
+    first, second = phone.locator(".card").all()
+    assert first.locator(".card-more").get_attribute("open") is None
+    assert "Still so in about 78% of 200 cup/Europe outcomes" in first.inner_text()
+    assert "Still so in all 200 sampled cup/Europe outcomes" in second.inner_text()
+    assert first.inner_text().count("outcomes") == 1
 
 
-def test_each_count_on_a_card_says_out_of_how_many(phone):
-    numbers = phone.locator(".card").first.locator(".card-number").all_inner_texts()
-    assert [" ".join(n.split()).rstrip(",") for n in numbers] == [
-        "33% on the preferred weekday (1 of 3 matches)",
-        "1 back-to-back home days (2 of 3 home matches)",
-        "0 paired away days within travel range",
+def _counts(box):
+    return [" ".join(n.split()).strip(", ") for n in box.locator(".card-number").all_inner_texts()]
+
+
+def test_the_chosen_card_shows_its_counts_and_the_others_keep_them_under_more(phone):
+    first, second = phone.locator(".card").all()
+    assert _counts(first.locator(".tab")) == [
+        "33% on the preferred weekday (1 of 3)",
+        "1 of 1 possible back-to-back home days",
+        "0 of 0 possible paired away days within travel range",
     ]
+    assert second.locator(".tab .card-numbers").is_hidden()
+    second.locator(".card-more summary").click()
+    assert "0 of 1 possible back-to-back home days" in _counts(second.locator(".card-more"))
+    second.locator(".tab").click()
+    assert second.locator(".tab .card-numbers").is_visible()
+    assert second.locator(".card-more .card-numbers").is_hidden()
+    assert first.locator(".tab .card-numbers").is_hidden()
 
 
-def test_each_folded_card_says_in_words_what_it_wins_and_gives_up(phone):
+def test_possible_days_count_only_clubs_with_a_men_s_and_a_women_s_team_playing():
+    world, _ = _world()
+    matches = [
+        f.match("elite", "a_m", "opp_m", date(2026, 6, 6), "va"),
+        f.match("elite", "a_m", "b_m", date(2026, 6, 13), "va", round_index=1),
+        f.match("topp", "a_w", "opp_w", date(2026, 6, 7), "va"),
+        f.match("topp", "opp_w", "a_w", date(2026, 6, 14), "vc", round_index=1),
+    ]
+    # Club A has two home games for its men and one for its women; club B has only a
+    # men's team in these matches, so it adds nothing.
+    assert possible_pairs(world, matches, "home_team") == 1
+    assert possible_pairs(world, matches, "away_team") == 0
+    b_only_women = f.match("topp", "b_w", "opp_w", date(2026, 6, 20), "vb", round_index=2)
+    assert possible_pairs(world, [*matches, b_only_women], "home_team") == 1
+    # Club B's women are only at home, so there is still no away pair to be had for it.
+    assert possible_pairs(world, [*matches, b_only_women], "away_team") == 0
+
+
+def test_each_folded_card_says_in_at_most_two_sentences_what_is_better_and_worse(phone):
     first, second = phone.locator(".card-summary").all_inner_texts()
-    assert first.startswith("Highest score, with more back-to-back home days.")
-    assert "Less sturdy against cup and European results than Constraint programming" in first
-    assert "Gives up: fewer back-to-back home days." in second
+    assert first == "Better: more back-to-back home days."
+    assert second == "Worse: fewer back-to-back home days."
 
 
 @pytest.mark.parametrize("view", ["combined-calendar", "combined-list"])
@@ -154,9 +197,9 @@ def test_the_schedule_opens_at_the_league_with_earlier_ties_in_a_block_above(pho
     press_view(phone, view)
     block = phone.locator("#panel-1 .preseason")
     text = " ".join(block.inner_text().split())
-    assert "Before the league starts" in text and "it is not drawn yet" in text
+    assert "Before the league starts" in text and "not drawn yet" in text
     # The club by its full name, the competition in words, the date and the side.
-    assert "Cup, men Round 1 Club A: Wed 8 Apr away" in text
+    assert "Cup, men Round 1 · Club A: Wed 8 Apr away" in text
     body = phone.locator(f'#panel-1 .view-pane[data-view="{view}"] .pane-body')
     assert body.locator('[data-competition="cup1"]').count() == 0
     assert block.bounding_box()["y"] < body.bounding_box()["y"]
@@ -178,10 +221,53 @@ def test_every_month_is_the_same_calendar_and_the_jump_lands_on_the_league(phone
         assert month.locator(".month-grid-row:not(.month-grid-head)").count() >= 5
         assert month.locator(".month-grid-row > .cal-day").count() % 7 == 0
     assert body.locator(f'button[data-date="{PRE_SEASON}"] .cal-comp').count() == 1
+    june_day = body.locator('button[data-date="2026-06-06"] .cal-value')
+    assert june_day.is_hidden()
     phone.click(".dock-schedule")
     bar = phone.locator("#panel-1 .controls").bounding_box()
     june = months.nth(1).bounding_box()
     assert abs(june["y"] - (bar["y"] + bar["height"])) < 60
+    key = months.nth(1).locator(".month-key")
+    assert "? only if a team advances" in key.inner_text() and key.is_visible()
+    phone.locator("#panel-1 .points-box").check()
+    assert june_day.is_visible()
+
+
+def test_a_big_round_before_the_league_folds_its_clubs(browser, tmp_path):
+    world, season = _world()
+    teams = [t for t in world.teams if t.endswith(("_m", "_w"))]
+    cup = f.cup_schedule(
+        "cup1",
+        [f.cup_placement("r1", dict.fromkeys(teams, PRE_SEASON), round_name="Round 1")],
+        competition_name="NM Cup",
+        competition_short_name="NM",
+    )
+    ctx = EvalContext(world=world, season=season, travel=None, detail=True)
+    matches = [f.match("elite", "a_m", "opp_m", date(2026, 6, 6), "va")]
+    candidate = Candidate(matches=matches, score=evaluate(matches, [], ctx), label="Option 1")
+    path = render_report(
+        world,
+        season,
+        SolverResult(candidates=[candidate], solver="test"),
+        tmp_path / "report.html",
+        cup_schedules=[cup],
+    )
+    page = browser.new_page(viewport={"width": 390, "height": 844})
+    page.goto(path.as_uri())
+    press_view(page, "combined-calendar")
+    block = page.locator("#panel-1 .preseason")
+    assert f"{len(teams)} clubs: Wed 8 Apr" in block.locator("summary").inner_text()
+    assert block.locator("[data-uid]").count() == len(teams)
+    assert block.locator(".pre-team").first.is_hidden()
+    block.locator("summary").click()
+    assert block.locator(".pre-team").first.is_visible()
+    page.close()
+
+
+def test_the_way_to_the_schedule_is_short(phone):
+    # The season table is one tap away rather than ahead of the schedule.
+    assert phone.locator("#panel-1 .glance table").is_hidden()
+    assert phone.locator(".card").nth(1).bounding_box()["height"] < 230
 
 
 def test_views_that_keep_every_tie_have_no_block_above(phone):
@@ -191,6 +277,7 @@ def test_views_that_keep_every_tie_have_no_block_above(phone):
 
 
 def test_the_season_is_summed_up_by_month_with_breaks_and_double_headers(phone):
+    phone.locator("#panel-1 .glance > summary").click()
     table = phone.locator("#panel-1 .glance table")
     rows = [r.split() for r in table.locator("tbody tr, tfoot tr").all_inner_texts()]
     assert rows == [

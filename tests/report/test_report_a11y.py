@@ -262,7 +262,6 @@ def test_names_read_in_order_with_separators(browser, rules_url):
     desktop = _open(browser, rules_url)
     assert _accessible_name(desktop.locator("#tab-2")) == (
         "Option 2, top score, score 84 / 100 strong, ✓ Breaks no hard rule, "
-        "— on the preferred weekday, 1 back-to-back home days (2 of 5 home matches), "
         "Cup and European outcomes: not computed"
     )
     body = _view(desktop, "month-calendar")

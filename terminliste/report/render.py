@@ -17,7 +17,7 @@ import json
 import math
 import re
 import subprocess
-from collections import defaultdict
+from collections import Counter, defaultdict
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import replace
 from datetime import UTC, date, datetime
@@ -317,7 +317,7 @@ def render_report(
         run_facts=_run_facts(result),
         options=options,
         comparison=comparison,
-        overview=_overview(options, comparison, _descriptions(candidates[: len(solved)], solved)),
+        overview=_overview(options, comparison, _descriptions(candidates[: len(solved)])),
         events_doc_url=_events_doc_url(season),
         solver_groups=_solver_groups(result, solved, _leagues(world)),
         search_stats=_search_stats_view(result.search_stats, _leagues(world)),
@@ -730,7 +730,11 @@ def _published_view(
         "weekday_rule": rule_name("preferred_weekday"),
         "soft": score.soft_total,
         "split": split,
-        "expected": [wording(str(entry)) for entry in source.expected_hard_violations],
+        # A file path says nothing to a reader, and some are named by a later year.
+        "expected": [
+            _FILE_REFERENCE.sub("", wording(str(entry)))
+            for entry in source.expected_hard_violations
+        ],
         "warnings": [
             text
             for entry in evaluation.warnings
@@ -738,6 +742,9 @@ def _published_view(
             if not (year and _names_a_later_year(text, year))
         ],
     }
+
+
+_FILE_REFERENCE = re.compile(r"\s*\(data/[\w./-]+\)")
 
 
 # -- comparing the options (#35) ------------------------------------------------
@@ -1189,34 +1196,34 @@ def _holds_up(option: dict) -> dict | None:
     robustness = option["robustness"]
     if not robustness:
         return None
-    about = "about " if robustness["mode"] == "sampled" else ""
+    sampled = robustness["mode"] == "sampled"
+    pct, count = robustness["feasible_pct"], robustness["report"].outcomes
+    if robustness["report"].feasible_share == 1:
+        share = f"all {count} {'sampled' if sampled else 'possible'}"
+    else:
+        part = "over 99%" if pct == 100 else f"{'about ' if sampled else ''}{pct}%"
+        share = f"{part} of {count}"
     return {
-        "share": f"{about}{robustness['feasible_pct']}%",
+        "share": share,
         "outcomes": robustness["report"].outcomes,
         "mode": robustness["mode"],
     }
 
 
-def _descriptions(candidates: list[Candidate], options: list[dict]) -> list[list[str]]:
+def _descriptions(candidates: list[Candidate]) -> list[list[str]]:
     """The plain-words summary of each solver option (#272)."""
-    facts = []
-    for candidate, option in zip(candidates, options, strict=True):
-        robustness = candidate.robustness
-        holds = option["robustness"]
-        facts.append(
+    return describe_options(
+        [
             OptionFacts(
-                name=option["short"],
-                points=option["points"],
-                hard=option["hard_violations"],
-                holds=holds["feasible_pct"] if holds else None,
-                expected_moves=robustness.expected_moves if robustness else None,
+                hard=candidate.score.hard_violations,
                 rules={
                     r.constraint_id: (r.total, r.count, rule_name(r.constraint_id))
                     for r in candidate.score.soft_results()
                 },
             )
-        )
-    return describe_options(facts)
+            for candidate in candidates
+        ]
+    )
 
 
 def _overview(
@@ -1246,6 +1253,9 @@ def _overview(
                     "label": label,
                     "value": {h["rule"]: h["value"] for h in option["headlines"]}.get(rule_id, "—"),
                     "of": {h["rule"]: h.get("of") for h in option["headlines"]}.get(rule_id),
+                    "possible": {h["rule"]: h.get("possible") for h in option["headlines"]}.get(
+                        rule_id
+                    ),
                 }
                 for rule_id, label in labels.items()
             ],
@@ -1445,8 +1455,8 @@ def _slot_views(world: World, season: Season, result: SolverResult) -> list[dict
 def _slot_owner(candidate: Candidate) -> str:
     """The option's name, with its solver where the label does not already say it."""
     if candidate.solver and not candidate.label.startswith(candidate.solver):
-        return f"{candidate.label} ({candidate.solver})"
-    return candidate.label
+        return f"{candidate.label} ({solver_short(candidate.solver)})"
+    return option_titles(candidate.solver, candidate.label)[1]
 
 
 def _league_slots(
@@ -1746,7 +1756,7 @@ def _calendar_legend(
     (espenhk/espenhk-hobby-projects#77). A dot's `title` only surfaces on desktop hover, no help on the
     phone this view targets, so the legend is how a reader learns what a
     colour means. `only` keeps the competitions that have a date in view."""
-    return sorted(
+    rows = sorted(
         (
             {
                 "id": competition.id,
@@ -1760,6 +1770,23 @@ def _calendar_legend(
         ),
         key=lambda row: row["name"],
     )
+    # Competitions with one tag (a cup's editions) share a colour and a row.
+    return list({row["short"]: row for row in reversed(rows)}.values())[::-1]
+
+
+def possible_pairs(world: World, matches: list[Match], side: str) -> int:
+    """The most back-to-back days a schedule could give on `side` ("home_team" or
+    "away_team"): for each club with a men's and a women's team playing in these matches,
+    as many as the one with fewer such matches has (#272)."""
+    played = Counter(getattr(match, side) for match in matches)
+    in_league = {team for match in matches for team in (match.home_team, match.away_team)}
+    possible = 0
+    for club in world.clubs.values():
+        teams = [t for t in club.teams if t.level == "senior" and t.id in in_league]
+        for men in (t for t in teams if t.gender == "men"):
+            for women in (t for t in teams if t.gender == "women"):
+                possible += min(played[men.id], played[women.id])
+    return possible
 
 
 def _headlines(world: World, candidate: Candidate) -> list[dict]:
@@ -1779,17 +1806,15 @@ def _headlines(world: World, candidate: Candidate) -> list[dict]:
             }
         )
 
-    weekday_of = f"{weekday.count} of {len(matches)} matches" if weekday and matches else ""
     if headlines:
-        headlines[0]["of"] = weekday_of
+        headlines[0]["of"] = f"({weekday.count} of {len(matches)})"
 
     home_pairs = score.result("consecutive_home_days")
     if home_pairs is not None:
         headlines.append(
             {
-                "of": home_pairs.opportunities
-                and f"{home_pairs.achieved} of {home_pairs.opportunities} home matches",
                 "value": str(home_pairs.count),
+                "possible": possible_pairs(world, matches, "home_team"),
                 "label": "back-to-back home days",
                 "rule": "consecutive_home_days",
             }
@@ -1797,13 +1822,10 @@ def _headlines(world: World, candidate: Candidate) -> list[dict]:
 
     away_pairs = score.result("consecutive_away_days")
     if away_pairs is not None:
-        dual = {team.id for club in world.dual_clubs() for team in club.teams}
-        away = {m.key for m in matches if m.away_team in dual}
-        paired = away & {key for event in away_pairs.events for key in event.match_keys}
         headlines.append(
             {
-                "of": paired and f"{len(paired)} of {len(away)} away matches",
                 "value": str(away_pairs.count),
+                "possible": possible_pairs(world, matches, "away_team"),
                 "label": "paired away days within travel range",
                 "rule": "consecutive_away_days",
             }

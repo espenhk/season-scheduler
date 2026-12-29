@@ -1417,6 +1417,27 @@
       append(wrap, el('h3', '', month.label), grid);
       root.appendChild(wrap);
     });
+    // What the grid's marks mean, under the heading of the first month and of the league's
+    // first, where the jump to the schedule lands (#272).
+    function monthKey() {
+      var key = el('p', 'month-key');
+      var seen = {};
+      ctx.fx.forEach(function (fx) {
+        if (fx.kind !== 'league' || seen[fx.comp]) return;
+        seen[fx.comp] = true;
+        var dot = el('span', 'key-dot ' + DATA.competitions[fx.comp].cls);
+        dot.setAttribute('aria-hidden', 'true');
+        append(key, append(el('span'), dot, document.createTextNode(' ' + DATA.competitions[fx.comp].name)));
+      });
+      append(key, el('span', '', 'other colours: cup, Europe'), el('span', '', '? only if a team advances'),
+        el('span', '', '↷ possible move'));
+      return key;
+    }
+    var drawn = root.querySelectorAll('.month');
+    var first = root.querySelector('.month[data-month-key="' + ctx.opt.leagueStart().slice(0, 7) + '"]');
+    [drawn[0], first].forEach(function (month) {
+      if (month && !month.querySelector('.month-key')) month.querySelector('h3').insertAdjacentElement('afterend', monthKey());
+    });
     if (!months.length) root.appendChild(noMatches());
 
     // The teams that play on `iso` only if they advance, one line per round; null when none.
@@ -2204,6 +2225,9 @@
     return words.join(' ');
   }
 
+  // A round with more clubs than this folds their names.
+  var PRESEASON_NAMES = 4;
+
   // The cup and European ties before the first league round, a block of their own above
   // the season views: by competition and round, one line per team (#272).
   Option.prototype.renderPreseason = function () {
@@ -2229,7 +2253,7 @@
     });
     var list = el('ul');
     rounds.forEach(function (round) {
-      // Teams that share their dates and opponents share a line.
+      // Teams that share their dates and opponents share their words.
       var lines = [];
       round.teams.forEach(function (team) {
         var said = team.legs.map(legWords).join(', ');
@@ -2237,23 +2261,27 @@
         if (!line) lines.push(line = { said: said, teams: [] });
         line.teams.push(team);
       });
-      var teams = el('ul');
+      // A European round's name says what it is; a cup round needs its cup.
+      var item = append(el('li'), round.first.kind === 'cup' ? competitionTag(round.first) : null, el('b', '', ' ' + round.name));
       lines.forEach(function (line) {
-        var item = el('li');
+        var names = el('span');
         line.teams.forEach(function (team, i) {
           var who = team.legs[0].home;
           var node = append(el('span', 'pre-team'), marker(who), document.createTextNode(' ' + who.full));
           // Each tie keeps its own element, so a link or a count finds it.
           team.legs.forEach(function (fx) { node = tag(append(el('span'), node), fx); });
-          append(item, node, document.createTextNode(i < line.teams.length - 1 ? ', ' : ': '));
+          append(names, node, document.createTextNode(i < line.teams.length - 1 ? ', ' : ''));
         });
-        append(item, document.createTextNode(line.said));
-        teams.appendChild(item);
+        if (line.teams.length > PRESEASON_NAMES) {
+          append(item, append(el('details'), el('summary', '', line.teams.length + ' clubs: ' + line.said), names));
+        } else {
+          append(item, document.createTextNode(' · '), names, document.createTextNode(': ' + line.said));
+        }
       });
-      append(list, append(el('li'), append(el('h4'), competitionTag(round.first), el('span', '', round.name)), teams));
+      list.appendChild(item);
     });
     append(box, el('h3', '', 'Before the league starts'),
-      el('p', '', 'Cup and European ties before ' + shortDate(start) + '. Where no opponent is named, or a match reads “v TBD”, it is not drawn yet.'),
+      el('p', '', 'No opponent, or “v TBD”: not drawn yet.'),
       list);
   };
 
@@ -3369,6 +3397,7 @@
     });
     this.renderMonth();
     this.renderPreseason();
+    this.panel.querySelector('.points-box').checked = document.body.classList.contains('show-points');
     this.renderHeadlines();
     this.renderKinds();
     this.renderHints();
@@ -3949,6 +3978,12 @@
     // An empty hash is the page as it opens; leave it be rather than write the defaults in.
     if (location.hash) syncHash();
   }
+
+  // Rule points on calendar days are off until asked for, for every option alike (#272).
+  document.addEventListener('change', function (e) {
+    if (!e.target.classList || !e.target.classList.contains('points-box')) return;
+    document.body.classList.toggle('show-points', e.target.checked);
+  });
 
   window.addEventListener('hashchange', applyHash);
 

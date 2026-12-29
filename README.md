@@ -282,8 +282,8 @@ time" below.
     below the annealed one it started from. Needs OR-Tools.
 - **`terminliste/report/`** — Jinja2 → one self-contained HTML file. A short card
   per option, titled by its solver written out, chooses one and says in words what it
-  wins and gives up (`summaries.py`); under the cards, the chosen season at a glance
-  (`glance.py`), then "how it scores" folds (score, upsides and problems,
+  does better and worse (`summaries.py`); under the cards, the chosen season at a glance
+  (`glance.py`, folded), then "how it scores" folds (score, upsides and problems,
   matches that can move, and inside it the rules breakdown), then the schedule: weeks,
   month, list, rounds, club timeline and one ground beside its closed days. Weeks and
   list open at the first league round, earlier ties listed above; the month calendar draws every

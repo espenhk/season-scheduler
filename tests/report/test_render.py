@@ -1549,8 +1549,8 @@ def test_round_slots_follow_each_options_own_plan():
     blocks = re.findall(r'data-slot-options="([^"]*)"( hidden)?', body)
     assert blocks == [("1 3", ""), ("2", " hidden")]
     first, second = body.split('class="slot-block"')[1:]
-    assert "Slots of Option 1 (local), Option 3 (local)" in first
-    assert "Slots of Option 2 (cpsat)" in second
+    assert "Slots of Option 1 (Simulated annealing), Option 3 (Simulated annealing)" in first
+    assert "Slots of Option 2 (Constraint programming)" in second
     line = f"default {short_date(spare.default_day)}"
     assert line not in first
     assert line in second.split("</details>")[0]
@@ -2241,7 +2241,7 @@ def test_identical_options_report_no_fixture_differences():
     assert diff["breakdown"] == "No fixture differs from the baseline."
 
 
-def test_the_page_shows_the_comparison_above_the_tabs_for_several_options():
+def test_the_page_shows_the_comparison_after_the_schedule_for_several_options():
     world, season, comp_m, comp_w = _two_dual_clubs_world()
     comps = [comp_m, comp_w]
     matches = [f.match("elite", "a_m", "opp_m", date(2026, 6, 14), "va")]
@@ -2252,10 +2252,11 @@ def test_the_page_shows_the_comparison_above_the_tabs_for_several_options():
         _candidate(world, season, matches, [], label="Option 2"),
     ]
     rendered = _render(world, season, candidates)
-    assert rendered.index('class="compare"') < rendered.index('<section class="panel"')
+    # The comparison follows the schedule, which a phone reaches sooner for it (#272).
+    assert rendered.index('<section class="panel"') < rendered.index('class="compare"')
     assert rendered.count('class="cmp-open" data-option="') == 2
     assert rendered.count('class="tab" id="tab-') == 2
-    assert rendered.index('class="overview"') < rendered.index('class="compare"')
+    assert rendered.index('class="overview"') < rendered.index('<section class="panel"')
     assert rendered.count("Cup and European outcomes: not computed") == 2
 
     from terminliste.scenarios import RobustnessReport
@@ -2273,10 +2274,7 @@ def test_the_page_shows_the_comparison_above_the_tabs_for_several_options():
         base_points=80.0,
     )
     cards = _render(world, season, candidates)
-    assert (
-        "Still breaks no hard rule in <b>about 87%</b> of 200 sampled cup and European outcomes"
-        in cards
-    )
+    assert "Still so in <b>about 87% of 200</b> cup/Europe outcomes" in cards
     assert "Compare the 2 options" in rendered
 
 

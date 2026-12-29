@@ -13,14 +13,19 @@ from ..model.schema import Competition
 SOLVER_TITLES: dict[str, tuple[str, str]] = {
     "local": ("Simulated annealing (local search)", "Simulated annealing"),
     "cpsat": ("Constraint programming (CP-SAT)", "Constraint programming"),
-    "local+cpsat": ("Local search, then CP-SAT", "Local search + CP-SAT"),
+    "local+cpsat": ("Local search, then CP-SAT", "Local search, then CP-SAT"),
     "alns": ("Fix-and-optimise (adaptive large neighbourhood search)", "Fix-and-optimise"),
 }
 
-# Longest first, so "local+cpsat" is not read as "local".
-_SOLVER = "|".join(map(re.escape, sorted(SOLVER_TITLES, key=len, reverse=True)))
 # A solver named at the start of a note, or with an option's number after it.
-_IN_NOTE = re.compile(rf"(?<![\w+])({_SOLVER})(?=:| \d)")
+_OPTION = re.compile(r"(?<![\w+])(local\+cpsat|local|cpsat|alns)(?=:| \d)")
+# Code names that are no English word, wherever a note has them.
+_ELSEWHERE = {
+    "local+cpsat": "Local search, then CP-SAT",
+    "cpsat": "CP-SAT",
+    "alns": "Fix-and-optimise",
+}
+_CODE = re.compile(r"(?<![\w+./-])(local\+cpsat|cpsat|alns)(?![\w+])")
 
 
 def solver_title(solver: str) -> str:
@@ -42,7 +47,8 @@ def option_titles(solver: str, label: str) -> tuple[str, str]:
 
 def name_solvers(text: str) -> str:
     """A result note with its solvers by name."""
-    return _IN_NOTE.sub(lambda m: solver_short(m[1]), text)
+    text = _OPTION.sub(lambda m: solver_short(m[1]), text)
+    return _CODE.sub(lambda m: _ELSEWHERE[m[1]], text)
 
 
 def competition_tag(competition: Competition) -> str:
@@ -58,14 +64,15 @@ def competition_tag(competition: Competition) -> str:
 
 
 def reader_world(world: World) -> World:
-    """`world` with each competition's short label in words; only the page reads it."""
-    return replace(
-        world,
-        competitions={
-            key: competition.model_copy(update={"short_name": competition_tag(competition)})
-            for key, competition in world.competitions.items()
-        },
-    )
+    """`world` with each competition's short label in words, and one colour per label;
+    only the page reads it."""
+    colors: dict[str, str | None] = {}
+    competitions = {}
+    for key, competition in sorted(world.competitions.items()):
+        tag = competition_tag(competition)
+        color = colors.setdefault(tag, competition.color)
+        competitions[key] = competition.model_copy(update={"short_name": tag, "color": color})
+    return replace(world, competitions={key: competitions[key] for key in world.competitions})
 
 
 def drop_later_editions(html: str, year: int) -> str:
