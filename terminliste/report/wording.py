@@ -37,6 +37,25 @@ _ISO_DATE = re.compile(r"\b\d{4}-\d{2}-\d{2}\b")
 _PROBABILITY = r"p=([01](?:\.\d+)?)"
 
 
+# The data's reasons for days no ground is open, where they are not already plain English.
+_CLOSURE_REASONS = {
+    "FIFA window": "FIFA international window",
+    "Grunnlovsdagen — national day, no matches": "Constitution Day",
+    "Julaften": "Christmas Eve",
+    "Langfredag (Good Friday)": "Good Friday",
+    "Første påskedag (Easter Sunday)": "Easter Sunday",
+    "Sankthansaften": "Midsummer Eve",
+}
+# The page says which league a closure shuts, so the reason need not.
+_CLOSURE_SCOPE = re.compile(r" \((?:men|women|Eliteserien|Toppserien)\)$")
+
+
+def closure_reason(reason: str) -> str:
+    """A season-wide closure's reason as a reader would write it (#274)."""
+    plain = _CLOSURE_SCOPE.sub("", reason)
+    return _CLOSURE_REASONS.get(plain, plain)
+
+
 def percent(probability: float) -> str:
     """A probability as whole percent, halves up; "<1%" for a small but real chance."""
     whole = int(100 * probability + 0.5)

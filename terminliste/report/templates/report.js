@@ -1315,6 +1315,13 @@
     var days = {};
     data.days.forEach(function (day) { days[day.date] = day; });
     var maybes = DATA.maybe || {};
+    var leagueDays = {};
+    var teamDays = {};
+    ctx.fx.forEach(function (fx) {
+      if (fx.kind !== 'league') return;
+      leagueDays[fx.date + '|' + fx.comp] = true;
+      fx.teams.forEach(function (id) { teamDays[fx.date + '|' + id] = true; });
+    });
     if (!data.months.length) return el('div', 'desc', 'Nothing scheduled yet.');
     var root = el('div');
     var cells = {};
@@ -1344,6 +1351,91 @@
       return tagged;
     }
 
+    // The leagues a day is judged by: the season's, narrowed by the Men/Women filter, and with
+    // a club picked, to those one of its teams plays in, each with that team (#274).
+    function leaguesShown() {
+      var shown = [];
+      DATA.leagues.forEach(function (league) {
+        if (ctx.gender && ctx.gender !== league.gender) return;
+        var team = ctx.club ? teamsOf(ctx.club).filter(function (id) { return league.teams.indexOf(id) !== -1; })[0] : '';
+        if (team !== undefined) shown.push({ league: league, team: team });
+      });
+      return shown;
+    }
+
+    // Those of them that cannot play on `iso`, and why. A closure of the whole league yields to
+    // a league match listed that day; a closed home ground only to the club's own match.
+    function blocksOn(iso) {
+      var found = [];
+      leaguesShown().forEach(function (entry) {
+        var league = entry.league, team = entry.team;
+        var why;
+        if (iso < league.from || iso > league.to) {
+          why = 'outside the ' + league.name + ' season';
+        } else {
+          why = DATA.closures.all.filter(function (c) {
+            return c[0] <= iso && iso <= c[1] && (!c[4] || c[4] === league.gender) && (!c[5].length || c[5].indexOf(league.comp) !== -1);
+          }).map(function (c) { return c[2]; }).join('; ');
+        }
+        if (why) {
+          if (!leagueDays[iso + '|' + league.comp]) {
+            var who = ctx.club ? DATA.clubNames[ctx.club] + '’s ' + league.name + ' team' : league.name;
+            found.push({ league: league.name, who: who, why: why });
+          }
+          return;
+        }
+        if (!team || teamDays[iso + '|' + team]) return;
+        var grounds = [DATA.teams[team].venue].concat(DATA.teams[team].alt || []);
+        if (!grounds.every(function (ground) { return groundClosures(iso, ground).length; })) return;
+        var reasons = [];
+        grounds.forEach(function (ground) {
+          groundClosures(iso, ground).forEach(function (c) { if (reasons.indexOf(c[2]) === -1) reasons.push(c[2]); });
+        });
+        found.push({ league: league.name, ground: true, why: reasons.join('; ') });
+      });
+      return found;
+    }
+
+    function groundClosures(iso, ground) {
+      return (DATA.closures.venues[ground] || []).filter(function (c) { return c[0] <= iso && iso <= c[1]; });
+    }
+
+    // "Blocked for Eliteserien and Toppserien: Constitution Day", one per reason. A closed ground
+    // only rules out a home match, and names the league when the club's other team is unaffected.
+    function blockLines(blocks) {
+      var lines = [];
+      blocks.forEach(function (block) {
+        var same = lines.filter(function (line) { return line.why === block.why && line.ground === block.ground; })[0];
+        if (!same) lines.push(same = { why: block.why, ground: block.ground, who: [], leagues: [] });
+        same.who.push(block.who);
+        same.leagues.push(block.league);
+      });
+      var teams = leaguesShown().length;
+      return lines.map(function (line) {
+        if (!line.ground) return 'Blocked for ' + line.who.join(' and ') + ': ' + line.why;
+        var which = line.leagues.length < teams ? ' (' + line.leagues.join(' and ') + ')' : '';
+        return 'No home match for ' + DATA.clubNames[ctx.club] + which + ': ground closed (' + line.why + ')';
+      });
+    }
+
+    // What is shut on the day: the leagues first, then single grounds, which grey nothing.
+    function closedList(iso) {
+      var grounds = Object.keys(DATA.closures.venues);
+      if (ctx.club) {
+        var own = [];
+        teamsOf(ctx.club).forEach(function (id) { own = own.concat(DATA.teams[id].venue, DATA.teams[id].alt || []); });
+        grounds = grounds.filter(function (ground) { return own.indexOf(ground) !== -1; });
+      }
+      var lines = blockLines(blocksOn(iso)).map(function (text) { return ['day-block', text]; });
+      grounds.forEach(function (ground) {
+        groundClosures(iso, ground).forEach(function (c) { lines.push(['day-shut', DATA.venues[ground] + ' closed: ' + c[2]]); });
+      });
+      if (!lines.length) return null;
+      var list = el('ul', 'day-closed');
+      lines.forEach(function (line) { list.appendChild(el('li', line[0], line[1])); });
+      return list;
+    }
+
     // A date button: the day number, a dot and count per competition, and the day's figure.
     // The label names the counts.
     function dayButton(iso) {
@@ -1360,7 +1452,11 @@
       var ghosts = ctx.ghostsOn(iso).filter(function (move) { return !move.gone; });
       var left = ctx.ghostsOn(iso).length - ghosts.length;
       var guesses = shownToday.filter(function (uid) { return assumed(ctx.fx[uid]); }).length;
-      var label = longDateUnpadded(iso) + (maybes[iso] ? ' (a team may play, if it advances)' : '') +
+      var blocks = blocksOn(iso);
+      // Greyed only when none of the leagues shown can play: a closed home ground still leaves away matches.
+      var shut = blocks.filter(function (block) { return !block.ground; }).length;
+      if (shut && shut === leaguesShown().length) button.setAttribute('data-shut', '');
+      var label = longDateUnpadded(iso) + (blocks.length ? ' (' + blockLines(blocks).join('. ') + ')' : '') + (maybes[iso] ? ' (a team may play, if it advances)' : '') +
         (guesses ? ' (' + plural(guesses, 'game', 'games') + ' on an assumed day)' : '') +
         (ghosts.length ? ' (' + plural(ghosts.length, 'game', 'games') + ' may move here)' : '') +
         (left ? ' (' + plural(left, 'game', 'games') + ' moved from here)' : '') +
@@ -1461,7 +1557,7 @@
         append(key, append(el('span'), dot, document.createTextNode(' ' + DATA.competitions[fx.comp].name)));
       });
       append(key, el('span', '', 'other colours: cup, Europe'), el('span', '', '? only if a team advances'),
-        el('span', '', '↷ possible move'));
+        el('span', '', '↷ possible move'), el('span', '', 'greyed: no league matches possible'));
       return key;
     }
     var drawn = root.querySelectorAll('.month');
@@ -1520,6 +1616,7 @@
       var ghosts = ctx.ghostsOn(iso);
       var head = append(el('div', 'rlabel'), el('b', '', day ? day.label : longDateUnpadded(iso)));
       var body = append(el('div', 'day-detail'), head);
+      append(body, closedList(iso));
       if (ids.length) {
         var box = appendItems(roveGroup(el('div', 'fixtures')), drawItems(ctx, day.ids), function (fx) { return dayRow(fx, ctx.club); });
         ghosts.forEach(function (move) { box.appendChild(ghostCard(move, ctx.club)); });
@@ -1562,7 +1659,8 @@
       var day = days[iso];
       var ids = day ? ctx.visible(day.ids) : [];
       var moving = ctx.ghostsOn(iso).length;
-      live.textContent = longDateUnpadded(iso) + ': ' + (ids.length
+      var shut = blockLines(blocksOn(iso));
+      live.textContent = longDateUnpadded(iso) + ': ' + (shut.length ? shut.join('. ') + '. ' : '') + (ids.length
         ? plural(ids.length, 'game', 'games') + ' shown just below. Tab moves into the list.'
         : 'no games.') + (moving ? ' ' + plural(moving, 'game', 'games') + ' may move here.' : '');
     }

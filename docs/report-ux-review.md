@@ -148,3 +148,13 @@ comparison follows the schedule, and a phone leaves the intro line and how the p
 to the foot. The block before the league folds a long list of clubs and is about half a
 screen. The month calendar shows rule points only when asked, with a key to its marks.
 
+
+## Blocked days in the month calendar (#274)
+
+A day is greyed, dimmed like a disabled day, only when no league can play it: windows,
+holidays, breaks and out of season alike, in any combination. A day shut for one league is
+drawn as usual, and its detail and spoken label say so. A day with a league match listed is not
+blocked for that league, and catch-up midweeks are not blocked. A club or the Men/Women filter
+narrows the leagues to those shown. A closed ground greys nothing, as away matches stay possible:
+the detail lists it, and with a club picked says "No home match" when every ground the team has is
+closed and the team does not play that day. The ground view's closed rows are dimmed alike.

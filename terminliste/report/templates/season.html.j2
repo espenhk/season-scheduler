@@ -197,7 +197,7 @@
   .ground-rows { list-style: none; margin: 12px 0 0; padding: 0; }
   .ground-row { display: grid; grid-template-columns: 130px minmax(0, 1fr); gap: 4px 12px; padding: 8px 6px; border-bottom: 1px solid var(--line); font-size: 13.5px; }
   .ground-date { font-weight: 700; font-variant-numeric: tabular-nums; }
-  .ground-closed { background: var(--tint-neutral); }
+  .ground-closed { background: var(--shut-bg); }
   .ground-maybe { color: var(--muted); }
   .ground-clash { background: var(--tint-bad); }
   .ground-row .flags { margin-top: 4px; }
@@ -816,8 +816,17 @@
     gap: 4px; min-height: 52px; padding: 6px 2px; border: 1px solid var(--line); border-radius: 6px;
     background: var(--panel); color: var(--ink); font: inherit; cursor: pointer;
   }
+  /* No league can play{# (#274) #}: dimmed like a disabled day, its dots left as they are.
+     Ahead of the hover and selected borders, which still apply. */
+  .cal-day[data-shut] { background: var(--shut-bg); border-color: transparent; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .cal-day[data-shut] .cal-daynum { color: var(--muted); }
+  /* Figures keep a plain ground to be read on. */
+  .cal-day[data-shut] .cal-net { background: var(--panel); border-radius: 3px; padding: 0 2px; }
   .cal-day:hover, .cal-day:focus-visible { border-color: var(--accent); }
+  .day-closed { list-style: none; margin: 0 0 8px; padding: 0; font-size: 13px; color: var(--muted); }
+  .day-closed .day-block { color: var(--ink); font-weight: 600; }
   .cal-day.selected { border-color: var(--accent); background: var(--tint-accent); }
+  .cal-day[data-shut].selected { background: var(--shut-bg); box-shadow: 0 0 0 2px var(--accent); }
   /* Days of the neighbouring months: space in the grid, nothing to tap. */
   .cal-day.cal-pad { border-color: transparent; background: none; }
   .cal-daynum { font-size: 12.5px; font-variant-numeric: tabular-nums; }
