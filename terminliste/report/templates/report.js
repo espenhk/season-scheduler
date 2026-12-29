@@ -214,7 +214,7 @@
       uid: uid, key: e.c + '-' + e.d + '-' + e.t, venueId: '',
       kind: european ? 'european' : 'cup', date: e.d, time: '', comp: e.c,
       clubs: [home.club], teams: [e.t], home: home, away: null, versus: european ? e.o : 'TBD', round: e.n,
-      venue: e.vl, moves: [], noFallback: null
+      venue: e.vl, moves: [], noFallback: null, certain: e.s
     }, null, null, null);
   }
 
@@ -292,6 +292,7 @@
     var parts = [when, matchupText(fx)];
     if (fx.venue) parts.push(fx.venue);
     if (assumed(fx)) parts.push(assumedWords(fx));
+    if (certaintyWords(fx)) parts.push(certaintyWords(fx));
     if (fx.movedFrom) parts.push('moved from ' + longDateUnpadded(fx.movedFrom).slice(0, -5) + ', a change of ' + signed(fx.moveDelta) + ' points');
     var text = parts.join(', ') + '. ' + comp + (fx.kind === 'league' ? ' round ' + fx.roundNo : ', ' + fx.round) + '.';
     if (fx.broken) text += ' Breaks a hard rule.';
@@ -343,6 +344,15 @@
     var node = el('span', 'prov-tag', 'day assumed');
     node.title = assumedWords(fx);
     return node;
+  }
+
+  // Whether a European tie is played for certain or only if the team gets there (#268).
+  function certaintyWords(fx) {
+    return fx.certain === undefined ? '' : fx.certain ? 'certain' : 'if they advance';
+  }
+
+  function certaintyTag(fx) {
+    return certaintyWords(fx) ? el('span', 'prov-tag', certaintyWords(fx)) : null;
   }
 
   function competitionTag(fx) {
@@ -587,7 +597,7 @@
         append(visual, el('span', 'vs', versusText(fx)));
       }
     }
-    append(visual, movedTag(fx), assumedTag(fx));
+    append(visual, movedTag(fx), assumedTag(fx), certaintyTag(fx));
     return append(card, fixtureControl('fx-main', visual, fixtureSentence(fx)), flagBox(fx));
   }
 
@@ -685,8 +695,10 @@
     if (moved) append(visual, space(), moved);
     var guess = assumedTag(fx);
     if (guess) append(visual, space(), guess);
+    var sure = certaintyTag(fx);
+    if (sure) append(visual, space(), sure);
     append(team, visual, el('span', 'sr-only', matchupText(fx) + (moved ? ', moved from ' + longDate(fx.movedFrom) : '') +
-      (guess ? ', ' + assumedWords(fx) : '')));
+      (guess ? ', ' + assumedWords(fx) : '') + (sure ? ', ' + certaintyWords(fx) : '')));
     return append(
       row,
       el('td', 'fx-time', fx.time || '–'),
@@ -719,7 +731,7 @@
       }
     }
     if (fx.time) main.appendChild(el('span', 'd', fx.time));
-    append(main, movedTag(fx), assumedTag(fx));
+    append(main, movedTag(fx), assumedTag(fx), certaintyTag(fx));
     return append(row, main, el('span', 'sr-only', fixtureSentence(fx)), flagBox(fx));
   }
 
@@ -1401,6 +1413,16 @@
       });
     }
 
+    // So do the months of ties before the first league one, while any is shown (#268).
+    var firstLeague = data.months.filter(hasLeague)[0];
+    function hasEarlyTie(month) {
+      return !!firstLeague && month.key < firstLeague.key && month.weeks.some(function (week) {
+        return week.some(function (iso) {
+          return iso && days[iso] && ctx.visible(days[iso].ids).some(function (uid) { return ctx.fx[uid].kind === 'european'; });
+        });
+      });
+    }
+
     // Short label for the jump bar: the year is added to January and the first month.
     function shortLabel(month, first) {
       var name = MONTHS[+month.key.slice(5) - 1].slice(0, 3);
@@ -1429,7 +1451,7 @@
       jumpButton.type = 'button';
       jumpButton.setAttribute('data-jump', month.key);
       jump.appendChild(jumpButton);
-      if (!hasLeague(month)) { others.push(month); return; }
+      if (!hasLeague(month) && !hasEarlyTie(month)) { others.push(month); return; }
 
       var wrap = el('div', 'month');
       wrap.setAttribute('data-month-key', month.key);
@@ -1686,7 +1708,7 @@
       append(el('span', 'tl-top'), competitionTag(fx), venue),
       el('span', 'tl-opp', opponentText(fx, teamId)),
       el('span', 'tl-gap', (fx.time ? fx.time + ' · ' : '') + gapText),
-      movedTag(fx), assumedTag(fx)
+      movedTag(fx), assumedTag(fx), certaintyTag(fx)
     );
     return append(card, fixtureControl('tl-main', visual, fixtureSentence(fx) + ' ' + gapText + '.'), flagBox(fx));
   }
@@ -1888,7 +1910,7 @@
     }
     if (assumed(fx)) note.push(assumedWords(fx));
     body.appendChild(el('span', 'ground-note', note.join(' · ')));
-    append(body, movedTag(fx), flagBox(fx));
+    append(body, movedTag(fx), certaintyTag(fx), flagBox(fx));
     return body;
   }
 

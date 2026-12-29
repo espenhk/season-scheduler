@@ -2,7 +2,8 @@
 # spring 2027 (#192): Brann, quarter-final against Torreense. Vålerenga went out
 # in the second qualifying round and Rosenborg in the round of 16
 # (https://en.wikipedia.org/wiki/2026%E2%80%9327_UEFA_Women%27s_Europa_Cup, read
-# 2026-12-28). No Norwegian club is left in the Champions League.
+# 2026-12-28). Quarter-final: home on 3 February, away on the 10th (same page,
+# read 2026-12-29). No Norwegian club is left in the Champions League.
 #
 # verified: false. Dates are UEFA's published calendar
 # (https://www.uefa.com/news-media/news/02ac-225ba8d42cdc-cf6fed58f858-1000--2027-european-football-calendar-dates-for-all-uefa-competiti/);
@@ -37,7 +38,7 @@ european_rounds:
       window_end: 2027-02-11
       granularity: week
     ties:
-      - {team: brann_w, reached: true, win_probability: 0.8}
+      - {team: brann_w, reached: true, win_probability: 0.8, home_leg: first, opponent: Torreense}
 
   - id: uwec_sf
     name: Europa Cup semi-final

@@ -152,7 +152,7 @@ def render_report(
     # (and later encoded) once; league matches follow them in the `uid` space.
     shared_entries = _cup_entries(world, cup_schedules, competition_colors)
     shared_entries += _european_entries(
-        world, european_competitions, resolved_legs, competition_colors
+        world, european_competitions, resolved_legs, competition_colors, commitments
     )
     for uid, entry in enumerate(shared_entries):
         entry["uid"] = uid
@@ -2135,20 +2135,25 @@ def _european_entries(
     european_competitions: list[Competition],
     resolved_legs: ResolvedLegs,
     competition_colors: dict[str, dict],
+    commitments: CommitmentSet | None = None,
 ) -> list[dict]:
     """European rounds at one row per entered team per leg, so the combined
     views can merge them with league and cup entries. Tagged `is_european` so
     the page picks the opponent-aware card.
     """
+    chances = {
+        (c.team_id, c.competition_id, c.date): c.reached_probability for c in commitments or ()
+    }
     entries: list[dict] = []
     for competition in european_competitions:
         comp_color = competition_colors.get(competition.id, _DEFAULT_COMP_COLOR)
         for round_index, round_ in enumerate(competition.european_rounds):
-            first_date, second_date = resolved_legs[(competition.id, round_.id)]
             for tie in round_.ties:
-                for leg_label, leg_date in _round_legs(first_date, second_date):
+                dates = tie.leg_dates(resolved_legs[(competition.id, round_.id)])
+                for leg_label, leg_date in _round_legs(*dates):
                     venue_type = _european_venue_type(tie.home_leg, leg_label)
                     round_name = f"{round_.name} ({leg_label} leg)" if leg_label else round_.name
+                    chance = chances.get((tie.team, competition.id, leg_date))
                     entries.append(
                         {
                             "is_european": True,
@@ -2162,9 +2167,10 @@ def _european_entries(
                             "round_name": round_name,
                             "team_id": tie.team,
                             "team": world.team_short_label(tie.team),
-                            "opponent": tie.opponent,
+                            "opponent": tie.opponent_label(leg_label),
                             "venue_type": venue_type,
                             "venue_label": _european_venue_label(world, tie.team, venue_type),
+                            "certain": None if chance is None else chance >= 1.0,
                         }
                     )
     return entries

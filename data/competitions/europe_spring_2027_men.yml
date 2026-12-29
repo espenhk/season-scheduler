@@ -5,9 +5,23 @@
 #   matchdays left (https://www.uefa.com/uefachampionsleague/standings/).
 # - Conference League: Brann 16th, so in the knockout play-off
 #   (https://en.wikipedia.org/wiki/2026%E2%80%9327_UEFA_Conference_League_league_phase).
-# - Europa League: Lillestrøm, 34th, can all but not advance; their matches on
-#   21 and 28 January are before the season and left out
+# - Europa League: Lillestrøm 34th on 3 points, the 24th place on 7: two league
+#   matches left, no knockout round modelled
 #   (https://en.wikipedia.org/wiki/2026%E2%80%9327_UEFA_Europa_League_league_phase).
+# Fixtures of the January matchdays, read 2026-12-29 from the two league-phase
+# pages above (Champions League:
+# https://en.wikipedia.org/wiki/2026%E2%80%9327_UEFA_Champions_League_league_phase):
+# Bodø/Glimt 19 Jan home to Atlético Madrid, 27 Jan at Club Brugge; Viking
+# 20 Jan home to PSV Eindhoven, 27 Jan at Napoli; Lillestrøm 21 Jan home to
+# Bournemouth, 28 Jan at Celta Vigo.
+# Brann's play-off opponent is AGF or Ajax (positions 17 and 18, against 15 and
+# 16; draw 15 January 2027), first leg away on 18 February and second at home on
+# the 25th, the higher-placed side playing the second leg at home (read
+# 2026-12-29,
+# https://en.wikipedia.org/wiki/2026%E2%80%9327_UEFA_Conference_League_knockout_phase).
+# Viking and Bodø/Glimt's play-off, if they reach it, is drawn on 29 January;
+# neither opponent nor home order is known, dates 16/17 and 23/24 February (read
+# 2026-12-29, https://en.wikipedia.org/wiki/2026%E2%80%9327_UEFA_Champions_League).
 # The finals (2 and 5 June) are left out as too unlikely to matter.
 #
 # verified: false. Dates are UEFA's published calendar
@@ -23,16 +37,27 @@ movable: false
 
 color: "#384020"
 
-team_count: 3
+team_count: 4
 teams:
   - bodo_glimt_m
   - viking_m
   - brann_m
+  - lillestrom_m
 
 min_rest_days: 2
 matchday_weekdays: [tuesday, wednesday, thursday]
 
 european_rounds:
+  - id: el_league
+    name: Europa League matchdays 7 and 8
+    stage: knockout
+    first_leg:
+      forced_date: 2027-01-21
+    second_leg:
+      forced_date: 2027-01-28
+    ties:
+      - {team: lillestrom_m, reached: true, home_leg: first, opponent: Bournemouth, second_leg_opponent: Celta Vigo}
+
   - id: cl_league
     name: Champions League matchdays 7 and 8
     stage: knockout
@@ -43,8 +68,10 @@ european_rounds:
     second_leg:
       forced_date: 2027-01-27
     ties:
-      - {team: viking_m, reached: true, win_probability: 0.45}
-      - {team: bodo_glimt_m, reached: true, win_probability: 0.35}
+      - {team: viking_m, reached: true, win_probability: 0.45, home_leg: first, opponent: PSV Eindhoven,
+         second_leg_opponent: Napoli, first_leg_date: 2027-01-20}
+      - {team: bodo_glimt_m, reached: true, win_probability: 0.35, home_leg: first, opponent: Atlético Madrid,
+         second_leg_opponent: Club Brugge}
 
   - id: cl_playoff
     name: Champions League knockout play-off
@@ -69,7 +96,8 @@ european_rounds:
     second_leg:
       forced_date: 2027-02-25
     ties:
-      - {team: brann_m, reached: true, win_probability: 0.55}
+      - {team: brann_m, reached: true, win_probability: 0.55, home_leg: second,
+         possible_opponents: [AGF, Ajax]}
 
   - id: cl_r16
     name: Champions League round of 16

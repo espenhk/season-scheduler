@@ -567,6 +567,12 @@ a team is still in *this* round at all — rather than having lost the one
 before and dropped into a different UEFA competition's equivalent round —
 often isn't.
 
+A tie whose draw is still to come lists who it can give (`possible_opponents`,
+shown as "AGF or Ajax"). `second_leg_opponent`, `first_leg_date` and
+`second_leg_date` cover the last two league-phase matchdays, which have two
+opponents and are spread over a window's days (#268). Every view marks a
+European entry "certain" or "if they advance".
+
 Modelling a round as two separate legs rather than one span covering both
 is what makes a normal European week actually schedulable: a club can
 legitimately play Thursday (a leg) – Sunday (a league match) – Thursday

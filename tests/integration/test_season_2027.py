@@ -13,6 +13,8 @@ from terminliste.alternatives import apply_moves
 from terminliste.external_schedule import load_external_schedule
 from terminliste.frame import build_season_frame
 from terminliste.model.loader import load_world
+from terminliste.report.render import _european_entries
+from terminliste.rounds.european_schedule import resolve_all_legs, resolve_european_commitments
 from terminliste.scoring.base import evaluate
 
 DATA_ROOT = Path(__file__).resolve().parent.parent.parent / "data"
@@ -144,3 +146,28 @@ def test_rosenborgs_women_play_at_lerkendal_while_koteng_has_the_youth_cup(tmp_p
     assert season.alternate_venues == {"rosenborg_w": ["lerkendal_stadion"]}
     lerkendal = season.venue_blacked_out_dates.get("lerkendal_stadion", {})
     assert date(2027, 5, 29) not in lerkendal
+
+
+def test_preseason_european_ties_carry_opponents_and_each_clubs_own_day():
+    world, season = _frame()
+    competitions = [world.competition(c) for c in season.european_competitions]
+    resolved, _ = resolve_all_legs(competitions, set(season.blacked_out_dates))
+    commitments, _ = resolve_european_commitments(competitions, season)
+    entries = _european_entries(world, competitions, resolved, {}, commitments)
+    preseason = {
+        (e["team_id"], e["date"]): (e["opponent"], e["venue_type"], e["certain"])
+        for e in entries
+        if e["date"] < season.start
+    }
+
+    brann = "AGF or Ajax"
+    assert preseason["brann_m", date(2027, 2, 18)] == (brann, "away", True)
+    assert preseason["brann_m", date(2027, 2, 25)] == (brann, "home", True)
+    assert preseason["brann_w", date(2027, 2, 3)] == ("Torreense", "home", True)
+    assert preseason["bodo_glimt_m", date(2027, 1, 19)] == ("Atlético Madrid", "home", True)
+    assert preseason["viking_m", date(2027, 1, 20)] == ("PSV Eindhoven", "home", True)
+    assert preseason["viking_m", date(2027, 1, 27)] == ("Napoli", "away", True)
+    assert preseason["lillestrom_m", date(2027, 1, 28)] == ("Celta Vigo", "away", True)
+    assert preseason["viking_m", date(2027, 2, 16)] == ("TBD", "unknown", False)
+    # The commitments rest-day rules read use the same days.
+    assert date(2027, 1, 20) in {c.date for c in commitments if c.team_id == "viking_m"}

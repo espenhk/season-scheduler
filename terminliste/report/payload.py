@@ -18,7 +18,7 @@ Wire shapes, one per fixture kind (short keys: league matches dominate the size)
                                          published window of a match on an assumed day,
                                          mv=moved out of its round's slot (published list only)
     cup       {k: "cup", d, c, n, t, vt, vl}
-    european  {k: "eu",  d, c, n, t, vt, vl, o}
+    european  {k: "eu",  d, c, n, t, vt, vl, o, s=1 certain | 0 if they advance}
               round name, team, venue type (home/away/neutral/unknown), venue label,
               opponent
 
@@ -254,6 +254,8 @@ def shared_entry_wire(entry: dict) -> dict:
     }
     if entry.get("is_european"):
         wire["o"] = entry["opponent"]
+        if entry.get("certain") is not None:
+            wire["s"] = int(entry["certain"])
     return wire
 
 

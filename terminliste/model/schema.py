@@ -204,6 +204,13 @@ class EuropeanTie(BaseModel):
     team: str
     opponent: str = "TBD"
     home_leg: EuropeanHomeLeg | None = None
+    # Who the draw can still give, shown instead of `opponent` (#268).
+    possible_opponents: list[str] = Field(default_factory=list)
+    # A league-phase pair has two opponents; `opponent` is then the first leg's (#268).
+    second_leg_opponent: str | None = None
+    # This team's own day, where the round's window covers more than one (#268).
+    first_leg_date: date | None = None
+    second_leg_date: date | None = None
     # Chance this team wins the tie (#8); the outcome tree weights its win and
     # loss branches by it.
     win_probability: float = Field(default=0.5, ge=0.0, le=1.0)
@@ -227,6 +234,17 @@ class EuropeanTie(BaseModel):
         if self.otherwise_competition is not None and self.entry_probability >= 1.0:
             raise ValueError(f"tie for {self.team!r}: otherwise_* needs entry_probability below 1")
         return self
+
+    def leg_dates(self, resolved: tuple[date, date]) -> tuple[date, date]:
+        first, second = resolved
+        return self.first_leg_date or first, self.second_leg_date or second
+
+    def opponent_label(self, leg: str | None) -> str:
+        if self.possible_opponents:
+            return " or ".join(self.possible_opponents)
+        if leg == "second" and self.second_leg_opponent is not None:
+            return self.second_leg_opponent
+        return self.opponent
 
 
 class EuropeanRound(BaseModel):
