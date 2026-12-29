@@ -1708,10 +1708,12 @@ def test_previous_and_next_match_day_skip_empty_days_and_disable_at_the_ends(oth
     assert body.locator(".cal-day.selected").get_attribute("data-date") == "2026-06-07"
     body.locator('.day-step button[data-step="1"]').click()  # 13 June: the days between are empty
     assert body.locator(".cal-day.selected").get_attribute("data-date") == "2026-06-13"
-    # July and September have no league match: their games are listed, not stepped to.
+    # July and September have no league match and are grids all the same (#272).
+    for day in ("2026-07-08", "2026-09-17"):
+        body.locator('.day-step button[data-step="1"]').click()
+        assert body.locator(".cal-day.selected").get_attribute("data-date") == day
     assert body.locator('.day-step button[data-step="1"]').is_disabled()
-    listed = body.locator(".month-list")
-    assert listed.count() == 2 and "NM" in listed.first.inner_text()
+    assert body.locator(".month .month-grid").count() == body.locator(".month").count() == 3
 
 
 def test_arrow_keys_move_focus_between_day_cells_across_weeks_and_months(page):

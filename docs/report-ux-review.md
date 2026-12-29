@@ -134,7 +134,8 @@ first-time reader answer four questions from the folded page and at most one exp
 | Robustness only inside "More" | On the folded card |
 | Counts with no denominator | "345 of 372 matches", "88 of 167 home matches" (of clubs with a team in both leagues) |
 | No plain statement of the tradeoff | Three sentences per option, built from the figures (`report/summaries.py`) |
-| The schedule opened on pre-season ties under codes like "UEFA26/27(m)" | League first; ties before it in their own block; full club names and competition tags in words |
+| The schedule opened on pre-season ties under codes like "UEFA26/27(m)" | Weeks and list open at the league, ties before it in their own block; full club names and competition tags in words |
+| January and February drawn as short lists (owner, on the live page) | Every month in the month calendar is the same grid; the jump to the schedule lands on the first league month |
 | No view of the season as a whole | The table above |
 | Rules one long scroll, pointing at a "Calendar" nobody could find | Section buttons; each pointer is a button to the entry; no later-year competition names |
 

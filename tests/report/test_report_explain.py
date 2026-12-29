@@ -149,7 +149,7 @@ def test_each_folded_card_says_in_words_what_it_wins_and_gives_up(phone):
     assert "Gives up: fewer back-to-back home days." in second
 
 
-@pytest.mark.parametrize("view", ["month-calendar", "combined-calendar", "combined-list"])
+@pytest.mark.parametrize("view", ["combined-calendar", "combined-list"])
 def test_the_schedule_opens_at_the_league_with_earlier_ties_in_a_block_above(phone, view):
     press_view(phone, view)
     block = phone.locator("#panel-1 .preseason")
@@ -164,6 +164,24 @@ def test_the_schedule_opens_at_the_league_with_earlier_ties_in_a_block_above(pho
     assert "2026-04" not in months
     ids = phone.eval_on_selector_all("#panel-1 [id^='fx-']", "n => n.map(x => x.id)")
     assert len(ids) == len(set(ids))
+
+
+def test_every_month_is_the_same_calendar_and_the_jump_lands_on_the_league(phone):
+    press_view(phone, "month-calendar")
+    assert phone.locator("#panel-1 .preseason").is_hidden()
+    body = phone.locator('#panel-1 .view-pane[data-view="month-calendar"] .pane-body')
+    months = body.locator(".month")
+    assert months.locator("h3").all_inner_texts()[:2] == ["April 2026", "June 2026"]
+    # April holds only a cup tie: the same head and week rows as the league's June.
+    for month in (months.nth(0), months.nth(1)):
+        assert month.locator(".month-grid-head span").count() == 7
+        assert month.locator(".month-grid-row:not(.month-grid-head)").count() >= 5
+        assert month.locator(".month-grid-row > .cal-day").count() % 7 == 0
+    assert body.locator(f'button[data-date="{PRE_SEASON}"] .cal-comp').count() == 1
+    phone.click(".dock-schedule")
+    bar = phone.locator("#panel-1 .controls").bounding_box()
+    june = months.nth(1).bounding_box()
+    assert abs(june["y"] - (bar["y"] + bar["height"])) < 60
 
 
 def test_views_that_keep_every_tie_have_no_block_above(phone):

@@ -285,8 +285,9 @@ time" below.
   wins and gives up (`summaries.py`); under the cards, the chosen season at a glance
   (`glance.py`), then "how it scores" folds (score, upsides and problems,
   matches that can move, and inside it the rules breakdown), then the schedule: weeks,
-  month, list, rounds, club timeline and one ground beside its closed days. Weeks, month and
-  list open at the first league round, earlier ties listed above. Every competition is shown and filters by month, club, men or women, competition or rule. A
+  month, list, rounds, club timeline and one ground beside its closed days. Weeks and
+  list open at the first league round, earlier ties listed above; the month calendar draws every
+  month as a grid and the jump to the schedule lands on the first league month. Every competition is shown and filters by month, club, men or women, competition or rule. A
   match with another date can be moved there and back, its score adjusted by figures
   worked out at build time (kept on the device). Nothing dated after the season's year
   is shown, and fairness lists clubs with a team in both leagues. `wording.py` turns

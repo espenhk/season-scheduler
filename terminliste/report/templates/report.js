@@ -956,8 +956,8 @@
     return el('div', 'desc', 'No fixtures match the filters selected.');
   }
 
-  // The views of the whole season by date.
-  var SEASON_VIEWS = ['combined-calendar', 'month-calendar', 'combined-list'];
+  // The season's lists by date; the month calendar draws every month as a grid instead.
+  var SEASON_VIEWS = ['combined-calendar', 'combined-list'];
 
   // Competitions by fixture kind: league matches, cup rounds, European ties, all shown to start with (#267).
   var ALL_KINDS = ['league', 'cup', 'european'];
@@ -1288,9 +1288,8 @@
     return root;
   }
 
-  // The month calendar. One button per date. Months with a league fixture get a
-  // week grid; the rest are listed under "Other dates". The day detail opens as
-  // a block directly under the week row (or other-dates row) that holds the day.
+  // The month calendar. One button per date, every month a week grid. The day detail
+  // opens as a block directly under the week row that holds the day.
   function monthCalendarView(ctx) {
     var data = ctx.opt.calendar();
     var state = ctx.opt.state;
@@ -1394,42 +1393,9 @@
     var live = el('div', 'sr-only');
     live.setAttribute('role', 'status');
 
-    // A month with no league match holds a handful of cup or European ones: a list, not a grid.
-    function hasLeague(month) {
-      return month.weeks.some(function (week) {
-        return week.some(function (iso) {
-          return iso && days[iso] && days[iso].ids.some(function (uid) { return ctx.fx[uid].kind === 'league'; });
-        });
-      });
-    }
-
-    function monthList(month, wrap) {
-      var rows = 0;
-      month.weeks.forEach(function (week) {
-        week.forEach(function (iso) {
-          if (!iso) return;
-          var day = days[iso];
-          var items = day ? drawItems(ctx, day.ids) : [];
-          var ghosts = ctx.ghostsOn(iso);
-          if (!items.length && !ghosts.length) return;
-          rows++;
-          var box = appendItems(roveGroup(el('div', 'fixtures')), items, function (fx) { return dayRow(fx, ctx.club); });
-          ghosts.forEach(function (move) { box.appendChild(ghostCard(move, ctx.club)); });
-          append(wrap, dayHeading(iso, items, 4), box, maybeList(iso));
-        });
-      });
-      return rows;
-    }
-
     months.forEach(function (month) {
       var wrap = el('div', 'month');
       wrap.setAttribute('data-month-key', month.key);
-      if (!hasLeague(month)) {
-        wrap.classList.add('month-list');
-        wrap.appendChild(el('h3', '', month.label));
-        if (monthList(month, wrap)) root.appendChild(wrap);
-        return;
-      }
       var grid = el('div', 'month-grid');
       var head = el('div', 'month-grid-row month-grid-head');
       WEEKDAYS.slice(1).concat(WEEKDAYS[0]).forEach(function (name) { head.appendChild(el('span', '', name)); });
@@ -2056,8 +2022,16 @@
   };
 
   // Scrolls to the top of the chosen option's schedule, its bar stuck to the screen's edge.
+  // In the month calendar that is the month of the first league round, the earlier
+  // months above it (#272).
   Option.prototype.showSchedule = function () {
-    this.panel.querySelector('.schedule-start').scrollIntoView({ block: 'start', behavior: REDUCED_MOTION ? 'auto' : 'smooth' });
+    var to = this.panel.querySelector('.schedule-start');
+    var state = this.state;
+    if (state.view === 'month-calendar' && !state.month) {
+      var month = this.panel.querySelector('.month[data-month-key="' + this.leagueStart().slice(0, 7) + '"]');
+      if (month && month.previousElementSibling) to = month;
+    }
+    to.scrollIntoView({ block: 'start', behavior: REDUCED_MOTION ? 'auto' : 'smooth' });
   };
 
   // The one place the club filter changes. A dual club opens on the timeline;
