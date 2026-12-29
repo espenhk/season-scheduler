@@ -159,18 +159,19 @@ def render_report(
     shared_entries += _european_entries(
         world, european_competitions, resolved_legs, competition_colors
     )
-    shared_entries = [e for e in shared_entries if e["date"].year <= season.year]
+    # The season's own year: not the played rounds before it, nor anything after (#267).
+    shared_entries = [e for e in shared_entries if e["date"].year == season.year]
     for uid, entry in enumerate(shared_entries):
         entry["uid"] = uid
     shared_views = _cup_views(cup_schedules, shared_entries) + _european_views(
         european_competitions, resolved_legs, shared_entries
     )
-    # Nothing dated after the season's year is shown, round headings included (#267).
-    later = str(season.year + 1)
+    # A round's heading must not name a date outside it either.
+    outside = (str(season.year - 1), str(season.year + 1))
     for view in shared_views:
         view["rounds"] = [r for r in view["rounds"] if r["fixtures"]]
         for round_ in view["rounds"]:
-            if later in round_["text"]:
+            if any(year in round_["text"] for year in outside):
                 days = sorted({f["date"] for f in round_["fixtures"]})
                 dates = " – ".join(_standalone_date(d) for d in dict.fromkeys((days[0], days[-1])))
                 _, sep, rest = round_["text"].partition(" · ")
@@ -781,7 +782,8 @@ def _lead_text(
     _, rival = max((n, j) for j, n in enumerate(numbers) if j != i and n is not None)
     reference = counts[rival]
     if reference == counts[i]:
-        return f"{name}: {counts[i]}, as many as {other}, but {'milder' if lead else 'worse'} cases"
+        severity = "less" if lead else "more"
+        return f"{name}: as often as {other} ({counts[i]}), but {severity} severe"
     return f"{name}: {counts[i]} ({_difference(counts[i] - reference, other)})"
 
 

@@ -2462,13 +2462,12 @@
     var holders = [tab.querySelector('.card-score'), panel.querySelector('.scoreline'), panel.querySelector('.bar-summary')];
     var numbers = [tab.querySelector('.score'), panel.querySelector('.total'), panel.querySelector('.bar-score')];
     var text = moved ? (moved.count > 1 ? '≈' : '') + moved.points.toFixed(1) : null;
-    var before = '';
+    // To the same decimal as the adjusted figure, so the two compare.
+    var before = moved ? 'before moves: ' + data.alternatives.score.points.toFixed(1) : '';
     numbers.forEach(function (node, i) {
       if (!node) return;
       // The number is the one bare text node among the labels around it.
       var number = Array.prototype.filter.call(node.childNodes, function (child) { return child.nodeType === 3 && /\d/.test(child.textContent); })[0];
-      setText(number, null);
-      before = before || 'before moves: ' + number.textContent.trim();
       setText(number, text);
       var note = holders[i].querySelector('.before-moves');
       note.hidden = !moved;

@@ -179,6 +179,7 @@ def contingency_view(
                     "from": day_label(match.date)
                     + (" (assumed)" if match.key in provisional else ""),
                     "to": day_label(move.to_date),
+                    "iso": move.to_date.isoformat(),
                     "shift": shift_text((move.to_date - match.date).days),
                     "kind": KIND_LABELS[move.kind],
                     "risk": _risk_text(move.risk),
