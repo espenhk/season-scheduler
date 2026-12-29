@@ -432,6 +432,10 @@
     grid-template-columns: auto auto minmax(0, 1fr);
     grid-template-areas: "sum actions views" "filt filt filt";
   }
+  /* With its "before moves" note the score is too wide to share a row with the views. */
+  .controls:has(.bar-summary .before-moves:not([hidden])) {
+    grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "sum actions" "views views" "filt filt";
+  }
   .bar-summary { grid-area: sum; display: flex; align-items: baseline; gap: 8px; white-space: nowrap; min-width: 0; }
   .bar-opt { font-weight: 700; font-size: 14px; overflow: hidden; text-overflow: ellipsis; }
   .bar-score { font-weight: 700; font-size: 16px; font-variant-numeric: tabular-nums; }

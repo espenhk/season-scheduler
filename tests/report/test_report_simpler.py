@@ -379,12 +379,31 @@ def test_no_view_of_a_real_season_shows_a_later_date(browser, season_page):
     page.context.close()
 
 
-@pytest.mark.parametrize("width", [620, 640, 768, 900, 1024, 1110])
-def test_the_page_does_not_scroll_sideways_between_phone_and_desktop(browser, simple_url, width):
-    page = _open(browser, simple_url, width=width)
+@pytest.mark.parametrize("touch", [False, True], ids=["mouse", "touch"])
+@pytest.mark.parametrize("width", [620, 640, 761, 768, 820, 900, 1024, 1100, 1110])
+def test_the_page_does_not_scroll_sideways_between_phone_and_desktop(
+    browser, season_page, width, touch
+):
+    year, path = season_page
+    context = browser.new_context(
+        viewport={"width": width, "height": 900}, has_touch=touch, is_mobile=touch
+    )
+    page = context.new_page()
+    page.goto(path.as_uri())
     open_summaries(page)
-    assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
-    page.context.close()
+    fits = "document.documentElement.scrollWidth <= window.innerWidth"
+    bar = page.locator("#panel-1 .controls")
+    for moved in range(4):
+        if moved:
+            press_view(page, "combined-calendar")
+            page.locator("#panel-1 .fx .move-btn:enabled", has_text="Move to").first.click()
+            assert page.locator("#panel-1 .moved-bar-schedule").is_visible()
+        assert page.evaluate(fits), f"{year}, {moved} moved"
+        # A touch window wider than a tablet keeps the full bar with 44 px targets (212 px);
+        # views squeezed into a column would stand near 290.
+        assert bar.bounding_box()["height"] <= 220, f"{year}, {moved} moved"
+    assert page.locator("#panel-1 .moved-tag").count() == 3
+    context.close()
 
 
 def test_a_moved_matchs_tag_fits_its_card_on_a_phone(browser, simple_url):
