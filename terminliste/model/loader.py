@@ -331,6 +331,7 @@ def validate_world(world: World) -> list[str]:
             errors.append(f"competition {competition.id!r} has min_rest_days < 1")
         errors.extend(_validate_cup_rounds(competition))
         errors.extend(_validate_european_rounds(competition))
+        errors.extend(_validate_tie_venues(world, competition))
 
     errors.extend(_validate_european_cascade(world))
     errors.extend(_validate_main_tournaments(world))
@@ -421,6 +422,19 @@ def validate_world(world: World) -> list[str]:
     return errors
 
 
+def _validate_tie_venues(world: World, competition: Competition) -> list[str]:
+    named = [(r.id, t.team, t.venue) for r in competition.cup_rounds for t in r.ties]
+    named += [
+        (r.id, t.team, t.first_leg_venue) for r in competition.european_rounds for t in r.ties
+    ]
+    return [
+        f"competition {competition.id!r} round {round_id!r} tie for {team!r} names unknown "
+        f"venue {venue!r}"
+        for round_id, team, venue in named
+        if venue is not None and venue not in world.venues
+    ]
+
+
 def _validate_cup_rounds(competition: Competition) -> list[str]:
     """A cup must declare at least one round, with unique ids in a sane order.
 
@@ -457,6 +471,18 @@ def _validate_cup_rounds(competition: Competition) -> list[str]:
                     f"{team_id!r}, which is not one of its teams"
                 )
         errors.extend(_validate_team_overrides(competition, round_, previous_round, gap))
+        seen_teams: set[str] = set()
+        for tie in round_.ties:
+            where = f"competition {competition.id!r} cup round {round_.id!r} tie for {tie.team!r}"
+            if tie.team not in competition.teams:
+                errors.append(f"{where}: not one of the competition's teams")
+            if tie.team in seen_teams:
+                errors.append(f"{where}: listed twice")
+            seen_teams.add(tie.team)
+            if tie.opponent != "TBD" and tie.possible_opponents:
+                errors.append(f"{where}: has both opponent and possible_opponents")
+            if tie.venue and tie.home is not True:
+                errors.append(f"{where}: venue is for a home tie")
         if previous_round is not None and round_.latest < previous_round.earliest:
             errors.append(
                 f"competition {competition.id!r} cup round {round_.id!r} "

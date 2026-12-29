@@ -154,6 +154,26 @@ class _ScheduledRound(_DateSpec):
     note: str = ""
 
 
+class CupTie(BaseModel):
+    """What the draw has said about one team's tie in a `CupRound` (#275). The
+    round still sets the date; an opponent is a name only."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    team: str
+    opponent: str = "TBD"
+    # Who the winner of a tie still to be played can be.
+    possible_opponents: list[str] = Field(default_factory=list)
+    home: bool | None = None
+    # A `Venue.id`, for a home tie away from the team's own ground.
+    venue: str | None = None
+    # The name of an away ground, as the fixture list gives it.
+    ground: str | None = None
+
+    def opponent_label(self) -> str:
+        return " or ".join(self.possible_opponents) or self.opponent
+
+
 class CupRound(_ScheduledRound):
     """One round of a knockout cup: when it may be played, not who plays whom.
 
@@ -174,6 +194,9 @@ class CupRound(_ScheduledRound):
     # Teams known to have reached this round: their commitment for it, and for
     # every round before it, is certain (#8).
     reached_teams: list[str] = Field(default_factory=list)
+    ties: list[CupTie] = Field(default_factory=list)
+    # When the draw that names the opponents is made (#275).
+    draw_date: date | None = None
 
 
 class EuropeanLeg(_DateSpec):
@@ -214,6 +237,8 @@ class EuropeanTie(BaseModel):
     # This team's own day, where the round's window covers more than one (#268).
     first_leg_date: date | None = None
     second_leg_date: date | None = None
+    # A `Venue.id`, for a home first leg away from the team's own ground.
+    first_leg_venue: str | None = None
     # Chance this team wins the tie (#8); the outcome tree weights its win and
     # loss branches by it.
     win_probability: float = Field(default=0.5, ge=0.0, le=1.0)
@@ -274,6 +299,7 @@ class EuropeanRound(BaseModel):
     name: str
     first_leg: EuropeanLeg
     second_leg: EuropeanLeg
+    draw_date: date | None = None
     # A play-off round counts as qualifying.
     stage: EuropeanStage = "qualifying"
     ties: list[EuropeanTie] = Field(default_factory=list)

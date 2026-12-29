@@ -8,7 +8,7 @@ from datetime import date
 import pytest
 
 from terminliste.model.loader import load_world, validate_world
-from terminliste.model.schema import CupRound, FixedRequirement, StartFinishExemption
+from terminliste.model.schema import CupRound, CupTie, FixedRequirement, StartFinishExemption
 
 
 def test_shipped_data_loads_and_validates_clean(world):
@@ -1134,3 +1134,19 @@ def test_a_ties_own_day_outside_the_leg_window_is_caught(key):
     assert any(key in e and "outside the leg's" in e for e in errors)
     inside = validate_world(_january_tie_world(**{key: date(2027, 1, 20)}))
     assert not any(key in e for e in inside)
+
+
+def _cup_tie_errors(**tie):
+    world = _cup_world(forced_date=date(2026, 9, 20))
+    world.competition("cup").cup_rounds[1].ties = [CupTie(team="t1", **tie)]
+    return validate_world(world)
+
+
+def test_a_cup_tie_is_checked():
+    assert not any("tie for 't1'" in e for e in _cup_tie_errors(opponent="Odd", home=True))
+    both = _cup_tie_errors(opponent="Odd", possible_opponents=["Pors"])
+    assert any("both opponent and possible_opponents" in e for e in both)
+    assert any("unknown venue" in e for e in _cup_tie_errors(home=True, venue="nowhere"))
+    assert any("venue is for a home tie" in e for e in _cup_tie_errors(home=False, venue="v1"))
+    with pytest.raises(ValueError, match="oponent"):
+        CupTie(team="t1", oponent="Odd")

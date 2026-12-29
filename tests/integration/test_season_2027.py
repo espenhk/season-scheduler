@@ -13,7 +13,7 @@ from terminliste.alternatives import apply_moves
 from terminliste.external_schedule import load_external_schedule
 from terminliste.frame import build_season_frame
 from terminliste.model.loader import load_world
-from terminliste.report.render import _european_entries
+from terminliste.report.render import _cup_entries, _european_entries
 from terminliste.rounds.european_schedule import resolve_all_legs, resolve_european_commitments
 from terminliste.scoring.base import evaluate
 
@@ -171,3 +171,32 @@ def test_preseason_european_ties_carry_opponents_and_each_clubs_own_day():
     assert preseason["viking_m", date(2027, 2, 16)] == ("TBD", "unknown", False)
     # The commitments rest-day rules read use the same days.
     assert date(2027, 1, 20) in {c.date for c in commitments if c.team_id == "viking_m"}
+
+
+def test_every_drawn_cup_tie_names_its_opponent_and_eliminated_clubs_have_none():
+    world, season = _frame()
+    frame, _ = build_season_frame(world, season)
+    entries = _cup_entries(world, frame.cup_schedules, {}, frame.commitments)
+    by_tie = {(e["team_id"], e["competition_id"], e["date"]): e for e in entries}
+
+    drawn = 0
+    for competition in (world.competition(c) for c in season.cup_competitions):
+        for schedule in (s for s in frame.cup_schedules if s.competition_id == competition.id):
+            placed = {p.round_id: p.dates for p in schedule.rounds}
+            for round_ in competition.cup_rounds:
+                for tie in round_.ties:
+                    day = placed[round_.id][tie.team]
+                    entry = by_tie.get((tie.team, competition.id, day))
+                    # A team out before this round has no entry for it.
+                    if entry is None:
+                        continue
+                    drawn += 1
+                    assert entry["opponent"] != "TBD", (tie.team, competition.id, round_.id)
+                    assert entry["venue_type"] == ("home" if tie.home else "away")
+    assert drawn >= 25
+    assert by_tie["brann_m", "cup_men_2027", date(2027, 3, 7)]["opponent"] == "Egersund"
+    assert ("rosenborg_m", "cup_men_2027", date(2027, 3, 7)) not in by_tie
+    assert ("bodo_glimt_w", "cup_women_2027", date(2027, 3, 21)) not in by_tie
+    # Every tie of the tracked clubs on a date before the league starts is drawn.
+    early = [e for e in entries if date(season.year, 1, 1) <= e["date"] < season.start]
+    assert early and all(e["opponent"] != "TBD" for e in early)

@@ -211,9 +211,9 @@
     var shape = SHAPE_BY_VENUE_TYPE[e.vt] || 'square-dim';
     var home = side(e.t, shape);
     return withFlags({
-      uid: uid, key: e.c + '-' + e.d + '-' + e.t, venueId: '',
+      uid: uid, key: e.c + '-' + e.d + '-' + e.t, venueId: e.g || '',
       kind: european ? 'european' : 'cup', date: e.d, time: '', comp: e.c,
-      clubs: [home.club], teams: [e.t], home: home, away: null, versus: european ? e.o : 'TBD', round: e.n,
+      clubs: [home.club], teams: [e.t], home: home, away: null, versus: e.o || 'TBD', round: e.n,
       venue: e.vl, moves: [], noFallback: null, certain: e.s
     }, null, null, null);
   }
@@ -2250,7 +2250,7 @@
     var words = [shortDate(fx.date)];
     if (fx.home.shape === 'square') words.push('home');
     else if (fx.home.shape === 'diamond') words.push('away');
-    if (fx.versus && fx.versus !== 'TBD') words.push(versusText(fx));
+    if (fx.versus && fx.versus.indexOf('TBD') !== 0) words.push(versusText(fx));
     var condition = !unconditioned && conditionWords(fx);
     if (condition) words.push('(' + condition + ')');
     return words.join(' ');
@@ -2292,11 +2292,14 @@
         var shared = team.legs.every(function (fx) { return conditionWords(fx) === condition; });
         var said = team.legs.map(function (fx) { return legWords(fx, shared); }).join(', ') +
           (shared && condition ? ' (' + condition + ')' : '');
+        var draw = /^TBD \((draw .*)\)$/.exec(team.legs[0].versus);
+        if (draw) said += ', ' + draw[1];
         var line = lines.filter(function (l) { return l.said === said; })[0];
         if (!line) lines.push(line = { said: said, teams: [] });
         line.teams.push(team);
       });
       // A European round's name says what it is; a cup round needs its cup.
+      // With more than one tie in a round, each has a line of its own.
       var item = append(el('li'), round.first.kind === 'cup' ? competitionTag(round.first) : null, el('b', '', ' ' + round.name));
       lines.forEach(function (line) {
         var names = el('span');
@@ -2309,6 +2312,8 @@
         });
         if (line.teams.length > PRESEASON_NAMES) {
           append(item, append(el('details'), el('summary', '', line.teams.length + ' clubs: ' + line.said), names));
+        } else if (lines.length > 1) {
+          append(item, append(el('div'), names, document.createTextNode(': ' + line.said)));
         } else {
           append(item, document.createTextNode(' · '), names, document.createTextNode(': ' + line.said));
         }

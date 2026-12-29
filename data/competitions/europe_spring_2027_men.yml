@@ -22,6 +22,8 @@
 # Viking and Bodø/Glimt's play-off, if they reach it, is drawn on 29 January;
 # neither opponent nor home order is known, dates 16/17 and 23/24 February (read
 # 2026-12-29, https://en.wikipedia.org/wiki/2026%E2%80%9327_UEFA_Champions_League).
+# The Conference League round of 16 is drawn on 26 February (the same
+# knockout-phase page).
 # The finals (2 and 5 June) are left out as too unlikely to matter.
 #
 # verified: false. Dates are UEFA's published calendar
@@ -76,6 +78,7 @@ european_rounds:
   - id: cl_playoff
     name: Champions League knockout play-off
     stage: knockout
+    draw_date: 2027-01-29
     first_leg:
       window_start: 2027-02-16
       window_end: 2027-02-17
@@ -117,6 +120,7 @@ european_rounds:
   - id: ecl_r16
     name: Conference League round of 16
     stage: knockout
+    draw_date: 2027-02-26
     first_leg:
       forced_date: 2027-03-11
     second_leg:

@@ -464,15 +464,19 @@ are tracked, and only Round 1 (men), Round 2 (women) and the "final in spring
 2027, end of May" framing are NFF-confirmed; every other round is an
 estimated window, flagged per round via `note` (see each file's header).
 
-Cup pairings are still drawn round by round and never modelled as fixtures
-— nobody knows who plays whom yet — so a `CupSchedule` records only *when*
+Cup pairings are drawn round by round and never modelled as fixtures, so a `CupSchedule` records only *when*
 each entered team's round falls, on the base assumption that every team is
 still alive through the final. Home/away is resolved per round too, since
 who the opponent is doesn't change which side of the tie an entered team is
 on: away for each team's first three rounds (an Eliteserien/Toppserien side
 is assumed to draw and travel to a lower-division opponent), then
 alternating from the fourth round on, except the final, always at neutral
-ground (Ullevål stadion) — see `_venue_type` in `cup_schedule.py`. A season lists which competitions of each
+ground (Ullevål stadion) — see `_venue_type` in `cup_schedule.py`. Once a draw
+is made, a round's `ties` name the opponent (`possible_opponents` for the winner
+of a tie still to be played), the side and, where it is not the usual one, the
+ground; `draw_date` says when a draw still to come is made (#275). This changes
+what the page shows, not the dates the rules see: cup and European ties book no
+ground. A club knocked out of a cup gets no entry for the later rounds. A season lists which competitions of each
 kind it holds under `competitions` (leagues) and `cup_competitions` (cups)
 respectively; the two are kept separate because only the former is fed to
 the round-robin/solver pipeline — a cup is resolved once, up front, and the
