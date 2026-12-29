@@ -14,7 +14,7 @@ import pytest
 sync_api = pytest.importorskip("playwright.sync_api")
 axe_api = pytest.importorskip("axe_playwright_python.sync_playwright")
 
-from report_support import DAY, control_label, open_summaries  # noqa: E402
+from report_support import DAY, control_label, open_summaries, press_view  # noqa: E402
 
 VIEWS = (
     "by-competition",
@@ -50,8 +50,8 @@ def kb(browser, rules_url):
 
 
 def _view(page, name, panel="#panel-1"):
-    button = page.locator(f'{panel} .view-btn[data-view="{name}"]')
-    button.click()
+    press_view(page, name, panel)
+    page.mouse.move(0, 0)  # off any badge, whose tooltip would otherwise be open
     return page.locator(f'{panel} .view-pane[data-view="{name}"] .pane-body')
 
 
@@ -124,6 +124,8 @@ def _walk_the_page(page, club="club_a"):
             elif view == "ground":
                 body.locator(".ground-select").select_option(index=1)
             found += _violations(page, f"{panel} {view}")
+        page.evaluate("p => document.querySelector(p + ' .controls').scrollIntoView()", panel)
+        _open_filters(page, panel)
         page.click(f"{panel} .legend-toggle")
         found += _violations(page, f"{panel} legend")
         page.click(f"{panel} .legend-toggle")
@@ -150,6 +152,8 @@ def test_axe_finds_no_violations_with_the_export_panel_open_and_a_link_applied(
 ):
     page = _open(browser, rules_url, scheme, viewport)
     page.goto(rules_url + "#option=2&view=combined-list&club=club_a")
+    page.evaluate("document.querySelector('#panel-2 .controls').scrollIntoView()")
+    _open_filters(page, "#panel-2")
     page.click("#panel-2 .export-toggle")
     found = _violations(page, "export open")
     page.press("body", "Escape")

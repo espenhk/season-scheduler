@@ -260,3 +260,8 @@ def leagues_by_round(page) -> None:
           history.replaceState(null, '', location.pathname);
         }"""
     )
+
+
+def press_view(page, name: str, panel: str = ".panel:not([hidden])") -> None:
+    """Switches view, also to one a narrow bar keeps under "More" (#267)."""
+    page.locator(f'{panel} .view-btn[data-view="{name}"]').dispatch_event("click")

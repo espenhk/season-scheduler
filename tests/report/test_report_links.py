@@ -14,7 +14,13 @@ import pytest
 
 sync_api = pytest.importorskip("playwright.sync_api")
 
-from report_support import _base_matches, _report_url, _world, open_summaries  # noqa: E402
+from report_support import (  # noqa: E402
+    _base_matches,
+    _report_url,
+    _world,
+    open_summaries,
+    press_view,
+)
 
 from terminliste.external_schedule import load_external_schedule  # noqa: E402
 from terminliste.report.render import render_report  # noqa: E402
@@ -60,7 +66,7 @@ def _hash(page):
 
 
 def _view(page, name, panel="#panel-1"):
-    page.click(f'{panel} .view-btn[data-view="{name}"]')
+    press_view(page, name, panel)
 
 
 def _active_view(page, panel="#panel-1"):

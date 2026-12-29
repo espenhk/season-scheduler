@@ -1029,9 +1029,10 @@
     .bar-btn-text, .legend-toggle .caret, .export-toggle .caret { display: none; }
     .filters-toggle { display: inline-block; }
     .view-btn[data-view="combined-list"]:not(.active), .view-btn[data-view="by-competition"]:not(.active) { display: none; }
-    .bar-extra { display: flex; flex-wrap: wrap; gap: 6px; border-top: 1px solid var(--line); padding-top: 8px; }
+    .bar-extra { order: -1; display: flex; flex-wrap: wrap; gap: 6px; border-bottom: 1px solid var(--line); padding-bottom: 8px; }
     .bar-extra .bar-btn { min-height: 44px; padding: 0 12px; }
-    .bar-extra .bar-btn-text, .bar-extra .caret { display: inline; }
+    .bar-extra .bar-btn-text, .bar-extra .caret, .bar-extra .key-long { display: inline; }
+    .bar-extra .key-short { display: none; }
     .bar-extra .legend-panel, .bar-extra .export-panel {
       position: static; flex: 1 0 100%; width: auto; max-height: none; box-shadow: none;
     }

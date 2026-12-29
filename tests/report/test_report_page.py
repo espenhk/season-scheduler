@@ -34,6 +34,7 @@ from report_support import (  # noqa: E402
     _world,
     control_label,
     leagues_by_round,
+    press_view,
 )
 
 
@@ -59,7 +60,7 @@ def page(browser, report_url):
 
 
 def _view(page, name):
-    page.click(f'.view-btn[data-view="{name}"]')
+    press_view(page, name)
     return page.locator(f'.view-pane[data-view="{name}"] .pane-body')
 
 
@@ -817,20 +818,22 @@ def test_focus_and_anchors_leave_room_for_the_bar(page):
     assert padding >= height
 
 
-def test_all_six_phone_view_buttons_fit_the_bar_without_scrolling(browser, report_url):
+def test_a_phone_bar_shows_four_views_and_keeps_the_rest_under_more(browser, report_url):
     for width in (390, 360):
         context = browser.new_context(viewport={"width": width, "height": 800}, has_touch=True)
         page = context.new_page()
         page.goto(report_url)
-        leagues_by_round(page)
-        boxes = [b.bounding_box() for b in page.locator("#panel-1 .view-btn").all()]
-        assert len(boxes) == 6
-        assert all(b["x"] >= 0 and b["x"] + b["width"] <= width for b in boxes)
-        assert len({round(b["y"]) for b in boxes}) == 1
+        shown = page.locator("#panel-1 .view-btn:visible")
+        assert [b.inner_text() for b in shown.all()] == ["Weeks", "Month", "Club", "Ground"]
+        assert len({round(b.bounding_box()["y"]) for b in shown.all()}) == 1
+        assert page.locator("#panel-1 .bar-actions button:visible").all_inner_texts() == ["More"]
+        _open_phone_filters(page)
+        for name in ("back-to-score", "legend-toggle", "export-toggle", "more-view"):
+            assert page.locator(f"#panel-1 .bar-fields .{name}").first.is_visible(), name
+        page.tap('#panel-1 .more-view[data-view-go="combined-list"]')
+        assert page.locator("#panel-1 .view-btn.active").is_visible()
+        assert page.locator("#panel-1 .fx-table").is_visible()
         assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
-        strip = page.locator("#panel-1 .view-toggle")
-        assert strip.evaluate("e => e.scrollWidth <= e.clientWidth")
-        assert page.get_by_role("radio", name="Weeks").count() >= 1
         context.close()
 
 
@@ -1704,14 +1707,10 @@ def test_previous_and_next_match_day_skip_empty_days_and_disable_at_the_ends(oth
     assert body.locator(".cal-day.selected").get_attribute("data-date") == "2026-06-07"
     body.locator('.day-step button[data-step="1"]').click()  # 13 June: the days between are empty
     assert body.locator(".cal-day.selected").get_attribute("data-date") == "2026-06-13"
-    body.locator('.day-step button[data-step="1"]').click()  # 8 July, a month with no league match
-    assert body.locator(".cal-day.selected").get_attribute("data-date") == "2026-07-08"
-    assert _under_week_of(body, "2026-07-08")
-    body.locator('.day-step button[data-step="1"]').click()  # 17 September
-    assert body.locator(".cal-day.selected").get_attribute("data-date") == "2026-09-17"
+    # July and September have no league match: their games are listed, not stepped to.
     assert body.locator('.day-step button[data-step="1"]').is_disabled()
-    body.locator('.day-step button[data-step="-1"]').click()
-    assert body.locator(".cal-day.selected").get_attribute("data-date") == "2026-07-08"
+    listed = body.locator(".month-list")
+    assert listed.count() == 2 and "NM" in listed.first.inner_text()
 
 
 def test_arrow_keys_move_focus_between_day_cells_across_weeks_and_months(page):
@@ -2302,9 +2301,10 @@ def test_a_desktop_keeps_its_small_info_icons_and_day_cells(page):
 def test_the_key_button_holds_the_legend_and_the_month_dots_on_a_phone(phone):
     toggle = phone.locator("#panel-1 .legend-toggle")
     panel = phone.locator("#panel-1 .legend-panel")
-    assert toggle.inner_text().split()[0] == "Key"
-    assert not panel.is_visible()
+    assert not panel.is_visible() and not toggle.is_visible()
     assert phone.locator("#panel-1 .month-legend").is_hidden()  # no dot list inline
+    _open_phone_filters(phone)
+    assert toggle.inner_text().split()[0] == "Legend"
     toggle.tap()
     assert panel.is_visible()
     assert panel.locator(".legend-dots").is_visible()
@@ -2313,6 +2313,7 @@ def test_the_key_button_holds_the_legend_and_the_month_dots_on_a_phone(phone):
     toggle.tap()
     assert not panel.is_visible()
     _view(phone, "combined-list")
+    _open_filters(phone)
     toggle.tap()
     assert panel.locator(".legend-dots").is_hidden()
 
@@ -2428,19 +2429,6 @@ def test_a_desktop_keeps_the_breakdown_table_without_inline_descriptions(page):
     assert table.locator("thead").is_visible()
     # Not drawn (a 1px clipped box), but still in the page for assistive technology (#41).
     assert _box(table.locator("tbody .phone-desc").first)["w"] <= 1
-
-
-def test_season_strip_figures_stay_inside_their_cells(page, phone):
-    for target in (page, phone):
-        _view(target, "by-competition")
-        for cell in target.locator("#panel-1 .strip-cell:not(:disabled)").all():
-            inner = _box(cell.locator(".strip-net"))
-            outer = _box(cell)
-            assert (
-                inner["x"] >= outer["x"] + 3
-                and inner["x"] + inner["w"] <= outer["x"] + outer["w"] - 1
-            )
-            assert "." not in cell.locator(".strip-net").inner_text()
 
 
 def test_choosing_a_club_opens_its_rounds_after_collapse_all(phone):

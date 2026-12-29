@@ -7,7 +7,7 @@ from datetime import date
 
 import factories as f
 import pytest
-from report_support import _FixedTravel, _world, open_summaries
+from report_support import _FixedTravel, _world, open_summaries, press_view
 
 from terminliste.alternatives import MoveAlternative
 from terminliste.report.render import render_report
@@ -173,7 +173,7 @@ def _boxes(page, panel="#panel-1"):
 
 
 def _view(page, name, panel="#panel-1"):
-    page.click(f'{panel} .view-btn[data-view="{name}"]')
+    press_view(page, name, panel)
     return page.locator(f'{panel} .view-pane[data-view="{name}"] .pane-body')
 
 
@@ -244,7 +244,7 @@ def test_the_month_calendar_moves_the_match_to_its_new_day(page):
     body = _view(page, "month-calendar")
     old = body.locator('button[data-date="2026-06-06"]')
     new = body.locator('button[data-date="2026-07-15"]')
-    assert ": " not in new.get_attribute("data-label")  # nothing is played there yet
+    assert new.count() == 0  # July has no league match yet, so it is not a grid
 
     _boxes(page).first.check()
 
