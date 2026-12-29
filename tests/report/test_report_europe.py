@@ -86,4 +86,4 @@ def test_the_months_of_ties_before_the_league_are_drawn_as_months(page):
     headings = body.locator(".month h3").all_inner_texts()
     assert headings[:2] == ["January 2026", "February 2026"]
     body.locator(f'button[data-date="{CERTAIN.isoformat()}"]').click()
-    assert body.locator(".day-details .prov-tag").inner_text() == "certain"
+    assert body.locator(".day-details .cert-tag").inner_text() == "certain"

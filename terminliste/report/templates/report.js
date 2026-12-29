@@ -352,7 +352,7 @@
   }
 
   function certaintyTag(fx) {
-    return certaintyWords(fx) ? el('span', 'prov-tag', certaintyWords(fx)) : null;
+    return certaintyWords(fx) ? el('span', 'cert-tag', certaintyWords(fx)) : null;
   }
 
   function competitionTag(fx) {
