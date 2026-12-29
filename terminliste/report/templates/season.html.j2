@@ -29,7 +29,7 @@
   .coverage-notes { margin: 0; }
   .coverage-notes > summary { font-weight: 400; padding: 0; }
   /* -- rules and settings: a dialog over the page, opened from the corner button or a rule's name -- */
-  /* -- the dock: the way to the schedule and the rules from anywhere (#267) -- */
+  /* -- the dock: the way to the schedule and the rules from anywhere -- */{# (#267) #}
   .dock {
     position: fixed; left: 0; right: 0; bottom: 0; z-index: 15; display: flex; justify-content: center; gap: 8px;
     padding: 6px 12px calc(6px + env(safe-area-inset-bottom)); background: var(--panel); border-top: 1px solid var(--line);
@@ -166,7 +166,7 @@
   .published-note h3 { margin: 0; font-size: 15px; }
   .published-note p, .published-note ul, .published-note details { margin: 6px 0 0; }
 
-  /* -- comparing the options (#35): a table of what each option scores per rule -- */
+  /* -- comparing the options: a table of what each option scores per rule -- */{# (#35) #}
   .compare { margin: 28px 0 0; }
   .compare h2 { margin: 0; font-size: 18px; letter-spacing: -0.01em; }
   .compare .desc { margin: 4px 0 0; }
@@ -210,7 +210,7 @@
   .cmp td.is-best { background: var(--tint-good-strong); }
   .cmp td.is-best .cmp-val { font-weight: 800; }
   .cmp-tag-short { display: none; }
-  /* Phones: each row is a card with one line per option{# (#227) #}, and the summaries move into a list under the cards. */
+  /* Phones: each row is a card with one line per option{# #}, and the summaries move into a list under the cards. */{# (#227) #}
   @media (max-width: 600px) {
     .cmp-wrap { border: 0; background: none; overflow: visible; }
     table.cmp, .cmp thead, .cmp tbody, .cmp tr, .cmp th, .cmp td { display: block; }
@@ -243,7 +243,7 @@
   .cmp-list { margin: 6px 0 0; padding-left: 18px; font-size: 13.5px; }
   .cmp-list li { margin: 2px 0; }
   .cmp-date { color: var(--muted); font-variant-numeric: tabular-nums; margin-right: 4px; }
-  /* A rule's description stays in the page for assistive technology where it is not drawn (#41). */
+  /* A rule's description stays in the page for assistive technology where it is not drawn. */{# (#41) #}
   .sr-only, .phone-desc {
     position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden;
     clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
@@ -279,7 +279,7 @@
      gets padding from summary.top/.item-body instead, further down. */
   .item:not(details) { padding: 8px 0 8px 12px; }
   .item.up { border-left-color: var(--good); }
-  /* Cost edges are dashed and upside edges solid, so the two differ without colour (#41). */
+  /* Cost edges are dashed and upside edges solid, so the two differ without colour. */{# (#41) #}
   .item.down { border-left-color: var(--bad); border-left-style: dashed; }
   .item .top { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; }
   details.item > summary.top { cursor: pointer; padding: 8px 8px 8px 4px; list-style: none; }
@@ -373,7 +373,7 @@
   .difficulty-hard { background: var(--tint-bad); color: var(--bad-ink); }
   .search-stats .desc { margin-top: 6px; }
 
-  /* -- rule contributions as a share of the season's movement (#34) -- */
+  /* -- rule contributions as a share of the season's movement -- */{# (#34) #}
   .contrib { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; font-variant-numeric: tabular-nums; }
   .contrib .share-track { display: block; width: 64px; height: 8px; background: var(--tint-neutral); border-radius: 4px; overflow: hidden; }
   .contrib .share-fill { display: block; height: 100%; border-radius: 4px; background: var(--muted); }
@@ -622,7 +622,7 @@
     border: 1px solid var(--line); border-left: 4px solid var(--line); border-radius: 7px;
     padding: 7px 12px 7px 10px; font-size: 13px; background: var(--surface); white-space: nowrap;
   }
-  /* The card's one control: the whole line, announced as a sentence, opens the detail (#41). */
+  /* The card's one control: the whole line, announced as a sentence, opens the detail. */{# (#41) #}
   .fx-main, .tl-main {
     font: inherit; color: inherit; background: none; border: 0; padding: 0; margin: 0; text-align: left; cursor: pointer;
     border-radius: 4px;
@@ -856,7 +856,7 @@
   .tl-gap { display: block; font-size: 12px; color: var(--muted); margin-top: 1px; }
   .tl-fx .flags { margin-top: 4px; }
 
-  /* -- score gauge: where the 0-100 result sits, banded so 74 and 94 do not read alike (#39) -- */
+  /* -- score gauge: where the 0-100 result sits, banded so 74 and 94 do not read alike -- */{# (#39) #}
   .gauge { display: inline-flex; align-items: center; gap: 8px; align-self: center; }
   .gauge-track { position: relative; display: block; width: 170px; height: 10px; border-radius: 5px; background: var(--tint-neutral); overflow: hidden; }
   .gauge-fill { display: block; height: 100%; border-radius: 5px; background: var(--good); }
@@ -894,7 +894,7 @@
   .cal-prov { color: var(--muted); font-size: 12px; line-height: 1; font-weight: 700; }
   .moved-tag { display: inline-block; font-size: 12px; font-weight: 600; padding: 0 6px; border-radius: 9px; border: 1px solid var(--accent); color: var(--accent); white-space: nowrap; }
 
-  /* -- the collapsed sections under the scorecard read as one set (#39) -- */
+  /* -- the collapsed sections under the scorecard read as one set -- */{# (#39) #}
   .section-list { margin-top: 26px; border: 1px solid var(--line); border-radius: 8px; padding: 0 16px; }
   .section-list:not(:has(> details:not([hidden]))) { display: none; }
   .section-list > details { margin: 0; }
@@ -933,12 +933,12 @@
   details.generation > summary { padding: 12px 0; }
   details.generation[open] { padding-bottom: 14px; }
 
-  /* -- weekday is the scheduling signal: bold, and boxed when it is not the league's preferred day (#39) -- */
+  /* -- weekday is the scheduling signal: bold, and boxed when it is not the league's preferred day -- */{# (#39) #}
   .day-head .wd { font-weight: 800; color: var(--ink); }
   .day-head .wd.off { color: var(--warn-ink); background: var(--tint-warn); border: 1px solid var(--warn-line); border-radius: 4px; padding: 0 5px; }
   .fx-table .date-row .wd.off { color: var(--warn-ink); background: var(--tint-warn); border: 1px solid var(--warn-line); border-radius: 4px; padding: 0 5px; }
 
-  /* -- card detail: full team names and the venue, for touch and for anyone who does not hover (#39) -- */
+  /* -- card detail: full team names and the venue, for touch and for anyone who does not hover -- */{# (#39) #}
   .fx.has-detail, .tl-fx.has-detail { cursor: pointer; }
   .fx-detail { display: block; white-space: normal; max-width: 34ch; font-size: 12px; line-height: 1.4; color: var(--ink-2); }
   .fx-detail b { font-weight: 600; color: var(--ink); }
@@ -1001,7 +1001,7 @@
     .move-btn { min-height: 44px; }
   }
 
-  /* -- the folded bar: filters behind a button, on touch screens and narrow windows (#234) */
+  /* -- the folded bar: filters behind a button, on touch screens and narrow windows */{# (#234) #}
   @media (max-width: 760px), (pointer: coarse) and (max-width: 1024px) {
     .controls {
       padding: 6px var(--panel-pad); gap: 4px 8px;
@@ -1107,7 +1107,7 @@
 
     .ground-row { grid-template-columns: minmax(0, 1fr); }
 
-    /* -- phones (#40): the page opens on the month calendar; the rest is made compact -- */
+    /* -- phones: the page opens on the month calendar; the rest is made compact -- */{# (#40) #}
     .wrap { padding: 20px 12px 60px; }
     .dock { padding-inline: 8px; }
     .cards { grid-template-columns: minmax(0, 1fr); }
@@ -1174,7 +1174,7 @@
     .fx-row td:nth-child(5), .fx-row td:nth-child(2) { color: var(--muted); font-size: 12px; }
     .fx-row td:nth-child(5):empty { display: none; }
 
-    /* -- nothing is wider than the screen, and controls take a thumb {# (#227) #}-- */
+    /* -- nothing is wider than the screen, and controls take a thumb {# #}-- */{# (#227) #}
     body { overflow-wrap: break-word; }
     .flag { white-space: normal; max-width: 100%; }
     summary { min-height: 44px; align-content: center; }
@@ -1897,12 +1897,12 @@
   <div class="month-pick">
     <label>Month <select class="month-select"><option value="">All months</option></select></label>
     <button type="button" class="bar-btn month-clear" disabled>Clear<span class="sr-only"> the month</span></button>
+    <span class="lens-count" aria-live="polite" hidden></span>
   </div>
   <div class="moved-bar moved-bar-schedule" hidden><p class="moved-note"></p><button type="button" class="bar-btn moves-reset">Reset moves</button></div>
 
   <div class="lens-caption" hidden>
     <span class="lens-text" role="status"></span>
-    <span class="lens-count" aria-live="polite" hidden></span>
   </div>
 
   {# Fixtures are drawn into each `.pane-body` by report.js from #report-data. #}

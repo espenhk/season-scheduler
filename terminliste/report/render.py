@@ -770,14 +770,16 @@ def _difference(diff: int, other: str) -> str:
     return f"{abs(diff)} {'more' if diff > 0 else 'fewer'} than {other}"
 
 
-def _lead_text(name: str, counts: list[int], i: int, lead: bool) -> str:
+def _lead_text(
+    name: str, numbers: list[float | None], counts: list[int], i: int, lead: bool
+) -> str:
     """ "Back-to-back home days: 44 (2 more than the next best)": how often the rule
-    applies here against the best of the others."""
-    others = counts[:i] + counts[i + 1 :]
+    applies here against the option that scores best on it among the others."""
     other = "the next best" if lead else "the best"
     if counts[i] == 0 and lead:
         return f"{name}: none"
-    reference = min(others, key=lambda n: abs(n - counts[i]))
+    _, rival = max((n, j) for j, n in enumerate(numbers) if j != i and n is not None)
+    reference = counts[rival]
     if reference == counts[i]:
         return f"{name}: {counts[i]}, as many as {other}, but {'milder' if lead else 'worse'} cases"
     return f"{name}: {counts[i]} ({_difference(counts[i] - reference, other)})"
@@ -794,7 +796,7 @@ def _option_summaries(
     decided on points, which weigh them; hard-rule gaps are always named.
     """
     count = len(hard_counts)
-    soft_gaps = [(name, _gaps(numbers), events) for name, numbers, events in soft]
+    soft_gaps = [(name, _gaps(numbers), numbers, events) for name, numbers, events in soft]
     hard = _gaps([-c for c in hard_counts])  # fewer violations is a lead
     summaries = []
     for i in range(count):
@@ -806,11 +808,11 @@ def _option_summaries(
                 leads.append(((0, 0.0), text + "fewer than the next best)"))
             else:
                 trails.append(((0, 0.0), text + "more than the best)"))
-        for name, gaps, events in soft_gaps:
+        for name, gaps, numbers, events in soft_gaps:
             gap = gaps[i]
             if not gap or abs(gap) < _SUMMARY_GAP:
                 continue
-            entry = _lead_text(name, events, i, gap > 0)
+            entry = _lead_text(name, numbers, events, i, gap > 0)
             if gap > 0:
                 leads.append(((1, -gap), entry))
             else:
@@ -822,11 +824,13 @@ def _option_summaries(
         }
         if not leads and not trails:
             behind = sorted(
-                (gaps[i], name, events) for name, gaps, events in soft_gaps if (gaps[i] or 0) < 0
+                (gaps[i], name, numbers, events)
+                for name, gaps, numbers, events in soft_gaps
+                if (gaps[i] or 0) < 0
             )
             summary["note"] = "No large differences from the others."
             summary["trails"] = [
-                _lead_text(name, events, i, False) for _, name, events in behind[:2]
+                _lead_text(name, numbers, events, i, False) for _, name, numbers, events in behind[:2]
             ]
             if not behind:
                 summary["note"] = "Behind on no rule."

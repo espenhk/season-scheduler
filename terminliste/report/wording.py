@@ -70,6 +70,9 @@ def reach_phrase(label: str) -> str:
     competition, _, stage = name.partition(": ")
     if not stage:
         return f"the {name}"
+    # A stage that names its own tournament stands alone, capitals and all.
+    if re.search(r"\b(?:League|Cup) [a-z]", stage):
+        return f"the {stage}"
     if stage.startswith("Round "):
         return f"{stage[0].lower()}{stage[1:]} of {competition}"
     return f"the {stage[0].lower()}{stage[1:]} of {competition}"

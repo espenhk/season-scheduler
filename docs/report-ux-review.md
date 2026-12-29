@@ -64,3 +64,51 @@ The comments on #234 are findings 3, 14, 15, 16, 17 and 18.
 | The four-solver page is at about 19,000 elements; each option repeats its legend and scorecard | Within the limit, which the owner raised to 25,000. Building a tab's folded sections when opened is a change of its own |
 | Events at a ground that have no date yet are not in the ground view | They are not in the season data; the view links to `docs/stadium-events-<year>.md` |
 | "Contingency moves" and "soft points" are still the page's own words | Used across the CLI and README; renaming them is a wider change |
+
+## Second review: a simpler page (#267)
+
+Walked 29 December 2026 on the published 2027 page (four solvers and the NFF list), at
+390 × 844 (dark and light) and 1280 × 900. The first review added ways to reach things;
+the page was still too much at once: 13 phone screens, 24 desktop screens.
+
+### What a first-time reader met, in order
+
+| On screen, before | What was wrong | Now |
+|---|---|---|
+| Five tall cards, one per option, each with four paragraphs | A phone showed one card at a time; "leads on" was a paragraph of soft points | A short card: name, score, hard rules, three counts. "More" holds the rest, with leads and trails as lists of occurrences |
+| A comparison table, open on desktop | A screen and a half of figures ahead of any match | Folded everywhere |
+| Solver run table, coverage warnings | Nothing a reader chooses by | At the foot of the page |
+| A second row of option tabs | The same choice asked twice | Removed: the card is the choice |
+| Score gauge, badge, jump button, explanation, headline counts, movable matches, upsides, problems, four folded sections | All between the choice and the schedule | One folded "how it scores", directly under the cards; the rules breakdown folds inside it |
+| A sticky bar, then a row of one button per month, a season strip of one cell per round, a row of one button per competition | Three rows of pills | Removed; one month drop-down with "Clear" |
+| Leagues only, cup and European matches behind "Show", then behind a tap per round date | The schedule looked complete and was not | Everything shown, one card per team, in date order; the desktop opens on the week-by-week view |
+| "Rules and settings" floating over the content | It covered a card's button, and the schedule was far below | A bar at the foot of the window: "<option> schedule" and "Rules" |
+
+### Target structure
+
+1. Title, one line, dates.
+2. **Choose a schedule**: one short card per option. Choosing one changes what is below; nothing scrolls.
+3. **How it scores** (folded): score, key counts, biggest upsides and problems, matches that can
+   move between European legs, contingency moves, then **Rules breakdown** (folded).
+4. **Schedule**: the bar (view, filters), the month picker, the matches.
+5. At the foot: solver runs, coverage notes, how it was generated, the rules.
+
+The one path is: pick a card, open its schedule from the foot bar.
+
+### Other decisions
+
+- Nothing dated after the season's year is shown (the 2028 end of the 2027-28 European season).
+- A match with another date has a "Move to" button where it is and where it may go; a moved
+  match leaves a "moved from here" entry with "Move back". The score adds up what each move
+  was worked out to change at build time, and reads as approximate with two or more. Moves are
+  kept on the device.
+- Fairness lists clubs with a team in both leagues; the rules score every team as before.
+- Messages name teams, rounds, dates and percentages. They are worded where they are shown
+  (`terminliste/report/wording.py`), so the scoring code is unchanged.
+
+### Deferred
+
+| Problem | Why not now |
+|---|---|
+| The week-by-week view is long on a phone when that view is picked | The month picker shortens it, and the phone still opens on the month calendar |
+| The comparison table still speaks of soft points | It is the folded detail for a reader who wants them |

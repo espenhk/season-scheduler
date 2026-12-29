@@ -2942,8 +2942,8 @@
     var count = filtering ? shown + ' of ' + this.fx.length + ' fixtures shown' : '';
     this.scopeCount.textContent = club ? count : '';
     this.scopeCount.hidden = !club || !filtering;
-    this.lensCount.textContent = club ? '' : count;
-    this.lensCount.hidden = !!club || !filtering;
+    this.lensCount.textContent = count;
+    this.lensCount.hidden = !filtering;
   };
 
   // ------------------------------------------------------------- rule lens
