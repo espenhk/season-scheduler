@@ -2589,7 +2589,9 @@ def test_the_page_opens_with_a_skip_link_and_wraps_its_content_in_main():
 def test_each_option_card_is_a_toggle_wired_to_its_panel():
     body = _body(_top_render())
     for number, pressed in ((1, "true"), (2, "false")):
-        tab = re.search(rf'<button type="button" class="tab" id="tab-{number}"[^>]*>', body).group(0)
+        tab = re.search(rf'<button type="button" class="tab" id="tab-{number}"[^>]*>', body).group(
+            0
+        )
         assert f'data-panel="panel-{number}"' in tab and f'aria-pressed="{pressed}"' in tab
         assert re.search(rf'<section class="panel" id="panel-{number}" aria-label="[^"]+"', body)
 

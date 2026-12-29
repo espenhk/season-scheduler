@@ -830,7 +830,8 @@ def _option_summaries(
             )
             summary["note"] = "No large differences from the others."
             summary["trails"] = [
-                _lead_text(name, numbers, events, i, False) for _, name, numbers, events in behind[:2]
+                _lead_text(name, numbers, events, i, False)
+                for _, name, numbers, events in behind[:2]
             ]
             if not behind:
                 summary["note"] = "Behind on no rule."
