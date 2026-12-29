@@ -18,6 +18,7 @@ schedules/
 
 # Pages build output from scripts/publish_web.py, deployed by CI only
 site/
+solved/
 
 # Cached API responses from `cli.py refresh-reference-data` and `cli.py refresh-travel-times`
 data/.refdata_cache/

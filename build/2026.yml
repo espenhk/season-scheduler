@@ -1,0 +1,9 @@
+# How the published 2026 schedules were solved. Changing anything but `baseline` solves the
+# season again on the next merge to main; bump `run` to solve again with the same settings.
+# Comments and layout do not count as a change (#266).
+run: 1
+solvers: [local]
+iterations: 150000 # per solver, reproducible; `time_budget_minutes: N` paces by time instead
+top_n: 3 # options shown per solver
+seed: 42
+baseline: true # the published fixture list as each page's last tab; no new solve

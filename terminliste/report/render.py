@@ -59,6 +59,7 @@ from ..scoring.rule_list import build_rule_list
 from ..scoring.soft import PreferredWeekday
 from ..slot_planner import SlotPlan, search_space_log10
 from ..solvers.base import Candidate, SearchStats, SolverResult, SolverRun, severity_of
+from ..stored import FORMAT
 from . import payload
 from .alternatives_view import Scorer, alternatives_view, fallback_moves
 from .contingency_view import (
@@ -108,6 +109,7 @@ def render_report(
     commitments: CommitmentSet | None = None,
     published: Sequence[PublishedList] = (),
     scorer: Scorer | None = None,
+    solve_record: tuple[datetime, dict] | None = None,
 ) -> Path:
     """Render a solver result (or a single scored schedule) as one HTML page.
 
@@ -131,6 +133,9 @@ def render_report(
 
     `scorer` scores a fixture list under the rules in force; with it the page can
     say what playing a contingency date would do to the score (#267).
+
+    `solve_record` is when a stored schedule was solved and its `solve` record, shown apart from
+    the time of this build (#266).
     """
     env = Environment(
         loader=FileSystemLoader(TEMPLATE_DIR),
@@ -223,7 +228,9 @@ def render_report(
         option["tag_short"] = _TAG_SHORT.get(option["tag"])
     comparison = _comparison_view(world, candidates, options, rule_ids, evaluations)
 
-    header = _header_view(season, full_diagnostics, generated_at or datetime.now(UTC), json_name)
+    header = _header_view(
+        season, full_diagnostics, generated_at or datetime.now(UTC), json_name, solve_record
+    )
     competitions = payload.competition_table(
         shared_entries + [e for option in options for e in option["league_entries"]],
         extra=calendar_legend,
@@ -359,15 +366,46 @@ def _git_short_commit() -> str | None:
     return done.stdout.strip() or None
 
 
+def _stamp(when: datetime) -> str:
+    stamp = f"{_standalone_date(when.date())} {when:%H:%M}"
+    if when.tzinfo is not None:
+        stamp += f" {when.tzname()}"
+    return stamp
+
+
+def _settings_text(settings: dict) -> str:
+    """The solve's settings in a few words."""
+    text = ", ".join(settings["solvers"])
+    if settings.get("iterations"):
+        return f"{text}; {settings['iterations']:,} iterations each"
+    return f"{text}; {settings['time_budget_minutes']:g} min each"
+
+
+# Why a stored schedule was solved, as the build recorded it (#266).
+_SOLVE_REASONS = {
+    "changed": "solved again because the rules or data changed",
+    "settings": "solved again because the solve settings changed",
+    "manual": "solved by a manual run",
+}
+
+
 def _header_view(
-    season: Season, full_diagnostics: bool, generated_at: datetime, json_name: str | None
+    season: Season,
+    full_diagnostics: bool,
+    generated_at: datetime,
+    json_name: str | None,
+    solved: tuple[datetime, dict] | None = None,
 ) -> dict:
-    stamp = f"{_standalone_date(generated_at.date())} {generated_at:%H:%M}"
-    if generated_at.tzinfo is not None:
-        stamp += f" {generated_at.tzname()}"
     return {
         "scoring_only": full_diagnostics,
-        "generated": stamp,
+        "solved": solved
+        and {
+            "at": _stamp(solved[0]),
+            "commit": solved[1].get("commit"),
+            "settings": solved[1].get("settings") and _settings_text(solved[1]["settings"]),
+            "reason": _SOLVE_REASONS.get(solved[1].get("reason")),
+        },
+        "generated": _stamp(generated_at),
         "commit": _git_short_commit(),
         "repo_url": REPO_URL,
         "page_url": f"{PAGE_URL}{season.id}/",
@@ -2399,14 +2437,20 @@ def write_json(
     season_id: str | None = None,
     generated_at: datetime | None = None,
     published: Sequence[PublishedList] = (),
+    solve: dict | None = None,
 ) -> Path:
     """Machine-readable twin of the HTML, for diffing and test snapshots.
 
     `locked` are the keys of a re-plan's locked matches, written back as
     `locked: true` so the next re-plan keeps them frozen (#13). `published`
-    lists follow the solver's options, tagged `solver: baseline` (#228)."""
+    lists follow the solver's options, tagged `solver: baseline` (#228).
+
+    `terminliste.stored` reads this back to draw the schedule again (#266). `solve` records
+    the commit and settings of the solve; without it, this checkout's commit."""
     stats = result.search_stats
     payload = {
+        "format": FORMAT,
+        "solve": solve if solve is not None else {"commit": _git_short_commit()},
         **({"season": season_id} if season_id else {}),
         "generated_at": (generated_at or datetime.now(UTC)).isoformat(timespec="seconds"),
         "solver": result.solver,
@@ -2474,6 +2518,24 @@ def _option_json(candidate: Candidate, locked: frozenset[str]) -> dict:
             else {}
         ),
         **({"replan": candidate.replan.to_dict()} if candidate.replan is not None else {}),
+        **(
+            {
+                "round_slots": {
+                    league: [
+                        [
+                            slot.kind,
+                            slot.start.isoformat(),
+                            slot.end.isoformat(),
+                            [day.isoformat() for day in slot.days],
+                        ]
+                        for slot in plan.chosen
+                    ]
+                    for league, plan in candidate.slot_plans.items()
+                }
+            }
+            if candidate.slot_plans
+            else {}
+        ),
         "move_alternatives": [a.to_dict() for a in candidate.move_alternatives],
     }
 
