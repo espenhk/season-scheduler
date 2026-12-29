@@ -32,11 +32,25 @@ PUSH = {
     "SITE_URL": URL,
 }
 MANUAL = {**PUSH, "GITHUB_EVENT_NAME": "workflow_dispatch"}
-DEFAULT = ["--iterations", "150000", "--solver", "local", "--keep-from", URL]
+DEFAULT = ["--keep-from", URL]
 
 
-def test_a_push_builds_with_the_fixed_iteration_count():
+def test_a_push_asks_for_no_solve():
     assert pages.publish_args(PUSH) == DEFAULT
+
+
+def test_the_release_downloads_and_job_limit_are_passed_on():
+    env = {**PUSH, "RELEASE_URL": "https://dl.test/r", "JOB_LIMIT_MINUTES": "180"}
+    assert pages.publish_args(env) == [*DEFAULT, "--release-from", "https://dl.test/r"] + [
+        "--job-limit",
+        "180",
+    ]
+
+
+def test_a_build_without_the_live_site_is_refused():
+    # Every stored schedule would look missing, and be solved over.
+    with pytest.raises(ValueError, match="SITE_URL"):
+        pages.publish_args({**PUSH, "SITE_URL": ""})
 
 
 @pytest.mark.parametrize("event", ["workflow_run", "push", ""])
@@ -55,7 +69,7 @@ def test_top_n_is_passed_on_when_set():
 def test_a_manual_run_takes_its_inputs():
     env = {**MANUAL, "ITERATIONS": "500", "SOLVERS": "local,alns", "SEASON": "2026"}
     assert pages.publish_args(env) == [
-        *("--iterations", "500", "--solver", "local,alns"),
+        *("--iterations", "500", "--solver", "local,alns", "--solve"),
         *("--keep-from", URL, "--season", "2026"),
     ]
 
@@ -115,6 +129,7 @@ class _Parsed(Exception):
         {**MANUAL, "ITERATIONS": "500", "SOLVERS": "local,alns", "SEASON": "2026"},
         {**MANUAL, "ITERATIONS": "0", "TIME_BUDGET_MINUTES": "2.5"},
         {**MANUAL, "SOLVERS": "local,alns", "TOP_N": "alns=2"},
+        {**PUSH, "RELEASE_URL": "https://dl.test/r", "JOB_LIMIT_MINUTES": "180"},
     ],
 )
 def test_publish_web_accepts_the_arguments(env, monkeypatch):

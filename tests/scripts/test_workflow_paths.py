@@ -266,7 +266,7 @@ def test_every_way_of_running_a_repo_script_is_noticed(command):
 
 def test_pages_calls_repo_scripts_without_flags_or_inline_logic():
     # The workflow is main's and the scripts are the tested commit's, so any flag or logic here can
-    # outrun them (#209). The one flag is for commits that predate the entry point.
+    # outrun them (#209).
     runs = [
         [line.strip() for line in step["run"].splitlines() if not line.strip().startswith("#")]
         for job in _publish()["jobs"].values()
@@ -279,19 +279,58 @@ def test_pages_calls_repo_scripts_without_flags_or_inline_logic():
             "if [ -f scripts/pages_build.py ]; then",
             "poetry run python scripts/pages_build.py",
             "else",
-            'echo "::notice::no scripts/pages_build.py at $SHA: default build, inputs ignored"',
-            "poetry run python scripts/publish_web.py --iterations 150000",
+            'echo "::error::no scripts/pages_build.py at $SHA: not building it"',
+            "exit 1",
             "fi",
         ],
+        ["python3 scripts/store_schedules.py site solved"],
     ]
 
 
-def test_pages_build_may_run_three_hours_by_hand_and_tells_the_script_the_same_limit():
+def test_pages_build_may_run_three_hours_and_tells_the_script_the_same_limit():
+    # A push whose settings file changed solves as long as a manual run does (#266).
     build = _publish()["jobs"]["build"]
-    limit = "${{ github.event_name == 'workflow_dispatch' && 180 || 30 }}"
-    assert build["timeout-minutes"] == limit
+    assert build["timeout-minutes"] == 180
     (step,) = [s for s in build["steps"] if "pages_build.py" in s.get("run", "")]
-    assert step["env"]["JOB_LIMIT_MINUTES"] == limit
+    assert step["env"]["JOB_LIMIT_MINUTES"] == 180
+    assert step["env"]["RELEASE_URL"].endswith("/releases/download")
+
+
+def test_releases_are_written_by_the_build_job_and_only_on_a_deploying_run():
+    doc = _publish()
+    writers = [
+        n for n, j in doc["jobs"].items() if j.get("permissions", {}).get("contents") == "write"
+    ]
+    assert writers == ["build"]
+    steps = doc["jobs"]["build"]["steps"]
+    assert steps[0]["with"]["persist-credentials"] is False
+    # In the job that holds the build queue, so the next build cannot miss a fresh solve.
+    (store,) = [s for s in steps if "store_schedules.py" in s.get("run", "")]
+    assert store == steps[-1]
+    assert store["if"].startswith("always() && ")
+    assert "needs.gate.outputs.deploy == 'true'" in store["if"]
+    assert "github.ref == 'refs/heads/main'" in store["if"]
+    assert store["continue-on-error"] is True
+    assert [s for s in steps if "GH_TOKEN" in s.get("env", {})] == [store]
+
+
+def _solve_check() -> dict:
+    path = REPO / ".github" / "workflows" / "solve-check.yml"
+    return yaml.safe_load(path.read_text(encoding="utf-8"))
+
+
+def test_the_solve_check_runs_on_changes_to_what_is_solved_and_deploys_nothing():
+    doc = _solve_check()
+    paths = _triggers(doc)["pull_request"]["paths"]
+    for area in ("solvers", "scoring", "rounds", "model"):
+        assert f"terminliste/{area}/**" in paths
+    assert "data/**" in paths
+    assert not any(p.startswith("terminliste/report") for p in paths)
+    assert "workflow_dispatch" in _triggers(doc)
+    assert doc["permissions"] == {"contents": "read"}
+    assert all("permissions" not in job for job in doc["jobs"].values())
+    text = (REPO / ".github" / "workflows" / "solve-check.yml").read_text(encoding="utf-8")
+    assert "deploy-pages" not in text and "upload-pages-artifact" not in text
 
 
 def test_pages_write_permissions_are_on_the_deploy_job_only():

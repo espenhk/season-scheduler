@@ -1,0 +1,9 @@
+# How the published 2027 schedules were solved. Changing anything but `baseline` solves the
+# season again on the next merge to main; bump `run` to solve again with the same settings.
+# Comments and layout do not count as a change (#266).
+run: 1
+solvers: [local, cpsat, local+cpsat, alns]
+time_budget_minutes: 35 # per solver; `iterations: N` instead gives a reproducible run
+top_n: 1 # options shown per solver
+seed: 42
+baseline: true # the published fixture list as each page's last tab; no new solve

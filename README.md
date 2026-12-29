@@ -8,8 +8,8 @@ coupling this project exists to handle well.
 
 The latest generated season reports are published at
 <https://espenhk.github.io/season-scheduler/> (a landing page with a card per season, linking `/<season>/`, in the report's style), rebuilt by CI after the tests pass on a merge to
-`main` (docs-only merges skip it; see `scripts/publish_web.py`) with a fixed iteration count, so the
-same seed reproduces the same page; the seeds and iteration count are in the
+`main` (docs-only merges skip it). A rebuild solves only when rules, solvers, data or settings
+changed, and otherwise draws the published schedules again; see [Publishing](#publishing). The seeds and iteration count are in the
 report's "How this schedule was generated" section and the JSON twin.
 
 ## Seasons
@@ -28,10 +28,34 @@ site/index.html                                    # landing page
 site/<season>/index.html, <season>.json            # one report per season
 ```
 
-A Pages deploy replaces the whole site, so a push rebuilds only the newest season and
-copies the others from the live site (`publish_web.py --keep-from URL`), rebuilding any it
-does not have. Any other fetch failure fails the build, leaving the live site as it was.
-To rebuild an older season, run the workflow by hand with its `season` input.
+## Publishing
+
+Solving takes hours, so publishing solves only when the result could differ (#266). A build reads
+each season's published JSON from the live site (or the release `schedules-<season>`). After a
+change to the rules, solvers or that season's data it solves the season again with its settings
+file; otherwise, as for a layout change, it draws the same fixture lists again with scores worked
+out anew. The page says when and why the schedule was solved. Merges that land during a long
+solve wait behind it.
+
+To solve a season again without such a change, edit its `build/<season>.yml` and merge (bump
+`run` for the same settings once more), or run the Pages workflow by hand with its `season`,
+`iterations` or `time_budget_minutes`, `solvers` and `top_n` inputs:
+
+```yaml
+# build/2027.yml
+run: 1
+solvers: [local, cpsat, local+cpsat, alns]
+time_budget_minutes: 35   # per solver; or `iterations: N`, which is reproducible
+top_n: 1                  # options per solver: a number, or solver=count,...
+seed: 42
+baseline: true            # the published fixture list as the last tab; no new solve
+```
+
+A stored schedule that cannot be read fails the build rather than being solved over. The
+`solve check` workflow solves without publishing and fails unless every solver finds a schedule
+with no broken hard rule; it runs on pull requests that change solvers, scoring, rounds, the
+model or the data, and by hand. `python cli.py render FILE.json --season N` draws any published
+JSON again locally.
 
 ### The 2027 season
 
