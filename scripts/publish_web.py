@@ -117,6 +117,10 @@ def _solve(season: str, settings: dict, record: dict, work: Path, args) -> Path:
         raise RuntimeError(f"{season}: no schedule from {', '.join(sorted(missing))}")
     data["solve"] = {**data["solve"], "settings": settings, **record}
     path.write_text(json.dumps(data, indent=2), encoding="utf-8")
+    # Outside the temporary folder: the workflow stores it even if the build then fails.
+    kept = SITE_DIR.parent / "solved"
+    kept.mkdir(exist_ok=True)
+    (kept / path.name).write_bytes(path.read_bytes())
     return path
 
 

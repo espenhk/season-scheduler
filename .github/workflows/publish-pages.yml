@@ -135,13 +135,14 @@ jobs:
 
       # Before this job ends and frees its queue, so the next build finds this solve even while
       # it is still deploying, or if it never does. A failed upload does not stop the deploy.
+      # `always`: a season solved before the build failed or timed out is kept too.
       - name: Attach new solves to their release
-        if: needs.gate.outputs.deploy == 'true' && github.ref == 'refs/heads/main'
+        if: always() && needs.gate.outputs.deploy == 'true' && github.ref == 'refs/heads/main'
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
-        run: python3 scripts/store_schedules.py site
+        run: python3 scripts/store_schedules.py site solved
 
   deploy:
     needs: [gate, build]

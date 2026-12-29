@@ -283,7 +283,7 @@ def test_pages_calls_repo_scripts_without_flags_or_inline_logic():
             "exit 1",
             "fi",
         ],
-        ["python3 scripts/store_schedules.py site"],
+        ["python3 scripts/store_schedules.py site solved"],
     ]
 
 
@@ -307,6 +307,7 @@ def test_releases_are_written_by_the_build_job_and_only_on_a_deploying_run():
     # In the job that holds the build queue, so the next build cannot miss a fresh solve.
     (store,) = [s for s in steps if "store_schedules.py" in s.get("run", "")]
     assert store == steps[-1]
+    assert store["if"].startswith("always() && ")
     assert "needs.gate.outputs.deploy == 'true'" in store["if"]
     assert "github.ref == 'refs/heads/main'" in store["if"]
     assert store["continue-on-error"] is True

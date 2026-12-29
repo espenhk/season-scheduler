@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Attach each newly solved schedule to its season's release, `schedules-<season>` (#266).
 
-    python3 scripts/store_schedules.py DIR      # DIR holds <season>.json files
+    python3 scripts/store_schedules.py DIR ...   # each holds <season>.json files
 
-Run on site/ by publish-pages.yml with REPO and GH_TOKEN set; standard library and `gh` only. The asset
+Run by publish-pages.yml on site/ and solved/ (the seasons finished by a build that then failed) with REPO and GH_TOKEN set; standard library and `gh` only. The asset
 `<season>.json` is the newest solve, which the next build falls back to; a copy named after the
 time of the solve is kept beside it, so a later solve never loses an earlier one.
 """
@@ -38,6 +38,15 @@ def _solved_at(path: Path) -> datetime:
     return datetime.fromisoformat(json.loads(path.read_text(encoding="utf-8"))["generated_at"])
 
 
+def _holds(asset: Path, solved: datetime) -> bool:
+    """Whether the asset is as new as `solved`; one that cannot be read is replaced."""
+    try:
+        return _solved_at(asset) >= solved
+    except (ValueError, KeyError, TypeError):
+        print(f"::warning::replacing the unreadable asset {asset.name}", flush=True)
+        return False
+
+
 def store(path: Path, repo: str, run=_gh) -> str:
     """Upload the schedule at `path` unless the release already holds it or a newer one."""
     season = path.stem
@@ -57,7 +66,7 @@ def store(path: Path, repo: str, run=_gh) -> str:
                 "release", "download", tag, "--repo", repo,
                 "--pattern", f"{season}.json", "--dir", tmp,
             )  # fmt: skip
-            if _solved_at(Path(tmp) / f"{season}.json") >= solved:
+            if _holds(Path(tmp) / f"{season}.json", solved):
                 return f"{tag}: already holds this schedule or a newer one"
         dated = f"{season}-{solved.astimezone(UTC):%Y%m%dT%H%M%SZ}.json"
         if dated not in assets:
@@ -70,10 +79,10 @@ def store(path: Path, repo: str, run=_gh) -> str:
 
 
 def main(argv: list[str]) -> int:
-    paths = sorted(Path(argv[0]).rglob("*.json"))
+    # A directory a build never got to is simply empty.
+    paths = [path for folder in argv for path in sorted(Path(folder).rglob("*.json"))]
     if not paths:
-        print(f"error: no schedules under {argv[0]}", file=sys.stderr)
-        return 1
+        print(f"no schedules to store under {', '.join(argv)}")
     failed = False
     for path in paths:
         try:

@@ -99,16 +99,18 @@ which commit and why, apart from when the page was built.
   season's loaded data (its competitions, clubs, teams, season file, travel overrides, and the
   grounds it names with their travel times) and the syntax trees of
   `terminliste/{solvers,scoring,rounds,model}` and `{alternatives,contingency,frame,slot_planner}.py`,
-  less `scoring/{origins,rule_list}.py`. Comments, docstrings and layout are not changes; a text
+  less `scoring/{origins,rule_list}.py` and `solvers/{bench,grid}.py`. Comments, docstrings and layout are not changes; a text
   in those files or in the data, such as a note, is. Dependency and `cli.py` changes are not
   seen: bump `run`. A module the solve newly depends on must be added to `SOLVING_CODE`.
 - **Settings:** `solvers`, `iterations` or `time_budget_minutes`, `top_n`, `seed`, `run` and
-  `baseline`. A stored JSON without settings or fingerprint takes the present ones as applied.
+  `baseline`. A stored JSON without settings takes the file's as applied. One without a
+  fingerprint (published before it was recorded) is taken to have `UNRECORDED`'s, so it renders
+  only while code and data still match what it was solved with.
   A solve fails unless every solver returned an option and the best one is feasible; then
   nothing deploys, and each later build retries until the file, code or data is fixed.
 - **Stored:** the live site, and the release `schedules-<season>` (`<season>.json`, plus a dated
   copy of every solve), which the build job writes (`scripts/store_schedules.py`) before it frees
-  the build queue. The newer solve of the two is used, so a solve that has not deployed yet, or
+  the build queue, also for a season solved before the build failed. The newer solve of the two is used, so a solve that has not deployed yet, or
   was overwritten by an older build, is not lost or repeated.
 - **Format:** `terminliste/stored.py` reads it; a JSON without `format` is format 1. A stored
   schedule that cannot be read, a fetch failure other than 404, or a live page without its JSON
@@ -132,7 +134,7 @@ then skips a commit only when everything between the live deployment and it touc
 just `**.md` or `docs/**` (the `tests` run still happens; `workflow_run` has no
 `paths-ignore`, so the filter is the script's). It builds when nothing is live yet or the
 diff is too large to list, and refuses to deploy a commit older than the live one (a re-run
-of an old `tests` run). Queues (`pages-build-<event>`, `pages-deploy`, `pages-schedules`) are on
+of an old `tests` run). Queues (`pages-build-<event>`, `pages-deploy`) are on
 jobs, not the workflow, so a run whose gate skips everything never displaces a pending run; none
 cancels a running job. Push and manual builds queue apart, so a long manual run neither holds
 up pushes nor is dropped by one; a newer pending run replaces an older one of the same event.

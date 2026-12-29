@@ -108,7 +108,7 @@ def download(url: str) -> bytes | None:
 
 
 # What decides a solve's result, besides its settings and the data: a change solves again. Report,
-# scripts and CLI are left out, as are these two modules of text about the rules.
+# scripts and CLI are left out.
 SOLVING_CODE = (
     "solvers/**/*.py",
     "scoring/**/*.py",
@@ -119,7 +119,13 @@ SOLVING_CODE = (
     "frame.py",
     "slot_planner.py",
 )
-TEXT_ONLY = ("scoring/origins.py", "scoring/rule_list.py")
+# Text about the rules, and the benchmark rigs no solve imports.
+NOT_SOLVING = (
+    "scoring/origins.py",
+    "scoring/rule_list.py",
+    "solvers/bench.py",
+    "solvers/grid.py",
+)
 
 
 def _digest(value: object) -> str:
@@ -163,11 +169,12 @@ def data_fingerprint(world: World, season_id: str) -> str:
     named = _strings(content)
     content["venues"] = _plain({k: v for k, v in cut.venues.items() if k in named})
     times = Path(cut.data_root) / "travel_times.yml"
-    pairs = yaml.safe_load(times.read_text(encoding="utf-8"))["pairs"] if times.exists() else {}
+    pairs = yaml.safe_load(times.read_text(encoding="utf-8"))["pairs"] if times.exists() else []
     content["travel_times"] = _plain(
-        {k: v for k, v in pairs.items() if set(k.split("|")) <= named}
-        if isinstance(pairs, dict)
-        else pairs
+        sorted(
+            (p for p in pairs if p["a"] in named and p["b"] in named),
+            key=lambda p: (p["a"], p["b"]),
+        )
     )
     return _digest(content)
 
@@ -178,7 +185,7 @@ def code_fingerprint(package: Path = PROJECT_ROOT / "terminliste") -> str:
     trees = {}
     for path in paths:
         name = path.relative_to(package).as_posix()
-        if name in TEXT_ONLY:
+        if name in NOT_SOLVING:
             continue
         tree = ast.parse(path.read_text(encoding="utf-8"))
         for node in ast.walk(tree):
@@ -254,21 +261,32 @@ def fetch_stored(season: str, site_url: str | None, release_url: str | None) -> 
     )
 
 
+# What the schedules published without a fingerprint were solved with (main 8fda550). Only a
+# checkout that still matches may take them as current: after any change they are solved again.
+UNRECORDED = {
+    "2026": {"data": "298354d653f8b487", "code": "9b09324da45c838b"},
+    "2027": {"data": "fc71260dfe549bc6", "code": "9b09324da45c838b"},
+}
+
+
 def solve_reason(stored: Stored | None, file: SettingsFile | None, current: dict) -> str | None:
     """Why the season must be solved, as recorded in the JSON, or None to render what is stored.
-    A schedule that records no settings or fingerprint takes the present ones as applied."""
+    A schedule that records no settings takes the file's as applied; one that records no
+    fingerprint is taken to have `UNRECORDED`'s."""
     if stored is None:
         return "new"
     solve = stored.data.get("solve") or {}
     seen = solve.get("file_settings") or solve.get("settings")
     if file is not None and seen is not None and seen != file.settings:
         return "settings"
-    return "changed" if solve.get("fingerprint", current) != current else None
+    solved_with = solve.get("fingerprint") or UNRECORDED.get(str(stored.data.get("season")))
+    return "changed" if solved_with != current else None
 
 
 def adopt(data: dict, file: SettingsFile | None, current: dict) -> None:
-    """Record the present fingerprint and file settings on a schedule that has none; the
-    settings also as those it was solved with, where the schedule's own facts agree."""
+    """Record the present fingerprint and file settings on a schedule that has none and that
+    `solve_reason` let through; the settings also as those it was solved with, where the
+    schedule's own facts agree."""
     solve = dict(data.get("solve") or {})
     solve.setdefault("fingerprint", current)
     if file is not None and "file_settings" not in solve:

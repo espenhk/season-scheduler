@@ -5,11 +5,13 @@ from __future__ import annotations
 import importlib.util
 import json
 import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
 
 import pytest
+import yaml
 
 from scripts import stored_schedules as stored
 from terminliste.model.loader import load_world
@@ -100,6 +102,11 @@ def test_comments_layout_and_the_baseline_switch_are_not_new_settings(tmp_path):
 NOW = {"data": "d1", "code": "c1"}
 
 
+@pytest.fixture
+def unrecorded(monkeypatch):
+    monkeypatch.setitem(stored.UNRECORDED, "2027", NOW)
+
+
 def _stored(**solve) -> stored.Stored:
     return stored.Stored(_data(solve=solve), "live")
 
@@ -108,8 +115,23 @@ def test_nothing_stored_is_solved():
     assert stored.solve_reason(None, FILE, NOW) == "new"
 
 
-def test_a_schedule_without_a_record_adopts_the_present_one():
-    old = stored.Stored(_data(), "live")
+@pytest.mark.parametrize(
+    ("current", "reason"),
+    [(NOW, None), ({**NOW, "data": "d2"}, "changed"), ({**NOW, "code": "c2"}, "changed")],
+)
+def test_a_schedule_without_a_fingerprint_renders_only_while_nothing_changed(
+    unrecorded, current, reason
+):
+    old = stored.Stored(_data(season="2027"), "live")
+    assert stored.solve_reason(old, FILE, current) == reason
+
+
+def test_a_schedule_without_a_fingerprint_of_an_unlisted_season_is_solved():
+    assert stored.solve_reason(stored.Stored(_data(season="2030"), "live"), FILE, NOW) == "changed"
+
+
+def test_a_schedule_without_a_record_adopts_the_present_one(unrecorded):
+    old = stored.Stored(_data(season="2027"), "live")
     assert stored.solve_reason(old, FILE, NOW) is None
     data = _data(solver="local", requested_iterations=100)
     stored.adopt(data, FILE, NOW)
@@ -194,6 +216,29 @@ def test_the_data_fingerprint_is_the_same_in_every_process():
         for seed in ("1", "2")
     }
     assert len(seen) == 1
+
+
+@pytest.mark.parametrize(("in_season", "changes"), [(True, True), (False, False)])
+def test_only_travel_times_between_the_seasons_grounds_count(tmp_path, in_season, changes):
+    shutil.copytree(REPO / "data", tmp_path / "data")
+    world = load_world(tmp_path / "data")
+    path = tmp_path / "data" / "travel_times.yml"
+    text = path.read_text(encoding="utf-8")
+    season = world.for_season("2027")
+    homes = {t.home_venue for t in season.teams.values()}
+    rows = yaml.safe_load(text)["pairs"]
+    named = str(season.seasons["2027"]) + str(season.teams)
+    row = next(r for r in rows if ({r["a"], r["b"]} <= homes if in_season else r["a"] not in named))
+    before = stored.data_fingerprint(world, "2027")
+    old = f"{{a: {row['a']}, b: {row['b']}, hours: {row['hours']},"
+    assert old in text
+    path.write_text(text.replace(old, old.replace(f"{row['hours']},", "99.5,")), encoding="utf-8")
+    assert (stored.data_fingerprint(world, "2027") != before) is changes
+
+
+def test_the_benchmark_rigs_are_not_solving_code(tmp_path):
+    before = _package(tmp_path, solvers__alns="X = 1\n")
+    assert _package(tmp_path, solvers__bench="Y = 1\n", solvers__grid="Z = 1\n") == before
 
 
 def test_a_seasons_own_data_changes_only_its_fingerprint():
@@ -302,9 +347,15 @@ def build(monkeypatch, tmp_path):
 def _published(**changes) -> dict:
     """Both seasons on the live site, rendered from their settings files already."""
     files = {}
+    world = load_world(REPO / "data")
     for season in ("2026", "2027"):
         settings = stored.load_settings(season).settings
-        record = {"settings": settings, "file_settings": settings, **changes.get(season, {})}
+        record = {
+            "settings": settings,
+            "file_settings": settings,
+            "fingerprint": stored.fingerprint(world, season),
+            **changes.get(season, {}),
+        }
         files |= _live(season, _data(solve=record))
     return files
 
@@ -320,11 +371,47 @@ def test_a_push_renders_every_season_and_solves_nothing(monkeypatch, build):
     assert calls == [("render", "2026", True), ("render", "2027", True)]
 
 
+def _old_live(monkeypatch) -> None:
+    world = load_world(REPO / "data")
+    for season in ("2026", "2027"):
+        monkeypatch.setitem(stored.UNRECORDED, season, stored.fingerprint(world, season))
+    files = _live("2026", _data(season="2026")) | _live("2027", _data(season="2027"))
+    _site(monkeypatch, files)
+
+
 def test_the_first_build_over_old_json_solves_nothing(monkeypatch, build):
     run, calls = build
-    _site(monkeypatch, _live("2026", _data()) | _live("2027", _data()))
+    _old_live(monkeypatch)
     assert run("--job-limit", "180") == 0
     assert _kinds(calls) == {"2026": "render", "2027": "render"}
+
+
+def test_old_json_is_solved_after_a_change_before_the_first_build(monkeypatch, build):
+    run, calls = build
+    _old_live(monkeypatch)
+    monkeypatch.setitem(stored.UNRECORDED, "2027", {"data": "before", "code": "before"})
+    assert run() == 0
+    assert [c[1:2] + c[3:] for c in calls if c[0] == "solve"] == [("2027", "changed")]
+
+
+def test_a_season_finished_before_another_failed_is_kept(monkeypatch, tmp_path):
+    def cli(*args):
+        if args[args.index("--season") + 1] == "2027":
+            raise RuntimeError("timed out")
+        out = Path(args[args.index("--out") + 1])
+        (out / "2026.json").write_text(json.dumps({"solve": {}, "options": [{"solver": "local"}]}))
+
+    _site(monkeypatch, {})
+    monkeypatch.setattr(publish_web, "_cli", cli)
+    monkeypatch.setattr(publish_web, "SITE_DIR", tmp_path / "site")
+    monkeypatch.setattr(publish_web.sys, "argv", ["publish_web.py", "--keep-from", SITE])
+    monkeypatch.setattr(
+        publish_web.stored_schedules,
+        "load_settings",
+        lambda season: stored.SettingsFile(stored.make_settings("local", iterations=5)),
+    )
+    assert publish_web.main() == 1
+    assert [p.name for p in (tmp_path / "solved").iterdir()] == ["2026.json"]
 
 
 def test_a_changed_file_solves_that_season_only(monkeypatch, build):

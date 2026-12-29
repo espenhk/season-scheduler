@@ -76,5 +76,12 @@ def test_an_error_other_than_a_missing_release_is_not_taken_for_one(tmp_path):
         store.store(_schedule(tmp_path, 2), "o/r", FakeGh(error="HTTP 502"))
 
 
-def test_no_schedules_is_an_error(tmp_path):
-    assert store.main([str(tmp_path)]) == 1
+@pytest.mark.parametrize("corrupt", ["{", "[]", "{}"])
+def test_an_unreadable_asset_is_replaced(tmp_path, corrupt):
+    gh = FakeGh({"2027.json": corrupt})
+    assert "stored" in store.store(_schedule(tmp_path, 2), "o/r", gh)
+    assert "T02" in gh.assets["2027.json"]
+
+
+def test_a_build_with_nothing_to_store_is_not_an_error(tmp_path):
+    assert store.main([str(tmp_path), str(tmp_path / "missing")]) == 0
