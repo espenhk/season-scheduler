@@ -29,7 +29,12 @@ from markupsafe import Markup
 from ..baseline import BaselineEvaluation, PublishedList, assumed_rows, assumed_totals
 from ..display import short_date
 from ..frame import build_playoff_weeks
-from ..model.calendar import SeasonCalendar, build_calendar, calendars_by_competition
+from ..model.calendar import (
+    SeasonCalendar,
+    build_calendar,
+    calendars_by_competition,
+    competition_window,
+)
 from ..model.grounds import Grounds
 from ..model.loader import World
 from ..model.schema import WEEKDAYS, Competition, Match, Season
@@ -81,7 +86,7 @@ from .names import (
     solver_title,
 )
 from .summaries import GAP, OptionFacts, describe_options
-from .wording import KIND_LABELS, Wording
+from .wording import KIND_LABELS, Wording, closure_reason
 
 TEMPLATE_DIR = Path(__file__).parent / "templates"
 
@@ -289,6 +294,8 @@ def render_report(
         "preferred": _preferred_days(world, competitions),
         "moveKinds": [KIND_LABELS[kind] for kind in KIND_ORDER],
         "closures": _closures(world, shown_season),
+        # The month calendar greys a day outside a league's window or closed to it (#274).
+        "leagues": _league_windows(world, shown_season),
         # Dates a team plays only if it advances: one line per team and round.
         "maybe": maybe_by_day(world, season, commitments or CommitmentSet()),
         "shared": [payload.shared_entry_wire(entry) for entry in shared_entries],
@@ -1358,6 +1365,23 @@ def _within_year(season: Season) -> Season:
     return Season(**fields)
 
 
+def _league_windows(world: World, season: Season) -> list[dict]:
+    """Each league's first and last possible match day, in the season's order."""
+    windows = []
+    for competition in (world.competition(c) for c in season.competitions):
+        start, end = competition_window(season, competition)
+        windows.append(
+            {
+                "comp": competition.id,
+                "name": competition.name,
+                "gender": competition.gender,
+                "from": start.isoformat(),
+                "to": end.isoformat(),
+            }
+        )
+    return windows
+
+
 def _closures(world: World, season: Season) -> dict:
     """The days the season closes, as [first, last, reason, verified]: `venues` per
     ground (its other events among them) and `all` for every ground, whose rows end
@@ -1371,14 +1395,14 @@ def _closures(world: World, season: Season) -> dict:
             [span.start.isoformat(), span.end.isoformat(), span.reason, span.verified]
         )
     everywhere = [
-        [one.date.isoformat(), one.date.isoformat(), one.reason, one.verified, "", []]
+        [day := one.date.isoformat(), day, closure_reason(one.reason), one.verified, "", []]
         for one in season.global_blackouts
     ]
     everywhere += [
         [
             span.start.isoformat(),
             span.end.isoformat(),
-            span.reason,
+            closure_reason(span.reason),
             span.verified,
             span.gender or "",
             span.competitions,

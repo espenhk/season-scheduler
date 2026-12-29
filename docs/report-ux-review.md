@@ -148,3 +148,12 @@ comparison follows the schedule, and a phone leaves the intro line and how the p
 to the foot. The block before the league folds a long list of clubs and is about half a
 screen. The month calendar shows rule points only when asked, with a key to its marks.
 
+
+## Blocked days in the month calendar (#274)
+
+A day is greyed when a league cannot play it: hatched for an international window, holiday or
+break, dotted outside the league's season, so two months of pre-season do not read like a run
+of windows. With two leagues the left half is the first (Eliteserien) and the right the second.
+A day with a league match listed is not greyed for that league, and catch-up midweeks are not
+greyed. A ground's closure greys nothing until a club is picked and its grounds are all shut;
+the day's detail lists it either way. The ground view's closed rows carry the same hatch.
