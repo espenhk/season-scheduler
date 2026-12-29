@@ -244,10 +244,12 @@ def test_the_month_calendar_moves_the_match_to_its_new_day(page):
     body = _view(page, "month-calendar")
     old = body.locator('button[data-date="2026-06-06"]')
     new = body.locator('button[data-date="2026-07-15"]')
-    assert new.count() == 0  # July has no league match yet, so it is not a grid
+    # July holds only the possible date, in a grid like any other month (#272).
+    assert "(1 game may move here)" in new.get_attribute("data-label")
 
     _boxes(page).first.check()
 
+    assert "may move here" not in new.get_attribute("data-label")
     assert "1 game" in new.get_attribute("data-label")
     assert "(1 game moved from here)" in old.get_attribute("data-label")
     new.click()

@@ -302,13 +302,13 @@ def test_club_headlines_restate_matches_weekday_pct_and_pairing_counts_per_club(
 
     assert headlines["club_a"] == [
         {"value": "4", "label": "matches"},
-        {"value": "50%", "label": "on the preferred weekday"},
+        {"value": "50%", "label": "on their planned days"},
         {"value": "2", "label": "back-to-back home days"},
         {"value": "0", "label": "paired away days within travel range"},
     ]
     assert headlines["club_b"] == [
         {"value": "2", "label": "matches"},
-        {"value": "0%", "label": "on the preferred weekday"},
+        {"value": "0%", "label": "on their planned days"},
         {"value": "0", "label": "back-to-back home days"},
         {"value": "0", "label": "paired away days within travel range"},
     ]
@@ -327,7 +327,7 @@ def test_club_headlines_omit_pairing_rows_for_a_non_dual_club():
 
     assert headlines["opp1"] == [
         {"value": "1", "label": "matches"},
-        {"value": "0%", "label": "on the preferred weekday"},
+        {"value": "0%", "label": "on their planned days"},
     ]
 
 
@@ -817,8 +817,9 @@ def test_each_options_month_legend_names_only_the_competitions_it_shows():
     calendar_pane = rendered.split('class="cal-wrap view-pane" data-view="month-calendar"')[
         1
     ].split('<div class="pane-body">')[0]
-    assert f"<b>{comp_m.short_name}</b>" in calendar_pane
-    assert f"<b>{comp_w.short_name}</b>" not in calendar_pane  # no women's date in this option
+    # A league is tagged with its name, not its data's abbreviation (#272).
+    assert f"<b>{comp_m.name}</b>" in calendar_pane
+    assert f"<b>{comp_w.name}</b>" not in calendar_pane  # no women's date in this option
 
 
 def test_render_report_month_calendar_legend_and_colours_come_from_css_classes():
@@ -842,7 +843,7 @@ def test_render_report_month_calendar_legend_and_colours_come_from_css_classes()
     data = _report_data(rendered)
     assert data["clubs"]["club_a"] == "k-club_a"
     assert data["competitions"]["elite"]["cls"] == "c-elite"
-    assert data["competitions"]["elite"]["short"] == comp_m.short_name
+    assert data["competitions"]["elite"]["short"] == comp_m.name
     assert data["competitions"]["elite"]["name"] == comp_m.name
 
 
@@ -1548,8 +1549,8 @@ def test_round_slots_follow_each_options_own_plan():
     blocks = re.findall(r'data-slot-options="([^"]*)"( hidden)?', body)
     assert blocks == [("1 3", ""), ("2", " hidden")]
     first, second = body.split('class="slot-block"')[1:]
-    assert "Slots of Option 1 (local), Option 3 (local)" in first
-    assert "Slots of Option 2 (cpsat)" in second
+    assert "Slots of Option 1 (Simulated annealing), Option 3 (Simulated annealing)" in first
+    assert "Slots of Option 2 (Constraint programming)" in second
     line = f"default {short_date(spare.default_day)}"
     assert line not in first
     assert line in second.split("</details>")[0]
@@ -2240,7 +2241,7 @@ def test_identical_options_report_no_fixture_differences():
     assert diff["breakdown"] == "No fixture differs from the baseline."
 
 
-def test_the_page_shows_the_comparison_above_the_tabs_for_several_options():
+def test_the_page_shows_the_comparison_after_the_schedule_for_several_options():
     world, season, comp_m, comp_w = _two_dual_clubs_world()
     comps = [comp_m, comp_w]
     matches = [f.match("elite", "a_m", "opp_m", date(2026, 6, 14), "va")]
@@ -2251,10 +2252,11 @@ def test_the_page_shows_the_comparison_above_the_tabs_for_several_options():
         _candidate(world, season, matches, [], label="Option 2"),
     ]
     rendered = _render(world, season, candidates)
-    assert rendered.index('class="compare"') < rendered.index('<section class="panel"')
+    # The comparison follows the schedule, which a phone reaches sooner for it (#272).
+    assert rendered.index('<section class="panel"') < rendered.index('class="compare"')
     assert rendered.count('class="cmp-open" data-option="') == 2
     assert rendered.count('class="tab" id="tab-') == 2
-    assert rendered.index('class="overview"') < rendered.index('class="compare"')
+    assert rendered.index('class="overview"') < rendered.index('<section class="panel"')
     assert rendered.count("Cup and European outcomes: not computed") == 2
 
     from terminliste.scenarios import RobustnessReport
@@ -2272,7 +2274,7 @@ def test_the_page_shows_the_comparison_above_the_tabs_for_several_options():
         base_points=80.0,
     )
     cards = _render(world, season, candidates)
-    assert "Holds in <b>about 87%</b> of 200 sampled cup and European outcomes." in cards
+    assert "Still so in <b>about 87% of 200</b> cup/Europe outcomes" in cards
     assert "Compare the 2 options" in rendered
 
 

@@ -281,14 +281,17 @@ time" below.
     worth), so the same seed gives the same schedule. No option ever scores
     below the annealed one it started from. Needs OR-Tools.
 - **`terminliste/report/`** — Jinja2 → one self-contained HTML file. A short card
-  per option chooses one; under it "how it scores" folds (score, upsides and problems,
+  per option, titled by its solver written out, chooses one and says in words what it
+  does better and worse (`summaries.py`); under the cards, the chosen season at a glance
+  (`glance.py`, folded), then "how it scores" folds (score, upsides and problems,
   matches that can move, and inside it the rules breakdown), then the schedule: weeks,
-  month, list, rounds, club timeline and one ground beside its closed days, with every
-  competition shown and filters by month, club, men or women, competition or rule. A
+  month, list, rounds, club timeline and one ground beside its closed days. Weeks and
+  list open at the first league round, earlier ties listed above; the month calendar draws every
+  month as a grid and the jump to the schedule lands on the first league month. Every competition is shown and filters by month, club, men or women, competition or rule. A
   match with another date can be moved there and back, its score adjusted by figures
   worked out at build time (kept on the device). Nothing dated after the season's year
   is shown, and fairness lists clubs with a team in both leagues. `wording.py` turns
-  ids, ISO dates and probabilities in messages into names, dates and percentages (#267;
+  ids, ISO dates and probabilities in messages into names, dates and percentages (#267, #272;
   reviews in [docs/report-ux-review.md](docs/report-ux-review.md)).
 - **`terminliste/external_schedule.py`** — loads a CSV or JSON schedule from
   anywhere (a real league's published fixtures, a hand-drafted proposal) and

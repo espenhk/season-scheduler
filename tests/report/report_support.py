@@ -74,8 +74,7 @@ def midweek_url(tmp_path_factory):
 @pytest.fixture(scope="module")
 def other_months_url(tmp_path_factory):
     # League fixtures in June only; the cup round and the European leg fall in
-    # July and September, months with no league fixture, so they are listed under
-    # "Other dates".
+    # July and September, months with no league fixture.
     return _report_url(
         tmp_path_factory, _base_matches(), cup_on=date(2026, 7, 8), europe_on=date(2026, 9, 17)
     )

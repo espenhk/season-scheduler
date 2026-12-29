@@ -128,7 +128,7 @@
 
   function side(teamId, shape) {
     var team = DATA.teams[teamId];
-    return { team: teamId, name: team.short, full: team.label, club: team.club, cls: DATA.clubs[team.club], shape: shape };
+    return { team: teamId, name: team.label, full: team.label, club: team.club, cls: DATA.clubs[team.club], shape: shape };
   }
 
   // The club's teams, in the order the wire lists them.
@@ -956,6 +956,9 @@
     return el('div', 'desc', 'No fixtures match the filters selected.');
   }
 
+  // The season's lists by date; the month calendar draws every month as a grid instead.
+  var SEASON_VIEWS = ['combined-calendar', 'combined-list'];
+
   // Competitions by fixture kind: league matches, cup rounds, European ties, all shown to start with (#267).
   var ALL_KINDS = ['league', 'cup', 'european'];
   var DEFAULT_KINDS = ALL_KINDS;
@@ -1285,9 +1288,15 @@
     return root;
   }
 
-  // The month calendar. One button per date. Months with a league fixture get a
-  // week grid; the rest are listed under "Other dates". The day detail opens as
-  // a block directly under the week row (or other-dates row) that holds the day.
+  // A calendar day's spoken description. The rule points are a part of their own, so they
+  // are only named while they are shown (#272).
+  function dayName(label, net, found) {
+    return append(el('span', 'sr-only day-desc', label), net ? el('span', 'said-net', net) : null,
+      document.createTextNode((found || '') + '. '));
+  }
+
+  // The month calendar. One button per date, every month a week grid. The day detail
+  // opens as a block directly under the week row that holds the day.
   function monthCalendarView(ctx) {
     var data = ctx.opt.calendar();
     var state = ctx.opt.state;
@@ -1310,9 +1319,17 @@
         var comp = ctx.fx[uid].comp;
         counts[comp] = (counts[comp] || 0) + 1;
       });
-      return day.comps.filter(function (comp) { return counts[comp]; }).map(function (comp) {
-        return { comp: comp, n: counts[comp] };
+      // Competitions under one tag share a colour, so a day counts them together.
+      var tagged = [];
+      day.comps.forEach(function (comp) {
+        if (!counts[comp]) return;
+        var tag = DATA.competitions[comp].short;
+        var same = tagged.filter(function (c) { return DATA.competitions[c.comp].short === tag; })[0];
+        if (!same) return tagged.push({ comp: comp, n: counts[comp] });
+        same.n += counts[comp];
+        same.merged = true;
       });
+      return tagged;
     }
 
     // A date button: the day number, a dot and count per competition, and the day's figure.
@@ -1336,14 +1353,18 @@
         (ghosts.length ? ' (' + plural(ghosts.length, 'game', 'games') + ' may move here)' : '') +
         (left ? ' (' + plural(left, 'game', 'games') + ' moved from here)' : '') +
         (comps.length ? ': ' + comps.map(function (c) {
-          return DATA.competitions[c.comp].name + ' ' + c.n;
+          var meta = DATA.competitions[c.comp];
+          return (c.merged ? meta.short : meta.name) + ' ' + c.n;
         }).join(', ') : '') +
-        (sum ? '; ' + plural(sum.games, 'game', 'games') + (sum.badged ? '; net ' + netText(sum.net) + ' pts' : '') : '');
+        (sum ? '; ' + plural(sum.games, 'game', 'games') : '');
+      // Said only while the rule points are shown.
+      var net = sum && sum.badged ? '; net ' + netText(sum.net) + ' pts' : '';
       button.setAttribute('data-label', label);
+      button.setAttribute('data-net', net);
       // A day with codes or figures drawn is named by its content, the label first, so the
       // name always holds the visible text (WCAG 2.5.3); a bare day number is inside the label.
       var decorated = comps.length || sum || maybes[iso] || ghosts.length || left;
-      if (decorated) button.appendChild(el('span', 'sr-only day-desc', label + '. '));
+      if (decorated) button.appendChild(dayName(label, net));
       else button.setAttribute('aria-label', label);
       button.appendChild(el('span', 'cal-daynum', String(+iso.slice(8))));
       var box = el('span', 'cal-comps');
@@ -1391,42 +1412,9 @@
     var live = el('div', 'sr-only');
     live.setAttribute('role', 'status');
 
-    // A month with no league match holds a handful of cup or European ones: a list, not a grid.
-    function hasLeague(month) {
-      return month.weeks.some(function (week) {
-        return week.some(function (iso) {
-          return iso && days[iso] && days[iso].ids.some(function (uid) { return ctx.fx[uid].kind === 'league'; });
-        });
-      });
-    }
-
-    function monthList(month, wrap) {
-      var rows = 0;
-      month.weeks.forEach(function (week) {
-        week.forEach(function (iso) {
-          if (!iso) return;
-          var day = days[iso];
-          var items = day ? drawItems(ctx, day.ids) : [];
-          var ghosts = ctx.ghostsOn(iso);
-          if (!items.length && !ghosts.length) return;
-          rows++;
-          var box = appendItems(roveGroup(el('div', 'fixtures')), items, function (fx) { return dayRow(fx, ctx.club); });
-          ghosts.forEach(function (move) { box.appendChild(ghostCard(move, ctx.club)); });
-          append(wrap, dayHeading(iso, items, 4), box, maybeList(iso));
-        });
-      });
-      return rows;
-    }
-
     months.forEach(function (month) {
       var wrap = el('div', 'month');
       wrap.setAttribute('data-month-key', month.key);
-      if (!hasLeague(month)) {
-        wrap.classList.add('month-list');
-        wrap.appendChild(el('h3', '', month.label));
-        if (monthList(month, wrap)) root.appendChild(wrap);
-        return;
-      }
       var grid = el('div', 'month-grid');
       var head = el('div', 'month-grid-row month-grid-head');
       WEEKDAYS.slice(1).concat(WEEKDAYS[0]).forEach(function (name) { head.appendChild(el('span', '', name)); });
@@ -1447,6 +1435,27 @@
       });
       append(wrap, el('h3', '', month.label), grid);
       root.appendChild(wrap);
+    });
+    // What the grid's marks mean, under the heading of the first month and of the league's
+    // first, where the jump to the schedule lands (#272).
+    function monthKey() {
+      var key = el('p', 'month-key');
+      var seen = {};
+      ctx.fx.forEach(function (fx) {
+        if (fx.kind !== 'league' || seen[fx.comp]) return;
+        seen[fx.comp] = true;
+        var dot = el('span', 'key-dot ' + DATA.competitions[fx.comp].cls);
+        dot.setAttribute('aria-hidden', 'true');
+        append(key, append(el('span'), dot, document.createTextNode(' ' + DATA.competitions[fx.comp].name)));
+      });
+      append(key, el('span', '', 'other colours: cup, Europe'), el('span', '', '? only if a team advances'),
+        el('span', '', '↷ possible move'));
+      return key;
+    }
+    var drawn = root.querySelectorAll('.month');
+    var first = root.querySelector('.month[data-month-key="' + ctx.opt.leagueStart().slice(0, 7) + '"]');
+    [drawn[0], first].forEach(function (month) {
+      if (month && !month.querySelector('.month-key')) month.querySelector('h3').insertAdjacentElement('afterend', monthKey());
     });
     if (!months.length) root.appendChild(noMatches());
 
@@ -2053,8 +2062,16 @@
   };
 
   // Scrolls to the top of the chosen option's schedule, its bar stuck to the screen's edge.
+  // In the month calendar that is the month of the first league round, the earlier
+  // months above it (#272).
   Option.prototype.showSchedule = function () {
-    this.panel.querySelector('.schedule-start').scrollIntoView({ block: 'start', behavior: REDUCED_MOTION ? 'auto' : 'smooth' });
+    var to = this.panel.querySelector('.schedule-start');
+    var state = this.state;
+    if (state.view === 'month-calendar' && !state.month) {
+      var month = this.panel.querySelector('.month[data-month-key="' + this.leagueStart().slice(0, 7) + '"]');
+      if (month && month.previousElementSibling) to = month;
+    }
+    to.scrollIntoView({ block: 'start', behavior: REDUCED_MOTION ? 'auto' : 'smooth' });
   };
 
   // The one place the club filter changes. A dual club opens on the timeline;
@@ -2133,7 +2150,9 @@
   // Every month a fixture of this option can sit in, its possible dates included.
   Option.prototype.months = function () {
     var seen = {};
+    var start = SEASON_VIEWS.indexOf(this.state.view) === -1 ? '' : this.leagueStart();
     this.fx.forEach(function (fx) {
+      if (fx.kind !== 'league' && fx.date < start) return;
       seen[fx.date.slice(0, 7)] = true;
       ghostsOf(fx).forEach(function (move) { seen[move.to.slice(0, 7)] = true; });
     });
@@ -2180,7 +2199,9 @@
       return kinds.indexOf(f.kind) !== -1 && ofTeams(f, club, gender) && (!only || matches(f));
     }
     function inMonth(move) { return !month || move.to.slice(0, 7) === month; }
-    function show(f) { return filters(f) && (!month || f.date.slice(0, 7) === month); }
+    // The season views open at the first league round; what comes before it is listed above them.
+    var start = SEASON_VIEWS.indexOf(this.state.view) === -1 ? '' : this.leagueStart();
+    function show(f) { return filters(f) && !(f.kind !== 'league' && f.date < start) && (!month || f.date.slice(0, 7) === month); }
     return {
       opt: this,
       fx: fx,
@@ -2198,6 +2219,89 @@
         return (opt.movesByDate()[iso] || []).filter(function (move) { return filters(move.fx) && inMonth(move); }).sort(byKickoff);
       }
     };
+  };
+
+  // The day of the option's first league match as generated, or ''.
+  Option.prototype.leagueStart = function () {
+    return this.data.matches.reduce(function (first, m) { return !first || m.d < first ? m.d : first; }, '');
+  };
+
+  // Whether a cup or European tie is played only if the team gets that far (#268).
+  function conditionWords(fx) {
+    if (fx.certain !== undefined) return fx.certain ? 'certain' : 'if they advance';
+    var maybe = (DATA.maybe || {})[fx.date] || [];
+    return maybe.some(function (round) { return round[1].some(function (t) { return t[0] === fx.home.full; }); }) ? 'if they advance' : '';
+  }
+
+  // "Tue 19 Jan", with home or away, the opponent and the condition where known.
+  function legWords(fx) {
+    var words = [shortDate(fx.date)];
+    if (fx.home.shape === 'square') words.push('home');
+    else if (fx.home.shape === 'diamond') words.push('away');
+    if (fx.versus && fx.versus !== 'TBD') words.push(versusText(fx));
+    var condition = conditionWords(fx);
+    if (condition) words.push('(' + condition + ')');
+    return words.join(' ');
+  }
+
+  // A round with more clubs than this folds their names.
+  var PRESEASON_NAMES = 4;
+
+  // The cup and European ties before the first league round, a block of their own above
+  // the season views: by competition and round, one line per team (#272).
+  Option.prototype.renderPreseason = function () {
+    var box = this.panel.querySelector('.preseason');
+    var state = this.state;
+    var start = this.leagueStart();
+    box.textContent = '';
+    var ctx = this.context();
+    var shown = SEASON_VIEWS.indexOf(state.view) === -1 || state.month || !start ? [] : this.fx.filter(function (fx) {
+      return fx.kind !== 'league' && fx.date < start && ctx.filters(fx);
+    });
+    box.hidden = !shown.length;
+    if (!shown.length) return;
+    shown.sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : a.uid - b.uid; });
+    var rounds = [];
+    shown.forEach(function (fx) {
+      var name = fx.round.replace(/ \((first|second) leg\)$/, '');
+      var round = rounds.filter(function (r) { return r.comp === fx.comp && r.name === name; })[0];
+      if (!round) rounds.push(round = { comp: fx.comp, name: name, first: fx, teams: [] });
+      var team = round.teams.filter(function (t) { return t.id === fx.teams[0]; })[0];
+      if (!team) round.teams.push(team = { id: fx.teams[0], legs: [] });
+      team.legs.push(fx);
+    });
+    var list = el('ul');
+    rounds.forEach(function (round) {
+      // Teams that share their dates and opponents share their words.
+      var lines = [];
+      round.teams.forEach(function (team) {
+        var said = team.legs.map(legWords).join(', ');
+        var line = lines.filter(function (l) { return l.said === said; })[0];
+        if (!line) lines.push(line = { said: said, teams: [] });
+        line.teams.push(team);
+      });
+      // A European round's name says what it is; a cup round needs its cup.
+      var item = append(el('li'), round.first.kind === 'cup' ? competitionTag(round.first) : null, el('b', '', ' ' + round.name));
+      lines.forEach(function (line) {
+        var names = el('span');
+        line.teams.forEach(function (team, i) {
+          var who = team.legs[0].home;
+          var node = append(el('span', 'pre-team'), marker(who), document.createTextNode(' ' + who.full));
+          // Each tie keeps its own element, so a link or a count finds it.
+          team.legs.forEach(function (fx) { node = tag(append(el('span'), node), fx); });
+          append(names, node, document.createTextNode(i < line.teams.length - 1 ? ', ' : ''));
+        });
+        if (line.teams.length > PRESEASON_NAMES) {
+          append(item, append(el('details'), el('summary', '', line.teams.length + ' clubs: ' + line.said), names));
+        } else {
+          append(item, document.createTextNode(' · '), names, document.createTextNode(': ' + line.said));
+        }
+      });
+      list.appendChild(item);
+    });
+    append(box, el('h3', '', 'Before the league starts'),
+      el('p', '', 'No opponent, or “v TBD”: not drawn yet.'),
+      list);
   };
 
   // Headline numbers restated for the selected club, in place of the
@@ -3126,10 +3230,10 @@
         count.setAttribute('aria-hidden', 'true');
         button.appendChild(count);
       }
-      var label = button.dataset.label + (n ? ': ' + plural(n, 'fixture', 'fixtures') + ' with ' + name : '');
+      var found = n ? ': ' + plural(n, 'fixture', 'fixtures') + ' with ' + name : '';
       var desc = button.querySelector('.day-desc');
-      if (desc) desc.textContent = desc.closest('.other-date') ? label.replace(/^\S+ \d+ /, '') : label + '. ';
-      else button.setAttribute('aria-label', label);
+      if (desc) button.replaceChild(dayName(button.dataset.label, button.dataset.net, found), desc);
+      else button.setAttribute('aria-label', button.dataset.label + found);
     });
   };
 
@@ -3226,7 +3330,8 @@
       redraw = true;
     }
     if (redraw) this.render();
-    var node = this.activeBody().querySelector('[data-uid="' + uid + '"]');
+    var node = this.activeBody().querySelector('[data-uid="' + uid + '"]') ||
+      this.panel.querySelector('.preseason [data-uid="' + uid + '"]');
     if (!node) return;
     openAround(node);
     flashNode(node);
@@ -3310,6 +3415,8 @@
       }
     });
     this.renderMonth();
+    this.renderPreseason();
+    this.panel.querySelector('.points-box').checked = document.body.classList.contains('show-points');
     this.renderHeadlines();
     this.renderKinds();
     this.renderHints();
@@ -3389,7 +3496,7 @@
   var tabs = document.querySelectorAll('.tab');
 
   function labelDock() {
-    var name = panels[current].getAttribute('aria-label');
+    var name = panels[current].getAttribute('data-short');
     document.querySelector('.dock-schedule').textContent = (tabs.length > 1 ? name + ' schedule' : 'Schedule') + ' ↓';
   }
 
@@ -3516,6 +3623,11 @@
   rulesDialog.addEventListener('click', function (e) {
     // The backdrop is the dialog element itself; its content covers the rest.
     if (e.target === rulesDialog || e.target.closest('.rules-close')) rulesDialog.close();
+    var jump = e.target.closest ? e.target.closest('[data-jump]') : null;
+    if (!jump) return;
+    var to = rulesDialog.querySelector('[id="' + jump.getAttribute('data-jump') + '"]');
+    to.scrollIntoView({ block: 'start' });
+    to.focus({ preventScroll: true });
   });
   document.addEventListener('click', function (e) {
     var link = e.target.closest ? e.target.closest('a.rule-link') : null;
@@ -3885,6 +3997,21 @@
     // An empty hash is the page as it opens; leave it be rather than write the defaults in.
     if (location.hash) syncHash();
   }
+
+  // The comparison sits after the schedule; this opens it from under the cards.
+  document.addEventListener('click', function (e) {
+    if (!e.target.closest || !e.target.closest('.compare-open')) return;
+    var compare = document.querySelector('details.compare');
+    compare.open = true;
+    compare.scrollIntoView({ block: 'start', behavior: REDUCED_MOTION ? 'auto' : 'smooth' });
+    compare.querySelector('summary').focus({ preventScroll: true });
+  });
+
+  // Rule points on calendar days are off until asked for, for every option alike (#272).
+  document.addEventListener('change', function (e) {
+    if (!e.target.classList || !e.target.classList.contains('points-box')) return;
+    document.body.classList.toggle('show-points', e.target.checked);
+  });
 
   window.addEventListener('hashchange', applyHash);
 
