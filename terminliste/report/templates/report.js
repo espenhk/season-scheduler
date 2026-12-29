@@ -2274,7 +2274,15 @@
   };
 
   function storageKey(data) {
-    return ['terminliste-moves', DATA.export.season, DATA.options.indexOf(data) + 1, DATA.export.build].join(':');
+    return ['terminliste-moves', DATA.export.season, DATA.options.indexOf(data) + 1, DATA.export.solved].join(':');
+  }
+
+  // uid -> the fixture's key on its generated date. A build may add cup or European
+  // entries before the league matches, so a uid alone does not name a match for long.
+  function matchKeys(data) {
+    var keys = {};
+    data.matches.forEach(function (m, i) { keys[DATA.shared.length + i] = m.c + '-' + m.d + '-' + m.h + '-' + m.a; });
+    return keys;
   }
 
   // The device may refuse storage (a sandbox, a full quota); moves then last as long as the page.
@@ -2282,8 +2290,12 @@
     var out = {};
     try {
       var moves = movesIn(data);
+      var keys = matchKeys(data);
+      var uids = {};
+      Object.keys(keys).forEach(function (uid) { uids[keys[uid]] = uid; });
       (JSON.parse(window.localStorage.getItem(storageKey(data))) || []).forEach(function (pair) {
-        if ((moves[pair[0]] || []).some(function (m) { return m.to === pair[1]; })) out[pair[0]] = pair[1];
+        var uid = uids[pair[0]];
+        if ((moves[uid] || []).some(function (m) { return m.to === pair[1]; })) out[uid] = pair[1];
       });
     } catch (e) { /* nothing stored */ }
     return out;
@@ -2292,7 +2304,8 @@
   Option.prototype.store = function () {
     var ticked = this.ticked;
     try {
-      var pairs = this.tickedUids().map(function (uid) { return [uid, ticked[uid]]; });
+      var keys = matchKeys(this.data);
+      var pairs = this.tickedUids().map(function (uid) { return [keys[uid], ticked[uid]]; });
       if (pairs.length) window.localStorage.setItem(storageKey(this.data), JSON.stringify(pairs));
       else window.localStorage.removeItem(storageKey(this.data));
     } catch (e) { /* not kept */ }
@@ -2489,6 +2502,10 @@
     return text.charAt(0) === '-' ? text : '+' + text;
   }
 
+  function ruleChange(delta) {
+    return (Math.round(delta * 10) ? signed(delta) : '±0') + ' rule points';
+  }
+
   // The option's score wherever it is shown; null puts the generated one back. With two or
   // more moves the figure is a sum of single moves, so it is marked approximate (#267).
   function paintScore(data, moved) {
@@ -2500,7 +2517,8 @@
     var numbers = [tab.querySelector('.score'), panel.querySelector('.total'), panel.querySelector('.bar-score')];
     var text = moved ? (moved.count > 1 ? '≈' : '') + moved.points.toFixed(1) : null;
     // To the same decimal as the adjusted figure, so the two compare.
-    var before = moved ? 'before moves: ' + data.alternatives.score.points.toFixed(1) : '';
+    // Most single moves shift the 0-100 score by under 0.1, so the rule points are said too.
+    var before = moved ? 'before moves: ' + data.alternatives.score.points.toFixed(1) + ' · ' + ruleChange(moved.delta) : '';
     numbers.forEach(function (node, i) {
       if (!node) return;
       // The number is the one bare text node among the labels around it.
@@ -2575,7 +2593,7 @@
     var score = this.data.alternatives && this.data.alternatives.score;
     var bars = this.panel.querySelectorAll('.moved-bar');
     var said = !moved ? '' : 'Includes ' + plural(uids.length, 'moved match', 'moved matches') + '; ' +
-      score.points.toFixed(1) + ' as generated.' + (moved.count > 1 ? ' Together they may break rules that neither breaks alone.' : '') +
+      score.points.toFixed(1) + ' as generated, ' + ruleChange(moved.delta) + '.' + (moved.count > 1 ? ' Together they may break rules that neither breaks alone.' : '') +
       (moved.broken ? ' Breaks a hard rule: ' + moved.broken + '.' : '');
     bars.forEach(function (bar) {
       bar.hidden = !moved;

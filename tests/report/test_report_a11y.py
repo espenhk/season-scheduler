@@ -260,13 +260,21 @@ def test_calendar_days_name_holds_their_visible_text(browser, rules_url, viewpor
 def test_names_read_in_order_with_separators(browser, rules_url):
     """Pins what is announced: the description, a full stop, then the drawn pieces."""
     desktop = _open(browser, rules_url)
-    assert _accessible_name(desktop.locator("#tab-2")).startswith(
+    assert _accessible_name(desktop.locator("#tab-2")) == (
         "Option 2, top score, score 84 / 100 strong, ✓ Breaks no hard rule, "
+        "— on the preferred weekday 1 back-to-back home days"
     )
     body = _view(desktop, "month-calendar")
     day = body.locator(f'.cal-day[data-date="{DAY}"]')
-    assert _accessible_name(day).startswith("Saturday 6 June 2026: ")
+    spoken = "Saturday 6 June 2026: NM Cup 1, cl 1, elite 2; 4 games; net +10.5 pts. 6"
+    assert _accessible_name(day) == f"{spoken} NM CL ELI 2"
     desktop.context_ref.close()
+
+    phone = _open(browser, rules_url, viewport="phone")
+    body = _view(phone, "month-calendar")
+    # A phone draws the dots without their codes.
+    assert _accessible_name(body.locator(f'.cal-day[data-date="{DAY}"]')) == f"{spoken} 2"
+    phone.context_ref.close()
 
 
 def test_the_competitions_reset_chip_name_holds_its_visible_text(browser, rules_url):

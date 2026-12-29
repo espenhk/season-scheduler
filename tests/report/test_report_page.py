@@ -33,7 +33,8 @@ from report_support import (  # noqa: E402
     _report_url,
     _world,
     control_label,
-    leagues_by_round,
+    leagues_only,
+    open_by_round,
     press_view,
 )
 
@@ -53,7 +54,7 @@ def page(browser, report_url):
     page.on("console", lambda m: page.problems.append(m.text) if m.type == "error" else None)
     page.on("pageerror", lambda e: page.problems.append(str(e)))
     page.goto(report_url)
-    leagues_by_round(page)
+    open_by_round(page)
     yield page
     assert page.problems == []
     page.close()
@@ -331,7 +332,7 @@ def touch_page(browser, report_url):
     page.on("console", lambda m: page.problems.append(m.text) if m.type == "error" else None)
     page.on("pageerror", lambda e: page.problems.append(str(e)))
     page.goto(report_url)
-    leagues_by_round(page)
+    open_by_round(page)
     yield page
     assert page.problems == []
     context.close()
@@ -628,7 +629,7 @@ def test_a_click_without_pointer_type_still_shows_the_tooltip_first_on_a_no_hove
     )
     page = context.new_page()
     page.goto(report_url)
-    leagues_by_round(page)
+    open_by_round(page)
     assert page.evaluate("matchMedia('(hover: none)').matches")
     body = _view(page, "combined-calendar")
     badge = _club_a_men(body, ".fx").locator(f'.flag[data-rule="{PAIR}"]')
@@ -668,7 +669,7 @@ def short_page(browser, report_url):
     page.on("console", lambda m: page.problems.append(m.text) if m.type == "error" else None)
     page.on("pageerror", lambda e: page.problems.append(str(e)))
     page.goto(report_url)
-    leagues_by_round(page)
+    open_by_round(page)
     yield page
     assert page.problems == []
     page.close()
@@ -748,7 +749,7 @@ def test_a_phone_opens_the_day_inline_without_horizontal_overflow(browser, repor
     page.on("console", lambda m: problems.append(m.text) if m.type == "error" else None)
     page.on("pageerror", lambda e: problems.append(str(e)))
     page.goto(report_url)
-    leagues_by_round(page)
+    open_by_round(page)
     body = _view(page, "month-calendar")
 
     body.locator(f'.cal-day[data-date="{DAY}"]').tap()
@@ -893,7 +894,7 @@ def midweek_page(browser, midweek_url):
     page.on("console", lambda m: page.problems.append(m.text) if m.type == "error" else None)
     page.on("pageerror", lambda e: page.problems.append(str(e)))
     page.goto(midweek_url)
-    leagues_by_round(page)
+    open_by_round(page)
     yield page
     assert page.problems == []
     page.close()
@@ -996,7 +997,7 @@ def rules_page(browser, rules_url):
     page.on("console", lambda m: page.problems.append(m.text) if m.type == "error" else None)
     page.on("pageerror", lambda e: page.problems.append(str(e)))
     page.goto(rules_url)
-    leagues_by_round(page)
+    open_by_round(page)
     yield page
     assert page.problems == []
     page.close()
@@ -1283,7 +1284,7 @@ def test_two_teams_of_one_club_at_home_on_the_same_day_are_a_flagged_clash(clash
     context = browser.new_context(viewport={"width": 1280, "height": 900})
     page = context.new_page()
     page.goto(clash_url)
-    leagues_by_round(page)
+    open_by_round(page)
     page.select_option("#panel-1 .club-select", "club_a")
     first = page.locator("#panel-1 .tl-row").nth(0)
     assert "tl-clash" in first.get_attribute("class")
@@ -1333,7 +1334,7 @@ def test_a_tie_with_no_venue_decided_is_marked_and_never_paired(tbd_url, browser
     context = browser.new_context(viewport={"width": 1280, "height": 900})
     page = context.new_page()
     page.goto(tbd_url)
-    leagues_by_round(page)
+    open_by_round(page)
     _show_cups_and_europe(page)
     page.select_option("#panel-1 .club-select", "club_a")
     rows = page.locator("#panel-1 .tl-row")
@@ -1491,7 +1492,7 @@ def test_the_score_explanation_and_club_breakdown_fit_a_phone_without_overflow(b
     page.on("console", lambda m: problems.append(m.text) if m.type == "error" else None)
     page.on("pageerror", lambda e: problems.append(str(e)))
     page.goto(report_url)
-    leagues_by_round(page)
+    open_by_round(page)
     _open_filters(page)
     page.select_option("#panel-1 .club-select", "club_a")
     page.click("#panel-1 .how-scored > summary")
@@ -1542,7 +1543,7 @@ def test_the_club_breakdown_is_a_card_per_rule_on_a_phone(browser, report_url):
     )
     page = context.new_page()
     page.goto(report_url)
-    leagues_by_round(page)
+    open_by_round(page)
     _open_filters(page)
     page.select_option("#panel-1 .club-select", "club_a")
     page.locator("#panel-1 .scope-breakdown > summary").click()
@@ -1600,7 +1601,7 @@ def test_the_comparison_fits_a_phone_screen_without_overflow(browser, report_url
     page.on("console", lambda m: page.problems.append(m.text) if m.type == "error" else None)
     page.on("pageerror", lambda e: page.problems.append(str(e)))
     page.goto(report_url)
-    leagues_by_round(page)
+    open_by_round(page)
     page.tap(".compare > summary")
     assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
     # The table fits its own wrapper, so it never has to scroll sideways on a phone.
@@ -1620,7 +1621,7 @@ def test_a_phone_gets_the_comparison_folded_under_the_cards(browser, report_url)
     page.on("console", lambda m: page.problems.append(m.text) if m.type == "error" else None)
     page.on("pageerror", lambda e: page.problems.append(str(e)))
     page.goto(report_url)
-    leagues_by_round(page)
+    open_by_round(page)
     assert page.locator(".compare .cmp").is_hidden()
     assert page.locator(".card-numbers").first.is_visible()
     page.tap(".compare > summary")
@@ -1649,7 +1650,7 @@ def _open_month(browser, url, viewport=None, touch=False):
     page.on("console", lambda m: page.problems.append(m.text) if m.type == "error" else None)
     page.on("pageerror", lambda e: page.problems.append(str(e)))
     page.goto(url)
-    leagues_by_round(page)
+    open_by_round(page)
     return page
 
 
@@ -1770,7 +1771,7 @@ def _desktop_page(browser, url):
     page.on("console", lambda m: page.problems.append(m.text) if m.type == "error" else None)
     page.on("pageerror", lambda e: page.problems.append(str(e)))
     page.goto(url)
-    leagues_by_round(page)
+    open_by_round(page)
     yield page
     assert page.problems == []
     page.close()
@@ -1790,55 +1791,63 @@ def _visible_pane(page):
     return page.locator("#panel-1 .view-pane:not([hidden]) .pane-body")
 
 
-def test_the_page_opens_on_the_two_leagues_with_cups_and_europe_switched_off(page):
+def test_the_page_opens_with_leagues_cups_and_europe_all_shown(page):
     buttons = page.locator("#panel-1 .kind-btn[data-kind]")
     assert _texts(buttons) == ["Leagues", "Cups", "Europe"]
-    assert [b.get_attribute("aria-pressed") for b in buttons.all()] == ["true", "false", "false"]
+    assert [b.get_attribute("aria-pressed") for b in buttons.all()] == ["true"] * 3
     assert page.locator("#panel-1 .kind-clear").is_hidden()
-    assert _view(page, "combined-calendar").locator(".fx").count() == 3  # the three league matches
+    assert _view(page, "combined-calendar").locator(".fx").count() == 5
 
 
-def test_competition_chips_filter_the_views_and_clearing_them_restores_the_leagues(page):
+def test_competition_chips_filter_the_views_and_clearing_them_restores_everything(page):
     body = _view(page, "combined-calendar")
     page.click('#panel-1 .kind-btn[data-kind="cup"]')
     assert body.locator(".fx").count() == 4
     page.click('#panel-1 .kind-btn[data-kind="european"]')
-    assert body.locator(".fx").count() == 5
-    page.click('#panel-1 .kind-btn[data-kind="league"]')
-    assert body.locator(".fx").count() == 2
-    # On a desktop the pressed buttons show the choice, so the clear chip stays out of the bar.
-    assert page.locator("#panel-1 .kind-clear").text_content().strip() == "Shown: Cups + Europe ×"
-    assert page.locator("#panel-1 .kind-clear").is_hidden()
-    page.click('#panel-1 .kind-btn[data-kind="league"]')
-    page.click('#panel-1 .kind-btn[data-kind="cup"]')
-    page.click('#panel-1 .kind-btn[data-kind="european"]')
     assert body.locator(".fx").count() == 3
+    page.click('#panel-1 .kind-btn[data-kind="league"]')
+    assert body.locator(".fx").count() == 0
+    # On a desktop the pressed buttons show the choice, so the clear chip stays out of the bar.
+    assert page.locator("#panel-1 .kind-clear").text_content().strip() == "Shown: none ×"
+    assert page.locator("#panel-1 .kind-clear").is_hidden()
+    for kind in ("league", "cup", "european"):
+        page.click(f'#panel-1 .kind-btn[data-kind="{kind}"]')
+    assert body.locator(".fx").count() == 5
 
 
-def test_competition_chips_reach_the_month_dots_the_strip_and_the_sections(page):
+def test_competition_chips_reach_the_month_dots_and_the_sections(page):
     cell = _view(page, "month-calendar").locator('.cal-day[data-date="2026-06-06"]')
-    assert cell.locator(".cal-comp").count() == 1  # the league match alone
-    page.click('#panel-1 .kind-btn[data-kind="cup"]')
-    assert cell.locator(".cal-comp").count() == 2  # and the cup round
+    assert cell.locator(".cal-comp").count() == 3  # the league match, the cup round and the leg
+    page.click('#panel-1 .kind-btn[data-kind="european"]')
+    assert cell.locator(".cal-comp").count() == 2
 
     body = _view(page, "by-competition")
     page.click('#panel-1 .kind-btn[data-kind="european"]')
     page.click('#panel-1 .kind-btn[data-kind="league"]')
     assert _texts(body.locator(".comp-name")) == ["NM Cup", "cl"]
-    # With the leagues off, every season-strip round has nothing shown.
-    assert (
-        page.locator("#panel-1 .strip-cell[disabled]").count()
-        == page.locator("#panel-1 .strip-cell").count()
-    )
 
 
-def test_competition_choice_carries_across_the_option_tabs(page):
+def test_competition_choice_carries_across_the_option_cards(page):
     page.click('#panel-1 .kind-btn[data-kind="cup"]')
     page.click('.tab[data-panel="panel-2"]')
-    assert page.get_attribute('#panel-2 .kind-btn[data-kind="cup"]', "aria-pressed") == "true"
-    assert page.get_attribute('#panel-2 .kind-btn[data-kind="european"]', "aria-pressed") == "false"
+    assert page.get_attribute('#panel-2 .kind-btn[data-kind="cup"]', "aria-pressed") == "false"
+    assert page.get_attribute('#panel-2 .kind-btn[data-kind="european"]', "aria-pressed") == "true"
     assert page.get_attribute('#panel-2 .kind-btn[data-kind="league"]', "aria-pressed") == "true"
-    page.click('.tab[data-panel="panel-1"]')
+
+
+def test_switching_options_keeps_the_view_month_day_club_and_rule(page):
+    page.select_option("#panel-1 .month-select", "2026-06")
+    _view(page, "month-calendar")
+    page.select_option("#panel-1 .club-select", "club_a")
+    page.click('#panel-1 button[data-date="2026-06-06"]')
+    page.select_option("#panel-1 .lens-select", PAIR)
+    page.click('.tab[data-panel="panel-2"]')
+    assert page.get_attribute("#panel-2", "data-current-view") == "month-calendar"
+    assert page.input_value("#panel-2 .month-select") == "2026-06"
+    assert page.input_value("#panel-2 .club-select") == "club_a"
+    assert page.input_value("#panel-2 .lens-select") == PAIR
+    selected = page.locator("#panel-2 .cal-day.selected")
+    assert selected.get_attribute("data-date") == "2026-06-06"
 
 
 def test_a_competition_section_collapses_and_opens_from_its_heading(page):
@@ -1898,7 +1907,8 @@ def test_the_combined_list_has_a_sticky_header_round_column_date_rows_and_a_text
 
 
 def test_reveal_lifts_a_competition_switched_off_to_show_its_fixture(page):
-    page.click('#panel-1 .kind-btn[data-kind="league"]')  # leagues off: nothing in the calendar
+    leagues_only(page)
+    page.click('#panel-1 .kind-btn[data-kind="league"]')  # all off: nothing in the calendar
     assert _visible_pane(page).locator(".fx").count() == 0
     item = page.locator(f'#panel-1 details.item[data-rule="{PAIR}"]')
     item.locator("summary").click()
@@ -1921,6 +1931,7 @@ def test_the_competition_chips_and_grouped_views_fit_a_phone_without_overflow(to
 
 
 def test_a_hint_above_each_view_names_the_hidden_competitions_and_shows_them(page):
+    leagues_only(page)
     pane = _view(page, "combined-calendar")
     hint = _visible_pane(page).locator("xpath=..").locator(".kind-hint")
     assert hint.is_visible()
@@ -2015,7 +2026,7 @@ def test_the_round_slot_overview_follows_the_selected_option(browser, slots_url)
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
     page.goto(slots_url)
-    leagues_by_round(page)
+    open_by_round(page)
     blocks = page.locator(".slot-block")
     assert [blocks.nth(i).evaluate("n => n.hidden") for i in range(2)] == [False, True]
     page.click("#tab-2")
@@ -2151,7 +2162,7 @@ def test_the_home_away_label_reaches_the_list_and_the_month_detail(page):
 def test_a_home_fixture_reads_h_and_vs(browser, rules_url):
     page = browser.new_page(viewport={"width": 1280, "height": 900})
     page.goto(rules_url)
-    leagues_by_round(page)
+    open_by_round(page)
     _view(page, "by-competition")
     page.select_option("#panel-1 .club-select", "opp1")
     cards = _texts(_visible_pane(page).locator(".fx"))
@@ -2163,7 +2174,10 @@ def test_a_home_fixture_reads_h_and_vs(browser, rules_url):
 
 def test_a_weekday_off_the_leagues_preferred_day_is_boxed_in_the_day_heading(page):
     body = _view(page, "by-competition")
-    heads = {_texts(h)[0].split(" —")[0]: h for h in body.locator(".day-head").all()}
+    # The first heading of each day is a league's; the cup and European sections follow.
+    heads = {}
+    for head in body.locator(".day-head").all():
+        heads.setdefault(_texts(head)[0].split(" —")[0], head)
     assert (
         "off" in heads["Sat 6 Jun"].locator(".wd").get_attribute("class").split()
     )  # elite prefers Sunday
@@ -2191,7 +2205,7 @@ def test_the_dark_theme_turns_the_page_and_its_tints_dark(browser, report_url):
     for scheme in ("light", "dark"):
         page = browser.new_page(viewport={"width": 1280, "height": 900}, color_scheme=scheme)
         page.goto(report_url)
-        leagues_by_round(page)
+        open_by_round(page)
         _view(page, "by-competition")
         colours[scheme] = page.evaluate(
             """() => [document.body, document.querySelector('.card'), document.querySelector('.fx')]
@@ -2212,7 +2226,7 @@ def test_the_printed_page_drops_the_controls_and_opens_the_views_collapsed_secti
 ):
     page = browser.new_page(viewport={"width": 1280, "height": 900})
     page.goto(chip_url)
-    leagues_by_round(page)
+    open_by_round(page)
     _show_cups_and_europe(page)
     page.emulate_media(media="print")
     for selector in ("#panel-1 .view-toggle", "#panel-1 .bar-filters", ".overview", ".dock"):
@@ -2241,7 +2255,7 @@ def phone(browser, report_url):
     page.on("console", lambda m: page.problems.append(m.text) if m.type == "error" else None)
     page.on("pageerror", lambda e: page.problems.append(str(e)))
     page.goto(report_url)
-    leagues_by_round(page)
+    open_by_round(page)
     yield page
     assert page.problems == []
     context.close()
@@ -2343,12 +2357,12 @@ def test_a_phone_folds_each_round_under_its_summary_and_expand_all_opens_them(ph
     assert first.locator(".fixtures").is_hidden()
 
     body.locator(".expand-all").tap()
-    assert body.locator(".round .fixtures:visible").count() == 3
+    assert body.locator(".round .fixtures:visible").count() == 5  # and the cup and European two
     assert body.locator(".expand-all").inner_text() == "Collapse all rounds"
     _view(phone, "combined-calendar")  # one choice for every round-like view
     assert phone.locator("#panel-1 .round .fixtures:visible").count() > 0
     _view(phone, "by-competition").locator(".expand-all").tap()
-    assert body.locator(".round .fixtures:visible").count() == 0
+    assert body.locator(".round .fixtures:visible").count() == 2  # those never fold
 
 
 def test_a_fold_the_reader_opened_survives_a_redraw(phone):
@@ -2455,6 +2469,7 @@ def test_a_phones_info_icon_is_not_covered_by_the_description_below_it(phone):
 
 
 def test_the_round_folds_follow_a_viewport_crossing_600px(phone):
+    # Three league rounds fold on a phone; the cup and European rounds are always open.
     body = _view(phone, "by-competition")
     assert body.locator(".round.collapsible").count() == 3
     phone.set_viewport_size({"width": 1280, "height": 900})
@@ -2462,11 +2477,11 @@ def test_the_round_folds_follow_a_viewport_crossing_600px(phone):
         "!document.querySelector('#panel-1 .round.collapsible')"
     )  # the redraw is async
     assert body.locator(".round.collapsible").count() == 0
-    assert body.locator(".round .fixtures:visible").count() == 3
+    assert body.locator(".round .fixtures:visible").count() == 5
     phone.set_viewport_size({"width": 390, "height": 844})
     phone.wait_for_function("document.querySelector('#panel-1 .round.collapsible')")
     assert body.locator(".round.collapsible").count() == 3
-    assert body.locator(".round .fixtures:visible").count() == 0
+    assert body.locator(".round .fixtures:visible").count() == 2
 
 
 def test_the_fold_state_carries_to_the_other_option(phone):
@@ -2484,7 +2499,7 @@ def test_the_fold_state_carries_to_the_other_option(phone):
 def test_a_day_a_team_plays_only_if_it_advances_is_marked_and_listed(browser, maybe_url):
     page = browser.new_page(viewport={"width": 1280, "height": 900})
     page.goto(maybe_url)
-    leagues_by_round(page)
+    open_by_round(page)
     body = _view(page, "month-calendar")
     day = body.locator('.cal-day[data-date="2026-06-13"]')
 

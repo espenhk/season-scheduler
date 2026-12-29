@@ -1598,7 +1598,8 @@ def test_header_intro_stamp_commit_and_links(monkeypatch):
         generated_at=datetime(2026, 11, 13, 9, 5, tzinfo=UTC),
     )
     header = rendered.split("<header>")[1].split("</header>")[0]
-    assert "Pick one, then read its schedule." in header or "schedule" in header
+    assert "Fixture lists for both leagues, planned together." in " ".join(header.split())
+    assert "Its score and schedule are below." in header
     assert "generated Fri 13 Nov 2026 09:05 UTC" in header
     assert "<code>abc1234</code>" in header
     assert 'href="https://github.com/espenhk/season-scheduler"' in header

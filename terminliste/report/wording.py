@@ -95,7 +95,8 @@ class Wording:
         # Only ids with an underscore or digit, so an ordinary word is never taken for one.
         self._names = {key: name for key, name in names.items() if "_" in key}
         ids = "|".join(sorted(map(re.escape, self._names), key=len, reverse=True))
-        self._ids = re.compile(rf"\b(?:{ids})\b") if ids else None
+        # Not inside a file name or path, which is left as written.
+        self._ids = re.compile(rf"(?<![/.\w])(?:{ids})(?![\w/]|\.\w)") if ids else None
 
     def __call__(self, text: str) -> str:
         text = _TRIGGERS.sub(lambda m: f"if {self._triggers(m[1].split(', '))}", text)

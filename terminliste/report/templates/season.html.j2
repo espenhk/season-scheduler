@@ -97,6 +97,9 @@
   .card-holds b { font-size: 15px; white-space: nowrap; }
   .before-moves { font-size: 12.5px; color: var(--muted); font-weight: 400; }
   .before-moves[hidden] { display: none; }
+  /* In the bar it takes a line of its own where there is no room beside the score. */
+  .bar-summary { flex-wrap: wrap; }
+  .bar-summary .before-moves { min-width: 0; white-space: normal; grid-column: 1 / -1; }
   details.compare, details.solvers { margin: 16px 0 0; border: 1px solid var(--line); border-radius: 8px; padding: 0 16px; }
   details.compare[open], details.solvers[open] { padding-bottom: 14px; }
   .compare > summary h2, .solvers > summary h2 { display: inline; margin: 0; font-size: 16px; }
@@ -421,7 +424,8 @@
      Stacking order: bar (10) < tooltips (20). The legend popover lives inside the bar. */
   .controls {
     position: sticky; top: 0; z-index: 10;
-    margin: 26px calc(-1 * var(--panel-pad)) 0; padding: 8px var(--panel-pad);
+    /* No wider than the page's narrowest gutter, or it scrolls sideways. */
+    margin: 26px calc(-1 * min(var(--panel-pad), 12px)) 0; padding: 8px min(var(--panel-pad), 12px);
     background: var(--panel); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line);
     box-shadow: 0 3px 8px rgba(0, 0, 0, 0.06);
     display: grid; gap: 6px 14px; align-items: center;
@@ -1163,6 +1167,9 @@
     .info-icon:hover::before, .info-icon:focus-visible::before { background: var(--accent); color: var(--on-accent); }
     .cal-day { min-height: 44px; }
     .month-list .day-head { margin: 8px 0 2px; }
+    /* The tag of a moved match wraps with the card rather than running off it. */
+    .fx-visual { flex-wrap: wrap; white-space: normal; }
+    .moved-tag, .prov-tag { white-space: normal; }
     .phone-desc {
       position: static; width: auto; height: auto; margin: 2px 0 0; overflow: visible; clip: auto; white-space: normal;
     }
@@ -1773,8 +1780,8 @@
   <details class="fairness">
     <summary>Fairness across teams — is any one team favoured or penalised?</summary>
     <div class="desc" style="margin-top:8px">
-      Per-rule counts for every team (or, for the two club-coupling rules,
-      every dual club). A rule flagged ⚠ has a wider gap between its
+      Per-rule counts for the clubs with a team in both leagues: each of their teams, or,
+      for the two club-coupling rules, the club. A rule flagged ⚠ has a wider gap between its
       best- and worst-treated team than the rule's own average — worth a
       look before this schedule is accepted.
     </div>

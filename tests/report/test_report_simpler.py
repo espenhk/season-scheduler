@@ -5,11 +5,16 @@ Uses the browser fixtures of `conftest.py` and skips under the same conditions.
 
 from __future__ import annotations
 
+import html
+import re
+import subprocess
+import sys
 from datetime import date
+from pathlib import Path
 
 import factories as f
 import pytest
-from report_support import _FixedTravel, _world, open_summaries
+from report_support import _FixedTravel, _world, open_summaries, press_view
 
 from terminliste.contingency import ContingencyPlanner
 from terminliste.report.render import render_report
@@ -20,6 +25,7 @@ from terminliste.solvers.base import Candidate, SolverResult
 
 pytest.importorskip("playwright.sync_api")
 
+ROOT = Path(__file__).resolve().parents[2]
 SAT = date(2026, 6, 6)
 # Two matches that a cup round may move, and a cup round in the year after the season's.
 ADVANCE = date(2026, 6, 4)
@@ -278,3 +284,88 @@ def test_fairness_lists_only_clubs_with_a_team_in_both_leagues(page):
     section.locator(":scope > summary").click()
     labels = section.locator(".flabel").all_inner_texts()
     assert labels and all(label.startswith(("Club A", "Club B")) for label in labels)
+
+
+@pytest.fixture(scope="module", params=["2026", "2027"])
+def season_page(request, tmp_path_factory):
+    """A real season as the build draws it: closed days, warnings, round notes and the
+    published list included."""
+    out = tmp_path_factory.mktemp("real")
+    args = ["generate", "--season", request.param, "--iterations", "600", "--restarts", "2"]
+    subprocess.run(
+        [sys.executable, "cli.py", *args, "--seed", "1", "--with-baseline", "--out", str(out)],
+        cwd=ROOT,
+        check=True,
+        capture_output=True,
+    )
+    return int(request.param), out / f"{request.param}.html"
+
+
+def _later_dates(text: str, year: int) -> list[str]:
+    """What in `text` dates something after `year`, with some words around it."""
+    later = rf"(?<![\w/.-]){year + 1}(?![\w/]|-(?!\d\d-))"
+    return [text[max(0, m.start() - 60) : m.end() + 20] for m in re.finditer(later, text)]
+
+
+def test_a_real_seasons_page_holds_no_date_after_its_own_year(season_page):
+    year, path = season_page
+    source = path.read_text(encoding="utf-8")
+    # The script and style are code, and the header dates the build itself.
+    source = re.sub(r"<style.*?</style>|<header>.*?</header>", "", source, flags=re.DOTALL)
+    source = re.sub(r"<script>.*?</script>", "", source, flags=re.DOTALL)
+    source = re.sub(r'"solved":"[^"]*"', "", source)
+    assert _later_dates(html.unescape(source), year) == []
+
+
+def test_no_view_of_a_real_season_shows_a_later_date(browser, season_page):
+    year, path = season_page
+    page = _open(browser, path.as_uri())
+    open_summaries(page)
+    panel = "#panel-1"
+    page.locator(f'{panel} .view-btn[data-view="ground"]').click()
+    grounds = page.eval_on_selector_all(
+        f"{panel} .ground-select option", "o => o.map(x => x.value)"
+    )
+    drawn: list[str] = []
+    for ground in filter(None, grounds):
+        page.select_option(f"{panel} .ground-select", ground)
+        drawn += page.eval_on_selector_all(
+            f"{panel} .ground-row", "rows => rows.map(r => r.getAttribute('data-date'))"
+        )
+    assert drawn and max(drawn) <= f"{year}-12-31"
+    clubs = page.eval_on_selector_all(f"{panel} .club-select option", "o => o.map(x => x.value)")
+    for club in filter(None, clubs):
+        page.select_option(f"{panel} .club-select", club)
+        for view in ("club-timeline", "ground"):
+            page.locator(f'{panel} .view-btn[data-view="{view}"]').click()
+    page.select_option(f"{panel} .club-select", "")
+    words = []
+    for view in ("combined-calendar", "month-calendar", "combined-list", "by-competition"):
+        page.locator(f'{panel} .view-btn[data-view="{view}"]').click()
+        words.append(page.locator(f"{panel} .view-pane[data-view='{view}']").inner_text())
+        words += page.eval_on_selector_all(f"{panel} [title]", "n => n.map(x => x.title)")
+    page.click(".rules-open")
+    words.append(page.locator("dialog.rules-dialog").inner_text())
+    assert _later_dates(" ".join(words), year) == []
+    assert page.problems == []
+    page.context.close()
+
+
+@pytest.mark.parametrize("width", [620, 640, 768, 900, 1024, 1110])
+def test_the_page_does_not_scroll_sideways_between_phone_and_desktop(browser, simple_url, width):
+    page = _open(browser, simple_url, width=width)
+    open_summaries(page)
+    assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+    page.context.close()
+
+
+def test_a_moved_matchs_tag_fits_its_card_on_a_phone(browser, simple_url):
+    page = _open(browser, simple_url, width=390)
+    press_view(page, "combined-calendar")
+    body = page.locator('#panel-1 .view-pane[data-view="combined-calendar"]')
+    body.locator(".fx .move-btn").first.click()
+    card = body.locator(".fx", has=page.locator(".moved-tag"))
+    tag, box = card.locator(".moved-tag").bounding_box(), card.bounding_box()
+    assert tag["x"] >= box["x"] and tag["x"] + tag["width"] <= min(box["x"] + box["width"], 390)
+    assert "rule points" in page.locator("#tab-1 .before-moves").text_content()
+    page.context.close()

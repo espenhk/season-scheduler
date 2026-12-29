@@ -18,7 +18,7 @@ import math
 import re
 import subprocess
 from collections import defaultdict
-from collections.abc import Iterable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import replace
 from datetime import UTC, date, datetime
 from pathlib import Path
@@ -182,6 +182,10 @@ def render_report(
                 _, sep, rest = round_["text"].partition(" · ")
                 round_["text"] = dates + sep + rest
     shared_views = [view for view in shared_views if view["rounds"]]
+    for view in shared_views:
+        for round_ in view["rounds"]:
+            if _names_a_later_year(round_.get("note") or "", season.year):
+                round_["note"] = ""
     calendar_legend = _calendar_legend(world, competition_colors)
     teams = payload.team_table(world)
     # Events are worded once, on copies: what is scored and written as JSON stays by id.
@@ -210,6 +214,7 @@ def render_report(
             None if evaluation else scorer,
             Grounds(world, season),
             wording,
+            season.year,
         )
         for candidate, evaluation in zip(
             candidates, [None] * len(result.candidates) + evaluations, strict=True
@@ -228,6 +233,7 @@ def render_report(
         option["tag_short"] = _TAG_SHORT.get(option["tag"])
     comparison = _comparison_view(world, candidates, options, rule_ids, evaluations)
 
+    shown_season = _within_year(season)
     header = _header_view(
         season, full_diagnostics, generated_at or datetime.now(UTC), json_name, solve_record
     )
@@ -244,7 +250,11 @@ def render_report(
             dual_club_ids,
             Grounds(world, season),
         ),
-        "export": {"season": season.id, "build": header["commit"] or header["generated"]},
+        # When the schedules were solved, else this build: what a device's moves belong to.
+        "export": {
+            "season": season.id,
+            "solved": solve_record[0].isoformat() if solve_record else header["generated"],
+        },
         "tint": {"good": TINT_GOOD, "cost": TINT_COST},
         "curve": {
             "ceiling": INFEASIBLE_CEILING,
@@ -256,7 +266,7 @@ def render_report(
         },
         "preferred": _preferred_days(world, competitions),
         "moveKinds": [KIND_LABELS[kind] for kind in KIND_ORDER],
-        "closures": _closures(world, season),
+        "closures": _closures(world, shown_season),
         # Dates a team plays only if it advances: one line per team and round.
         "maybe": maybe_by_day(world, season, commitments or CommitmentSet()),
         "shared": [payload.shared_entry_wire(entry) for entry in shared_entries],
@@ -272,9 +282,14 @@ def render_report(
         banner_notes=[
             {"text": wording(str(n)), "severity": severity_of(n)}
             for n in result.notes
-            if severity_of(n) != "info"
+            if severity_of(n) != "info" and not _names_a_later_year(wording(str(n)), season.year)
         ],
-        info_notes=[wording(str(n)) for n in result.notes if severity_of(n) == "info"],
+        info_notes=[
+            text
+            for n in result.notes
+            if severity_of(n) == "info"
+            and not _names_a_later_year(text := wording(str(n)), season.year)
+        ],
         data_caveat=_data_caveat(world),
         run_facts=_run_facts(result),
         options=options,
@@ -284,11 +299,15 @@ def render_report(
         solver_groups=_solver_groups(result, solved, _leagues(world)),
         search_stats=_search_stats_view(result.search_stats, _leagues(world)),
         all_clubs=sorted(world.clubs.values(), key=lambda c: c.name),
-        warnings=[wording(str(w)) for w in warnings or []],
+        warnings=[
+            text
+            for w in warnings or []
+            if not _names_a_later_year(text := wording(str(w)), season.year)
+        ],
         rules_title=RULES_TITLE,
-        rules=build_rule_list(world, season),
+        rules=build_rule_list(world, shown_season),
         rules_doc_url=f"{REPO_URL}/blob/main/{SOURCE_DOC}",
-        season_exclusions=_season_exclusions(world, season),
+        season_exclusions=_season_exclusions(world, shown_season),
         slot_views=_slot_views(world, season, result),
         flag_legend=_flag_legend(options, hard_ids, _leagues(world)),
         description=_description(world, season, result, published),
@@ -509,6 +528,7 @@ def _build_option(
     scorer: Scorer | None = None,
     grounds: Grounds | None = None,
     wording: Wording | None = None,
+    year: int | None = None,
 ) -> dict:
     score = candidate.score
     limit = 200 if full_diagnostics else 4
@@ -546,7 +566,9 @@ def _build_option(
     gross = _gross_movement(score)
     return {
         "label": candidate.label,
-        "published": _published_view(world, evaluation) if evaluation else None,
+        "published": _published_view(world, evaluation, wording or str, year)
+        if evaluation
+        else None,
         "moves": moves,
         "calendar_legend": [
             {**row, "cls": payload.competition_class(row["id"])}
@@ -635,7 +657,12 @@ def _readable_date(iso: str) -> str:
         return iso
 
 
-def _published_view(world: World, evaluation: BaselineEvaluation) -> dict:
+def _published_view(
+    world: World,
+    evaluation: BaselineEvaluation,
+    wording: Callable[[str], str] = str,
+    year: int | None = None,
+) -> dict:
     """The explanation at the top of a published list's panel."""
     source, score = evaluation.source, evaluation.score
     broken = sorted((r for r in score.hard_results() if r.count), key=lambda r: -r.count)
@@ -674,8 +701,12 @@ def _published_view(world: World, evaluation: BaselineEvaluation) -> dict:
         "weekday_rule": rule_name("preferred_weekday"),
         "soft": score.soft_total,
         "split": split,
-        "expected": source.expected_hard_violations,
-        "warnings": evaluation.warnings,
+        "expected": [wording(str(entry)) for entry in source.expected_hard_violations],
+        "warnings": [
+            text
+            for entry in evaluation.warnings
+            if not (year and _names_a_later_year(text := wording(str(entry)), year))
+        ],
     }
 
 
@@ -1170,6 +1201,33 @@ def _overview(options: list[dict], comparison: dict | None) -> list[dict]:
         }
         for option, column in zip(options, columns, strict=True)
     ]
+
+
+def _names_a_later_year(text: str, year: int) -> bool:
+    """Whether `text` dates something after `year`: "Thu 25 Feb 2027" or "2027-02-25", not
+    "2026/27", "2027-28" or a file name."""
+    later = year + 1
+    return bool(re.search(rf"(?<![\w/.-]){later}(?![\w/]|-(?!\d\d-))", text))
+
+
+def _within_year(season: Season) -> Season:
+    """The season as its page shows it: no closed, reserved or preferred day after its own
+    calendar year (#267). Scoring and solving read the whole season."""
+    last = date(season.year, 12, 31)
+    fields = {name: getattr(season, name) for name in Season.model_fields}
+    for name, entries in fields.items():
+        if not isinstance(entries, list):
+            continue
+        shown = []
+        for entry in entries:
+            first = getattr(entry, "start", None) or getattr(entry, "date", None)
+            if first is not None and first > last:
+                continue
+            if first is not None and getattr(entry, "end", last) > last:
+                entry = entry.model_copy(update={"end": last})
+            shown.append(entry)
+        fields[name] = shown
+    return Season(**fields)
 
 
 def _closures(world: World, season: Season) -> dict:

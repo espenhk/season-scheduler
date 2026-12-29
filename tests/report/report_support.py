@@ -244,10 +244,21 @@ def open_summaries(page) -> None:
     )
 
 
-def leagues_by_round(page) -> None:
-    """Sets the page up for a test of one feature: the folded sections open, the cups and Europe
-    switched off and, where the desktop's week view would open, the rounds view (#267)."""
+def open_by_round(page) -> None:
+    """The page in its default state, with the folded sections open and, on a desktop, the
+    rounds view, where a test about rounds and their cards starts (#267)."""
     open_summaries(page)
+    page.evaluate(
+        """() => {
+          if (!window.matchMedia('(max-width: 600px)').matches)
+            document.querySelector('.panel:not([hidden]) .view-btn[data-view="by-competition"]').click();
+          history.replaceState(null, '', location.pathname);
+        }"""
+    )
+
+
+def leagues_only(page) -> None:
+    """Switches the cups and Europe off, for a test that needs the two leagues alone."""
     page.evaluate(
         """() => {
           const panel = document.querySelector('.panel:not([hidden])');
@@ -255,8 +266,6 @@ def leagues_by_round(page) -> None:
             const button = panel.querySelector(`.kind-btn[data-kind="${kind}"]`);
             if (button.getAttribute('aria-pressed') === 'true') button.click();
           }
-          if (!window.matchMedia('(max-width: 600px)').matches)
-            panel.querySelector('.view-btn[data-view="by-competition"]').click();
           history.replaceState(null, '', location.pathname);
         }"""
     )
