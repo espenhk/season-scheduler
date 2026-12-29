@@ -14,7 +14,13 @@ import pytest
 
 sync_api = pytest.importorskip("playwright.sync_api")
 
-from report_support import _base_matches, _report_url, _world  # noqa: E402
+from report_support import (  # noqa: E402
+    _base_matches,
+    _report_url,
+    _world,
+    open_summaries,
+    press_view,
+)
 
 from terminliste.external_schedule import load_external_schedule  # noqa: E402
 from terminliste.report.render import render_report  # noqa: E402
@@ -60,7 +66,7 @@ def _hash(page):
 
 
 def _view(page, name, panel="#panel-1"):
-    page.click(f'{panel} .view-btn[data-view="{name}"]')
+    press_view(page, name, panel)
 
 
 def _active_view(page, panel="#panel-1"):
@@ -69,7 +75,7 @@ def _active_view(page, panel="#panel-1"):
 
 def _selected_tab(page):
     return page.evaluate(
-        "[...document.querySelectorAll('.tab')].findIndex(t => t.getAttribute('aria-selected') === 'true') + 1"
+        "[...document.querySelectorAll('.tab')].findIndex(t => t.getAttribute('aria-pressed') === 'true') + 1"
     )
 
 
@@ -117,7 +123,7 @@ def test_the_hash_carries_the_lens_the_competitions_shown_and_the_list_filter(op
         "view": "combined-list",
         "rule": "rest_comfort",
         "only": "1",
-        "show": "league,cup",
+        "show": "league,european",
         "q": "Union",
     }
 
@@ -146,7 +152,7 @@ def test_a_picked_day_is_restored_with_its_games_open(open_page, report_url):
     page = open_page(report_url + "#option=1&view=month-calendar&date=2026-06-06")
     detail = page.locator("#panel-1 #cal-day-detail")
     assert "Club A" in detail.inner_text() or "A M" in detail.inner_text()
-    assert detail.locator("[data-uid]").count() == 1
+    assert detail.locator("[data-uid]").count() == 3  # the league game, the cup round and the leg
     assert (
         page.locator('#panel-1 button[data-date="2026-06-06"]').get_attribute("aria-expanded")
         == "true"
@@ -159,16 +165,16 @@ def test_values_that_name_nothing_are_dropped_and_the_hash_cleaned(open_page, re
         + "#option=9&view=nope&club=nobody&team=ghost&rule=made_up&only=1&show=bogus&date=2026-13-45&target=fx-nothing&junk"
     )
     assert _selected_tab(page) == 1
-    assert _active_view(page) == "by-competition"
+    assert _active_view(page) == "combined-calendar"
     assert page.locator("#panel-1 .club-select").input_value() == ""
-    assert _hash(page) == "#option=1&view=by-competition"
+    assert _hash(page) == "#option=1&view=combined-calendar"
 
 
 def test_the_timeline_needs_a_club_so_a_link_to_it_without_one_lands_on_the_default_view(
     open_page, report_url
 ):
     page = open_page(report_url + "#view=club-timeline")
-    assert _active_view(page) == "by-competition"
+    assert _active_view(page) == "combined-calendar"
     page = open_page(report_url + "#view=club-timeline&club=club_a")
     assert _active_view(page) == "club-timeline"
 
@@ -211,7 +217,7 @@ def test_back_and_forward_step_through_the_options_and_views(open_page, report_u
     assert page.locator("#panel-1 .club-select").input_value() == "club_a"
     page.go_back()
     page.wait_for_timeout(150)
-    assert _hash(page) == "" and _active_view(page) == "by-competition"
+    assert _hash(page) == "" and _active_view(page) == "combined-calendar"
     assert page.locator("#panel-1 .club-select").input_value() == ""
 
     page.go_forward()
@@ -328,12 +334,6 @@ def test_opening_a_card_puts_it_in_the_hash_and_changing_anything_else_drops_it(
     assert "target" not in _hash(page)
 
 
-def test_a_strip_jump_puts_the_round_in_the_hash(open_page, report_url):
-    page = open_page(report_url)
-    page.locator("#panel-1 .strip-cell").nth(1).click()
-    assert _hash(page).endswith(f"&target={LATE_ROUND}")
-
-
 # -- export ----------------------------------------------------------------------
 
 
@@ -359,7 +359,7 @@ def test_the_export_panel_opens_closes_and_says_what_it_holds(open_page, report_
     toggle.click()
     assert toggle.get_attribute("aria-expanded") == "true" and panel.is_visible()
     assert (
-        "Option 1: 3 league fixtures in the CSV, 3 fixtures in the calendar."
+        "Option 1: 3 league fixtures in the CSV, 5 fixtures in the calendar."
         in panel.locator(".export-scope").inner_text()
     )
     page.keyboard.press("Escape")
@@ -450,10 +450,10 @@ def test_the_calendar_is_a_well_formed_icalendar_with_crlf_lines(open_page, repo
         "END:VCALENDAR\r\n"
     )
     assert "\n" not in text.replace("\r\n", "")
-    assert text.count("BEGIN:VEVENT") == text.count("END:VEVENT") == 3
+    assert text.count("BEGIN:VEVENT") == text.count("END:VEVENT") == 5
     assert all(len(line.encode("utf-8")) <= 75 for line in text.split("\r\n"))
     uids = re.findall(r"^UID:(.+)$", _lf(text), re.M)
-    assert len(uids) == len(set(uids)) == 3
+    assert len(uids) == len(set(uids)) == 5
     for event in _events(text):
         fields = {line.split(":")[0].split(";")[0] for line in event if ":" in line}
         assert {"UID", "DTSTAMP", "DTSTART", "DTEND", "SUMMARY", "LOCATION"} <= fields
@@ -475,8 +475,6 @@ def test_kickoffs_are_oslo_times_written_in_utc_and_a_game_without_one_is_a_whol
 
 def test_the_calendar_follows_the_club_and_the_competitions_shown(open_page, report_url, tmp_path):
     page = open_page(report_url)
-    page.click('#panel-1 .kind-btn[data-kind="cup"]')
-    page.click('#panel-1 .kind-btn[data-kind="european"]')
     name, text = _calendar(page, tmp_path, club="club_a")
     assert name == "test-option-1-club_a.ics"
     summaries = re.findall(r"^SUMMARY:(.+)$", _lf(_unfold(text)), re.M)
@@ -556,7 +554,6 @@ def test_calendar_text_is_escaped_and_long_lines_fold_inside_the_75_octet_limit(
     tmp_path_factory, open_page, tmp_path
 ):
     page = open_page(_european_report(tmp_path_factory))
-    page.click('#panel-1 .kind-btn[data-kind="european"]')
     _, text = _calendar(page, tmp_path)
     lines = text.split("\r\n")
     assert any(line.startswith(" ") for line in lines), "a line was long enough to fold"
@@ -593,6 +590,7 @@ def test_the_raw_json_is_linked_when_the_report_has_one(tmp_path_factory, open_p
 
 def test_the_fairness_rows_are_built_on_first_opening_and_only_once(open_page, report_url):
     page = open_page(report_url)
+    open_summaries(page)
     section = page.locator("#panel-1 details.fairness")
     assert section.locator(".fairness-row").count() == 0
     section.locator("summary").click()

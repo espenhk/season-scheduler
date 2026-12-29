@@ -130,7 +130,7 @@ def states(page):
     _press(page.locator(".rules-open"))
     yield "rules dialog"
     _press(page.locator(".rules-close"))
-    for number in range(1, page.locator(".tabs .tab").count() + 1):
+    for number in range(1, page.locator(".card .tab").count() + 1):
         _press(page.locator(f"#tab-{number}"))
         panel = f"#panel-{number}"
         _open_details(page)
@@ -139,7 +139,6 @@ def states(page):
             _press(page.locator(f'{panel} .view-btn[data-view="{view}"]'))
             body = f'{panel} .view-pane[data-view="{view}"]'
             _click_all(page, f"{panel} .round-toggle[aria-expanded=false]")
-            _click_all(page, f"{panel} .fx-group-toggle[aria-expanded=false]")
             _open_details(page)
             if view == "club-timeline":
                 select = page.locator(f"{panel} .club-select")
@@ -228,9 +227,8 @@ def test_the_page_never_scrolls_sideways_on_a_phone(browser, season_url):
 # The page's own controls, outside the sticky bar (its pills are 32 px, see test_report_polish.py)
 # and as against links in running text and the badges and names inside a fixture card.
 CONTROLS = (
-    ".tab, summary, .jump-cal, .expand-all, .lens-link, .kind-hint-btn, .comp-jump-btn, "
-    ".month-jump button, .day-step button, .cmp-open, .fx-group-toggle, .list-filter, "
-    ".strip-cell, .move-choice label"
+    ".tab, summary, .move-btn, .dock button, .expand-all, .lens-link, .kind-hint-btn, "
+    ".day-step button, .cmp-open, .month-pick select, .list-filter, .move-choice label"
 )
 
 
@@ -289,8 +287,8 @@ def five_tabs_url(tmp_path_factory) -> str:
     return (out / "2027.html").as_uri()
 
 
-# What sticks out of a tab: anything drawn in it, or text wider than the tab itself.
-SPILLS = """() => [...document.querySelectorAll('.tabs .tab')].flatMap(tab => {
+# What sticks out of a card's button: anything drawn in it, or text wider than the button itself.
+SPILLS = """() => [...document.querySelectorAll('.card .tab')].flatMap(tab => {
   const box = tab.getBoundingClientRect();
   const out = [...tab.querySelectorAll('*')].filter(e => {
     const r = e.getBoundingClientRect();
@@ -301,10 +299,10 @@ SPILLS = """() => [...document.querySelectorAll('.tabs .tab')].flatMap(tab => {
 
 
 @pytest.mark.parametrize("width", WIDTHS)
-def test_no_tab_s_content_spills_out_of_it(browser, five_tabs_url, width):
+def test_no_card_s_content_spills_out_of_it(browser, five_tabs_url, width):
     page = browser.new_page(viewport={"width": width, "height": 844})
     page.goto(five_tabs_url)
-    tabs = page.locator(".tabs .tab")
+    tabs = page.locator(".card .tab")
     assert tabs.count() == 5
     for i in range(5):
         # The open tab is drawn differently, so each takes its turn.

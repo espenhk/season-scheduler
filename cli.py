@@ -76,6 +76,7 @@ from terminliste.replan import (  # noqa: E402
     settle_frame,
 )
 from terminliste.report.render import render_report, write_json  # noqa: E402
+from terminliste.report.wording import Wording, percent  # noqa: E402
 from terminliste.rounds.cup_schedule import CupSchedulingError  # noqa: E402
 from terminliste.rounds.european_schedule import (  # noqa: E402
     EuropeanCascadeError,
@@ -86,7 +87,7 @@ from terminliste.rounds.european_schedule import (  # noqa: E402
 from terminliste.rounds.known_outcomes import KnownOutcomeError  # noqa: E402
 from terminliste.scenarios import evaluate_robustness  # noqa: E402
 from terminliste.scoring.base import EvalContext, Score, evaluate  # noqa: E402
-from terminliste.scoring.registry import build_constraints  # noqa: E402
+from terminliste.scoring.registry import build_constraints, rule_name  # noqa: E402
 from terminliste.scoring.rule_list import build_rule_list, format_rule_list  # noqa: E402
 from terminliste.slot_planner import (  # noqa: E402
     SlotPlan,
@@ -449,6 +450,7 @@ def cmd_generate(args: argparse.Namespace) -> int:
         json_name=json_path.name,
         commitments=commitments,
         published=published,
+        scorer=_scorer(world, season, constraints),
     )
     write_json(
         result,
@@ -594,6 +596,7 @@ def cmd_render(args: argparse.Namespace) -> int:
         commitments=frame.commitments,
         published=published,
         solve_record=(stored.solved_at, stored.solve),
+        scorer=_scorer(world, season, constraints),
     )
     write_json(
         result,
@@ -764,10 +767,16 @@ def cmd_score(args: argparse.Namespace) -> int:
         cup_schedules=frame.cup_schedules,
         european_competitions=european_competitions,
         resolved_legs=resolved_legs,
+        scorer=_scorer(world, season, constraints),
     )
     print(f"\nWrote {out_path}")
 
     return 0 if score.feasible else 2
+
+
+def _scorer(world, season, constraints):
+    ctx = EvalContext(world=world, season=season, travel=ApiTravelModel(world), detail=False)
+    return lambda matches: evaluate(matches, constraints, ctx)
 
 
 def cmd_explain(args: argparse.Namespace) -> int:
@@ -784,9 +793,13 @@ def cmd_explain(args: argparse.Namespace) -> int:
         print("FAIL: no matching option in that file.", file=sys.stderr)
         return 1
 
+    # The season's data is only needed to name things and to sample outcomes.
+    wording = str
     scenarios = None
-    if args.scenarios:
+    if args.scenarios or any(o.get("move_alternatives") for o in options):
         world, season = _season_world_or_exit(args.season or _schedule_season(payload, options))
+        wording = Wording(world, season)
+    if args.scenarios:
         competitions = [world.competition(c) for c in season.competitions]
         frame, _ = _build_frame_or_exit(world, season)
         ctx = EvalContext(world=world, season=season, travel=ApiTravelModel(world))
@@ -806,7 +819,7 @@ def cmd_explain(args: argparse.Namespace) -> int:
             print(
                 f"    {row['constraint']:<28} {row['total']:>9.1f}  (kind={row['kind']}, n={row['count']})"
             )
-        _print_alternatives(option.get("move_alternatives") or [])
+        _print_alternatives(option.get("move_alternatives") or [], wording)
         if scenarios is not None:
             print(f"  robustness over {args.scenarios} outcomes (seed {args.seed}):")
             for line in _robustness_from_json(
@@ -817,27 +830,31 @@ def cmd_explain(args: argparse.Namespace) -> int:
     return 0
 
 
-def _print_alternatives(alternatives: list[dict]) -> None:
+def _print_alternatives(alternatives: list[dict], wording=str) -> None:
     if not alternatives:
         return
     print("  matches between European legs, and where each could move:")
     for item in alternatives:
         tie = item["tie"]
         print(
-            f"    {item['from']} {item['home']} v {item['away']} — {tie['team']}, "
-            f"{tie['name']} {tie['first_leg']} / {tie['second_leg']} "
-            f"(p={tie['probability']:.2f})"
+            f"    {wording(item['from'])} {wording(item['home'])} v {wording(item['away'])} — "
+            f"{wording(tie['team'])}, {tie['name']} "
+            f"{wording(tie['first_leg'])} / {wording(tie['second_leg'])} "
+            f"({percent(tie['probability'])} chance the tie is played)"
         )
         if item["to"] is None:
-            print(f"      no valid date: {item['reason']}")
+            print(f"      no valid date: {wording(item['reason'])}")
             continue
-        rules = ", ".join(f"{name} {d:+.1f}" for name, d in item["delta"]["rules"].items())
+        rules = ", ".join(
+            f"{rule_name(name)} {d:+.1f}" for name, d in item["delta"]["rules"].items()
+        )
         print(
-            f"      move to {item['to']}: soft {item['delta']['total']:+.1f}"
+            f"      move to {wording(item['to'])}: soft {item['delta']['total']:+.1f}"
             + (f" ({rules})" if rules else "")
         )
         for clash in item["collides_with"]:
-            print(f"      not together with {clash['match']}: {', '.join(clash['rules'])}")
+            broken = ", ".join(rule_name(rule) for rule in clash["rules"])
+            print(f"      not together with {wording(clash['match'])}: {broken}")
 
 
 def _schedule_season(payload: dict, options: list[dict]) -> str | None:

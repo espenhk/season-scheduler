@@ -280,13 +280,16 @@ time" below.
     deterministic seconds of single-worker sub-solves (at least 400 iterations'
     worth), so the same seed gives the same schedule. No option ever scores
     below the annealed one it started from. Needs OR-Tools.
-- **`terminliste/report/`** — Jinja2 → one self-contained HTML file. A card per
-  option with the numbers that separate them, then the chosen option's score
-  header, "biggest upsides / biggest problems", per-rule breakdown and schedule:
-  rounds, month, weeks, list, club timeline and one ground beside its closed
-  days, filtered by club, men or women, competitions or rule. Rule badges and
-  figures open the rule's configured value (#234; review in
-  [docs/report-ux-review.md](docs/report-ux-review.md)).
+- **`terminliste/report/`** — Jinja2 → one self-contained HTML file. A short card
+  per option chooses one; under it "how it scores" folds (score, upsides and problems,
+  matches that can move, and inside it the rules breakdown), then the schedule: weeks,
+  month, list, rounds, club timeline and one ground beside its closed days, with every
+  competition shown and filters by month, club, men or women, competition or rule. A
+  match with another date can be moved there and back, its score adjusted by figures
+  worked out at build time (kept on the device). Nothing dated after the season's year
+  is shown, and fairness lists clubs with a team in both leagues. `wording.py` turns
+  ids, ISO dates and probabilities in messages into names, dates and percentages (#267;
+  reviews in [docs/report-ux-review.md](docs/report-ux-review.md)).
 - **`terminliste/external_schedule.py`** — loads a CSV or JSON schedule from
   anywhere (a real league's published fixtures, a hand-drafted proposal) and
   scores it against the same rules, so `cli.py score` can point out exactly
@@ -771,12 +774,15 @@ Entries with the same `match` are one move seen from several ties. Deltas of
 several moves need not add up. `cli.py explain` lists them.
 
 The report lists the same matches in each option, with a checkbox per match
-(#194). Ticking one moves it in every view and in the CSV and calendar export,
-and adds the stored deltas to the score and rule figures. A moved match drops
-the badges of its old date and shows the change instead. A move that collides
-with a ticked one is disabled. Ticks are kept per option and in the page link.
-Other badges, headline numbers, fairness, the club scorecard, the option
-comparison and the contingency table still describe the generated schedule.
+(#194), and puts a "Move to" button on every match with another date, the
+contingency fallbacks included (#267; their score changes are worked out by
+re-scoring at build time). A move shows in every view and in the CSV and calendar
+export, adds the stored deltas to the score and rule figures, and leaves a "moved
+from here" entry with "Move back". A moved match drops the badges of its old date.
+A European move that collides with another is disabled; with two or more moves the
+score is marked approximate. Moves are kept on the device and in the page link.
+Other badges, headline numbers, fairness, the club scorecard and the option
+comparison still describe the generated schedule.
 
 #### Scenario evaluation (#10)
 

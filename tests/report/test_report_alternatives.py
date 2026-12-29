@@ -7,7 +7,7 @@ from datetime import date
 
 import factories as f
 import pytest
-from report_support import _FixedTravel, _world
+from report_support import _FixedTravel, _world, open_summaries, press_view
 
 from terminliste.alternatives import MoveAlternative
 from terminliste.report.render import render_report
@@ -119,6 +119,7 @@ def page(browser, moves_page):
     page.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
     page.on("pageerror", lambda e: errors.append(str(e)))
     page.goto(moves_page[0].as_uri())
+    open_summaries(page)
     yield page
     assert errors == []
     context.close()
@@ -156,6 +157,7 @@ def test_without_javascript_the_alternatives_read_as_text(browser, moves_page):
     page = context.new_page()
     page.goto(moves_page[0].as_uri())
     section = page.locator("#panel-1 .moves")
+    page.locator("#panel-1 .summary-block > summary").click()
 
     assert f"Move to {NEW_DATE}" in section.inner_text()
     assert section.locator(".move-box").first.is_hidden()
@@ -171,7 +173,7 @@ def _boxes(page, panel="#panel-1"):
 
 
 def _view(page, name, panel="#panel-1"):
-    page.click(f'{panel} .view-btn[data-view="{name}"]')
+    press_view(page, name, panel)
     return page.locator(f'{panel} .view-pane[data-view="{name}"] .pane-body')
 
 
@@ -235,19 +237,19 @@ def test_every_list_view_shows_the_moved_date(page, view):
     _boxes(page).first.uncheck()
 
     assert body.locator(".moved-tag").count() == 0
-    assert NEW_DATE[4:] not in body.inner_text()
+    assert body.locator(".fx-gone").count() == 0
 
 
 def test_the_month_calendar_moves_the_match_to_its_new_day(page):
     body = _view(page, "month-calendar")
     old = body.locator('button[data-date="2026-06-06"]')
     new = body.locator('button[data-date="2026-07-15"]')
-    assert new.count() == 0 or "game" not in (new.get_attribute("data-label") or "")
+    assert new.count() == 0  # July has no league match yet, so it is not a grid
 
     _boxes(page).first.check()
 
     assert "1 game" in new.get_attribute("data-label")
-    assert old.count() == 0 or "game" not in old.get_attribute("data-label")
+    assert "(1 game moved from here)" in old.get_attribute("data-label")
     new.click()
     assert "moved from Sat 6 Jun" in body.locator("#cal-day-detail").inner_text()
 
@@ -277,6 +279,7 @@ def test_ticks_are_kept_per_option_across_tabs(page):
     _boxes(page).first.check()
 
     page.click("#tab-2")
+    open_summaries(page)
     assert not _boxes(page, "#panel-2").first.is_checked()
     assert _view(page, "combined-list", "#panel-2").locator(".moved-tag").count() == 0
 
@@ -293,6 +296,7 @@ def test_a_box_is_ticked_from_the_keyboard_and_the_tick_is_in_the_link(page):
     assert "moved=elite-2026-06-06-a_m-opp_m" in page.evaluate("location.hash")
 
     page.reload()
+    open_summaries(page)
     assert _boxes(page).first.is_checked()
     assert page.locator("#panel-1 .moves-status").inner_text().startswith("1 match moved")
 
@@ -344,7 +348,10 @@ def test_a_linked_tick_opens_the_folded_section_and_is_noted_beside_the_score(br
     path, score = _render(tmp_path, extra_rows=4, json_name="report.json")
     page = browser.new_page()
     page.goto(path.as_uri())
-    section, note = page.locator("#panel-1 .moves"), page.locator("#panel-1 .moved-note")
+    section, note = (
+        page.locator("#panel-1 .moves"),
+        page.locator("#panel-1 .summary-block .moved-note"),
+    )
     assert section.get_attribute("open") is None and note.is_hidden()
 
     page.goto(path.as_uri() + "#option=1&view=combined-list&moved=elite-2026-06-06-a_m-opp_m")
@@ -387,6 +394,7 @@ def test_a_rule_list_opened_while_ticked_is_whole_again_after_unticking(page):
 
     page.goto(page.url.split("#")[0])
     page.reload()
+    open_summaries(page)
     _boxes(page).first.check()
     _open_breakdown(page)
     assert "6 Jun" not in _open_list(rules)

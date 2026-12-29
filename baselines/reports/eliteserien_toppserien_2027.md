@@ -61,33 +61,33 @@ Those hard violations are known and explained in the sidecar (an artefact of the
 
 ### `main_day_layout` — 7
 
-- Eliteserien round 2 on 2027-03-21: 4 at 17:00, 1 at 19:15; wanted 1 at 19:15, at least 1 at 14:30 and more at 17:00 than at 14:30
-- Eliteserien round 3 on 2027-04-04: 3 at 17:00, 1 at 19:15; wanted 1 at 19:15, at least 1 at 14:30 and more at 17:00 than at 14:30
-- Toppserien round 1 on 2027-04-03: 3 at 14:00; wanted 1 each at 13:00, 14:00 and 16:00
-- Toppserien round 2 on 2027-04-10: 4 at 14:00, 1 at 16:00; wanted 1 at 16:00, at least 1 at 13:00 and more at 14:00 than at 13:00
-- Toppserien round 3 on 2027-05-01: 3 at 14:00; wanted 1 each at 13:00, 14:00 and 16:00
-- Toppserien round 4 on 2027-05-08: 3 at 14:00; wanted 1 each at 13:00, 14:00 and 16:00
-- Toppserien round 5 on 2027-05-15: 5 at 14:00, 1 at 16:00; wanted 1 at 16:00, at least 1 at 13:00 and more at 14:00 than at 13:00
+- Eliteserien round 2 on Sun 21 Mar: 4 at 17:00, 1 at 19:15; wanted 1 at 19:15, at least 1 at 14:30 and more at 17:00 than at 14:30
+- Eliteserien round 3 on Sun 4 Apr: 3 at 17:00, 1 at 19:15; wanted 1 at 19:15, at least 1 at 14:30 and more at 17:00 than at 14:30
+- Toppserien round 1 on Sat 3 Apr: 3 at 14:00; wanted 1 each at 13:00, 14:00 and 16:00
+- Toppserien round 2 on Sat 10 Apr: 4 at 14:00, 1 at 16:00; wanted 1 at 16:00, at least 1 at 13:00 and more at 14:00 than at 13:00
+- Toppserien round 3 on Sat 1 May: 3 at 14:00; wanted 1 each at 13:00, 14:00 and 16:00
+- Toppserien round 4 on Sat 8 May: 3 at 14:00; wanted 1 each at 13:00, 14:00 and 16:00
+- Toppserien round 5 on Sat 15 May: 5 at 14:00, 1 at 16:00; wanted 1 at 16:00, at least 1 at 13:00 and more at 14:00 than at 13:00
 
 ### `contingency_coverage` — 7
 
-- eliteserien_2027:15:viking_m-fredrikstad_m on 2027-04-28 has no valid fallback if viking_m/europe_spring_2027_men/cl_sf is reached
-- eliteserien_2027:9:brann_m-hamkam_m on 2027-05-30 has no valid fallback if brann_m/cup_men_2027/final, hamkam_m/cup_men_2027/final is reached
-- eliteserien_2027:9:fredrikstad_m-kristiansund_m on 2027-05-30 has no valid fallback if fredrikstad_m/cup_men_2027/final is reached
-- eliteserien_2027:9:lillestrom_m-bodo_glimt_m on 2027-05-30 has no valid fallback if bodo_glimt_m/cup_men_2027/final, lillestrom_m/cup_men_2027/final is reached
-- eliteserien_2027:9:tromso_m-kfum_oslo_m on 2027-05-30 has no valid fallback if kfum_oslo_m/cup_men_2027/final, tromso_m/cup_men_2027/final is reached
-- eliteserien_2027:9:valerenga_m-sarpsborg08_m on 2027-05-30 has no valid fallback if sarpsborg08_m/cup_men_2027/final is reached
-- eliteserien_2027:9:viking_m-molde_m on 2027-05-30 has no valid fallback if molde_m/cup_men_2027/final, viking_m/cup_men_2027/final is reached
+- Viking FK v Fredrikstad FK (Eliteserien round 16) on Wed 28 Apr has no date to move to if Viking FK reaches the Champions League semi-final
+- SK Brann v Hamarkameratene (Eliteserien round 10) on Sun 30 May has no date to move to if Hamarkameratene or SK Brann reach the final of NM Cupen 2026/27 (menn)
+- Fredrikstad FK v Kristiansund BK (Eliteserien round 10) on Sun 30 May has no date to move to if Fredrikstad FK reaches the final of NM Cupen 2026/27 (menn)
+- Lillestrøm SK v FK Bodø/Glimt (Eliteserien round 10) on Sun 30 May has no date to move to if FK Bodø/Glimt or Lillestrøm SK reach the final of NM Cupen 2026/27 (menn)
+- Tromsø IL v KFUM Oslo (Eliteserien round 10) on Sun 30 May has no date to move to if KFUM Oslo or Tromsø IL reach the final of NM Cupen 2026/27 (menn)
+- Vålerenga Fotball v Sarpsborg 08 (Eliteserien round 10) on Sun 30 May has no date to move to if Sarpsborg 08 reaches the final of NM Cupen 2026/27 (menn)
+- Viking FK v Molde FK (Eliteserien round 10) on Sun 30 May has no date to move to if Molde FK or Viking FK reach the final of NM Cupen 2026/27 (menn)
 
 ### `blackout_dates` — 2
 
-- Viking FK v Strømsgodset on 2027-03-21 — Lyse Arena unavailable: Women's cup: Viking v Vålerenga
-- Rosenborg BK Kvinner v Vålerenga Fotball Kvinner on 2027-05-29 — Koteng Arena unavailable: Rosenborg Jentecup (youth cup)
+- Viking FK v Strømsgodset on Sun 21 Mar — Lyse Arena unavailable: Women's cup: Viking v Vålerenga
+- Rosenborg BK Kvinner v Vålerenga Fotball Kvinner on Sat 29 May — Koteng Arena unavailable: Rosenborg Jentecup (youth cup)
 
 ### `european_commitment_conflict` — 2
 
-- FK Bodø/Glimt plays 2027-08-15 in eliteserien_2027, 1 rest day(s) from UEFA Champions League qualifying: Play-off round (first leg) on 2027-08-17 — needs 2
-- Viking FK plays 2027-07-18 in eliteserien_2027, 1 rest day(s) from UEFA Champions League qualifying: Second qualifying round (first leg) on 2027-07-20 — needs 2
+- FK Bodø/Glimt plays Sun 15 Aug in Eliteserien, 1 rest day(s) from UEFA Champions League qualifying: Play-off round (first leg) on Tue 17 Aug — needs 2
+- Viking FK plays Sun 18 Jul in Eliteserien, 1 rest day(s) from UEFA Champions League qualifying: Second qualifying round (first leg) on Tue 20 Jul — needs 2
 
 ## Soft rules, worst first
 

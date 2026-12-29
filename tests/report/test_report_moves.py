@@ -94,7 +94,10 @@ def test_a_match_gets_one_row_per_destination_with_its_triggers_as_chips():
         "same round, another day",
     )
     assert row["triggers"] == [
-        {"team": world.team_label("a_m"), "round": "UEFA Champions League league phase", "pct": 50}
+        {
+            "round": "UEFA Champions League league phase",
+            "teams": [{"team": world.team_label("a_m"), "pct": "50%"}],
+        }
     ]
     assert row["key"] == "elite-2026-06-06-a_m-opp_m"
 
@@ -135,7 +138,7 @@ def test_triggers_leading_to_the_same_day_combine_into_one_destination_with_the_
     assert [t[0] for t in dest["t"]] == [0, 1]
     # Each trigger is dated by the commitment nearest the match, which is what forces the move.
     assert [t[1] for t in dest["t"]] == ["2026-06-04", "2026-06-08"]
-    assert [t.split(" reach ")[0] for t in triggers] == [f"If {world.team_label('a_m')}"] * 2
+    assert [team for team, _ in triggers] == [world.team_label("a_m")] * 2
     assert "k" in dest and "h" not in dest and "v" not in dest
     assert len(contingency_view(world, plan, [match], commitments, index)["rows"]) == 1
 
@@ -278,7 +281,7 @@ def test_the_badge_tooltip_is_a_from_to_card_with_its_trigger_and_chance(page):
     assert text.startswith("May move · ")
     assert "NOW" in text and "IF MOVED" in text and "18:00" in text
     assert "same round, another day" in text
-    assert "If " in text and "reach the UEFA Champions League league phase" in text
+    assert "If " in text and "reaches the UEFA Champions League league phase" in text
     assert "plays Thu 4 Jun" in text
     assert "50% chance · −1.5 pts expected" in text or re.search(
         r"50% chance · −\d\.\d pts expected", text
@@ -288,6 +291,7 @@ def test_the_badge_tooltip_is_a_from_to_card_with_its_trigger_and_chance(page):
 
 def test_a_ghost_stands_on_the_destination_day_and_is_not_counted(page, moves_url):
     dest = moves_url[1].isoformat()
+    page.click('#panel-1 .view-btn[data-view="by-competition"]')
     block = page.locator(
         "#panel-1 .view-pane[data-view='by-competition'] .round", has=page.locator(".fx-ghost")
     )
@@ -308,7 +312,7 @@ def test_the_ghost_follows_the_filters_of_its_match(page):
     page.select_option("#panel-1 .club-select", "club_a")
     page.click('#panel-1 .view-btn[data-view="by-competition"]')
     assert page.locator(ghosts).count() == 1
-    assert "1 of 2 fixtures shown" in page.locator("#panel-1 .scope-count").inner_text()
+    assert "1 of 2 fixtures shown" in page.locator("#panel-1 .lens-count").inner_text()
 
 
 def test_clicking_the_badge_flashes_the_match_and_its_ghost(page):
@@ -338,6 +342,7 @@ def test_the_month_calendar_marks_the_destination_day_and_lists_the_ghost(page, 
 
 
 def test_the_contingency_table_links_to_the_match_in_the_calendar(page, moves_url):
+    page.locator("#panel-1 .summary-block > summary").click()
     page.locator("#panel-1 details.contingency > summary").click()
     row = page.locator("#panel-1 .contingency-table tbody tr").first
     cells = [c.strip() for c in row.locator("td").all_inner_texts()]
@@ -405,7 +410,7 @@ def test_percentages_round_halves_up_in_the_table_and_the_wire_alike():
     row = contingency_view(world, plan, [match], commitments, index)["rows"][0]
     _, wire = moves_wire(index)
 
-    assert row["triggers"][0]["pct"] == 13 and wire[match.key]["g"][0]["p"] == 13
+    assert row["triggers"][0]["teams"][0]["pct"] == "13%" and wire[match.key]["g"][0]["p"] == 13
 
 
 def test_a_fallback_without_a_kickoff_is_told_apart_from_one_that_keeps_it():

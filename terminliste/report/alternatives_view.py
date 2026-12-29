@@ -2,11 +2,17 @@
 
 from __future__ import annotations
 
-from ..alternatives import MoveAlternative
+from collections.abc import Callable
+
+from ..alternatives import MoveAlternative, apply_moves
 from ..display import short_date
+from ..model.grounds import Grounds
 from ..model.loader import World
+from ..model.schema import Match
+from ..scoring.base import Score
 from ..scoring.registry import rule_name
 from ..solvers.base import Candidate
+from .contingency_view import MoveIndex
 
 
 def _signed(value: float) -> str:
@@ -24,8 +30,65 @@ def _tie_row(world: World, alternative: MoveAlternative) -> dict:
     }
 
 
+Scorer = Callable[[list[Match]], Score]
+
+
+def fallback_moves(
+    candidate: Candidate,
+    index: MoveIndex,
+    uids: dict[str, int],
+    rule_index: dict[str, int],
+    scorer: Scorer,
+    grounds: Grounds,
+) -> list[list]:
+    """What playing each contingency date would do to the score, worked out here so
+    the page only adds figures up (#267). Rows are `[uid, date, soft delta,
+    rule deltas, [], venue, hard delta, kickoff, rules broken]`."""
+    base = scorer(candidate.matches)
+    before = {r.constraint_id: r for r in base.results}
+    rows: list[list] = []
+    for entry in index.by_match:
+        match = entry.match
+        for move in entry.moves:
+            moved = apply_moves(candidate.matches, {match.key: move.to_date}, grounds)
+            moved = [
+                m.model_copy(update={"kickoff_time": move.kickoff_time})
+                if m.key == match.key
+                else m
+                for m in moved
+            ]
+            score = scorer(moved)
+            rules: list[list] = []
+            broken: list[str] = []
+            for result in score.results:
+                was = before[result.constraint_id]
+                if result.kind == "hard":
+                    if result.count > was.count:
+                        broken.append(rule_name(result.constraint_id))
+                elif (delta := result.total - was.total) and abs(delta) > 1e-9:
+                    rules.append([rule_index[result.constraint_id], round(delta, 4)])
+            rows.append(
+                [
+                    uids[match.key],
+                    move.to_date.isoformat(),
+                    round(score.soft_total - base.soft_total, 4),
+                    rules,
+                    [],
+                    move.venue if move.venue != match.venue else "",
+                    score.hard_violations - base.hard_violations,
+                    move.kickoff_time or "",
+                    ", ".join(broken),
+                ]
+            )
+    return rows
+
+
 def alternatives_view(
-    world: World, candidate: Candidate, uids: dict[str, int], rule_index: dict[str, int]
+    world: World,
+    candidate: Candidate,
+    uids: dict[str, int],
+    rule_index: dict[str, int],
+    fallbacks: list[list] | None = None,
 ) -> tuple[list[dict], dict | None]:
     """One row per match (ties sharing a match are one move), and the client data."""
     by_match: dict[str, list[MoveAlternative]] = {}
@@ -77,15 +140,16 @@ def alternatives_view(
                     *([first.to_venue] if first.to_venue else []),
                 ]
             )
-    if not moves:
+    if not moves and not fallbacks:
         return rows, None
     score = candidate.score
     return rows, {
         "moves": moves,
+        **({"fallbacks": fallbacks} if fallbacks else {}),
         "score": {
             "raw": round(score.soft_total, 4),
             "n": score.num_matches,
-            "feasible": score.feasible,
+            "hard": score.hard_violations,
             "points": round(score.points, 4),
             "soft": [
                 [rule_index[r.constraint_id], round(r.total, 4)] for r in score.soft_results()
