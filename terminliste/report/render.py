@@ -1375,6 +1375,7 @@ def _league_windows(world: World, season: Season) -> list[dict]:
                 "comp": competition.id,
                 "name": competition.name,
                 "gender": competition.gender,
+                "teams": competition.teams,
                 "from": start.isoformat(),
                 "to": end.isoformat(),
             }

@@ -197,7 +197,7 @@
   .ground-rows { list-style: none; margin: 12px 0 0; padding: 0; }
   .ground-row { display: grid; grid-template-columns: 130px minmax(0, 1fr); gap: 4px 12px; padding: 8px 6px; border-bottom: 1px solid var(--line); font-size: 13.5px; }
   .ground-date { font-weight: 700; font-variant-numeric: tabular-nums; }
-  .ground-closed { background: repeating-linear-gradient(135deg, var(--shut-line) 0 3px, var(--shut-bg) 3px 7px) left / 5px 100% no-repeat var(--tint-neutral); }
+  .ground-closed { background: var(--shut-bg); }
   .ground-maybe { color: var(--muted); }
   .ground-clash { background: var(--tint-bad); }
   .ground-row .flags { margin-top: 4px; }
@@ -816,31 +816,17 @@
     gap: 4px; min-height: 52px; padding: 6px 2px; border: 1px solid var(--line); border-radius: 6px;
     background: var(--panel); color: var(--ink); font: inherit; cursor: pointer;
   }
-  .cal-day:hover, .cal-day:focus-visible { border-color: var(--accent); }
-  /* A blocked day{# (#274) #}: hatched, or dotted out of season; the left half is the first league, the right the second.
-     Drawn behind the cell's content, so it adds no elements. */
-  .cal-day { position: relative; isolation: isolate; }
-  .cal-day[data-left]::before, .cal-day[data-right]::after {
-    content: ""; position: absolute; top: 0; bottom: 0; z-index: -1; pointer-events: none;
-  }
-  .cal-day[data-left]::before { left: 0; right: 50%; border-radius: 5px 0 0 5px; }
-  .cal-day[data-right]::after { left: 50%; right: 0; border-radius: 0 5px 5px 0; }
-  .cal-day[data-left="shut"][data-right="shut"]::before, .cal-day[data-left="out"][data-right="out"]::before { right: 0; border-radius: 5px; }
-  .cal-day[data-left="shut"][data-right="shut"]::after, .cal-day[data-left="out"][data-right="out"]::after { content: none; }
-  .cal-day[data-left="shut"]::before, .cal-day[data-right="shut"]::after, .key-swatch[data-left="shut"] {
-    background: repeating-linear-gradient(135deg, var(--shut-line) 0 3px, var(--shut-bg) 3px 7px);
-  }
-  .cal-day[data-left="out"]::before, .cal-day[data-right="out"]::after, .key-swatch[data-left="out"] {
-    background: radial-gradient(var(--out-dot) 1px, transparent 1.5px) 0 0 / 6px 6px var(--out-bg);
-  }
-  .cal-day::before, .cal-day::after, .key-swatch { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-  .cal-day[data-left].selected, .cal-day[data-right].selected { box-shadow: 0 0 0 2px var(--accent); }
+  /* No league can play{# (#274) #}: dimmed like a disabled day, its dots left as they are.
+     Ahead of the hover and selected borders, which still apply. */
+  .cal-day[data-shut] { background: var(--shut-bg); border-color: transparent; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .cal-day[data-shut] .cal-daynum { color: var(--muted); }
   /* Figures keep a plain ground to be read on. */
-  .cal-day[data-left] .cal-net, .cal-day[data-right] .cal-net { background: var(--panel); border-radius: 3px; padding: 0 2px; }
-  .key-swatch { display: inline-block; width: 12px; height: 12px; margin-right: 3px; border: 1px solid var(--line); border-radius: 3px; vertical-align: -2px; }
+  .cal-day[data-shut] .cal-net { background: var(--panel); border-radius: 3px; padding: 0 2px; }
+  .cal-day:hover, .cal-day:focus-visible { border-color: var(--accent); }
   .day-closed { list-style: none; margin: 0 0 8px; padding: 0; font-size: 13px; color: var(--muted); }
   .day-closed .day-block { color: var(--ink); font-weight: 600; }
   .cal-day.selected { border-color: var(--accent); background: var(--tint-accent); }
+  .cal-day[data-shut].selected { background: var(--shut-bg); box-shadow: 0 0 0 2px var(--accent); }
   /* Days of the neighbouring months: space in the grid, nothing to tap. */
   .cal-day.cal-pad { border-color: transparent; background: none; }
   .cal-daynum { font-size: 12.5px; font-variant-numeric: tabular-nums; }

@@ -1,7 +1,8 @@
-"""The month calendar greys the days a league cannot play, and says why on a tap (#274)."""
+"""The month calendar greys the days no league can play, and says why on a tap (#274)."""
 
 from __future__ import annotations
 
+import re
 from datetime import date
 
 import factories as f
@@ -9,7 +10,7 @@ import pytest
 
 sync_api = pytest.importorskip("playwright.sync_api")
 
-from report_support import _base_matches, _report_url, control_label  # noqa: E402
+from report_support import _base_matches, _report_url, _world, control_label  # noqa: E402
 
 from terminliste.model.schema import (  # noqa: E402
     DatedNote,
@@ -22,6 +23,9 @@ MAY17 = "2026-05-17"
 ONE_LEAGUE = "2026-06-18"  # the men's window only
 GROUND = "2026-06-26"
 PRESEASON = "2026-05-02"
+CUP_DAY = "2026-06-22"  # both leagues shut, a cup tie played
+MATCH_DAY = "2026-06-13"  # shut for both leagues, yet an elite match is listed
+BUSY = "2026-05-09"  # club A's ground is closed while others play in the elite
 PLAIN = "2026-06-30"
 
 
@@ -30,7 +34,8 @@ def blocked_url(tmp_path_factory):
     closures = {
         "start": date(2026, 5, 4),
         "global_blackouts": [
-            DatedNote(date=date(2026, 5, 17), reason="Grunnlovsdagen — national day, no matches")
+            DatedNote(date=date(2026, 5, 17), reason="Grunnlovsdagen — national day, no matches"),
+            DatedNote(date=date(2026, 6, 13), reason="Julaften"),
         ],
         "global_blackout_ranges": [
             GlobalBlackoutRange(
@@ -46,10 +51,30 @@ def blocked_url(tmp_path_factory):
                 reason="FIFA window (women)",
             ),
         ],
-        "venue_blackouts": [VenueBlackout(venue="va", date=date(2026, 6, 26), reason="Concert")],
+        "venue_blackouts": [
+            VenueBlackout(venue="va", date=day, reason="Concert")
+            for day in (date(2026, 5, 9), date(2026, 6, 26))
+        ],
     }
     may = f.match("elite", "b_m", "opp_m", date(2026, 5, 9), "vb", round_index=2)
-    return _report_url(tmp_path_factory, _base_matches() + [may], closures=closures)
+    return _report_url(
+        tmp_path_factory,
+        _base_matches() + [may],
+        closures=closures,
+        world_season=_with_a_cup_only_club(),
+        cup_dates={"a_m": date(2026, 6, 22), "c_m": date(2026, 6, 26)},
+    )
+
+
+def _with_a_cup_only_club():
+    world, season = _world()
+    team = f.team("c_m", "club_c", "va", gender="men")
+    club = f.club("club_c", [team], color="#335577")
+    return f.world(
+        [*world.clubs.values(), club],
+        list(world.venues.values()),
+        list(world.competitions.values()),
+    ), season
 
 
 def _calendar(browser, url, scheme="light", width=390):
@@ -75,15 +100,12 @@ def _cell(body, iso):
     return body.locator(f'.cal-day[data-date="{iso}"]')
 
 
-def _halves(body, iso):
-    return _cell(body, iso).evaluate("e => [e.dataset.left || '', e.dataset.right || '']")
-
-
-def _painted(body, iso):
-    """Whether each half of the cell draws a pattern."""
-    return _cell(body, iso).evaluate(
-        "e => ['::before', '::after'].map(p => getComputedStyle(e, p).backgroundImage !== 'none')"
-    )
+def _greyed(body, iso):
+    """Whether the cell is marked greyed and filled unlike a plain day."""
+    fill = "e => getComputedStyle(e).backgroundColor"
+    marked = _cell(body, iso).get_attribute("data-shut") is not None
+    assert marked == (_cell(body, iso).evaluate(fill) != _cell(body, PLAIN).evaluate(fill))
+    return marked
 
 
 def _detail(body, iso):
@@ -94,50 +116,84 @@ def _detail(body, iso):
 def test_a_window_and_17_may_are_greyed_and_say_why(calendar):
     _, body = calendar
     for iso in (WINDOW, MAY17):
-        assert _halves(body, iso) == ["shut", "shut"]
-        assert _painted(body, iso)[0]
-    assert _halves(body, PLAIN) == ["", ""]
-    assert _painted(body, PLAIN) == [False, False]
+        assert _greyed(body, iso)
     lines = _detail(body, WINDOW).locator(".day-block").all_inner_texts()
     assert lines == ["Blocked for elite and topp: FIFA international window"]
     lines = _detail(body, MAY17).locator(".day-block").all_inner_texts()
     assert lines == ["Blocked for elite and topp: Constitution Day"]
 
 
-def test_a_one_league_block_greys_half_and_names_the_league(calendar):
+def test_a_day_shut_for_one_league_is_not_greyed_but_says_so(calendar):
     _, body = calendar
-    assert _halves(body, ONE_LEAGUE) == ["shut", ""]
-    assert _painted(body, ONE_LEAGUE) == [True, False]
-    detail = _detail(body, ONE_LEAGUE)
-    assert detail.locator(".day-block").all_inner_texts() == [
+    assert not _greyed(body, ONE_LEAGUE)
+    assert "Blocked for elite" in control_label(_cell(body, ONE_LEAGUE))
+    assert _detail(body, ONE_LEAGUE).locator(".day-block").all_inner_texts() == [
         "Blocked for elite: FIFA international window"
     ]
 
 
-def test_a_day_before_the_season_is_dotted_not_hatched(calendar):
+def test_a_day_before_the_season_is_greyed_like_any_other(calendar):
     _, body = calendar
-    assert _halves(body, PRESEASON) == ["out", "out"]
+    assert _greyed(body, PRESEASON)
     assert "outside the elite season" in _detail(body, PRESEASON).inner_text()
+
+
+def test_a_greyed_day_still_shows_its_cup_tie(calendar):
+    _, body = calendar
+    assert _greyed(body, CUP_DAY)
+    assert _cell(body, CUP_DAY).locator(".cal-dot").is_visible()
 
 
 def test_a_closed_ground_is_listed_but_greys_nothing(calendar):
     _, body = calendar
-    assert _halves(body, GROUND) == ["", ""]
+    assert not _greyed(body, GROUND)
     assert "closed: Concert" in _detail(body, GROUND).locator(".day-shut").inner_text()
 
 
-def test_a_picked_club_is_greyed_when_its_ground_is_closed(calendar):
+def _pick(page, control, value):
+    toggle = page.locator("#panel-1 .filters-toggle")
+    if toggle.get_attribute("aria-expanded") != "true":
+        toggle.click()
+    page.select_option(f"#panel-1 {control}", value)
+
+
+@pytest.mark.parametrize("iso", [GROUND, BUSY])
+def test_a_picked_club_is_greyed_when_its_ground_is_closed(calendar, iso):
     page, body = calendar
-    page.click("#panel-1 .filters-toggle")
-    page.select_option("#panel-1 .club-select", "club_a")
-    assert _halves(body, GROUND) == ["shut", "shut"]
-    assert "home ground closed" in _detail(body, GROUND).inner_text()
+    assert not _greyed(body, iso)
+    _pick(page, ".club-select", "club_a")
+    assert _greyed(body, iso)
+    line = "No home match for Club A: ground closed (Concert)"
+    assert line in control_label(_cell(body, iso))
+    assert _detail(body, iso).locator(".day-block").all_inner_texts() == [line]
+
+
+def test_a_listed_league_match_keeps_that_league_from_being_blocked(calendar):
+    _, body = calendar
+    assert not _greyed(body, MATCH_DAY)
+    assert _detail(body, MATCH_DAY).locator(".day-block").all_inner_texts() == [
+        "Blocked for topp: Christmas Eve"
+    ]
+
+
+def test_a_club_without_a_league_team_has_no_league_to_block(calendar):
+    page, body = calendar
+    _pick(page, ".club-select", "club_c")
+    assert body.locator(".cal-day[data-shut]").count() == 0
+    assert "Blocked for" not in body.inner_html()
+
+
+def test_the_men_and_women_filter_narrows_the_leagues_that_count(calendar):
+    page, body = calendar
+    _pick(page, ".club-select", "club_a")
+    page.click('#panel-1 .gender-btn[data-gender="men"]')
+    assert _greyed(body, ONE_LEAGUE)
 
 
 def test_the_keyboard_opens_a_greyed_day_and_its_name_says_it_is_blocked(calendar):
     page, body = calendar
-    day = _cell(body, ONE_LEAGUE)
-    assert "Blocked for elite: FIFA international window" in control_label(day)
+    day = _cell(body, WINDOW)
+    assert "Blocked for elite and topp: FIFA international window" in control_label(day)
     day.focus()
     page.keyboard.press("Enter")
     assert "Blocked for elite" in body.locator("#cal-day-detail .day-block").inner_text()
@@ -150,23 +206,35 @@ def test_the_keyboard_opens_a_greyed_day_and_its_name_says_it_is_blocked(calenda
 def test_greyed_days_pass_axe_and_keep_their_numbers_readable(browser, blocked_url, scheme):
     axe_api = pytest.importorskip("axe_playwright_python.sync_playwright")
     page, body = _calendar(browser, blocked_url, scheme)
-    _detail(body, ONE_LEAGUE)
+    _detail(body, CUP_DAY)
     assert axe_api.Axe().run(page).response["violations"] == []
-    # axe cannot see through a pattern, so the day number is held against the pattern's colours.
-    ink, muted, *grounds = page.evaluate(
-        """() => ['--ink', '--muted', '--shut-bg', '--shut-line', '--out-bg', '--out-dot'].map(
-            v => getComputedStyle(document.documentElement).getPropertyValue(v).trim())"""
+    # Every piece of text on every greyed day, against the fill actually painted behind it.
+    pairs = body.evaluate(
+        """root => {
+          const pairs = [];
+          root.querySelectorAll('.cal-day[data-shut]').forEach(cell => {
+            cell.querySelectorAll('*').forEach(node => {
+              const text = [...node.childNodes].some(n => n.nodeType === 3 && n.textContent.trim());
+              if (!text || node.closest('.day-desc') || !node.getClientRects().length) return;
+              let back = node;
+              while (getComputedStyle(back).backgroundColor === 'rgba(0, 0, 0, 0)') back = back.parentElement;
+              pairs.push([getComputedStyle(node).color, getComputedStyle(back).backgroundColor]);
+            });
+          });
+          return pairs;
+        }"""
     )
-    for ground in grounds:
-        assert _contrast(ink, ground) >= 4.5, (ink, ground)
-    for ground in grounds[:3]:
-        assert _contrast(muted, ground) >= 4.0, (muted, ground)
+    assert pairs
+    for ink, fill in pairs:
+        assert _contrast(ink, fill) >= 4.5, (ink, fill)
     page.close()
 
 
 def _contrast(a: str, b: str) -> float:
     def luminance(colour):
-        parts = [int(colour[i : i + 2], 16) / 255 for i in (1, 3, 5)]
+        rgba = [float(part) for part in re.findall(r"[\d.]+", colour)]
+        assert len(rgba) == 3 or rgba[3] == 1, colour  # a see-through colour would need blending
+        parts = [value / 255 for value in rgba[:3]]
         r, g, b = (c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in parts)
         return 0.2126 * r + 0.7152 * g + 0.0722 * b
 

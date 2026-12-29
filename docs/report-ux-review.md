@@ -151,9 +151,10 @@ screen. The month calendar shows rule points only when asked, with a key to its 
 
 ## Blocked days in the month calendar (#274)
 
-A day is greyed when a league cannot play it: hatched for an international window, holiday or
-break, dotted outside the league's season, so two months of pre-season do not read like a run
-of windows. With two leagues the left half is the first (Eliteserien) and the right the second.
-A day with a league match listed is not greyed for that league, and catch-up midweeks are not
-greyed. A ground's closure greys nothing until a club is picked and its grounds are all shut;
-the day's detail lists it either way. The ground view's closed rows carry the same hatch.
+A day is greyed, dimmed like a disabled day, only when no league can play it: windows,
+holidays, breaks and out of season alike, in any combination. A day shut for one league is
+drawn as usual, and its detail and spoken label say so. A day with a league match listed is not
+blocked for that league, and catch-up midweeks are not blocked. A club or the Men/Women filter
+narrows the leagues to those shown. With a club picked, a closed home ground (every ground the
+team has) counts too, unless that team plays that day; the detail lists single closed grounds
+either way. The ground view's closed rows are dimmed alike.

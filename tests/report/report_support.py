@@ -114,8 +114,9 @@ def _report_url(
     commitments=None,
     warnings=None,
     closures=None,
+    world_season=None,
 ):
-    world, season = _world()
+    world, season = world_season or _world()
     season = season.model_copy(update=closures or {})
     ctx = EvalContext(world=world, season=season, travel=_FixedTravel(), detail=True)
     comps = [world.competition("elite"), world.competition("topp")]
