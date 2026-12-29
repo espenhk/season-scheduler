@@ -160,9 +160,7 @@ def test_the_schedule_opens_at_the_league_with_earlier_ties_in_a_block_above(pho
     body = phone.locator(f'#panel-1 .view-pane[data-view="{view}"] .pane-body')
     assert body.locator('[data-competition="cup1"]').count() == 0
     assert block.bounding_box()["y"] < body.bounding_box()["y"]
-    months = phone.eval_on_selector_all(
-        "#panel-1 .month-select option", "o => o.map(x => x.value)"
-    )
+    months = phone.eval_on_selector_all("#panel-1 .month-select option", "o => o.map(x => x.value)")
     assert "2026-04" not in months
     ids = phone.eval_on_selector_all("#panel-1 [id^='fx-']", "n => n.map(x => x.id)")
     assert len(ids) == len(set(ids))
@@ -199,6 +197,7 @@ def test_the_rules_are_reached_by_section_and_every_pointer_leads_somewhere(phon
         wanted = target.get_attribute("data-jump")
         assert phone.evaluate("document.activeElement.id") == wanted
         assert phone.locator(f"#{wanted}").is_visible()
+
 
 def test_no_competition_is_named_by_a_later_year(phone):
     page_text = phone.locator("body").text_content()

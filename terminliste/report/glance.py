@@ -45,7 +45,10 @@ def _breaks(season: Season, competition_id: str, gender: str, first: date, last:
         r
         for r in found
         if not any(
-            o is not r and o.start <= r.start and r.end <= o.end and (o.start, o.end) != (r.start, r.end)
+            o is not r
+            and o.start <= r.start
+            and r.end <= o.end
+            and (o.start, o.end) != (r.start, r.end)
             for o in found
         )
     ]

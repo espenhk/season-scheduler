@@ -2267,7 +2267,7 @@
   <summary><h2>{{ rules_title }}</h2></summary>
   <div class="rules-body">
     <p>{{ rules.intro }} <a href="{{ rules_doc_url }}">Read the source document</a>.</p>
-    <p class="desc">This page was made with solver {{ run_facts.solver }}{% if run_facts.base_seed is not none %}, seed {{ run_facts.base_seed }}{% endif %}{% if run_facts.requested_iterations %}, {{ '{:,}'.format(run_facts.requested_iterations) }} iterations{% endif %}. Season {{ season.start|standalone_date }} – {{ season.end|standalone_date }}.</p>
+    <p class="desc">This page was made with solver{{ 's' if ';' in run_facts.solver }} {{ run_facts.solver }}{% if run_facts.base_seed is not none %}, seed {{ run_facts.base_seed }}{% endif %}{% if run_facts.requested_iterations %}, {{ '{:,}'.format(run_facts.requested_iterations) }} iterations{% endif %}. Season {{ season.start|standalone_date }} – {{ season.end|standalone_date }}.</p>
     {% for section in rule_sections %}
     <h3 class="rules-section" id="{{ section.id }}" tabindex="-1">{{ section.title }}</h3>
     <p class="rules-text">{{ section.intro }}</p>

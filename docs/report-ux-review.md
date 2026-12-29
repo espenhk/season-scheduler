@@ -112,3 +112,29 @@ The one path is: pick a card, open its schedule from the foot bar.
 |---|---|
 | The week-by-week view is long on a phone when that view is picked | The month picker shortens it, and the phone still opens on the month calendar |
 | The comparison table still speaks of soft points | It is the folded detail for a reader who wants them |
+
+## Third review: a page that explains a schedule (#272)
+
+29 December 2026, on the stored 2027 and 2026 schedules at 390 × 844 (dark and light) and
+1280 × 900. The page was well organised and still read as a solver's report. The test: can a
+first-time reader answer four questions from the folded page and at most one expansion each?
+
+| Question | Where the page answers it |
+|---|---|
+| What does the schedule look like? | "The season at a glance" under the cards (rounds per month, double-headers, breaks), then the schedule, which opens at the first league round with earlier ties in a short block above |
+| What benefits does it offer? | Each card: score, hard rules, three counts with what they are out of, robustness, and its first sentence |
+| What tradeoffs are there? | Each card's "Gives up" and robustness sentences; "More" lists leads and trails with occurrences |
+| What are the rules and their values? | "Rules" at the foot of the window, then Hard, Soft, Calendar or Fixed; each rule with its value and origin |
+
+### What changed
+
+| Finding | Now |
+|---|---|
+| Options named `alns`, `local`, `cpsat` | The algorithms written out; a shorter form in the bar, the jump button and tables |
+| Robustness only inside "More" | On the folded card |
+| Counts with no denominator | "345 of 372 matches", "88 of 167 home matches" (of clubs with a team in both leagues) |
+| No plain statement of the tradeoff | Three sentences per option, built from the figures (`report/summaries.py`) |
+| The schedule opened on pre-season ties under codes like "UEFA26/27(m)" | League first; ties before it in their own block; full club names and competition tags in words |
+| No view of the season as a whole | The table above |
+| Rules one long scroll, pointing at a "Calendar" nobody could find | Section buttons; each pointer is a button to the entry; no later-year competition names |
+

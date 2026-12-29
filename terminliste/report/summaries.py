@@ -133,9 +133,7 @@ def _robustness(one: OptionFacts, others: list[OptionFacts]) -> str:
         return f"Sturdiest against cup and European results (next best {best.holds}%){moves}."
     if one.holds == best.holds:
         return f"As sturdy as any against cup and European results{moves}."
-    return (
-        f"Less sturdy against cup and European results than {best.name} ({best.holds}%){moves}."
-    )
+    return f"Less sturdy against cup and European results than {best.name} ({best.holds}%){moves}."
 
 
 def describe_options(options: Sequence[OptionFacts]) -> list[list[str]]:
