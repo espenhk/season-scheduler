@@ -5,11 +5,11 @@ Uses the browser fixtures of `conftest.py` and skips under the same conditions.
 
 from __future__ import annotations
 
-import html
 import re
 import subprocess
 import sys
 from datetime import date
+from html.parser import HTMLParser
 from pathlib import Path
 
 import factories as f
@@ -307,14 +307,42 @@ def _later_dates(text: str, year: int) -> list[str]:
     return [text[max(0, m.start() - 60) : m.end() + 20] for m in re.finditer(later, text)]
 
 
+class _PageWords(HTMLParser):
+    """Everything a page says or holds: its text, its attributes and the data its script
+    draws from. Code (the script and the style) and the header, which dates the build
+    itself, are left out."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.words: list[str] = []
+        self._skipped = ""
+
+    def handle_starttag(self, tag, attrs):
+        if self._skipped:
+            return
+        code = tag == "style" or (tag == "script" and dict(attrs).get("type") is None)
+        if code or tag == "header":
+            self._skipped = tag
+            return
+        self.words += [value for _, value in attrs if value]
+
+    def handle_endtag(self, tag):
+        if tag == self._skipped:
+            self._skipped = ""
+
+    def handle_data(self, data):
+        if not self._skipped:
+            self.words.append(data)
+
+
 def test_a_real_seasons_page_holds_no_date_after_its_own_year(season_page):
     year, path = season_page
-    source = path.read_text(encoding="utf-8")
-    # The script and style are code, and the header dates the build itself.
-    source = re.sub(r"<style.*?</style>|<header>.*?</header>", "", source, flags=re.DOTALL)
-    source = re.sub(r"<script>.*?</script>", "", source, flags=re.DOTALL)
-    source = re.sub(r'"solved":"[^"]*"', "", source)
-    assert _later_dates(html.unescape(source), year) == []
+    parser = _PageWords()
+    parser.feed(path.read_text(encoding="utf-8"))
+    # When the schedules were solved is no date of the season's.
+    text = re.sub(r'"solved":"[^"]*"', "", "\n".join(parser.words))
+    assert '"closures"' in text  # the data the script draws from is read too
+    assert _later_dates(text, year) == []
 
 
 def test_no_view_of_a_real_season_shows_a_later_date(browser, season_page):
