@@ -203,18 +203,16 @@ def test_report_tabs_and_json_follow_the_ranked_order(tmp_path):
     assert [s["solver"] for s in data["solvers"]] == ["local", "strong"]
 
     html = (tmp_path / "s.html").read_text()
-    section = html[html.index('id="solvers-title"') : html.index('role="tablist"')]
+    section = html[html.index('id="solvers-title"') : html.index('<details class="generation">')]
     opens = re.findall(r'data-option="(\d+)">([^<]+)</button>', section)
     labels = [c.label for c in result.candidates]
     assert opens and all(labels[int(index)] == label for index, label in opens)
     assert [label for _, label in opens].index("local 1") < [label for _, label in opens].index(
         "strong 1"
     )
-    # The overview cards and the tabs both follow the ranked order.
-    cards = re.findall(r'class="card-open" data-option="(\d+)"', html)
-    tabs = re.findall(r'role="tab" id="tab-(\d+)"', html)
-    assert [int(i) for i in cards] == list(range(len(labels)))
-    assert [int(i) for i in tabs] == list(range(1, len(labels) + 1))
+    # The option cards follow the ranked order.
+    cards = re.findall(r'class="tab" id="tab-(\d+)"', html)
+    assert [int(i) for i in cards] == list(range(1, len(labels) + 1))
 
 
 def test_notes_use_the_merged_labels_and_keep_their_severity():
