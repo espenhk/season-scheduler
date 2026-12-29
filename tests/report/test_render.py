@@ -16,7 +16,9 @@ from pathlib import Path
 import factories as f
 import pytest
 
+from terminliste.baseline import discover_baselines, evaluate_baseline
 from terminliste.display import short_date
+from terminliste.model.loader import load_world
 from terminliste.report import payload
 from terminliste.report.payload import json_for_script
 from terminliste.report.render import (
@@ -36,6 +38,7 @@ from terminliste.report.render import (
     _match_entries,
     _month_calendar_view,
     _option_summaries,
+    _published_view,
     _rule_ids,
     _score_marks,
     _search_stats_view,
@@ -2900,3 +2903,13 @@ def test_fairness_leaves_out_a_club_whose_other_side_is_only_in_a_cup():
     entries = [("Club A", 2, "club_a"), ("Club B", 1, "club_b"), ("Club A too", 1, "club_a")]
     (row,) = _both_leagues(world, [_fairness_row("rest_comfort", entries, "team")])
     assert [entry["club"] for entry in row["entries"]] == ["club_a", "club_a"]
+
+
+def test_a_published_view_without_a_year_keeps_every_warning():
+    root = Path(__file__).resolve().parents[2]
+    world = load_world(root / "data")
+    (source,) = discover_baselines(root / "baselines" / "sources", "2027")
+    evaluation = evaluate_baseline(source, world)
+    assert evaluation.warnings
+    shown = _published_view(world.for_season("2027"), evaluation)["warnings"]
+    assert len(shown) == len(evaluation.warnings)

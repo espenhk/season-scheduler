@@ -734,7 +734,8 @@ def _published_view(
         "warnings": [
             text
             for entry in evaluation.warnings
-            if not (year and _names_a_later_year(text := wording(str(entry)), year))
+            for text in [wording(str(entry))]
+            if not (year and _names_a_later_year(text, year))
         ],
     }
 
