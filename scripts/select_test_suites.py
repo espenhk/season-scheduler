@@ -54,7 +54,9 @@ RULES: list[tuple[list[str], list[str]]] = [
         [
             "terminliste/external_schedule.py",
             "terminliste/baseline.py",
+            "terminliste/stored.py",
             "cli.py",
+            "build/**",
             "baselines/**",
             "scripts/**",
             "tests/scripts/**",
@@ -68,7 +70,7 @@ RULES: list[tuple[list[str], list[str]]] = [
         ["refdata", "scripts"],
     ),
     (["terminliste/report/**", "tests/report/**"], ["report"]),
-    ([".github/workflows/publish-pages.yml"], ["scripts"]),
+    ([".github/workflows/publish-pages.yml", ".github/workflows/solve-check.yml"], ["scripts"]),
     (
         [
             "terminliste/rounds/round_robin.py",

@@ -146,15 +146,23 @@ def test_baselines_can_be_narrowed_to_a_season():
 
 
 def _publish(monkeypatch, data, site, argv, live):
-    """Run publish_web with a fake solver and a fake live site; returns the seasons built."""
+    """Run publish_web with a fake solver and a fake live site; returns (command, season) pairs."""
     built = []
 
     def fake_run(cmd, **kw):
+        command = cmd[cmd.index("cli.py") + 1]
         season = cmd[cmd.index("--season") + 1]
-        built.append(season)
+        built.append((command, season))
         out = Path(cmd[cmd.index("--out") + 1])
-        (out / f"{season}.html").write_text(f"built {season}")
-        (out / f"{season}.json").write_text(f"built {season}")
+        solvers = cmd[cmd.index("--solver") + 1].split(",") if "--solver" in cmd else []
+        schedule = {
+            "solve": {},
+            "options": [{"label": n, "solver": n, "matches": []} for n in solvers],
+        }
+        if command == "render":
+            schedule = json.loads(Path(cmd[cmd.index("cli.py") + 2]).read_text())
+        (out / f"{season}.html").write_text(f"{command} {season}")
+        (out / f"{season}.json").write_text(json.dumps(schedule))
 
     def fake_urlopen(url, timeout=None):
         path = url.split("?")[0].removeprefix("https://live.test/")
@@ -165,41 +173,30 @@ def _publish(monkeypatch, data, site, argv, live):
 
     monkeypatch.setattr(publish_web, "SITE_DIR", site)
     monkeypatch.setattr(publish_web, "load_world", lambda _root: load_world(data))
+    monkeypatch.setattr(publish_web.stored_schedules, "fingerprint", lambda *_a: {})
     monkeypatch.setattr(publish_web.subprocess, "run", fake_run)
-    monkeypatch.setattr(publish_web.urllib.request, "urlopen", fake_urlopen)
-    monkeypatch.setattr(publish_web.time, "sleep", lambda _s: None)
+    monkeypatch.setattr(publish_web.stored_schedules.urllib.request, "urlopen", fake_urlopen)
+    monkeypatch.setattr(publish_web.stored_schedules.time, "sleep", lambda _s: None)
     monkeypatch.setattr(sys, "argv", ["publish_web.py", *argv])
     assert publish_web.main() == 0
     return built
 
 
 KEEP = ["--keep-from", "https://live.test"]
-LIVE_2026 = {"2026/index.html": b"live 2026", "2026/2026.json": b"live json"}
 
 
-def test_publish_builds_the_newest_and_keeps_the_rest(two_seasons, monkeypatch, tmp_path):
-    assert _publish(monkeypatch, two_seasons, tmp_path, KEEP, LIVE_2026) == ["2027"]
-    assert (tmp_path / "2027" / "index.html").read_text() == "built 2027"
-    assert (tmp_path / "2026" / "index.html").read_text() == "live 2026"
-    assert (tmp_path / "2026" / "2026.json").read_text() == "live json"
+def test_publish_solves_what_is_stored_nowhere_and_then_renders_it(
+    two_seasons, monkeypatch, tmp_path
+):
+    built = _publish(monkeypatch, two_seasons, tmp_path, KEEP, {})
+    assert built == [(c, s) for c in ("generate", "render") for s in ("2026", "2027")]
+    assert (tmp_path / "2026" / "index.html").read_text() == "render 2026"
     landing = (tmp_path / "index.html").read_text()
     assert landing.index('href="2027/"') < landing.index('href="2026/"')
 
 
-def test_publish_rebuilds_a_season_the_live_site_lacks(two_seasons, monkeypatch, tmp_path):
-    assert _publish(monkeypatch, two_seasons, tmp_path, KEEP, {}) == ["2027", "2026"]
-    assert (tmp_path / "2026" / "index.html").read_text() == "built 2026"
-
-
-def test_publish_can_rebuild_an_older_season(two_seasons, monkeypatch, tmp_path):
-    live = {"2027/index.html": b"live 2027", "2027/2027.json": b"live json"}
-    built = _publish(monkeypatch, two_seasons, tmp_path, ["--season", "2026", *KEEP], live)
-    assert built == ["2026"]
-    assert (tmp_path / "2027" / "index.html").read_text() == "live 2027"
-
-
-def test_publish_without_a_live_site_builds_one_season(two_seasons, monkeypatch, tmp_path):
-    assert _publish(monkeypatch, two_seasons, tmp_path, [], {}) == ["2027"]
+def test_publish_without_a_live_site_solves_one_season(two_seasons, monkeypatch, tmp_path):
+    assert _publish(monkeypatch, two_seasons, tmp_path, [], {}) == [("generate", "2027")]
     assert not (tmp_path / "2026").exists()
 
 
@@ -207,7 +204,7 @@ def test_publish_fails_rather_than_replace_a_season_it_cannot_fetch(
     two_seasons, monkeypatch, tmp_path
 ):
     with pytest.raises(urllib.error.HTTPError):
-        _publish(monkeypatch, two_seasons, tmp_path, KEEP, {"2026/index.html": 503})
+        _publish(monkeypatch, two_seasons, tmp_path, KEEP, {"2026/2026.json": 503})
     assert list(tmp_path.iterdir()) == []
 
 

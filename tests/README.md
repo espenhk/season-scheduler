@@ -44,7 +44,8 @@ tests having run first.
 | `terminliste/solvers/local_search.py`, `terminliste/solvers/domains.py` | `scoring`, `solvers`, `report`, `integration` — `tests/scoring/test_incremental.py` drives the real operators |
 | `terminliste/report/**` | `report` |
 | `terminliste/refdata/**` | `refdata`, `scripts` |
-| `terminliste/external_schedule.py`, `terminliste/baseline.py` | `integration` |
+| `terminliste/external_schedule.py`, `terminliste/baseline.py` | `scripts`, `integration` |
+| `terminliste/stored.py`, `build/**` | `scripts`, `integration` (`tests/scripts/test_stored_schedules.py` covers both, `tests/integration/test_render_stored.py` the round trip) |
 | `scripts/**` | `scripts`, `integration` (`refresh_baselines.py --check` is asserted by `tests/integration/test_baselines.py`) |
 | `scripts/bench_scoring.py` | `scoring`, `solvers`, `report`, `integration` (`tests/scoring/test_incremental.py` builds its schedule through it) |
 | `scripts/bench_solvers.py` | `scripts`, `solvers`, `integration` (its smoke test is `tests/solvers/test_bench.py`) |
@@ -56,13 +57,13 @@ tests having run first.
 | `data/**` | **all** |
 | `baselines/**` | `integration` |
 | `tests/conftest.py`, `tests/factories.py`, `conftest.py` (repo root) | **all** |
-| `.github/workflows/publish-pages.yml` | `scripts` |
+| `.github/workflows/publish-pages.yml`, `.github/workflows/solve-check.yml` | `scripts` |
 | `tests/README.md` | `scripts`, `integration` (`tests/scripts/test_workflow_paths.py` checks `scripts/select_test_suites.py` against this table and the source tree) |
 | `scripts/select_test_suites.py`, `.github/workflows/tests.yml` | **all** |
 | `pyproject.toml`, `poetry.lock` | **all** |
 | `.github/workflows/tests-reusable.yml` | **all** |
 
-`tests/scripts/test_workflow_paths.py` also checks that every external action in `.github/workflows/` is pinned to a commit SHA and that Dependabot and the `main` CodeQL scan are configured. It also checks that `publish-pages.yml` runs only via `workflow_run` of `tests` (plus manual dispatch), gates on a successful push run on `main`, builds the tested SHA, keeps `pages: write` / `id-token: write` on the `deploy` job, calls repo scripts with no flags or inline logic (bar the fallback for commits without `scripts/pages_build.py`), and the decisions in `scripts/pages_gate.py` (docs-only skip, older-than-live skip, manual deploy only for tested `main`). The real `workflow_run` and deploy path cannot run from a PR.
+`tests/scripts/test_workflow_paths.py` also checks that every external action in `.github/workflows/` is pinned to a commit SHA and that Dependabot and the `main` CodeQL scan are configured. It also checks that `publish-pages.yml` runs only via `workflow_run` of `tests` (plus manual dispatch), gates on a successful push run on `main`, builds the tested SHA, keeps `pages: write` / `id-token: write` on the `deploy` job and `contents: write` on the `keep` job, calls repo scripts with no flags or inline logic, that `solve-check.yml` deploys nothing and runs on the paths that change what is solved, and the decisions in `scripts/pages_gate.py` (docs-only skip, older-than-live skip, manual deploy only for tested `main`). The real `workflow_run` and deploy path cannot run from a PR.
 
 `tests/scripts/test_lint_config.py` checks that `ruff` and `mypy` are exact pins in the `dev` group, that both `ruff-action` steps in `pr-checks.yml` read the version from `pyproject.toml` (no explicit `version`) and that a step asserts the installed ruff equals the pin, that the lint job runs `ruff format --check`, that the `mypy` job exists and is not in `tests-ok`'s needs, that mypy is scoped to `model` and `scoring` with the pydantic plugin and a per-module, per-error-code baseline, and that `.git-blame-ignore-revs` holds full SHAs. Whether mypy passes and whether the action really parses the pin is shown only by the CI jobs.
 

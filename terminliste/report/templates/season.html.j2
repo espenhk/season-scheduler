@@ -1352,6 +1352,8 @@
   <div class="sub">
     {{ season.start|standalone_date }} – {{ season.end|standalone_date }}
     · generated {{ header.generated }}{% if header.commit %} from <code>{{ header.commit }}</code>{% endif %}
+{% if header.solved %}· schedules solved {{ header.solved.at }}{% if header.solved.commit %} at <code>{{ header.solved.commit }}</code>{% endif %}{% if header.solved.settings %} ({{ header.solved.settings }}){% endif %}{% if header.solved.reason %}, {{ header.solved.reason }}{% endif %}
+{% endif %}
     · <a href="{{ header.repo_url }}">source</a>
     {% if header.json_name %}· <a href="{{ header.json_name }}" download>download JSON</a>{% endif %}
   </div>
