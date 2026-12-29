@@ -1129,6 +1129,13 @@
     .wrap { padding: 20px 12px 60px; }
     .dock { padding-inline: 8px; }
     .cards { grid-template-columns: minmax(0, 1fr); }
+    /* One card per option stays short: name and score share a line, the counts pair up. */
+    .tab { flex-direction: row; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 8px; padding: 8px 12px 4px; }
+    .card-score .score { font-size: 21px; }
+    .card-hard, .card-numbers { flex: 0 0 100%; }
+    .card-numbers { column-gap: 10px; font-size: 12px; }
+    .card-number b { font-size: 12.5px; }
+    .header-meta { font-size: 12px; }
     .headlines { flex-direction: column; gap: 6px; margin-top: 14px; }
     .headline { display: flex; align-items: baseline; gap: 10px; }
     .headline .v { font-size: 20px; min-width: 3.2em; }

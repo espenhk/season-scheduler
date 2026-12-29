@@ -9,6 +9,7 @@ import math
 import re
 import tempfile
 from collections import Counter
+from dataclasses import replace
 from datetime import UTC, date
 from pathlib import Path
 
@@ -19,6 +20,7 @@ from terminliste.display import short_date
 from terminliste.report import payload
 from terminliste.report.payload import json_for_script
 from terminliste.report.render import (
+    _both_leagues,
     _build_option,
     _club_headlines,
     _comparison_view,
@@ -28,6 +30,7 @@ from terminliste.report.render import (
     _entity_counts,
     _european_entries,
     _events,
+    _fairness_row,
     _fairness_rows,
     _headlines,
     _match_entries,
@@ -2883,3 +2886,12 @@ def test_the_report_lists_each_contingency_move_with_its_triggers_and_the_robust
     assert _report_data(html)["maybe"] == {
         "2026-08-20": [["NM Cup: Round 2", [[world.team_label("a_m"), "50%"]]]]
     }
+
+
+def test_fairness_leaves_out_a_club_whose_other_side_is_only_in_a_cup():
+    world, _, comp_m, comp_w = _two_dual_clubs_world()
+    relegated = comp_w.model_copy(update={"teams": [t for t in comp_w.teams if t != "b_w"]})
+    world = replace(world, competitions={comp_m.id: comp_m, comp_w.id: relegated})
+    entries = [("Club A", 2, "club_a"), ("Club B", 1, "club_b"), ("Club A too", 1, "club_a")]
+    (row,) = _both_leagues(world, [_fairness_row("rest_comfort", entries, "team")])
+    assert [entry["club"] for entry in row["entries"]] == ["club_a", "club_a"]

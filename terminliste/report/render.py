@@ -628,6 +628,13 @@ def _build_option(
     }
 
 
+def _readable_date(iso: str) -> str:
+    try:
+        return _standalone_date(date.fromisoformat(iso))
+    except ValueError:
+        return iso
+
+
 def _published_view(world: World, evaluation: BaselineEvaluation) -> dict:
     """The explanation at the top of a published list's panel."""
     source, score = evaluation.source, evaluation.score
@@ -656,7 +663,7 @@ def _published_view(world: World, evaluation: BaselineEvaluation) -> dict:
         "name": source.name,
         "contains": source.contains,
         "sources": source.sources,
-        "retrieved": source.retrieved,
+        "retrieved": _readable_date(source.retrieved),
         "verified": source.verified,
         "coverage": source.coverage,
         "matches": len(evaluation.matches),
@@ -2368,8 +2375,14 @@ def _fairness_row_for(
 
 
 def _both_leagues(world: World, rows: list[dict]) -> list[dict]:
-    """The fairness rows as drawn: only clubs with a team in both leagues (#267)."""
-    dual = {c.id for c in world.dual_clubs()}
+    """The fairness rows as drawn: only clubs with a team in both leagues (#267). A relegated
+    side still in a cup is not in a league, so this is narrower than `dual_clubs`."""
+    in_league = {team for league in _leagues(world) for team in league.teams}
+    dual = {
+        club.id
+        for club in world.dual_clubs()
+        if {t.gender for t in club.teams if t.id in in_league} >= {"men", "women"}
+    }
     shown = []
     for row in rows:
         entries = [(e["label"], e["count"], e["club"]) for e in row["entries"] if e["club"] in dual]
