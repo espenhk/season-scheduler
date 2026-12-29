@@ -25,6 +25,7 @@ from .rounds.commitments import CommitmentSet, TwoLeggedTie, qualifying_ties
 from .rounds.outcome_tree import OutcomeTree
 from .scoring.base import Constraint, EvalContext, ScheduleIndex, Score, evaluate
 from .scoring.hard import CommitmentConflict
+from .scoring.registry import rule_name
 
 _WEEKEND = frozenset({4, 5, 6, 0})  # Fri-Mon
 _MIDWEEK = frozenset({1, 2, 3})  # Tue-Thu
@@ -238,7 +239,7 @@ class _Finder:
                 score = self._score({match.key: day})
                 broken = self._new_violations(score)
                 if broken:
-                    reason = f"breaks {', '.join(broken)}"
+                    reason = f"breaks {', '.join(rule_name(r) for r in broken)}"
                 elif notice and score.hard_violations >= self.base.hard_violations:
                     reason = "leaves the hard violation in place"
                 else:

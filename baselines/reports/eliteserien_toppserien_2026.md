@@ -47,34 +47,34 @@ Those hard violations are known and explained in the sidecar (an artefact of the
 
 ### `main_day_layout` — 18
 
-- Eliteserien round 10 on 2026-05-24: 1 at 16:00, 1 at 18:00; wanted 1 at 14:30 and 1 at 17:00
-- Eliteserien round 16 on 2026-08-02: 3 at 17:00, 1 at 19:15; wanted 1 at 19:15, at least 1 at 14:30 and more at 17:00 than at 14:30
-- Eliteserien round 20 on 2026-09-06: 2 at 17:00, 1 at 19:15; wanted 1 each at 14:30, 17:00 and 19:15
-- Eliteserien round 27 on 2026-11-22: 3 at 17:00, 1 at 19:15; wanted 1 at 19:15, at least 1 at 14:30 and more at 17:00 than at 14:30
-- Toppserien round 1 on 2026-03-21: 4 at 14:00; wanted 1 at 16:00, at least 1 at 13:00 and more at 14:00 than at 13:00
-- Toppserien round 2 on 2026-03-28: 5 at 13:00, 1 at 16:00; wanted 1 at 16:00, at least 1 at 13:00 and more at 14:00 than at 13:00
-- Toppserien round 4 on 2026-04-25: 5 at 14:00; wanted 1 at 16:00, at least 1 at 13:00 and more at 14:00 than at 13:00
-- Toppserien round 5 on 2026-05-02: 3 at 14:00, 1 at 16:00; wanted 1 at 16:00, at least 1 at 13:00 and more at 14:00 than at 13:00
-- Toppserien round 9 on 2026-05-30: 2 at 14:00, 1 at 17:00; wanted 1 each at 13:00, 14:00 and 16:00
-- Toppserien round 10 on 2026-06-13: 5 at 13:30, 1 at 16:00; wanted 1 at 16:00, at least 1 at 13:00 and more at 14:00 than at 13:00
+- Eliteserien round 10 on Sun 24 May: 1 at 16:00, 1 at 18:00; wanted 1 at 14:30 and 1 at 17:00
+- Eliteserien round 16 on Sun 2 Aug: 3 at 17:00, 1 at 19:15; wanted 1 at 19:15, at least 1 at 14:30 and more at 17:00 than at 14:30
+- Eliteserien round 20 on Sun 6 Sep: 2 at 17:00, 1 at 19:15; wanted 1 each at 14:30, 17:00 and 19:15
+- Eliteserien round 27 on Sun 22 Nov: 3 at 17:00, 1 at 19:15; wanted 1 at 19:15, at least 1 at 14:30 and more at 17:00 than at 14:30
+- Toppserien round 1 on Sat 21 Mar: 4 at 14:00; wanted 1 at 16:00, at least 1 at 13:00 and more at 14:00 than at 13:00
+- Toppserien round 2 on Sat 28 Mar: 5 at 13:00, 1 at 16:00; wanted 1 at 16:00, at least 1 at 13:00 and more at 14:00 than at 13:00
+- Toppserien round 4 on Sat 25 Apr: 5 at 14:00; wanted 1 at 16:00, at least 1 at 13:00 and more at 14:00 than at 13:00
+- Toppserien round 5 on Sat 2 May: 3 at 14:00, 1 at 16:00; wanted 1 at 16:00, at least 1 at 13:00 and more at 14:00 than at 13:00
+- Toppserien round 9 on Sat 30 May: 2 at 14:00, 1 at 17:00; wanted 1 each at 13:00, 14:00 and 16:00
+- Toppserien round 10 on Sat 13 Jun: 5 at 13:30, 1 at 16:00; wanted 1 at 16:00, at least 1 at 13:00 and more at 14:00 than at 13:00
 - …and 8 more
 
 ### `contingency_coverage` — 6
 
-- eliteserien_2026:7:hamkam_m-valerenga_m on 2026-05-08 has no valid fallback if hamkam_m/cup_men_2026/final, valerenga_m/cup_men_2026/final is reached
-- eliteserien_2026:7:sarpsborg08_m-fredrikstad_m on 2026-05-09 has no valid fallback if fredrikstad_m/cup_men_2026/final, sarpsborg08_m/cup_men_2026/final is reached
-- eliteserien_2026:7:kfum_oslo_m-viking_m on 2026-05-10 has no valid fallback if kfum_oslo_m/cup_men_2026/final, viking_m/cup_men_2026/final is reached
-- eliteserien_2026:7:rosenborg_m-lillestrom_m on 2026-05-10 has no valid fallback if lillestrom_m/cup_men_2026/final, rosenborg_m/cup_men_2026/final is reached
-- eliteserien_2026:7:sandefjord_m-kristiansund_m on 2026-05-10 has no valid fallback if kristiansund_m/cup_men_2026/final, sandefjord_m/cup_men_2026/final is reached
-- eliteserien_2026:7:tromso_m-molde_m on 2026-05-10 has no valid fallback if molde_m/cup_men_2026/final, tromso_m/cup_men_2026/final is reached
+- Hamarkameratene v Vålerenga Fotball on Fri 8 May has no date to move to if Hamarkameratene or Vålerenga Fotball reach the final of NM Cupen 2025/26 (menn)
+- Sarpsborg 08 v Fredrikstad FK on Sat 9 May has no date to move to if Fredrikstad FK or Sarpsborg 08 reach the final of NM Cupen 2025/26 (menn)
+- KFUM Oslo v Viking FK on Sun 10 May has no date to move to if KFUM Oslo or Viking FK reach the final of NM Cupen 2025/26 (menn)
+- Rosenborg BK v Lillestrøm SK on Sun 10 May has no date to move to if Lillestrøm SK or Rosenborg BK reach the final of NM Cupen 2025/26 (menn)
+- Sandefjord Fotball v Kristiansund BK on Sun 10 May has no date to move to if Kristiansund BK or Sandefjord Fotball reach the final of NM Cupen 2025/26 (menn)
+- Tromsø IL v Molde FK on Sun 10 May has no date to move to if Molde FK or Tromsø IL reach the final of NM Cupen 2025/26 (menn)
 
 ### `blackout_dates` — 1
 
-- Kristiansund BK v Vålerenga Fotball on 2026-11-09 — season blackout: FIFA window (men)
+- Kristiansund BK v Vålerenga Fotball on Mon 9 Nov — season blackout: FIFA window (men)
 
 ### `cup_round_conflict` — 1
 
-- Viking FK plays 2026-09-04 in eliteserien_2026, 1 rest day(s) from NM Cupen 2026/27 (menn): Round 1 on 2026-09-02 — needs 2
+- Viking FK plays Fri 4 Sep in Eliteserien, 1 rest day(s) from NM Cupen 2026/27 (menn): Round 1 on Wed 2 Sep — needs 2
 
 ## Soft rules, worst first
 

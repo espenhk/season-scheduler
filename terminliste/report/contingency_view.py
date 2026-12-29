@@ -5,13 +5,13 @@ section (#10)."""
 from __future__ import annotations
 
 import math
-import re
 from collections import defaultdict
 from collections.abc import Container
 from dataclasses import dataclass, field
 from datetime import date
 
 from ..contingency import ContingencyPlan, combined_probability
+from ..display import reach_phrase, round_label
 from ..model.loader import World
 from ..model.schema import FallbackKind, Match, Season
 from ..replan import ReplanDiff
@@ -28,34 +28,9 @@ KIND_LABELS: dict[FallbackKind, str] = {
     "next_free_slot": "next free slot",
 }
 
-_LEG_SUFFIX = re.compile(r" \((?:first|second) leg\)$")
-_MATCHDAY = re.compile(r"^(.*): Matchday \d+$")
-
 
 def day_label(day: date) -> str:
     return f"{day:%a} {day.day} {day:%b}"
-
-
-def round_label(label: str) -> str:
-    """A commitment label as a round name: no leg suffix, and a league phase's
-    matchdays read as one."""
-    label = _LEG_SUFFIX.sub("", label)
-    matchday = _MATCHDAY.match(label)
-    return f"{matchday.group(1)} league phase" if matchday else label
-
-
-def reach_phrase(label: str) -> str:
-    """What reaching a round reads as in a sentence: "the UEFA Champions League
-    league phase", "round 3 of NM Cupen"."""
-    name = round_label(label)
-    if name.endswith(" league phase"):
-        return f"the {name}"
-    competition, _, stage = name.partition(": ")
-    if not stage:
-        return f"the {name}"
-    if stage.startswith("Round "):
-        return f"{stage[0].lower()}{stage[1:]} of {competition}"
-    return f"the {stage[0].lower()}{stage[1:]} of {competition}"
 
 
 def shift_text(days: int) -> str:

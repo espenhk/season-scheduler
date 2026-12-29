@@ -13,6 +13,7 @@ from datetime import date, timedelta
 from typing import ClassVar
 
 from ..contingency import ContingencyPlanner
+from ..display import competition_name, event_date, fixture_name
 from ..model.schema import (
     WEEKDAYS,
     Competition,
@@ -75,7 +76,8 @@ class MinRestDays:
                             delta=-self.weight * shortfall,
                             detail=(
                                 f"{ctx.world.team_label(team_id)} has {rest_days} rest day(s) "
-                                f"between {earlier.date} and {later.date} — needs {minimum}"
+                                f"between {event_date(ctx, earlier.date)} and "
+                                f"{event_date(ctx, later.date)} — needs {minimum}"
                             ),
                             match_keys=(later.key,),
                         )
@@ -159,9 +161,11 @@ class BlackoutDates:
                             Event(
                                 delta=-self.weight,
                                 detail=(
-                                    f"{match.date} falls outside the "
-                                    f"{match.competition_id} window "
-                                    f"{window_start}..{window_end}"
+                                    f"{fixture_name(ctx.world, match)} on "
+                                    f"{event_date(ctx, match.date)} falls outside the "
+                                    f"{competition_name(ctx.world, match.competition_id)} season "
+                                    f"({event_date(ctx, window_start)} to "
+                                    f"{event_date(ctx, window_end)})"
                                 ),
                                 match_keys=(match.key,),
                             )
@@ -176,7 +180,8 @@ class BlackoutDates:
                         delta=-self.weight,
                         detail=(
                             f"{ctx.world.team_label(match.home_team)} v "
-                            f"{ctx.world.team_label(match.away_team)} on {match.date} — {reason}"
+                            f"{ctx.world.team_label(match.away_team)} on "
+                            f"{event_date(ctx, match.date)} — {reason}"
                         ),
                         match_keys=(match.key,),
                     )
@@ -218,7 +223,10 @@ class VenueDoubleBooking:
                 events.append(
                     Event(
                         delta=-self.weight * clashes,
-                        detail=f"{ctx.world.venue(venue_id).name} hosts {len(matches)} matches on {day}: {names}",
+                        detail=(
+                            f"{ctx.world.venue(venue_id).name} hosts {len(matches)} matches on "
+                            f"{event_date(ctx, day)}: {names}"
+                        ),
                         match_keys=tuple(m.key for m in matches),
                     )
                 )
@@ -268,7 +276,9 @@ class ClubHomeClash:
                     events.append(
                         Event(
                             delta=-self.weight * clashes,
-                            detail=f"{club.name}: {labels} both at home on {day}",
+                            detail=(
+                                f"{club.name}: {labels} both at home on {event_date(ctx, day)}"
+                            ),
                             match_keys=tuple(m.key for m in clash_matches),
                         )
                     )
@@ -330,8 +340,11 @@ class LegOrdering:
                         Event(
                             delta=-self.weight,
                             detail=(
-                                f"{competition_id}: leg {match.leg} match on {match.date} starts "
-                                f"before leg {match.leg - 1} finishes ({previous_end})"
+                                f"{fixture_name(ctx.world, match)} (leg {match.leg}) on "
+                                f"{event_date(ctx, match.date)} is played before leg "
+                                f"{match.leg - 1} of the "
+                                f"{competition_name(ctx.world, competition_id)} ends "
+                                f"({event_date(ctx, previous_end)})"
                             ),
                             match_keys=(match.key,),
                         )
@@ -376,7 +389,8 @@ class FixedDateRequirement:
                         delta=-weight,
                         detail=(
                             f"{ctx.world.team_label(requirement.home_team)} is not at home on "
-                            f"{requirement.date}{kickoff} — {requirement.reason or requirement.id}"
+                            f"{event_date(ctx, requirement.date)}{kickoff} — "
+                            f"{requirement.reason or 'a fixed requirement'}"
                         ),
                         match_keys=(),
                     )
@@ -417,7 +431,10 @@ class OneMatchPerTeamPerDay:
                     events.append(
                         Event(
                             delta=-self.weight * (total - 1),
-                            detail=f"{ctx.world.team_label(team_id)} plays {total} matches on {day}",
+                            detail=(
+                                f"{ctx.world.team_label(team_id)} plays {total} matches on "
+                                f"{event_date(ctx, day)}"
+                            ),
                             match_keys=tuple(m.key for m in matches if m.date == day),
                         )
                     )
@@ -505,9 +522,11 @@ class CommitmentConflict:
                 Event(
                     delta=-self.weight * shortfall,
                     detail=(
-                        f"{ctx.world.team_label(team_id)} plays {match.date} in "
-                        f"{match.competition_id}, {rest_days} rest day(s) from "
-                        f"{commitment.label} on {commitment.date} — needs "
+                        f"{ctx.world.team_label(team_id)} plays "
+                        f"{event_date(ctx, match.date)} in "
+                        f"{competition_name(ctx.world, match.competition_id)}, {rest_days} "
+                        f"rest day(s) from {commitment.label} on "
+                        f"{event_date(ctx, commitment.date)} — needs "
                         f"{commitment.min_rest_days}"
                     ),
                     match_keys=(match.key,),
@@ -546,11 +565,19 @@ class ReserveDateUnused:
                     events.append(
                         Event(
                             delta=-self.weight,
-                            detail=f"{match.key} is on the reserve date {day}",
+                            detail=(
+                                f"{fixture_name(ctx.world, match)} is on "
+                                f"{event_date(ctx, day)}, a reserve date"
+                            ),
                             match_keys=(match.key,),
                         )
                     )
         return ConstraintResult(self.id, "hard", 0.0 - self.weight * count, count, events)
+
+
+def _named(ctx: EvalContext, by_key: dict[str, Match], key: str) -> str:
+    match = by_key.get(key)
+    return fixture_name(ctx.world, match) if match else "a match no longer scheduled"
 
 
 @dataclass
@@ -578,12 +605,13 @@ class ContingencyCoverage:
         if ctx.detail:
             for key in analysis.plan.uncovered:
                 match = by_key[key]
-                triggers = ", ".join(analysis.triggers[key])
                 events.append(
                     Event(
                         delta=-self.weight,
                         detail=(
-                            f"{key} on {match.date} has no valid fallback if {triggers} is reached"
+                            f"{fixture_name(ctx.world, match)} on "
+                            f"{self.planner.day_text(match.date)} has no date to move to if "
+                            f"{self.planner.trigger_phrase(analysis.triggers[key])}"
                         ),
                         match_keys=(key,),
                     )
@@ -592,7 +620,10 @@ class ContingencyCoverage:
                 events.append(
                     Event(
                         delta=-self.weight,
-                        detail=f"the fallback for {key} is not valid: {reason}",
+                        detail=(
+                            f"the fallback date for {_named(ctx, by_key, key)} "
+                            f"is not valid: {reason}"
+                        ),
                         match_keys=(key,),
                     )
                 )
@@ -613,10 +644,14 @@ class ContingencyCollision:
 
     def evaluate(self, index: ScheduleIndex, ctx: EvalContext) -> ConstraintResult:
         collisions = self.planner.analyse(index).collisions
+        by_key = {m.key: m for m in index.matches} if ctx.detail else {}
         events = [
             Event(
                 delta=-self.weight,
-                detail=f"the fallbacks for {a} and {b} clash: {reason}",
+                detail=(
+                    f"the fallback dates for {_named(ctx, by_key, a)} and "
+                    f"{_named(ctx, by_key, b)} clash: {reason}"
+                ),
                 match_keys=(a, b),
             )
             for a, b, reason in collisions
@@ -742,7 +777,8 @@ class MainDayLayout:
                         Event(
                             delta=-self.weight,
                             detail=(
-                                f"{competition.name} round {round_index + 1} on {day}: {fault}"
+                                f"{competition.name} round {round_index + 1} on "
+                                f"{event_date(ctx, day)}: {fault}"
                             ),
                             match_keys=tuple(m.key for m in matches),
                         )
@@ -787,7 +823,7 @@ class FullRoundOnDate:
                         delta=-self.weight * len(missing),
                         detail=(
                             f"{competition.name}: {len(missing)} team(s) without a match on "
-                            f"{requirement.date} — {names}"
+                            f"{event_date(ctx, requirement.date)} — {names}"
                         ),
                         match_keys=(),
                     )
@@ -833,7 +869,8 @@ class FixedRoundDates:
                             delta=-self.weight * len(off),
                             detail=(
                                 f"{competition.name}: round {fixed.round} is fixed on "
-                                f"{fixed.date}, but {len(off)} match(es) are elsewhere"
+                                f"{event_date(ctx, fixed.date)}, but {len(off)} match(es) "
+                                f"are elsewhere"
                             ),
                             match_keys=tuple(m.key for m in off),
                         )

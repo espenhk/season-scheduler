@@ -16,6 +16,7 @@ from dataclasses import dataclass, field, replace
 from datetime import date, timedelta
 from typing import TYPE_CHECKING, Any
 
+from .display import either, fixture_name, reach_phrase, round_label, short_date
 from .model.grounds import Grounds
 from .model.loader import World
 from .model.schema import WEEKDAYS, Competition, FallbackKind, Match, PairedHomeGround, Season
@@ -334,6 +335,24 @@ class ContingencyPlanner:
             (r.date, r.competition) for r in season.full_round_requirements if r.hard
         }
 
+    def day_text(self, day: date) -> str:
+        return short_date(day, self.season.year)
+
+    def trigger_phrase(self, nodes: Iterable[str]) -> str:
+        """The rounds that set a move off as a sentence ("Viking reach round 3 of NM Cupen"),
+        teams reaching the same round named together."""
+        wanted = set(nodes)
+        rounds: dict[str, set[str]] = {}
+        for c in sorted(self.commitments, key=lambda c: c.date):
+            if c.node_id in wanted:
+                rounds.setdefault(reach_phrase(c.label), set()).add(
+                    self.world.team_label(c.team_id)
+                )
+        return ", or ".join(
+            f"{either(sorted(teams))} reach{'es' if len(teams) == 1 else ''} {phrase}"
+            for phrase, teams in rounds.items()
+        ) or ", ".join(sorted(wanted))
+
     def _frame_dates(self, competition: Competition, commitments: CommitmentSet) -> frozenset[date]:
         playoffs = {day for p in competition.playoff_rounds if p.reserves_league for day in p.dates}
         cup_weekends = {
@@ -425,9 +444,12 @@ class ContingencyPlanner:
                 if (other.date - day).days > minimum:
                     break
                 if other.key != key:
-                    return f"too close to {other.key} for {team_id}"
+                    return (
+                        f"too close to {fixture_name(self.world, other)} on "
+                        f"{self.day_text(other.date)} for {self.world.team_label(team_id)}"
+                    )
             if day in self._hard_blocked.get(team_id, ()):
-                return f"too close to a hard commitment of {team_id}"
+                return f"too close to a hard commitment of {self.world.team_label(team_id)}"
 
         ordinal = day.toordinal()
         for node_id in triggers:
@@ -437,7 +459,10 @@ class ContingencyPlanner:
             excluded = self._node_exclusive[node_id]
             for other_ordinal, rest, other_node, label in self._clash_flat.get(team_id, ()):
                 if other_node not in excluded and abs(ordinal - other_ordinal) - 1 < rest:
-                    return f"too close to {label} of {team_id}, which comes with {node_id}"
+                    return (
+                        f"too close to {round_label(label)} of {self.world.team_label(team_id)}, "
+                        f"which is played if {self.trigger_phrase([node_id])}"
+                    )
 
         # One branch or another, as with two league phases: a date no contingent
         # commitment blocks alone can still be certain to be taken (#262).
@@ -445,13 +470,14 @@ class ContingencyPlanner:
             if triggers and is_hard(
                 self._team_risk(team_id, day, triggers), self.policy.hard_threshold
             ):
-                return f"too close to a round {team_id} is sure to play, in one branch or another"
+                name = self.world.team_label(team_id)
+                return f"too close to a round {name} is sure to play, in one branch or another"
 
         if any(m.key != match.key for m in index.by_venue_date.get((ground, day), ())):
             return "venue already booked"
         for sibling in self._siblings.get(match.home_team, ()):
             if day in index.home_dates_by_team.get(sibling, ()):
-                return f"{sibling} is at home the same day"
+                return f"{self.world.team_label(sibling)} is at home the same day"
 
         if leg_bounds is not None and not match.moved:
             bounds = leg_bounds.get(match.competition_id, {})
@@ -528,7 +554,7 @@ class ContingencyPlanner:
             match_b.away_team,
         }:
             if abs((fb_a.date - fb_b.date).days) - 1 < self._min_rest.get(team_id, 0):
-                reason = f"{team_id} plays both with too little rest"
+                reason = f"{self.world.team_label(team_id)} plays both with too little rest"
                 break
         if reason is None and fb_a.date == fb_b.date:
             if fb_a.venue == fb_b.venue:
@@ -808,7 +834,9 @@ class ContingencyPlanner:
         for day, items in reserve.items():
             if self._reserve_load(items) > self._reserve_capacity[day]:
                 keys = sorted(k for k, f in plan.fallbacks.items() if f.date == day)
-                analysis.invalid.append((keys[-1], f"reserve date {day} is over capacity"))
+                analysis.invalid.append(
+                    (keys[-1], f"reserve date {self.day_text(day)} is over capacity")
+                )
         return analysis
 
     def analyse(self, index: ScheduleIndex) -> ContingencyAnalysis:
