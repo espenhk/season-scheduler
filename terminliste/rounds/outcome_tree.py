@@ -15,7 +15,6 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from datetime import date
 
-from ..display import percent, round_label
 from .commitments import Commitment, CommitmentSource, is_hard
 
 
@@ -189,10 +188,6 @@ class OutcomeTree:
     def exclusive_with(self, node_id: str) -> frozenset[str]:
         return frozenset(other for other in self.nodes if not self.co_occur(node_id, other))
 
-    def _round_name(self, node_id: str) -> str:
-        legs = self.nodes[node_id].legs
-        return round_label(legs[0][0]) if legs else node_id
-
     def hard_nodes(self, hard_threshold: float) -> frozenset[str]:
         """Nodes that block the calendar at `hard_threshold`.
 
@@ -213,10 +208,9 @@ class OutcomeTree:
                 kept.add(node_id)
             else:
                 self.warnings.append(
-                    f"{self.team_id}: {self._round_name(node_id)} "
-                    f"({percent(self.probabilities[node_id])}) and {self._round_name(rival)} "
-                    f"({percent(self.probabilities[rival])}) cannot both be played, so only the "
-                    f"likelier one is treated as certain (threshold {percent(hard_threshold)})"
+                    f"{self.team_id}: {node_id} (p={self.probabilities[node_id]:.2f}) is "
+                    f"mutually exclusive with {rival} (p={self.probabilities[rival]:.2f}); "
+                    f"kept contingent instead of hard (hard_threshold={hard_threshold:g})"
                 )
         return frozenset(kept)
 

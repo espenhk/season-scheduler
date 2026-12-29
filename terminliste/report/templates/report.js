@@ -222,7 +222,7 @@
   function withMoves(fx, m, triggers) {
     function decode(list) {
       return list.map(function (t) {
-        return { sentence: triggers[t[0]], forcing: t[1] };
+        return { team: triggers[t[0]][0], round: triggers[t[0]][1], forcing: t[1] };
       });
     }
     fx.moves = (m.g || []).map(function (g) {
@@ -439,6 +439,10 @@
     return shortDate(fx.moves[0].to) + ' · ' + percent(fx.moves[0].p);
   }
 
+  function movesWhy(move) {
+    return triggerSentences(move.triggers).map(function (t) { return lowerFirst(t.sentence); }).join(' or ');
+  }
+
   function moveSpeech(fx) {
     if (!fx.moves.length) return 'no fallback date if a later round is reached';
     return 'may move to ' + fx.moves.map(function (move) { return longDateUnpadded(move.to).slice(0, -5); }).join(' or ');
@@ -507,9 +511,30 @@
     return side;
   }
 
+  function either(names) {
+    return names.length < 2 ? names.join('') : names.slice(0, -1).join(', ') + ' or ' + names[names.length - 1];
+  }
+
+  // One sentence per round, naming every team that can set the move off by reaching it (#267).
+  function triggerSentences(triggers) {
+    var rounds = [];
+    var byKey = {};
+    triggers.forEach(function (t) {
+      var key = t.round + '|' + t.forcing;
+      if (!byKey[key]) rounds.push(byKey[key] = { round: t.round, forcing: t.forcing, teams: [] });
+      if (byKey[key].teams.indexOf(t.team) === -1) byKey[key].teams.push(t.team);
+    });
+    return rounds.map(function (r) {
+      var text = r.round
+        ? 'If ' + either(r.teams) + (r.teams.length > 1 ? ' reach ' : ' reaches ') + r.round
+        : 'If ' + either(r.teams) + ' is played';
+      return { sentence: text, forcing: r.forcing };
+    });
+  }
+
   function triggerList(triggers, tail) {
     var list = el('ul', 'tt-triggers');
-    triggers.forEach(function (t) {
+    triggerSentences(triggers).forEach(function (t) {
       var item = el('li', '', t.sentence);
       if (t.forcing) item.appendChild(el('span', 'tt-sub', tail + shortDate(t.forcing)));
       list.appendChild(item);
@@ -588,7 +613,7 @@
       }
     }
     append(visual, movedTag(fx), assumedTag(fx));
-    return append(card, fixtureControl('fx-main', visual, fixtureSentence(fx)), flagBox(fx));
+    return append(card, fixtureControl('fx-main', visual, fixtureSentence(fx)), flagBox(fx), moveButtons(fx));
   }
 
   // The detail line a card opens: both teams in full, and where they play.
@@ -694,18 +719,18 @@
       append(el('td'), competitionTag(fx)),
       team,
       el('td', 'fx-venue', fx.venue),
-      append(el('td'), flagBox(fx)),
+      append(el('td'), flagBox(fx), moveButtons(fx)),
       scoreCell(fx)
     );
   }
 
   // A line of the month calendar's day detail.
-  function dayRow(fx, inGroup, club) {
+  function dayRow(fx, club) {
     var row = tag(el('div', 'day-row' + edgeClass(fx)), fx);
     var main = el('span', 'day-main');
     main.setAttribute('aria-hidden', 'true');
     var view = perspective(fx, club);
-    append(main, inGroup ? null : competitionTag(fx));
+    main.appendChild(competitionTag(fx));
     if (view) {
       if (view.where) main.appendChild(wherePill(view.where));
       append(main, el('span', 'vs', view.word));
@@ -720,7 +745,7 @@
     }
     if (fx.time) main.appendChild(el('span', 'd', fx.time));
     append(main, movedTag(fx), assumedTag(fx));
-    return append(row, main, el('span', 'sr-only', fixtureSentence(fx)), flagBox(fx));
+    return append(row, main, el('span', 'sr-only', fixtureSentence(fx)), flagBox(fx), moveButtons(fx));
   }
 
   // -- ghosts
@@ -731,21 +756,28 @@
 
   function lowerFirst(text) { return text.charAt(0).toLowerCase() + text.slice(1); }
 
-  function ghostSentence(move) {
-    var fx = move.fx;
-    return 'Possible move: ' + fx.home.full + ' v ' + fx.away.full + ' may move here from ' + longDateUnpadded(fx.date).slice(0, -5) +
-      (assumed(fx) ? ' (an assumed day)' : '') +
-      ', ' + percent(move.p) + ' chance, ' + move.triggers.map(function (t) { return lowerFirst(t.sentence); }).join(' or ') + '.';
+  function possibleWhy(move) {
+    return move.europe ? 'between European legs, optional' : movesWhy(move);
   }
 
+  function ghostSentence(move) {
+    var fx = move.fx;
+    var teams = fx.home.full + ' v ' + fx.away.full;
+    var from = longDateUnpadded(move.gone ? move.from : fx.date).slice(0, -5) + (!move.gone && assumed(fx) ? ' (an assumed day)' : '');
+    if (move.gone) return teams + ' was moved from here to ' + longDateUnpadded(fx.date).slice(0, -5) + '.';
+    return 'Possible move: ' + teams + ' may move here from ' + from + (move.europe ? ', ' : ', ' + percent(move.p) + ' chance, ') +
+      possibleWhy(move) + '.';
+  }
+
+  // Not a fixture: it has no data-uid, so no count, total, filter or summary sees it.
   function ghostCard(move, club, showCompetition) {
     var fx = move.fx;
-    var card = el('span', 'fx-ghost');
+    var card = el('span', move.gone ? 'fx-ghost fx-gone' : 'fx-ghost');
     card.setAttribute('data-ghost-of', fx.uid);
     card.setAttribute('data-rules', fx.rules.join(' '));
     var visual = el('span', 'fx-visual');
     var view = perspective(fx, club);
-    append(visual, el('span', 'ghost-mark', '↷'), move.time ? el('span', 'd', move.time) : null, showCompetition ? competitionTag(fx) : null);
+    append(visual, el('span', 'ghost-mark', '↷'), !move.gone && move.time ? el('span', 'd', move.time) : null, showCompetition ? competitionTag(fx) : null);
     if (view) {
       if (view.where) visual.appendChild(wherePill(view.where));
       append(visual, el('span', 'vs', view.word));
@@ -753,19 +785,48 @@
     } else {
       append(visual, marker(fx.home), named(fx.home, 'h'), el('span', 'vs', 'v'), marker(fx.away), named(fx.away, ''));
     }
-    var why = move.triggers.map(function (t) { return lowerFirst(t.sentence); }).join(' or ');
-    var body = append(
-      el('span', 'ghost-body'), visual,
-      el('span', 'ghost-when', 'may move here from ' + shortDate(fx.date) + (assumed(fx) ? ' (assumed)' : '') + ' · ' + percent(move.p)),
-      el('span', 'ghost-why', why)
-    );
+    var body = append(el('span', 'ghost-body'), visual);
+    if (move.gone) {
+      body.appendChild(el('span', 'ghost-when', 'moved from here to ' + shortDate(fx.date)));
+    } else {
+      body.appendChild(el('span', 'ghost-when', 'may move here from ' + shortDate(fx.date) + (assumed(fx) ? ' (assumed)' : '') +
+        (move.europe ? '' : ' · ' + percent(move.p))));
+      body.appendChild(el('span', 'ghost-why', possibleWhy(move)));
+    }
     body.setAttribute('aria-hidden', 'true');
     var button = el('button', 'ghost-main');
     button.type = 'button';
     button.tabIndex = -1;
     button.setAttribute('data-rove', '');
     append(button, body, el('span', 'sr-only', ghostSentence(move)));
-    return append(card, button);
+    return append(card, button, moveButtons(fx, move.gone ? null : move.to));
+  }
+
+  // -- moving a match (#267): each of a match's other dates has one button, a moved match "Move back"
+  function moveButtons(fx, only) {
+    var dests = fx.dests || [];
+    if (!fx.movedFrom && !dests.length) return null;
+    var box = el('span', 'move-btns');
+    function button(text, to, blocked) {
+      var node = el('button', 'move-btn', text);
+      node.type = 'button';
+      node.setAttribute('data-uid-move', fx.uid);
+      node.setAttribute('data-to', to);
+      node.setAttribute('aria-label', text + ': ' + fx.home.full + ' v ' + (fx.away ? fx.away.full : fx.versus));
+      if (blocked) {
+        node.disabled = true;
+        node.title = 'Cannot be combined with another moved match';
+      }
+      box.appendChild(node);
+    }
+    if (fx.movedFrom) {
+      button('Move back', '', false);
+    } else {
+      dests.forEach(function (dest) {
+        if (!only || dest.to === only) button('Move to ' + shortDate(dest.to), dest.to, dest.blocked);
+      });
+    }
+    return box.firstChild ? box : null;
   }
 
   // Ghosts read in kickoff order, untimed last.
@@ -778,7 +839,19 @@
   // The moves of the fixtures among `ids` that the filters leave showing.
   function movesOf(ctx, ids) {
     var out = [];
-    ctx.visible(ids).forEach(function (uid) { out = out.concat(ctx.fx[uid].moves); });
+    ids.forEach(function (uid) {
+      if (ctx.filters(ctx.fx[uid])) out = out.concat(ghostsOf(ctx.fx[uid]).filter(ctx.inMonth));
+    });
+    return out;
+  }
+
+  // Where a fixture shows besides its own day: the dates it may move to, or the one it left.
+  function ghostsOf(fx) {
+    if (fx.movedFrom) return [{ fx: fx, to: fx.movedFrom, from: fx.movedFrom, gone: true, time: '' }];
+    var out = fx.moves.slice();
+    (fx.dests || []).forEach(function (dest) {
+      if (!out.some(function (m) { return m.to === dest.to; })) out.push({ fx: fx, to: dest.to, europe: true, time: fx.time });
+    });
     return out;
   }
 
@@ -845,13 +918,6 @@
     return parts;
   }
 
-  // The same parts as one line of text, midweek included: a strip cell's name.
-  function summaryText(sum) {
-    var texts = summaryParts(sum).map(function (part) { return part.text; });
-    if (sum.midweek) texts.push('midweek');
-    return texts.join(' · ');
-  }
-
   // Visible label; the parts come from summaryParts.
   function summaryNode(sum, midweekTag) {
     var node = el('div', 'rsum');
@@ -890,10 +956,9 @@
     return el('div', 'desc', 'No fixtures match the filters selected.');
   }
 
-  // Competitions by fixture kind: league matches, cup rounds, European ties. Cups and
-  // Europe start hidden, so the calendar opens on the two leagues.
+  // Competitions by fixture kind: league matches, cup rounds, European ties, all shown to start with (#267).
   var ALL_KINDS = ['league', 'cup', 'european'];
-  var DEFAULT_KINDS = ['league'];
+  var DEFAULT_KINDS = ALL_KINDS;
   var KIND_LABEL = { league: 'Leagues', cup: 'Cups', european: 'Europe' };
 
   function kindsText(kinds) {
@@ -904,41 +969,16 @@
     return a.join() === b.join();
   }
 
-  // A cup or European round date: one team entry per team, all sharing this key.
-  function groupKey(fx) {
-    return fx.comp + '|' + fx.round + '|' + fx.date;
-  }
-
   // The visible fixtures of a view as the items it draws, in reading order: by date,
-  // then kickoff (untimed last), then the wire's order. A round date with more than
-  // one team showing is one group, drawn as a chip; a lone team is an ordinary card.
+  // then kickoff (untimed last), then the wire's order.
   function drawItems(ctx, ids) {
-    var items = [];
-    var groups = {};
-    ctx.visible(ids).forEach(function (uid) {
-      var fx = ctx.fx[uid];
-      if (fx.kind === 'league') {
-        items.push({ fxs: [fx] });
-        return;
-      }
-      var key = groupKey(fx);
-      if (!groups[key]) {
-        groups[key] = { fxs: [] };
-        items.push(groups[key]);
-      }
-      groups[key].fxs.push(fx);
-    });
-    items.forEach(function (item) {
-      item.date = item.fxs[0].date;
-      item.time = item.fxs[0].time;
-      item.group = item.fxs.length > 1;
-    });
+    var items = ctx.visible(ids).map(function (uid) { return ctx.fx[uid]; });
     items.sort(function (a, b) {
       if (a.date !== b.date) return a.date < b.date ? -1 : 1;
       var ta = a.time || '99:99';
       var tb = b.time || '99:99';
       if (ta !== tb) return ta < tb ? -1 : 1;
-      return a.fxs[0].uid - b.fxs[0].uid;
+      return a.uid - b.uid;
     });
     return items;
   }
@@ -953,11 +993,9 @@
   function offDayCompetitions(iso, items) {
     var index = dayIndex(iso);
     var off = [];
-    items.forEach(function (item) {
-      item.fxs.forEach(function (fx) {
-        var preferred = DATA.preferred[fx.comp];
-        if (fx.kind === 'league' && preferred !== undefined && preferred !== index && off.indexOf(fx.comp) === -1) off.push(fx.comp);
-      });
+    items.forEach(function (fx) {
+      var preferred = DATA.preferred[fx.comp];
+      if (fx.kind === 'league' && preferred !== undefined && preferred !== index && off.indexOf(fx.comp) === -1) off.push(fx.comp);
     });
     return off;
   }
@@ -976,18 +1014,16 @@
     return off.length ? el('span', 'sr-only', ' (' + offDayNote(off).toLowerCase() + ')') : null;
   }
 
-  // "Sun 15 Mar — 14:00 ×4 · 18:00 ×1 · cup/UEFA ×2" (lone teams; chips are not counted)
+  // "Sun 15 Mar — 14:00 ×4 · 18:00 ×1 · cup/UEFA ×2"
   // `level` keeps the heading order unbroken under whichever heading the view sits below (#41).
   function dayHeading(date, items, level) {
     var timed = {};
     var untimed = {};
-    items.forEach(function (item) {
-      var n = item.fxs.length;
-      if (item.time) {
-        timed[item.time] = (timed[item.time] || 0) + n;
-      } else if (!item.group) {
-        // A chip says how many teams it holds, so it is not counted again here.
-        var label = item.fxs[0].kind === 'league' ? 'no kickoff' : 'cup/UEFA';
+    items.forEach(function (fx) {
+      if (fx.time) {
+        timed[fx.time] = (timed[fx.time] || 0) + 1;
+      } else {
+        var label = fx.kind === 'league' ? 'no kickoff' : 'cup/UEFA';
         untimed[label] = (untimed[label] || 0) + 1;
       }
     });
@@ -1007,20 +1043,9 @@
     return days;
   }
 
-  // Appends each item: a card or row from `rowOf`, or a group chip that opens to one per team
-  // (`rowOf(fx, true)` for those, whose chip already names the competition).
+  // Appends a card or row from `rowOf` for each fixture.
   function appendItems(box, items, rowOf) {
-    items.forEach(function (item) {
-      if (!item.group) {
-        box.appendChild(rowOf(item.fxs[0]));
-        return;
-      }
-      var chip = el('details', 'fx-group');
-      var body = roveGroup(el('div', 'fx-group-body fixtures'));
-      item.fxs.forEach(function (fx) { body.appendChild(rowOf(fx, true)); });
-      chip.appendChild(el('summary', '', DATA.competitions[item.fxs[0].comp].name + ' · ' + item.fxs[0].round + ' · ' + plural(item.fxs.length, 'team', 'teams')));
-      box.appendChild(append(chip, body));
-    });
+    items.forEach(function (fx) { box.appendChild(rowOf(fx)); });
     return box;
   }
 
@@ -1039,7 +1064,7 @@
     days.sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; });
     days.forEach(function (day) {
       box.appendChild(dayHeading(day.date, day.items, level));
-      appendItems(box, day.items, function (fx, inGroup) { return fixtureCard(fx, showCompetition && !inGroup, ctx.club); });
+      appendItems(box, day.items, function (fx) { return fixtureCard(fx, showCompetition, ctx.club); });
       (ghosts[day.date] || []).forEach(function (move) { box.appendChild(ghostCard(move, ctx.club, showCompetition)); });
     });
     return box;
@@ -1070,10 +1095,10 @@
 
   // A round (or week) block. On a phone it folds under its heading, which keeps the
   // round summary in view; a club's own rounds start open since each holds one game.
-  function roundBlock(ctx, key, label, fixtures) {
+  function roundBlock(ctx, key, label, fixtures, foldable) {
     var block = append(el('div', 'round'), label, fixtures);
     block.id = 'rd-' + key.toLowerCase().replace(/[^a-z0-9_]+/g, '-');
-    if (!PHONE.matches) return block;
+    if (!PHONE.matches || !foldable) return block;
     var state = ctx.opt.state;
     var open = state.rounds[key] !== undefined ? state.rounds[key] : state.allRounds !== null ? state.allRounds : !!ctx.club;
     var title = label.querySelector('b');
@@ -1093,7 +1118,7 @@
     return block;
   }
 
-  // "Expand all rounds" / "Collapse all rounds", on phones only.
+  // "Expand all rounds" / "Collapse all rounds", on phones only, where league rounds fold.
   function roundTools(ctx, root) {
     if (!PHONE.matches) return;
     var state = ctx.opt.state;
@@ -1126,17 +1151,16 @@
         ctx,
         view.id + '|' + round.title,
         roundLabel(round.title, round.text, round.note, totals(ctx.fx, ctx.visible(round.ids))),
-        fixturesOf(ctx, round.ids, false, 5)
+        fixturesOf(ctx, round.ids, false, 5),
+        view.kind === 'league'
       ));
     });
     return section;
   }
 
-  // Leagues, then cups, then Europe: each competition a collapsible section whose
-  // heading sticks under the bar, with a jump list above them all.
+  // Leagues, then cups, then Europe: each competition a section whose heading sticks under the bar.
   function byCompetitionView(ctx) {
     var root = document.createDocumentFragment();
-    var jumpState = ctx.opt.state;
     var shown = [];
     ctx.opt.calendar().byCompetition.concat(DATA.sharedByCompetition).forEach(function (view) {
       // Under a filter a round (or a whole competition) with nothing left collapses rather than leaving a bare heading.
@@ -1147,19 +1171,6 @@
       shown.push({ view: view, section: competitionSection(ctx, view, rounds) });
     });
     if (!shown.length) return root;
-    var jump = el('nav', 'comp-jump');
-    jump.setAttribute('aria-label', 'Jump to a competition');
-    shown.forEach(function (entry) {
-      var button = el('button', 'comp-jump-btn', entry.view.name);
-      button.type = 'button';
-      button.addEventListener('click', function () {
-        entry.section.open = true;
-        jumpState.closed[entry.view.id] = false;
-        entry.section.scrollIntoView({ block: 'start', behavior: REDUCED_MOTION ? 'auto' : 'smooth' });
-      });
-      jump.appendChild(button);
-    });
-    root.appendChild(jump);
     roundTools(ctx, root);
     KIND_GROUPS.forEach(function (group) {
       var sections = shown.filter(function (entry) { return entry.view.kind === group[0]; });
@@ -1183,15 +1194,13 @@
 
   function combinedCalendarView(ctx) {
     var root = document.createDocumentFragment();
-    var any = false;
     ctx.opt.calendar().weeks.forEach(function (week) {
       var shown = ctx.visible(week.ids);
       var moves = weekMoves(ctx, week.start);
       if (!shown.length && !moves.length) return;
-      if (!any) roundTools(ctx, root);
-      any = true;
       root.appendChild(roundBlock(
-        ctx, 'week|' + week.label, roundLabel(week.label, week.dates, null, totals(ctx.fx, shown)), fixturesOf(ctx, week.ids, true, 3, moves)
+        ctx, 'week|' + week.label, roundLabel(week.label, week.dates, null, totals(ctx.fx, shown)), fixturesOf(ctx, week.ids, true, 3, moves),
+        false
       ));
     });
     return root;
@@ -1205,41 +1214,21 @@
     return append(el('tr', 'date-row'), th);
   }
 
-  // Whether a list chip is open: the reader's choice once made, else open while a text query is on.
-  function listGroupOpen(state, key) {
-    return state.open[key] === undefined ? !!state.query.trim() : state.open[key];
-  }
-
-  // A cup or European round date in the list: a chip row that opens to its team rows.
-  function groupRows(body, item, state, refresh, club) {
-    var first = item.fxs[0];
-    var key = groupKey(first);
-    var toggle = el('button', 'fx-group-toggle', DATA.competitions[first.comp].name + ' · ' + first.round + ' · ' + plural(item.fxs.length, 'team', 'teams'));
-    toggle.type = 'button';
-    toggle.addEventListener('click', function () {
-      state.open[key] = !listGroupOpen(state, key);
-      refresh();
-    });
-    var cell = append(el('td'), toggle);
+  // A moved match's old place in the list.
+  function goneRow(move) {
+    var fx = move.fx;
+    var row = el('tr', 'fx-row fx-gone');
+    row.setAttribute('data-search', searchText(fx));
+    row.setAttribute('data-ghost-of', fx.uid);
+    var cell = el('td', 'gone-cell');
     cell.colSpan = LIST_COLUMNS.length;
-    var row = el('tr', 'fx-group-row');
-    row.setAttribute('data-group', key);
-    row.setAttribute('data-search', item.fxs.map(searchText).join(' '));
-    body.appendChild(append(row, cell));
-    item.fxs.forEach(function (fx) {
-      var member = fixtureRow(fx, club);
-      member.classList.add('fx-member');
-      member.setAttribute('data-group', key);
-      body.appendChild(member);
-    });
+    append(cell, el('span', 'gone-text', fx.home.full + ' v ' + fx.away.full + ': moved from here to ' + shortDate(fx.date)), moveButtons(fx));
+    return append(row, cell);
   }
 
-  // Hides the rows the text filter does not match. A chip whose teams match opens
-  // while the filter is on; a date row shows only with a row under it.
+  // Hides the rows the text filter does not match; a date row shows only with a row under it.
   function applyListFilter(table, state) {
     var q = state.query.trim().toLowerCase();
-    var matches = function (row) { return !q || row.getAttribute('data-search').indexOf(q) !== -1; };
-    var open = {};
     var dateRowNode = null;
     var dateShown = false;
     Array.prototype.forEach.call(table.tBodies[0].rows, function (row) {
@@ -1249,31 +1238,22 @@
         dateShown = false;
         return;
       }
-      var key = row.getAttribute('data-group');
-      var show;
-      if (row.classList.contains('fx-group-row')) {
-        show = matches(row);
-        var expanded = listGroupOpen(state, key);
-        open[key] = expanded;
-        row.querySelector('.fx-group-toggle').setAttribute('aria-expanded', String(expanded));
-      } else if (row.classList.contains('fx-member')) {
-        show = !!open[key] && matches(row);
-      } else {
-        show = matches(row);
-      }
-      row.hidden = !show;
-      if (show) dateShown = true;
+      row.hidden = !!q && row.getAttribute('data-search').indexOf(q) === -1;
+      if (!row.hidden) dateShown = true;
     });
     if (dateRowNode) dateRowNode.hidden = !dateShown;
     scheduleRove();
   }
 
-  // "Combined · list": a sticky header over one table, a date row above each day, a row
-  // per fixture, and a cup or European round date folded into one chip row.
+  // "Combined · list": a sticky header over one table, a date row above each day and a row per fixture.
   function combinedListView(ctx) {
     var state = ctx.opt.state;
     var items = drawItems(ctx, ctx.opt.data.list);
-    if (!items.length) return noMatches();
+    var gone = [];
+    ctx.fx.forEach(function (fx) {
+      if (fx.movedFrom && ctx.filters(fx)) gone = gone.concat(ghostsOf(fx).filter(ctx.inMonth));
+    });
+    if (!items.length && !gone.length) return noMatches();
     var body = roveGroup(el('tbody'));
     var head = el('tr');
     LIST_COLUMNS.forEach(function (name) { head.appendChild(el('th', name === 'Score' ? 'fx-score' : '', name)); });
@@ -1289,12 +1269,15 @@
       refresh();
       syncHash();
     });
-    itemsByDay(items).forEach(function (day) {
+    var days = itemsByDay(items);
+    gone.forEach(function (move) {
+      if (!days.some(function (day) { return day.date === move.to; })) days.push({ date: move.to, items: [] });
+    });
+    days.sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; });
+    days.forEach(function (day) {
       body.appendChild(dateRow(day.date, day.items));
-      day.items.forEach(function (item) {
-        if (item.group) groupRows(body, item, state, refresh, ctx.club);
-        else body.appendChild(fixtureRow(item.fxs[0], ctx.club));
-      });
+      day.items.forEach(function (fx) { body.appendChild(fixtureRow(fx, ctx.club)); });
+      gone.forEach(function (move) { if (move.to === day.date) body.appendChild(goneRow(move)); });
     });
     refresh();
     var root = el('div');
@@ -1314,6 +1297,11 @@
     if (!data.months.length) return el('div', 'desc', 'Nothing scheduled yet.');
     var root = el('div');
     var cells = {};
+    var months = data.months.filter(function (month) {
+      return (!state.month || month.key === state.month) && month.weeks.some(function (week) {
+        return week.some(function (iso) { return iso && (days[iso] || ctx.ghostsOn(iso).length); });
+      });
+    });
 
     // The visible games of a day, counted per competition (in the day's own competition order).
     function countsOf(day) {
@@ -1327,35 +1315,37 @@
       });
     }
 
-    // A date button: the day number (grid cells only), a dot and count per
-    // competition, and the day's figure. The label names the counts.
-    function dayButton(iso, className, withNumber) {
+    // A date button: the day number, a dot and count per competition, and the day's figure.
+    // The label names the counts.
+    function dayButton(iso) {
       var day = days[iso];
       var comps = day ? countsOf(day) : [];
       var shownToday = day ? ctx.visible(day.ids) : [];
       var sum = shownToday.length ? totals(ctx.fx, shownToday) : null;
-      var button = el('button', className);
+      var button = el('button', 'cal-day');
       button.type = 'button';
       button.setAttribute('data-date', iso);
       button.setAttribute('aria-expanded', 'false');
       // One tab stop for the whole calendar; the arrow keys walk the days (#41).
       button.tabIndex = -1;
-      var ghosts = ctx.ghostsOn(iso);
+      var ghosts = ctx.ghostsOn(iso).filter(function (move) { return !move.gone; });
+      var left = ctx.ghostsOn(iso).length - ghosts.length;
       var guesses = shownToday.filter(function (uid) { return assumed(ctx.fx[uid]); }).length;
       var label = longDateUnpadded(iso) + (maybes[iso] ? ' (a team may play, if it advances)' : '') +
         (guesses ? ' (' + plural(guesses, 'game', 'games') + ' on an assumed day)' : '') +
         (ghosts.length ? ' (' + plural(ghosts.length, 'game', 'games') + ' may move here)' : '') +
+        (left ? ' (' + plural(left, 'game', 'games') + ' moved from here)' : '') +
         (comps.length ? ': ' + comps.map(function (c) {
           return DATA.competitions[c.comp].name + ' ' + c.n;
         }).join(', ') : '') +
         (sum ? '; ' + plural(sum.games, 'game', 'games') + (sum.badged ? '; net ' + netText(sum.net) + ' pts' : '') : '');
       button.setAttribute('data-label', label);
       // A day with codes or figures drawn is named by its content, the label first, so the
-      // name always holds the visible text (WCAG 2.5.3); a bare day number is inside the label (the other-dates chips draw a short date besides).
-      var decorated = !withNumber || comps.length || sum || maybes[iso] || ghosts.length;
-      if (decorated) button.appendChild(el('span', 'sr-only day-desc', withNumber ? label + '. ' : label.replace(/^\S+ \d+ /, '')));
+      // name always holds the visible text (WCAG 2.5.3); a bare day number is inside the label.
+      var decorated = comps.length || sum || maybes[iso] || ghosts.length || left;
+      if (decorated) button.appendChild(el('span', 'sr-only day-desc', label + '. '));
       else button.setAttribute('aria-label', label);
-      if (withNumber) append(button, el('span', 'cal-daynum', String(+iso.slice(8))));
+      button.appendChild(el('span', 'cal-daynum', String(+iso.slice(8))));
       var box = el('span', 'cal-comps');
       comps.forEach(function (c) {
         var meta = DATA.competitions[c.comp];
@@ -1381,10 +1371,12 @@
         guessMark.title = plural(guesses, 'game', 'games') + ' on an assumed day: none published';
         button.appendChild(guessMark);
       }
-      if (ghosts.length) {
+      if (ghosts.length || left) {
         var moveMark = el('span', 'cal-move', '↷');
         moveMark.setAttribute('aria-hidden', 'true');
-        moveMark.title = plural(ghosts.length, 'game', 'games') + ' may move here if a later round is reached';
+        moveMark.title = ghosts.length
+          ? plural(ghosts.length, 'game', 'games') + ' may move here'
+          : plural(left, 'game', 'games') + ' moved from here';
         button.appendChild(moveMark);
       }
       if (sum) button.appendChild(dayFigure(sum));
@@ -1392,45 +1384,14 @@
       return button;
     }
 
-    // A month with a league fixture is drawn as a grid, whatever the filters hide.
-    function hasLeague(month) {
-      return month.weeks.some(function (week) {
-        return week.some(function (iso) {
-          return iso && days[iso] && days[iso].ids.some(function (uid) { return ctx.fx[uid].kind === 'league'; });
-        });
-      });
-    }
-
-    // Short label for the jump bar: the year is added to January and the first month.
-    function shortLabel(month, first) {
-      var name = MONTHS[+month.key.slice(5) - 1].slice(0, 3);
-      return (first || month.key.slice(5) === '01') ? name + ' ' + month.key.slice(0, 4) : name;
-    }
-
-    var jump = el('nav', 'month-jump');
-    jump.setAttribute('aria-label', 'Jump to a month');
     var details = el('div', 'day-details');
     details.id = 'cal-day-detail';
     details.setAttribute('role', 'region');
     // The detail is rebuilt under another week on every pick, so a separate, lasting region does the announcing.
     var live = el('div', 'sr-only');
     live.setAttribute('role', 'status');
-    var others = [];
 
-    data.months.forEach(function (month, index) {
-      var dated = month.weeks.some(function (week) {
-        return week.some(function (iso) { return iso && days[iso]; });
-      });
-      if (!dated) return;
-      var jumpButton = el('button', '', shortLabel(month, index === 0));
-      // A short month with no year drawn gets the rest of the month name and the year as hidden text.
-      var spelled = MONTHS[+month.key.slice(5) - 1];
-      if (shortLabel(month, index === 0).length <= 3) jumpButton.appendChild(el('span', 'sr-only', spelled.slice(3) + ' ' + month.key.slice(0, 4)));
-      jumpButton.type = 'button';
-      jumpButton.setAttribute('data-jump', month.key);
-      jump.appendChild(jumpButton);
-      if (!hasLeague(month)) { others.push(month); return; }
-
+    months.forEach(function (month) {
       var wrap = el('div', 'month');
       wrap.setAttribute('data-month-key', month.key);
       var grid = el('div', 'month-grid');
@@ -1447,39 +1408,14 @@
             row.appendChild(pad);
             return;
           }
-          row.appendChild(dayButton(iso, 'cal-day', true));
+          row.appendChild(dayButton(iso));
         });
         grid.appendChild(row);
       });
       append(wrap, el('h3', '', month.label), grid);
       root.appendChild(wrap);
     });
-
-    if (others.length) {
-      var section = el('section', 'other-dates');
-      append(section, el('h3', '', 'Other dates'));
-      others.forEach(function (month) {
-        var row = el('div', 'other-row');
-        row.setAttribute('data-month-key', month.key);
-        var chips = el('div', 'other-chips');
-        var placed = 0;
-        month.weeks.forEach(function (week) {
-          week.forEach(function (iso) {
-            if (!iso || !days[iso]) return;
-            var chip = dayButton(iso, 'cal-day other-date', false);
-            // The short date comes first and the hidden label carries on from it ("Wed 8 July 2026: ...").
-            chip.insertBefore(el('span', 'other-day', weekday(iso).slice(0, 3) + ' ' + String(+iso.slice(8))), chip.firstChild);
-            chips.appendChild(chip);
-            placed++;
-          });
-        });
-        if (!placed) return;
-        append(row, el('span', 'other-month', month.label), chips);
-        section.appendChild(row);
-      });
-      if (section.querySelector('.other-row')) root.appendChild(section);
-    }
-    root.insertBefore(jump, root.firstChild);
+    if (!months.length) root.appendChild(noMatches());
 
     // Previous and next match day: the nearest dates with a visible game.
     function matchDayFrom(iso, step) {
@@ -1521,7 +1457,7 @@
       var head = append(el('div', 'rlabel'), el('b', '', day ? day.label : longDateUnpadded(iso)));
       var body = append(el('div', 'day-detail'), head);
       if (ids.length) {
-        var box = appendItems(roveGroup(el('div', 'fixtures')), drawItems(ctx, day.ids), function (fx, inGroup) { return dayRow(fx, inGroup, ctx.club); });
+        var box = appendItems(roveGroup(el('div', 'fixtures')), drawItems(ctx, day.ids), function (fx) { return dayRow(fx, ctx.club); });
         ghosts.forEach(function (move) { box.appendChild(ghostCard(move, ctx.club)); });
         append(body, summaryNode(totals(ctx.fx, ids), false), box);
       } else {
@@ -1534,11 +1470,13 @@
       }
       if (maybes[iso]) {
         var maybeList = el('ul', 'day-maybe');
-        maybes[iso].forEach(function (line) { maybeList.appendChild(el('li', '', line)); });
+        maybes[iso].forEach(function (round) {
+          maybeList.appendChild(el('li', '', round[0] + ' — ' + round[1].map(function (t) { return t[0] + ' (' + t[1] + ')'; }).join(', ')));
+        });
         body.appendChild(maybeList);
       }
       append(details, body, dayStep(iso));
-      anchor.closest('.month-grid-row, .other-row').insertAdjacentElement('afterend', details);
+      anchor.closest('.month-grid-row').insertAdjacentElement('afterend', details);
       return details;
     }
 
@@ -1583,12 +1521,6 @@
     }
 
     root.addEventListener('click', function (event) {
-      var jumpTo = event.target.closest('[data-jump]');
-      if (jumpTo) {
-        var target = root.querySelector('[data-month-key="' + jumpTo.getAttribute('data-jump') + '"]');
-        if (target) target.scrollIntoView({ block: 'start', behavior: REDUCED_MOTION ? 'auto' : 'smooth' });
-        return;
-      }
       var button = event.target.closest('button[data-date]');
       if (!button) return;
       var iso = button.dataset.date;
@@ -1636,7 +1568,7 @@
     var stop = cells[state.date] || cells[dated[0]];
     if (stop) stop.tabIndex = 0;
     root.appendChild(live);
-    placeDetails(state.date);
+    placeDetails(cells[state.date] ? state.date : '');
     return root;
   }
 
@@ -1688,7 +1620,7 @@
       el('span', 'tl-gap', (fx.time ? fx.time + ' · ' : '') + gapText),
       movedTag(fx), assumedTag(fx)
     );
-    return append(card, fixtureControl('tl-main', visual, fixtureSentence(fx) + ' ' + gapText + '.'), flagBox(fx));
+    return append(card, fixtureControl('tl-main', visual, fixtureSentence(fx) + ' ' + gapText + '.'), flagBox(fx), moveButtons(fx));
   }
 
   // Tags for each date over the club's teams: two of them playing that day
@@ -1766,11 +1698,18 @@
     lanes.forEach(function (teamId) { head.appendChild(el('span', 'tl-lane', DATA.teams[teamId].label)); });
     grid.appendChild(head);
 
+    var others = {};
+    own.forEach(function (fx) {
+      if (!ctx.filters(fx)) return;
+      ghostsOf(fx).filter(ctx.inMonth).forEach(function (move) { (others[move.to] = others[move.to] || []).push(move); });
+    });
     var rows = 0;
-    Object.keys(byDate).sort().forEach(function (date) {
+    var dates = Object.keys(byDate);
+    Object.keys(others).forEach(function (date) { if (dates.indexOf(date) === -1) dates.push(date); });
+    dates.sort().forEach(function (date) {
       var shown = {};
-      ctx.visible(byDate[date].map(function (fx) { return fx.uid; })).forEach(function (uid) { shown[uid] = true; });
-      if (!Object.keys(shown).length) return;
+      ctx.visible((byDate[date] || []).map(function (fx) { return fx.uid; })).forEach(function (uid) { shown[uid] = true; });
+      if (!Object.keys(shown).length && !others[date]) return;
       rows++;
       var dayNotes = notes[date] || [];
       var row = el('div', 'tl-row' + (dayNotes.some(function (n) { return n.bad; }) ? ' tl-clash' : ''));
@@ -1779,8 +1718,12 @@
       row.appendChild(dateCell);
       lanes.forEach(function (teamId) {
         var cell = el('div', 'tl-cell');
-        byDate[date].filter(function (fx) { return fx.teams.indexOf(teamId) !== -1 && shown[fx.uid]; })
+        (byDate[date] || []).filter(function (fx) { return fx.teams.indexOf(teamId) !== -1 && shown[fx.uid]; })
           .forEach(function (fx) { cell.appendChild(timelineCard(fx, teamId, gap[fx.uid + ':' + teamId])); });
+        // A possible or left date sits in the lane of the home team, or the club's one there.
+        (others[date] || []).filter(function (move) {
+          return move.fx.teams.indexOf(teamId) !== -1;
+        }).forEach(function (move) { cell.appendChild(ghostCard(move, club, false)); });
         row.appendChild(cell);
       });
       grid.appendChild(row);
@@ -1888,7 +1831,7 @@
     }
     if (assumed(fx)) note.push(assumedWords(fx));
     body.appendChild(el('span', 'ground-note', note.join(' · ')));
-    append(body, movedTag(fx), flagBox(fx));
+    append(body, movedTag(fx), flagBox(fx), moveButtons(fx));
     return body;
   }
 
@@ -1903,10 +1846,10 @@
       return root;
     }
     var closures = closuresOf(ground);
-    var matches = ctx.fx.filter(function (fx) { return groundOf(fx) === ground; });
+    var matches = ctx.fx.filter(function (fx) { return groundOf(fx) === ground && ctx.inMonth({ to: fx.date }); });
     var ghosts = [];
     ctx.fx.forEach(function (fx) {
-      fx.moves.forEach(function (move) {
+      ghostsOf(fx).filter(ctx.inMonth).forEach(function (move) {
         if ((move.venueId || groundOf(fx)) === ground) ghosts.push(move);
       });
     });
@@ -1916,7 +1859,9 @@
     function closedFor(fx) {
       return closures.filter(function (c) { return c.date <= fx.date && fx.date <= c.end && closes(c, fx); })[0];
     }
-    var items = closures.map(function (c) { return { date: c.date, order: 0, closure: c }; })
+    var items = closures.filter(function (c) {
+      return !state.month || (c.date.slice(0, 7) <= state.month && state.month <= c.end.slice(0, 7));
+    }).map(function (c) { return { date: c.date, order: 0, closure: c }; })
       .concat(matches.map(function (fx) { return { date: fx.date, order: 1, time: fx.time, fx: fx }; }))
       .concat(ghosts.map(function (move) { return { date: move.to, order: 2, move: move }; }));
     items.sort(function (a, b) {
@@ -1945,9 +1890,12 @@
         }
       } else {
         var move = item.move;
-        row = groundRow('maybe', move.to, shortDate(move.to), el('span', '', 'May be needed: ' + matchupText(move.fx) +
-          ', moving from ' + shortDate(move.fx.date) + ' (' + percent(move.p) + ' chance)' +
-          (move.risk ? '; may still clash in ' + move.risk + ' of outcomes' : '')));
+        var said = move.gone
+          ? matchupText(move.fx) + ': moved from here to ' + shortDate(move.fx.date)
+          : 'May be needed: ' + matchupText(move.fx) + ', moving from ' + shortDate(move.fx.date) +
+            (move.europe ? ' (between European legs)' : ' (' + percent(move.p) + ' chance)') +
+            (move.risk ? '; may still clash in ' + move.risk + ' of outcomes' : '');
+        row = groundRow('maybe', move.to, shortDate(move.to), append(el('span'), el('span', '', said), moveButtons(move.fx, move.gone ? null : move.to)));
       }
       list.appendChild(row);
     });
@@ -1983,8 +1931,8 @@
   function initialState(panel) {
     return {
       view: PHONE.matches ? 'month-calendar' : panel.querySelector('.view-btn').dataset.view,
-      club: '', gender: '', ground: '', date: '', rule: '', only: false,
-      kinds: DEFAULT_KINDS.slice(), query: '', open: {}, closed: {}, rounds: {}, allRounds: null
+      club: '', gender: '', ground: '', date: '', rule: '', only: false, month: '',
+      kinds: DEFAULT_KINDS.slice(), query: '', closed: {}, rounds: {}, allRounds: null
     };
   }
 
@@ -1995,17 +1943,14 @@
     this.stats = null;
     // The uids of the ticked moves (#194): the option's own, whatever the filters do.
     this.ticked = {};
-    // The date last read off the calendar, kept as the reader scrolls: switching
-    // tabs means scrolling up to them, when no fixture is on screen any more.
-    this.anchor = '';
     this.state = initialState(panel);
     this.target = null;
     this.clubSelect = panel.querySelector('.club-select');
     this.lensSelect = panel.querySelector('.lens-select');
     this.lensOnly = panel.querySelector('.lens-only-box');
+    this.monthSelect = panel.querySelector('.month-select');
     this.lensCaption = panel.querySelector('.lens-caption');
     this.headlines = panel.querySelector('.headlines');
-    this.strip = roveGroup(panel.querySelector('.season-strip'));
     this.scopeBanner = panel.querySelector('.scope-banner');
     this.scopeText = panel.querySelector('.scope-text');
     this.scopeCard = panel.querySelector('.scope-card');
@@ -2045,6 +1990,11 @@
     panel.querySelector('.gender-clear').addEventListener('click', function () {
       self.setGender('');
       self.focusFilter(panel.querySelector('.gender-btn'));
+    });
+    this.monthSelect.addEventListener('change', function () { self.setMonth(self.monthSelect.value); });
+    panel.querySelector('.month-clear').addEventListener('click', function () {
+      self.setMonth('');
+      self.monthSelect.focus();
     });
     this.lensSelect.addEventListener('change', function () { self.setLens(self.lensSelect.value); });
     this.lensOnly.addEventListener('change', function () { self.setLens(self.state.rule, self.lensOnly.checked); });
@@ -2135,40 +2085,42 @@
     this.state.only = shared.only;
     this.state.date = shared.date;
     this.state.kinds = shared.kinds.slice();
+    this.state.month = shared.month;
     this.state.query = shared.query;
-    this.state.open = Object.assign({}, shared.open);
     this.state.closed = Object.assign({}, shared.closed);
     this.state.rounds = Object.assign({}, shared.rounds);
     this.state.allRounds = shared.allRounds;
     this.clubSelect.value = shared.club;
   };
 
-  // The date of the first fixture drawn in the viewport, below the sticky bar.
-  // '' when no fixture is on screen.
-  Option.prototype.anchorDate = function () {
-    var body = this.activeBody();
-    var bar = this.panel.querySelector('.controls');
-    if (!body) return '';
-    var top = bar ? bar.getBoundingClientRect().bottom : 0;
-    var nodes = body.querySelectorAll('[data-uid]');
-    for (var i = 0; i < nodes.length; i++) {
-      var rect = nodes[i].getBoundingClientRect();
-      if (rect.bottom > top && rect.top < window.innerHeight) return this.fx[+nodes[i].getAttribute('data-uid')].date;
-    }
-    return '';
+  // Every month a fixture of this option can sit in, its possible dates included.
+  Option.prototype.months = function () {
+    var seen = {};
+    this.fx.forEach(function (fx) {
+      seen[fx.date.slice(0, 7)] = true;
+      ghostsOf(fx).forEach(function (move) { seen[move.to.slice(0, 7)] = true; });
+    });
+    return Object.keys(seen).sort();
   };
 
-  // Scrolls the drawn view to its first fixture on or after `date`.
-  Option.prototype.scrollToDate = function (date) {
-    var body = this.activeBody();
-    if (!body) return;
-    var nodes = body.querySelectorAll('[data-uid]');
-    for (var i = 0; i < nodes.length; i++) {
-      if (this.fx[+nodes[i].getAttribute('data-uid')].date >= date) {
-        (nodes[i].closest('.round') || nodes[i]).scrollIntoView({ block: 'start', behavior: REDUCED_MOTION ? 'auto' : 'smooth' });
-        return;
-      }
-    }
+  Option.prototype.setMonth = function (month) {
+    this.state.month = month || '';
+    this.render();
+  };
+
+  Option.prototype.renderMonth = function () {
+    var select = this.monthSelect;
+    var month = this.state.month;
+    var months = this.months();
+    if (month && months.indexOf(month) === -1) months.push(month);
+    while (select.options.length > 1) select.remove(1);
+    months.forEach(function (key) {
+      var option = el('option', '', MONTH_NAMES[+key.slice(5) - 1] + ' ' + key.slice(0, 4));
+      option.value = key;
+      select.appendChild(option);
+    });
+    select.value = month;
+    this.panel.querySelector('.month-clear').disabled = !month;
   };
 
   // Focus goes to the filter's own select, or to the Filters button while a
@@ -2184,24 +2136,29 @@
     var rule = this.state.rule;
     var only = this.state.only;
     var kinds = this.state.kinds;
+    var month = this.state.month;
     var fx = this.fx;
     function matches(f) { return !rule || f.rules.indexOf(rule) !== -1; }
-    function show(f) {
+    function filters(f) {
       return kinds.indexOf(f.kind) !== -1 && ofTeams(f, club, gender) && (!only || matches(f));
     }
+    function inMonth(move) { return !month || move.to.slice(0, 7) === month; }
+    function show(f) { return filters(f) && (!month || f.date.slice(0, 7) === month); }
     return {
       opt: this,
       fx: fx,
       club: club,
       gender: gender,
       rule: rule,
-      filtering: !!club || !!gender || only || kinds.length !== ALL_KINDS.length,
+      filtering: !!club || !!gender || only || !!month || kinds.length !== ALL_KINDS.length,
+      filters: filters,
+      inMonth: inMonth,
       matches: matches,
       show: show,
       visible: function (ids) { return ids.filter(function (uid) { return show(fx[uid]); }); },
       // The fallback moves arriving on `iso` from fixtures the filters leave showing.
       ghostsOn: function (iso) {
-        return (opt.movesByDate()[iso] || []).filter(function (move) { return show(move.fx); }).sort(byKickoff);
+        return (opt.movesByDate()[iso] || []).filter(function (move) { return filters(move.fx) && inMonth(move); }).sort(byKickoff);
       }
     };
   };
@@ -2218,80 +2175,137 @@
     });
   };
 
-  // --------------------------------------------- moved matches (#194)
+  // --------------------------------------------- moved matches (#194, #267)
   //
-  // A ticked box puts one league match on its precomputed other date and adds the
+  // Moving a match puts it on one of its precomputed other dates and adds the
   // stored deltas to the score. Nothing is solved here: the server worked out each
-  // move and which pairs collide. Fixtures are changed in place, so every view,
-  // count and export reads the new date.
+  // move and which European pairs collide. Fixtures are changed in place, so every
+  // view, count and export reads the new date. Moves are kept on this device.
 
-  // uid -> {to, delta, rules: [[rule index, delta]], clashes: [uid]}
-  Option.prototype.alternatives = function () {
-    if (!this.altIndex) {
-      var index = this.altIndex = {};
-      ((this.data.alternatives || {}).moves || []).forEach(function (row) {
-        index[row[0]] = { to: row[1], delta: row[2], rules: row[3], clashes: row[4], venue: row[5] };
-      });
+  // uid -> [{to, delta, rules: [[rule index, delta]], clashes: [uid], venue, hard, time, broken}]:
+  // the European dates first, then the contingency ones not among them.
+  function movesIn(data) {
+    var index = {};
+    var alt = data.alternatives || {};
+    function add(uid, move) {
+      var list = index[uid] || (index[uid] = []);
+      if (!list.some(function (m) { return m.to === move.to; })) list.push(move);
     }
-    return this.altIndex;
+    (alt.moves || []).forEach(function (row) {
+      add(row[0], { to: row[1], delta: row[2], rules: row[3], clashes: row[4], venue: row[5] || '', hard: 0 });
+    });
+    (alt.fallbacks || []).forEach(function (row) {
+      add(row[0], { to: row[1], delta: row[2], rules: row[3], clashes: row[4], venue: row[5], hard: row[6], time: row[7], broken: row[8] });
+    });
+    return index;
+  }
+
+  Option.prototype.alternatives = function () {
+    return this.altIndex || (this.altIndex = movesIn(this.data));
   };
+
+  function chosen(moves, ticked, uid) {
+    return (moves[uid] || []).filter(function (m) { return m.to === ticked[uid]; })[0];
+  }
+
+  // The European moves collide in pairs; a ticked pair of them is refused.
+  function collides(moves, ticked, uid, move) {
+    return (move.clashes || []).some(function (other) {
+      return ticked[other] !== undefined && moves[other] && ticked[other] === moves[other][0].to;
+    });
+  }
 
   Option.prototype.tickedUids = function () {
     return Object.keys(this.ticked).map(Number).sort(function (a, b) { return a - b; });
   };
 
-  // Ticks `uid` unless it has no date or collides with a ticked move.
-  Option.prototype.tick = function (uid) {
-    var move = this.alternatives()[uid];
-    var ticked = this.ticked;
-    if (move && !move.clashes.some(function (other) { return ticked[other]; })) ticked[uid] = true;
+  // Moves `uid` to `to` (its first other date when not given) unless it has none or collides.
+  Option.prototype.tick = function (uid, to) {
+    var moves = this.alternatives();
+    var move = (moves[uid] || []).filter(function (m) { return !to || m.to === to; })[0];
+    if (move && !collides(moves, this.ticked, uid, move)) this.ticked[uid] = move.to;
   };
 
   Option.prototype.ruleDeltas = function () {
     var moves = this.alternatives();
+    var ticked = this.ticked;
     var sums = {};
     this.tickedUids().forEach(function (uid) {
-      moves[uid].rules.forEach(function (r) { sums[r[0]] = (sums[r[0]] || 0) + r[1]; });
+      chosen(moves, ticked, uid).rules.forEach(function (r) { sums[r[0]] = (sums[r[0]] || 0) + r[1]; });
     });
     return sums;
   };
 
-  // What a fixture carries that depends on the day it is played.
-  var ON_DATE = ['date', 'venue', 'venueId', 'moves', 'noFallback', 'flags', 'rules', 'delta', 'broken', 'tint'];
+  function storageKey(data) {
+    return ['terminliste-moves', DATA.export.season, DATA.options.indexOf(data) + 1, DATA.export.build].join(':');
+  }
 
-  // Brings the fixtures in line with the ticks and drops what was worked out from the old dates.
+  // The device may refuse storage (a sandbox, a full quota); moves then last as long as the page.
+  function storedMoves(data) {
+    var out = {};
+    try {
+      var moves = movesIn(data);
+      (JSON.parse(window.localStorage.getItem(storageKey(data))) || []).forEach(function (pair) {
+        if ((moves[pair[0]] || []).some(function (m) { return m.to === pair[1]; })) out[pair[0]] = pair[1];
+      });
+    } catch (e) { /* nothing stored */ }
+    return out;
+  }
+
+  Option.prototype.store = function () {
+    var ticked = this.ticked;
+    try {
+      var pairs = this.tickedUids().map(function (uid) { return [uid, ticked[uid]]; });
+      if (pairs.length) window.localStorage.setItem(storageKey(this.data), JSON.stringify(pairs));
+      else window.localStorage.removeItem(storageKey(this.data));
+    } catch (e) { /* not kept */ }
+  };
+
+  // What a fixture carries that depends on the day it is played.
+  var ON_DATE = ['date', 'time', 'venue', 'venueId', 'moves', 'noFallback', 'flags', 'rules', 'delta', 'broken', 'tint'];
+
+  // Brings the fixtures in line with the moves and drops what was worked out from the old dates.
   Option.prototype.applyMoves = function () {
     var moves = this.alternatives();
     var ticked = this.ticked;
     var changed = false;
     this.fx.forEach(function (fx) {
-      var on = !!ticked[fx.uid];
-      if (on === !!fx.movedFrom) return;
+      if (fx.kind !== 'league') return;
+      fx.dests = (moves[fx.uid] || []).map(function (move) {
+        return Object.assign({ blocked: collides(moves, ticked, fx.uid, move) }, move);
+      });
+      var to = ticked[fx.uid];
+      if (to === undefined ? !fx.movedFrom : fx.movedFrom && fx.date === to) return;
       changed = true;
-      if (on) {
-        // Badges, net and planned fallbacks all describe the old date, so a moved match shows none.
-        fx.original = {};
-        ON_DATE.forEach(function (name) { fx.original[name] = fx[name]; });
-        fx.movedFrom = fx.date;
-        fx.moveDelta = moves[fx.uid].delta;
-        fx.date = moves[fx.uid].to;
-        if (moves[fx.uid].venue) {
-          fx.venueId = moves[fx.uid].venue;
-          fx.venue = groundLabel(fx.teams[0], fx.venueId);
-        }
-        fx.moves = [];
-        fx.noFallback = null;
-        fx.flags = [];
-        fx.rules = [];
-        fx.delta = 0;
-        fx.broken = false;
-        fx.tint = '';
-      } else {
+      if (fx.movedFrom) {
         ON_DATE.forEach(function (name) { fx[name] = fx.original[name]; });
         fx.movedFrom = fx.original = null;
       }
+      if (to === undefined) return;
+      var move = chosen(moves, ticked, fx.uid);
+      // Badges, net and planned fallbacks all describe the old date, so a moved match shows none.
+      fx.original = {};
+      ON_DATE.forEach(function (name) { fx.original[name] = fx[name]; });
+      fx.movedFrom = fx.date;
+      fx.moveDelta = move.delta;
+      fx.date = to;
+      if (move.time !== undefined) fx.time = move.time;
+      if (move.venue) {
+        fx.venueId = move.venue;
+        fx.venue = groundLabel(fx.teams[0], fx.venueId);
+      }
+      fx.moves = [];
+      fx.noFallback = null;
+      fx.flags = [];
+      fx.rules = [];
+      fx.delta = 0;
+      fx.broken = false;
+      fx.tint = '';
     });
-    if (!changed) return;
+    if (!changed) {
+      this.moveDates = null;
+      return;
+    }
     this.days = this.moveDates = this.moved = this.stats = null;
     this.buildLensOptions();
     this.refreshRuleLists();
@@ -2388,7 +2402,8 @@
     });
     weeks.sort(function (a, b) { return a.start < b.start ? -1 : 1; });
     weeks.forEach(function (week) { if (week.touched) week.dates = dateRange(week.ids.map(at)); });
-    days = days.filter(function (day) { return day.ids.length; });
+    var left = uids.map(function (uid) { return fx[uid].movedFrom; });
+    days = days.filter(function (day) { return day.ids.length || left.indexOf(day.date) !== -1; });
     days.sort(function (a, b) { return a.date < b.date ? -1 : 1; });
     var name = function (comp) { return DATA.competitions[comp].name; };
     days.forEach(function (day) {
@@ -2401,12 +2416,30 @@
     return this.moved;
   };
 
-  // The 0-100 score at `raw` soft points, on the same curve the server uses.
-  function pointsAt(score, raw) {
-    if (!score.feasible) return score.points;
+  // The 0-100 score at `raw` soft points with `hard` broken hard rules, on the same curve the server uses.
+  function pointsAt(score, raw, hard) {
+    if (hard > 0) return DATA.curve.ceiling * Math.exp(-DATA.curve.decay * hard);
     var x = raw / score.n / DATA.curve.scale;
     var sigmoid = x >= 0 ? 1 / (1 + Math.exp(-x)) : Math.exp(x) / (1 + Math.exp(x));
     return DATA.curve.ceiling + (100 - DATA.curve.ceiling) * Math.max(sigmoid, DATA.curve.floor);
+  }
+
+  // An option's score with `ticked` moves: the deltas added up, or null with none.
+  function movedScore(data, ticked) {
+    var uids = Object.keys(ticked);
+    if (!uids.length || !data.alternatives) return null;
+    var moves = movesIn(data);
+    var score = data.alternatives.score;
+    var delta = 0;
+    var hard = score.hard;
+    var broken = [];
+    uids.forEach(function (uid) {
+      var move = chosen(moves, ticked, uid);
+      delta += move.delta;
+      hard += move.hard;
+      if (move.broken && broken.indexOf(move.broken) === -1) broken.push(move.broken);
+    });
+    return { points: pointsAt(score, score.raw + delta, hard), delta: delta, count: uids.length, broken: broken.join(', ') };
   }
 
   function setText(node, text) {
@@ -2419,20 +2452,37 @@
     return text.charAt(0) === '-' ? text : '+' + text;
   }
 
-  // The option's score wherever it is shown; null text puts the generated one back.
-  Option.prototype.showPoints = function (points) {
-    var on = points !== null;
-    var text = on ? points.toFixed(1) : null;
-    var tab = document.querySelectorAll('.tab')[DATA.options.indexOf(this.data)];
-    [tab.querySelector('.score'), this.panel.querySelector('.total'), this.panel.querySelector('.bar-score')].forEach(function (node) {
+  // The option's score wherever it is shown; null puts the generated one back. With two or
+  // more moves the figure is a sum of single moves, so it is marked approximate (#267).
+  function paintScore(data, moved) {
+    var index = DATA.options.indexOf(data);
+    var tab = document.querySelectorAll('.tab')[index];
+    var panel = panels[index];
+    // An option not opened yet has only its card.
+    var holders = [tab.querySelector('.card-score'), panel.querySelector('.scoreline'), panel.querySelector('.bar-summary')];
+    var numbers = [tab.querySelector('.score'), panel.querySelector('.total'), panel.querySelector('.bar-score')];
+    var text = moved ? (moved.count > 1 ? '≈' : '') + moved.points.toFixed(1) : null;
+    var before = '';
+    numbers.forEach(function (node, i) {
+      if (!node) return;
       // The number is the one bare text node among the labels around it.
       var number = Array.prototype.filter.call(node.childNodes, function (child) { return child.nodeType === 3 && /\d/.test(child.textContent); })[0];
+      setText(number, null);
+      before = before || 'before moves: ' + number.textContent.trim();
       setText(number, text);
+      var note = holders[i].querySelector('.before-moves');
+      note.hidden = !moved;
+      note.textContent = moved ? (moved.count > 1 ? 'approximate · ' : '') + before : '';
     });
     var tag = tab.querySelector('.tab-tag');
-    if (tag) tag.hidden = on;
+    if (tag && !tag.classList.contains('tab-comparison')) tag.hidden = !!moved;
+  }
+
+  Option.prototype.showPoints = function (moved) {
+    paintScore(this.data, moved);
     var gauge = this.panel.querySelector('.gauge');
-    var shown = on ? points : this.data.alternatives.score.points;
+    if (!this.data.alternatives) return;
+    var shown = moved ? moved.points : this.data.alternatives.score.points;
     var band = shown >= DATA.curve.strong ? 'strong' : shown >= DATA.curve.fair ? 'fair' : 'weak';
     gauge.className = 'gauge gauge-' + band;
     gauge.querySelector('.gauge-fill').style.width = shown.toFixed(1) + '%';
@@ -2481,49 +2531,77 @@
   };
 
   Option.prototype.renderMoves = function () {
-    var section = this.panel.querySelector('.moves');
-    if (!section) return;
     var ticked = this.ticked;
     var moves = this.alternatives();
+    var uids = this.tickedUids();
+    var moved = movedScore(this.data, ticked);
+    this.showPoints(moved);
+    var score = this.data.alternatives && this.data.alternatives.score;
+    var bars = this.panel.querySelectorAll('.moved-bar');
+    var said = !moved ? '' : 'Includes ' + plural(uids.length, 'moved match', 'moved matches') + '; ' +
+      score.points.toFixed(1) + ' as generated.' + (moved.count > 1 ? ' Together they may break rules that neither breaks alone.' : '') +
+      (moved.broken ? ' Breaks a hard rule: ' + moved.broken + '.' : '');
+    bars.forEach(function (bar) {
+      bar.hidden = !moved;
+      var note = bar.querySelector('.moved-note');
+      // Written only on a change, so a redraw for a filter is not announced again.
+      if (note.textContent !== said) note.textContent = said;
+    });
+    this.renderMoveTable(uids, moved);
+
+    var self = this;
+    // The contingency table's buttons, matched to fixtures by their key.
+    this.panel.querySelectorAll('.contingency-table .move-btn').forEach(function (button) {
+      var fx = self.fx.filter(function (f) { return f.key === button.getAttribute('data-key'); })[0];
+      var to = button.getAttribute('data-to');
+      var dest = fx && (fx.dests || []).filter(function (d) { return d.to === to; })[0];
+      button.hidden = !dest;
+      if (!dest) return;
+      var there = ticked[fx.uid] === to;
+      button.textContent = there ? 'Move back' : 'Move to ' + shortDate(to);
+      button.disabled = !there && dest.blocked;
+      button.setAttribute('data-uid-move', fx.uid);
+      button.setAttribute('data-back', there ? '1' : '');
+      button.setAttribute('aria-label', button.textContent + ': ' + fx.home.full + ' v ' + fx.away.full);
+    });
+
+    var section = this.panel.querySelector('.moves');
+    if (!section) return;
     section.querySelector('.moves-js').hidden = false;
     section.querySelectorAll('.move-row').forEach(function (row) {
       var uid = +row.getAttribute('data-move');
       var box = row.querySelector('.move-box');
       if (!box) return;
-      var blocked = moves[uid].clashes.some(function (other) { return ticked[other]; });
+      var move = moves[uid][0];
+      var on = ticked[uid] === move.to;
+      var blocked = !on && collides(moves, ticked, uid, move);
       box.hidden = false;
-      box.checked = !!ticked[uid];
+      box.checked = on;
       box.disabled = blocked;
-      var clashing = blocked || (!!ticked[uid] && moves[uid].clashes.length > 0);
-      row.classList.toggle('clashing', clashing);
+      row.classList.toggle('clashing', blocked || (on && move.clashes.length > 0));
     });
-    if (!this.data.alternatives) return;
+  };
 
-    var score = this.data.alternatives.score;
-    var uids = this.tickedUids();
-    var delta = uids.reduce(function (sum, uid) { return sum + moves[uid].delta; }, 0);
+  // The status line and the rule-by-rule table under the European moves.
+  Option.prototype.renderMoveTable = function (uids, moved) {
+    var section = this.panel.querySelector('.moves');
+    var score = this.data.alternatives && this.data.alternatives.score;
+    if (!score) return;
     var changes = this.ruleDeltas();
     var totals = {};
     score.soft.forEach(function (r) { totals[r[0]] = r[1] + (changes[r[0]] || 0); });
-    var points = pointsAt(score, score.raw + delta);
-    this.showPoints(uids.length ? points : null);
     this.showRuleFigures(totals);
-
-    var note = this.panel.querySelector('.moved-note');
-    note.hidden = !uids.length;
-    note.textContent = uids.length ? 'Includes ' + plural(uids.length, 'moved match', 'moved matches') + '; ' +
-      score.points.toFixed(1) + ' as generated. See “Matches between European legs” below.' : '';
+    if (!section) return;
 
     var status = section.querySelector('.moves-status');
     var text = '';
-    if (uids.length) {
-      text = plural(uids.length, 'match', 'matches') + ' moved: score ' + points.toFixed(1) + ' out of 100 (' +
-        score.points.toFixed(1) + ' as generated), soft points ' + plainSigned(delta).replace('-', '−') + '.';
+    if (moved) {
+      text = plural(uids.length, 'match', 'matches') + ' moved: score ' + moved.points.toFixed(1) + ' out of 100 (' +
+        score.points.toFixed(1) + ' as generated), soft points ' + plainSigned(moved.delta).replace('-', '−') + '.';
       this.wasMoved = true;
     } else if (this.wasMoved) {
       text = 'No match moved: score ' + score.points.toFixed(1) + ' out of 100, as generated.';
     }
-    // Written only on a change, so a redraw for a filter is not announced again.
     if (status.textContent !== text) status.textContent = text;
 
     var table = section.querySelector('.moves-rules-table');
@@ -2535,20 +2613,50 @@
         el('tr'),
         el('td', '', ruleName(DATA.rules[r[0]])),
         labelled(el('td', 'num', plainSigned(r[1]).replace('-', '−')), 'As generated'),
-        labelled(el('td', 'num', plainSigned(totals[r[0]]).replace('-', '−')), 'With ticked moves')
+        labelled(el('td', 'num', plainSigned(totals[r[0]]).replace('-', '−')), 'With moves')
       ));
     });
     table.hidden = !body.firstChild;
     section.querySelector('.moves-caveat').hidden = !uids.length;
   };
 
+  // Moving a match keeps its button's place on screen: the control the reader used is redrawn.
+  function moveMatch(opt, uid, to) {
+    if (to) opt.tick(uid, to);
+    else delete opt.ticked[uid];
+    opt.store();
+    opt.render();
+  }
+
+  document.addEventListener('click', function (e) {
+    if (!e.target.closest) return;
+    var reset = e.target.closest('.moves-reset');
+    if (reset) {
+      var mine = optionOf(reset);
+      mine.ticked = {};
+      mine.store();
+      mine.render();
+      mine.monthSelect.focus({ preventScroll: true });
+      return;
+    }
+    var button = e.target.closest('.move-btn[data-uid-move]');
+    if (!button) return;
+    var opt = optionOf(button);
+    var uid = +button.getAttribute('data-uid-move');
+    var back = button.getAttribute('data-back') === '1' || !button.getAttribute('data-to');
+    var at = button.getBoundingClientRect().top;
+    var table = button.closest('.contingency-table');
+    moveMatch(opt, uid, back ? '' : button.getAttribute('data-to'));
+    // A button in the schedule was redrawn elsewhere: go to the match, where "Move back" now is.
+    if (table) window.scrollBy(0, button.getBoundingClientRect().top - at);
+    else if (!document.body.contains(button)) opt.reveal(uid);
+  });
+
   document.addEventListener('change', function (e) {
     var box = e.target;
     if (!box.classList || !box.classList.contains('move-box')) return;
     var opt = optionOf(box);
-    if (box.checked) opt.tick(+box.value);
-    else delete opt.ticked[box.value];
-    opt.render();
+    moveMatch(opt, +box.value, box.checked ? opt.alternatives()[+box.value][0].to : '');
   });
 
   // ------------------------------------------------------- club scorecard
@@ -2922,7 +3030,7 @@
     if (!this.moveDates) {
       var byDate = this.moveDates = {};
       this.fx.forEach(function (fx) {
-        fx.moves.forEach(function (move) { (byDate[move.to] = byDate[move.to] || []).push(move); });
+        ghostsOf(fx).forEach(function (move) { (byDate[move.to] = byDate[move.to] || []).push(move); });
       });
     }
     return this.moveDates;
@@ -3055,9 +3163,8 @@
       state.query = '';
       redraw = true;
     }
-    // In the list a cup or European team may sit in a closed round-date chip.
-    if (fx.kind !== 'league' && state.view === 'combined-list' && !state.open[groupKey(fx)]) {
-      state.open[groupKey(fx)] = true;
+    if (state.month && fx.date.slice(0, 7) !== state.month) {
+      state.month = '';
       redraw = true;
     }
     if (state.view === 'month-calendar' && state.date !== fx.date) {
@@ -3113,83 +3220,8 @@
   };
 
   Option.prototype.showScore = function () {
-    // The option tabs sit just above the panel; 8px of air keeps them from touching the edge.
-    var top = document.querySelector('.tabs').getBoundingClientRect().top + window.pageYOffset - 8;
+    var top = document.querySelector('.overview').getBoundingClientRect().top + window.pageYOffset - 8;
     window.scrollTo({ top: Math.max(0, top), behavior: REDUCED_MOTION ? 'auto' : 'smooth' });
-  };
-
-  // Season strip: one button per league round, above the views that list rounds.
-  // Its figures come from the same visible fixtures as the round labels.
-  Option.prototype.renderStrip = function (ctx) {
-    var strip = this.strip;
-    var shown = this.state.view === 'by-competition' || this.state.view === 'combined-calendar';
-    strip.hidden = !shown;
-    strip.textContent = '';
-    if (!shown) return;
-    strip.appendChild(el('div', 'strip-caption', 'Net points per round, in playing order — click to jump'));
-    var self = this;
-    this.calendar().byCompetition.forEach(function (view) {
-      var cells = el('div', 'strip-cells');
-      view.rounds.forEach(function (round) { cells.appendChild(stripCell(self, ctx, round)); });
-      append(strip, append(el('div', 'strip-row'), el('span', 'strip-name', view.name), cells));
-    });
-  };
-
-  // Whole points keep a cell's figure inside its border; the full figure is in its label.
-  function stripNet(net) {
-    var whole = Math.round(net);
-    return whole > 0 ? '+' + whole : whole < 0 ? '\u2212' + Math.abs(whole) : '0';
-  }
-
-  function stripCell(opt, ctx, round) {
-    var button = el('button', 'strip-cell');
-    button.type = 'button';
-    button.tabIndex = -1;
-    button.setAttribute('data-rove', '');
-    button.appendChild(el('span', 'strip-round', round.title.replace(/^Round\s*/, '')));
-    var shown = ctx.visible(round.ids);
-    if (!shown.length) {
-      button.disabled = true;
-      button.setAttribute('aria-label', round.title + ': no fixtures shown');
-      return button;
-    }
-    var sum = totals(ctx.fx, shown);
-    if (sum.badged) {
-      var edge = netClass(sum.net);
-      if (edge) button.classList.add('sc-' + edge);
-      button.appendChild(el('span', 'strip-net', stripNet(sum.net)));
-    }
-    if (sum.broken) {
-      var hard = el('span', 'strip-hard', String(sum.broken));
-      hard.setAttribute('aria-hidden', 'true');
-      button.appendChild(hard);
-    }
-    var label = round.title + ': ' + summaryText(sum);
-    // The tooltip sits on an aria-hidden overlay covering the cell: a title on the button would be announced again as its description.
-    var tip = el('span', 'strip-tip');
-    tip.setAttribute('aria-hidden', 'true');
-    tip.title = label;
-    button.appendChild(tip);
-    // Named by content, the label first, so the name holds the round and net drawn (WCAG 2.5.3).
-    button.insertBefore(el('span', 'sr-only strip-desc', label + '. '), button.firstChild);
-    button.addEventListener('click', function () { opt.jumpTo(round.ids); });
-    return button;
-  }
-
-  // Scrolls to the first drawn fixture of `ids` and its round or week block.
-  Option.prototype.jumpTo = function (ids) {
-    var wanted = {};
-    ids.forEach(function (uid) { wanted[uid] = true; });
-    var nodes = this.activeBody().querySelectorAll('[data-uid]');
-    for (var i = 0; i < nodes.length; i++) {
-      if (wanted[nodes[i].getAttribute('data-uid')]) {
-        openAround(nodes[i]);
-        var round = nodes[i].closest('.round');
-        this.setTarget(round.id);
-        round.scrollIntoView({ block: 'start', behavior: REDUCED_MOTION ? 'auto' : 'smooth' });
-        return;
-      }
-    }
   };
 
   Option.prototype.render = function () {
@@ -3223,6 +3255,7 @@
         body.appendChild(drawn.childNodes.length ? drawn : noMatches());
       }
     });
+    this.renderMonth();
     this.renderHeadlines();
     this.renderKinds();
     this.renderHints();
@@ -3230,7 +3263,6 @@
     this.renderScope();
     this.renderLensUi();
     this.markLens(this.activeBody());
-    this.renderStrip(ctx);
     this.renderExport();
     this.renderMoves();
     refreshRove(this.panel);
@@ -3256,6 +3288,7 @@
         template.remove();
       }
       options[index] = new Option(index, panels[index]);
+      options[index].ticked = storedMoves(options[index].data);
     }
     return options[index];
   }
@@ -3276,13 +3309,14 @@
 
   var tabs = document.querySelectorAll('.tab');
 
+  function labelDock() {
+    var name = panels[current].getAttribute('aria-label');
+    document.querySelector('.dock-schedule').textContent = (tabs.length > 1 ? name + ' schedule' : 'Schedule') + ' ↓';
+  }
+
   function showOption(index) {
-    tabs.forEach(function (other, i) {
-      other.setAttribute('aria-selected', String(i === index));
-      other.tabIndex = i === index ? 0 : -1;
-    });
+    tabs.forEach(function (other, i) { other.setAttribute('aria-pressed', String(i === index)); });
     var previous = option(current);
-    var anchor = jumping ? '' : previous.anchor;
     previous.release();
     panels[current].hidden = true;
     current = index;
@@ -3290,10 +3324,7 @@
     var next = option(current);
     next.adopt(previous.state);
     next.render();
-    if (anchor) {
-      next.scrollToDate(anchor);
-      next.anchor = anchor;
-    }
+    labelDock();
     watchBar(panels[current]);
     document.querySelectorAll('.slot-block').forEach(function (block) {
       block.hidden = block.dataset.slotOptions.split(' ').indexOf(String(index + 1)) < 0;
@@ -3307,73 +3338,37 @@
     });
   });
 
-  // Tabs and views: the arrow keys move within the group, Home and End go to its ends.
-  // The view buttons are radios, so moving selects; a tab opens a whole option, which is
-  // heavy and moves the page to the calendar, so moving only focuses it and Enter or Space opens (#41).
+  // The view buttons are radios: the arrow keys move within the group, Home and End go to its ends.
   function arrowTarget(buttons, from, key) {
     var last = buttons.length - 1;
     var to = { ArrowRight: from + 1, ArrowDown: from + 1, ArrowLeft: from - 1, ArrowUp: from - 1, Home: 0, End: last }[key];
     if (to === undefined) return null;
     return buttons[to < 0 ? last : to > last ? 0 : to];
   }
-  // Leaving the tabs puts the tab stop back on the open one, so Shift+Tab returns to it.
-  document.addEventListener('focusout', function (e) {
-    var list = e.target.closest ? e.target.closest('[role="tablist"]') : null;
-    if (!list || list.contains(e.relatedTarget)) return;
-    list.querySelectorAll('[role="tab"]').forEach(function (tab) {
-      tab.tabIndex = tab.getAttribute('aria-selected') === 'true' ? 0 : -1;
-    });
-  });
   document.addEventListener('keydown', function (e) {
-    var group = e.target.closest ? e.target.closest('[role="tablist"], [role="radiogroup"]') : null;
+    var group = e.target.closest ? e.target.closest('[role="radiogroup"]') : null;
     if (!group || e.altKey || e.ctrlKey || e.metaKey) return;
-    var buttons = Array.prototype.slice.call(group.querySelectorAll('[role="tab"], [role="radio"]'));
+    var buttons = Array.prototype.slice.call(group.querySelectorAll('[role="radio"]'));
     var target = arrowTarget(buttons, buttons.indexOf(e.target), e.key);
     if (!target) return;
     e.preventDefault();
-    if (target.getAttribute('role') === 'tab') {
-      buttons.forEach(function (other) { other.tabIndex = other === target ? 0 : -1; });
-    }
     target.focus();
-    if (target.getAttribute('role') === 'radio') target.click();
+    target.click();
   });
 
-  // The anchor is read once scrolling settles, so a scroll up to the tabs does
-  // not walk it back to the start of the calendar on the way.
-  var anchorTimer = 0;
-  window.addEventListener('scroll', function () {
-    clearTimeout(anchorTimer);
-    anchorTimer = setTimeout(function () {
-      var opt = options[current];
-      var date = opt && opt.fx ? opt.anchorDate() : '';
-      if (date) opt.anchor = date;
-    }, 200);
-  }, { passive: true });
-
-  // The comparison table's option names open that option's tab at the tabs,
-  // not at the reader's calendar position, so only the one scroll happens.
-  var jumping = false;
+  // A name in the comparison or solver tables picks that option and goes back to the cards.
   document.addEventListener('click', function (e) {
-    var open = e.target.closest ? e.target.closest('.cmp-open, .card-open') : null;
+    var open = e.target.closest ? e.target.closest('.cmp-open') : null;
     if (!open) return;
     var index = +open.getAttribute('data-option');
-    jumping = true;
     tabs[index].click();
-    jumping = false;
-    if (open.classList.contains('cmp-open')) {
-      option(index).showScore();
-      return;
-    }
-    option(index).showSchedule();
-    var radio = panels[index].querySelector('.view-btn[aria-checked="true"]');
-    radio.focus({ preventScroll: true });
+    option(index).showScore();
   });
 
-  // The comparison opens unfolded where there is room for its columns; a phone gets it folded.
-  var compare = document.querySelector('details.compare');
-  if (compare) compare.open = !PHONE.matches;
-  document.addEventListener('click', function (e) {
-    if (compare && e.target.closest && e.target.closest('a[href="#compare-title"]')) compare.open = true;
+  document.querySelector('.dock-schedule').addEventListener('click', function () {
+    var opt = option(current);
+    opt.showSchedule();
+    opt.panel.querySelector('.view-btn[aria-checked="true"]').focus({ preventScroll: true });
   });
 
   // --------------------------------------------- rules and settings dialog
@@ -3663,7 +3658,7 @@
 
   // What a state changes in a link; the target is dropped once anything else moves.
   function stateSignature(state) {
-    return [state.view, state.club, state.gender, state.ground, state.rule, state.only, state.kinds.join(), state.query].join('|');
+    return [state.view, state.club, state.gender, state.ground, state.rule, state.only, state.kinds.join(), state.month, state.query].join('|');
   }
 
   function hashOf(opt) {
@@ -3675,9 +3670,13 @@
     if (state.rule) pairs.push(['rule', state.rule]);
     if (state.rule && state.only) pairs.push(['only', '1']);
     if (!sameKinds(state.kinds, DEFAULT_KINDS)) pairs.push(['show', state.kinds.join(',')]);
+    if (state.month) pairs.push(['month', state.month]);
     if (state.query.trim()) pairs.push(['q', state.query.trim().slice(0, HASH_TEXT_MAX)]);
     if (state.date && state.view === 'month-calendar') pairs.push(['date', state.date]);
-    var moved = opt.tickedUids().map(function (uid) { return opt.fx[uid].key; });
+    var moved = opt.tickedUids().map(function (uid) {
+      var first = opt.alternatives()[uid][0].to;
+      return opt.fx[uid].key + (opt.ticked[uid] === first ? '' : '~' + opt.ticked[uid]);
+    });
     if (moved.length) pairs.push(['moved', moved.join(',')]);
     if (opt.target && opt.target.sig === stateSignature(state)) pairs.push(['target', opt.target.id]);
     return '#' + pairs.map(function (pair) {
@@ -3701,21 +3700,25 @@
   };
 
   // Starts again from the page's defaults and applies whatever `found` holds that is valid here.
-  Option.prototype.restore = function (found) {
+  Option.prototype.restore = function (found, first) {
     var panel = this.panel;
     var previous = this.state;
     var state = this.state = initialState(panel);
     // Folds and open sections are the reader's, not the link's, so Back and Forward keep them.
     state.rounds = previous.rounds;
     state.allRounds = previous.allRounds;
-    state.open = previous.open;
     state.closed = previous.closed;
     this.target = null;
     // A link to a fixture alone (the contingency table's) leaves the ticks as they are.
-    if (found.moved !== undefined || !found.target) {
-      var keys = (found.moved || '').split(',');
+    // On arrival a link with no moves leaves the device's own.
+    if (found.moved !== undefined || (!found.target && !first)) {
+      var keys = (found.moved || '').split(',').map(function (part) { return part.split('~'); });
       this.ticked = {};
-      this.fx.forEach(function (fx) { if (keys.indexOf(fx.key) !== -1) this.tick(fx.uid); }, this);
+      this.fx.forEach(function (fx) {
+        var key = keys.filter(function (pair) { return pair[0] === fx.key; })[0];
+        if (key) this.tick(fx.uid, key[1]);
+      }, this);
+      this.store();
       // The fixtures take the new dates now, so a linked day can be found.
       this.applyMoves();
       var section = panel.querySelector('.moves');
@@ -3739,6 +3742,7 @@
     if (/^\d{4}-\d{2}-\d{2}$/.test(found.date || '') && this.calendar().days.some(function (day) { return day.date === found.date; })) {
       state.date = found.date;
     }
+    if (/^\d{4}-\d{2}$/.test(found.month || '') && this.months().indexOf(found.month) !== -1) state.month = found.month;
     state.query = (found.q || '').slice(0, HASH_TEXT_MAX);
     this.clubSelect.value = state.club;
   };
@@ -3786,7 +3790,7 @@
       var index = wanted >= 1 && wanted <= panels.length ? wanted - 1 : 0;
       if (index !== current) showOption(index);
       opt = option(current);
-      opt.restore(found);
+      opt.restore(found, !e);
       opt.render();
       opt.applyTarget(found.target);
     } finally {
@@ -3805,7 +3809,13 @@
   window.addEventListener('hashchange', applyHash);
 
   if (panels.length) {
+    // Each card shows its score with the moves kept on this device.
+    DATA.options.forEach(function (data) {
+      var moved = movedScore(data, storedMoves(data));
+      if (moved) paintScore(data, moved);
+    });
     option(0).render();
+    labelDock();
     watchBar(panels[0]);
     booted = true;
     if (location.hash) applyHash();
@@ -3914,11 +3924,11 @@
   // Delegated: a click on a card opens or closes its detail line. A badge keeps its own click.
   document.addEventListener('click', function (e) {
     var card = e.target.closest ? e.target.closest('.fx, .tl-fx') : null;
-    if (card && !e.target.closest('.flag, .fx-detail, .detail-rules')) toggleDetail(card);
+    if (card && !e.target.closest('.flag, .fx-detail, .detail-rules, .move-btns')) toggleDetail(card);
   });
   // A ghost leads back to the match it stands for.
   document.addEventListener('click', function (e) {
-    var ghost = e.target.closest ? e.target.closest('.fx-ghost') : null;
+    var ghost = e.target.closest && !e.target.closest('.move-btns') ? e.target.closest('.fx-ghost, .fx-row.fx-gone') : null;
     if (ghost) optionOf(ghost).reveal(+ghost.getAttribute('data-ghost-of'));
   });
   // The contingency table's links open the match in the calendar, even when the hash already says so.

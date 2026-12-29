@@ -61,12 +61,12 @@ Those hard violations are known and explained in the sidecar (an artefact of the
 
 ### `contingency_coverage` — 6
 
-- Hamarkameratene v Vålerenga Fotball on Fri 8 May has no date to move to if Hamarkameratene or Vålerenga Fotball reach the final of NM Cupen 2025/26 (menn)
-- Sarpsborg 08 v Fredrikstad FK on Sat 9 May has no date to move to if Fredrikstad FK or Sarpsborg 08 reach the final of NM Cupen 2025/26 (menn)
-- KFUM Oslo v Viking FK on Sun 10 May has no date to move to if KFUM Oslo or Viking FK reach the final of NM Cupen 2025/26 (menn)
-- Rosenborg BK v Lillestrøm SK on Sun 10 May has no date to move to if Lillestrøm SK or Rosenborg BK reach the final of NM Cupen 2025/26 (menn)
-- Sandefjord Fotball v Kristiansund BK on Sun 10 May has no date to move to if Kristiansund BK or Sandefjord Fotball reach the final of NM Cupen 2025/26 (menn)
-- Tromsø IL v Molde FK on Sun 10 May has no date to move to if Molde FK or Tromsø IL reach the final of NM Cupen 2025/26 (menn)
+- Hamarkameratene v Vålerenga Fotball (Eliteserien round 8) on Fri 8 May has no date to move to if Hamarkameratene or Vålerenga Fotball reach the final of NM Cupen 2025/26 (menn)
+- Sarpsborg 08 v Fredrikstad FK (Eliteserien round 8) on Sat 9 May has no date to move to if Fredrikstad FK or Sarpsborg 08 reach the final of NM Cupen 2025/26 (menn)
+- KFUM Oslo v Viking FK (Eliteserien round 8) on Sun 10 May has no date to move to if KFUM Oslo or Viking FK reach the final of NM Cupen 2025/26 (menn)
+- Rosenborg BK v Lillestrøm SK (Eliteserien round 8) on Sun 10 May has no date to move to if Lillestrøm SK or Rosenborg BK reach the final of NM Cupen 2025/26 (menn)
+- Sandefjord Fotball v Kristiansund BK (Eliteserien round 8) on Sun 10 May has no date to move to if Kristiansund BK or Sandefjord Fotball reach the final of NM Cupen 2025/26 (menn)
+- Tromsø IL v Molde FK (Eliteserien round 8) on Sun 10 May has no date to move to if Molde FK or Tromsø IL reach the final of NM Cupen 2025/26 (menn)
 
 ### `blackout_dates` — 1
 

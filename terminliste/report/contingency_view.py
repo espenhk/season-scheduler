@@ -11,22 +11,15 @@ from dataclasses import dataclass, field
 from datetime import date
 
 from ..contingency import ContingencyPlan, combined_probability
-from ..display import reach_phrase, round_label
 from ..model.loader import World
 from ..model.schema import FallbackKind, Match, Season
 from ..replan import ReplanDiff
 from ..rounds.commitments import Commitment, CommitmentSet
 from ..scenarios import RobustnessReport
 from ..scoring.registry import describe, rule_name
+from .wording import KIND_LABELS, percent, reach_phrase, round_label
 
 KIND_ORDER: tuple[FallbackKind, ...] = ("same_slot", "reserve_date", "next_free_slot")
-
-# Plain-words kinds, as the table and the badge's tooltip say them.
-KIND_LABELS: dict[FallbackKind, str] = {
-    "same_slot": "same round, another day",
-    "reserve_date": "reserve date",
-    "next_free_slot": "next free slot",
-}
 
 
 def day_label(day: date) -> str:
@@ -148,11 +141,12 @@ class MoveIndex:
         anchor = self.first.get(node)
         return round_label(anchor.label) if anchor else ""
 
-    def trigger_sentence(self, node: str) -> str:
+    def trigger_pair(self, node: str) -> list[str]:
+        """[team, what it has to reach], or the node id with nothing to say."""
         anchor = self.first.get(node)
         if anchor is None:
-            return f"If {node} is played"
-        return f"If {self.world.team_label(anchor.team_id)} reach {reach_phrase(anchor.label)}"
+            return [node, ""]
+        return [self.world.team_label(anchor.team_id), reach_phrase(anchor.label)]
 
     def forcing_date(self, node: str, match_day: date) -> date | None:
         """The date of the node's commitment nearest the match, the one that
@@ -188,14 +182,7 @@ def contingency_view(
                     "shift": shift_text((move.to_date - match.date).days),
                     "kind": KIND_LABELS[move.kind],
                     "risk": _risk_text(move.risk),
-                    "triggers": [
-                        {
-                            "team": index.trigger_team(t),
-                            "round": index.trigger_round(t),
-                            "pct": _percent(index.probability([t])),
-                        }
-                        for t in move.triggers
-                    ],
+                    "triggers": _by_round(index, move.triggers),
                 }
             )
     return {
@@ -207,6 +194,16 @@ def contingency_view(
             if e.uncovered is not None
         ],
     }
+
+
+def _by_round(index: MoveIndex, nodes) -> list[dict]:
+    """The triggers as one entry per round, each naming its teams and chances (#267)."""
+    rounds: dict[str, list[dict]] = {}
+    for node in nodes:
+        rounds.setdefault(index.trigger_round(node), []).append(
+            {"team": index.trigger_team(node), "pct": percent(index.probability([node]))}
+        )
+    return [{"round": name, "teams": teams} for name, teams in rounds.items()]
 
 
 def _percent(probability: float) -> int:
@@ -221,20 +218,20 @@ def _risk_text(risk: float) -> str:
     return str(_percent(risk)) + "%" if _percent(risk) else "<1%"
 
 
-def moves_wire(index: MoveIndex) -> tuple[list[str], dict[str, dict]]:
-    """The page's data for the move badges and ghost fixtures: the trigger
-    sentences, and per fixture key its entry for the match wire. A destination
+def moves_wire(index: MoveIndex) -> tuple[list[list[str]], dict[str, dict]]:
+    """The page's data for the move badges and ghost fixtures: the triggers as
+    [team, round] pairs, and per fixture key its entry for the match wire. A destination
     is `{d, k, t, p, h?, v?, r?}`: date, kind (an index into `KIND_ORDER`), triggers
     as `[trigger index, forcing date]`, whole percent chance one is reached,
     `r` the chance the date still clashes when there is one, and the kickoff (empty when none is set) and venue when they differ from
     the match's own. An uncovered match is `{x: {t, p}}`."""
-    triggers: list[str] = []
+    triggers: list[list[str]] = []
     slot: dict[str, int] = {}
 
     def trigger_index(node: str) -> int:
         if node not in slot:
             slot[node] = len(triggers)
-            triggers.append(index.trigger_sentence(node))
+            triggers.append(index.trigger_pair(node))
         return slot[node]
 
     def forced_by(entry: MatchMoves, nodes) -> list[list]:
@@ -274,17 +271,22 @@ def moves_wire(index: MoveIndex) -> tuple[list[str], dict[str, dict]]:
     return triggers, wire
 
 
-def maybe_by_day(world: World, season: Season, commitments: CommitmentSet) -> dict[str, list[str]]:
-    """The dates a team plays only if it advances, as one line per team and
-    round, keyed by ISO date."""
-    days: dict[date, dict[tuple[str, str], str]] = defaultdict(dict)
+def maybe_by_day(world: World, season: Season, commitments: CommitmentSet) -> dict[str, list[list]]:
+    """The dates a team plays only if it advances, keyed by ISO date: per round,
+    `[round, [[team, chance], ...]]` (#267)."""
+    days: dict[date, dict[str, dict[str, str]]] = defaultdict(lambda: defaultdict(dict))
     for c in commitments:
         if c.hard or not season.start <= c.date <= season.end:
             continue
-        days[c.date][(c.team_id, c.node_id)] = (
-            f"{world.team_label(c.team_id)}: {c.label}, if they advance (p={c.reached_probability:.2f})"
-        )
-    return {day.isoformat(): sorted(lines.values()) for day, lines in sorted(days.items())}
+        teams = days[c.date][round_label(c.label)]
+        teams[world.team_label(c.team_id)] = percent(c.reached_probability)
+    return {
+        day.isoformat(): [
+            [name, sorted([team, chance] for team, chance in teams.items())]
+            for name, teams in sorted(rounds.items())
+        ]
+        for day, rounds in sorted(days.items())
+    }
 
 
 def replan_view(world: World, diff: ReplanDiff | None) -> dict | None:

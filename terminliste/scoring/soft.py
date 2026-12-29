@@ -17,7 +17,6 @@ from datetime import date, timedelta
 from typing import ClassVar
 
 from ..contingency import ContingencyPlanner
-from ..display import event_date, fixture_name, percent
 from ..model.schema import (
     WEEKDAYS,
     Competition,
@@ -255,9 +254,8 @@ class ConsecutiveHomeDays:
                                     delta=weight,
                                     detail=(
                                         f"{club.name}: {ctx.world.team_label(earlier)} home "
-                                        f"{event_date(ctx, first_day)}, "
-                                        f"{ctx.world.team_label(later)} home "
-                                        f"{event_date(ctx, first_day + _ONE_DAY)}"
+                                        f"{first_day}, {ctx.world.team_label(later)} home "
+                                        f"{first_day + _ONE_DAY}"
                                     ),
                                     match_keys=tuple(m.key for m in pair if m is not None),
                                     team_ids=(earlier, later),
@@ -338,12 +336,10 @@ class ConsecutiveAwayDays:
                                     delta=weight * factor,
                                     detail=(
                                         f"{club.name}: {ctx.world.team_label(earlier)} away at "
-                                        f"{ctx.world.venue(venue_a).name} "
-                                        f"{event_date(ctx, first_day)}, "
+                                        f"{ctx.world.venue(venue_a).name} {first_day}, "
                                         f"{ctx.world.team_label(later)} away at "
                                         f"{ctx.world.venue(venue_b).name} "
-                                        f"{event_date(ctx, first_day + _ONE_DAY)} "
-                                        f"({hours:.1f}h apart)"
+                                        f"{first_day + _ONE_DAY} ({hours:.1f}h apart)"
                                     ),
                                     match_keys=tuple(
                                         m.key
@@ -409,10 +405,9 @@ class HomeBetweenEuropeanLegs:
                             Event(
                                 delta=delta,
                                 detail=(
-                                    f"{ctx.world.team_label(team_id)} at home on "
-                                    f"{event_date(ctx, match.date)}, "
+                                    f"{ctx.world.team_label(team_id)} at home on {match.date}, "
                                     f"between the legs of {tie.name} "
-                                    f"({percent(tie.probability)} chance the tie is played)"
+                                    f"(p={tie.probability:.2f})"
                                 ),
                                 match_keys=(match.key,),
                                 team_ids=(team_id,),
@@ -493,7 +488,7 @@ class HomeAwayBreaks:
                     delta=-weight * excess,
                     detail=(
                         f"{ctx.world.team_label(team_id)} plays {run_length} consecutive "
-                        f"{where} matches from {event_date(ctx, run[0].date)}"
+                        f"{where} matches from {run[0].date}"
                     ),
                     # The matches extending the run past what is tolerated.
                     match_keys=tuple(m.key for m in run[self.max_run :]),
@@ -805,8 +800,7 @@ class RestComfort:
                             delta=-weight * shortfall,
                             detail=(
                                 f"{ctx.world.team_label(team_id)} gets {rest_days} days' rest "
-                                f"before {event_date(ctx, later.date)} "
-                                f"(comfortable is {comfortable})"
+                                f"before {later.date} (comfortable is {comfortable})"
                             ),
                             match_keys=(later.key,),
                             team_ids=(team_id,),
@@ -863,8 +857,7 @@ class SoftVenuePreference:
                         delta=-weight,
                         detail=(
                             f"{ctx.world.team_label(match.home_team)} v "
-                            f"{ctx.world.team_label(match.away_team)} on "
-                            f"{event_date(ctx, match.date)} — {reason}"
+                            f"{ctx.world.team_label(match.away_team)} on {match.date} — {reason}"
                         ),
                         match_keys=(match.key,),
                         team_ids=(match.home_team, match.away_team),
@@ -922,7 +915,7 @@ class HigherRiskMatchDay:
                         detail=(
                             f"{ctx.world.team_label(match.home_team)} v "
                             f"{ctx.world.team_label(match.away_team)} on "
-                            f"{match.date:%A} {match.date.day} {match.date:%b} — "
+                            f"{WEEKDAYS[match.date.weekday()].capitalize()} {match.date} — "
                             f"{pairing.reason}"
                         ),
                         match_keys=(match.key,),
@@ -1034,8 +1027,7 @@ class GrassSeasonEdge:
                         delta=-penalty,
                         detail=(
                             f"{ctx.world.team_label(match.home_team)} v "
-                            f"{ctx.world.team_label(match.away_team)} on "
-                            f"{event_date(ctx, match.date)} at grass "
+                            f"{ctx.world.team_label(match.away_team)} on {match.date} at grass "
                             f"{venue.name} — {days} days outside its playable window"
                         ),
                         match_keys=(match.key,),
@@ -1101,7 +1093,7 @@ class LateKickoffLongTravel:
                         detail=(
                             f"{ctx.world.team_label(match.away_team)} kick off at "
                             f"{match.kickoff_time} at {ctx.world.venue(match.venue).name} on "
-                            f"{event_date(ctx, match.date)}, {hours:.1f}h from home by road"
+                            f"{match.date}, {hours:.1f}h from home by road"
                         ),
                         match_keys=(match.key,),
                         team_ids=(match.away_team,),
@@ -1158,8 +1150,7 @@ class RivalryFixtureOnDate:
                         delta=fixture.weight,
                         detail=(
                             f"{ctx.world.team_label(home_team)} host "
-                            f"{ctx.world.team_label(away_team)} on "
-                            f"{event_date(ctx, fixture.date)}"
+                            f"{ctx.world.team_label(away_team)} on {fixture.date}"
                         ),
                         match_keys=(satisfied.key,),
                         team_ids=(home_team, away_team),
@@ -1226,9 +1217,7 @@ class KickoffsApart:
                 events.append(
                     Event(
                         delta=-penalty,
-                        detail=(
-                            f"Kickoffs close together on {event_date(ctx, day)}: {shown}{more}"
-                        ),
+                        detail=f"Kickoffs close together on {day}: {shown}{more}",
                         match_keys=tuple(dict.fromkeys(m.key for p in pairs for m in p[:2])),
                     )
                 )
@@ -1285,13 +1274,11 @@ class ExpectedDisruption:
             count += 1
             if ctx.detail:
                 move = (
-                    f"moves to {self.planner.day_text(fallback.date)}"
-                    if fallback
-                    else "has no date to move to"
+                    f"moves to {fallback.date} ({fallback.kind})" if fallback else "has no fallback"
                 )
                 lost = (
-                    f"; {percent(fallback.residual_risk)} chance that date is too close to a "
-                    "later cup or European round"
+                    f"; p={fallback.residual_risk:.2f} that date is too close to a later "
+                    "cup or European round"
                     if fallback and fallback.residual_risk
                     else ""
                 )
@@ -1299,10 +1286,8 @@ class ExpectedDisruption:
                     Event(
                         delta=delta,
                         detail=(
-                            f"{fixture_name(ctx.world, match)} on "
-                            f"{self.planner.day_text(match.date)} {move}, "
-                            f"{percent(probability)} chance: if "
-                            f"{self.planner.trigger_phrase(triggers)}{lost}"
+                            f"{match.key} on {match.date} {move} with p={probability:.2f} "
+                            f"if {', '.join(triggers)} is reached{lost}"
                         ),
                         match_keys=(match.key,),
                         team_ids=(match.home_team, match.away_team),
@@ -1337,14 +1322,13 @@ class ScheduleStability:
             total -= self.weight
             count += 1
             if ctx.detail:
-                was = f"moved from {event_date(ctx, before)}" if before else "home and away swapped"
+                was = f"moved from {before}" if before else "home and away swapped"
                 events.append(
                     Event(
                         delta=-self.weight,
                         detail=(
                             f"{ctx.world.team_label(match.home_team)} v "
-                            f"{ctx.world.team_label(match.away_team)} on "
-                            f"{event_date(ctx, match.date)}, {was}"
+                            f"{ctx.world.team_label(match.away_team)} on {match.date}, {was}"
                         ),
                         match_keys=(match.key,),
                         team_ids=(match.home_team, match.away_team),

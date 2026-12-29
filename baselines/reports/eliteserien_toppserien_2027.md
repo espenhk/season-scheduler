@@ -71,13 +71,13 @@ Those hard violations are known and explained in the sidecar (an artefact of the
 
 ### `contingency_coverage` — 7
 
-- Viking FK v Fredrikstad FK on Wed 28 Apr has no date to move to if Viking FK reaches the champions League semi-final of UEFA 2026/27 spring (men)
-- SK Brann v Hamarkameratene on Sun 30 May has no date to move to if Hamarkameratene or SK Brann reach the final of NM Cupen 2026/27 (menn)
-- Fredrikstad FK v Kristiansund BK on Sun 30 May has no date to move to if Fredrikstad FK reaches the final of NM Cupen 2026/27 (menn)
-- Lillestrøm SK v FK Bodø/Glimt on Sun 30 May has no date to move to if FK Bodø/Glimt or Lillestrøm SK reach the final of NM Cupen 2026/27 (menn)
-- Tromsø IL v KFUM Oslo on Sun 30 May has no date to move to if KFUM Oslo or Tromsø IL reach the final of NM Cupen 2026/27 (menn)
-- Vålerenga Fotball v Sarpsborg 08 on Sun 30 May has no date to move to if Sarpsborg 08 reaches the final of NM Cupen 2026/27 (menn)
-- Viking FK v Molde FK on Sun 30 May has no date to move to if Molde FK or Viking FK reach the final of NM Cupen 2026/27 (menn)
+- Viking FK v Fredrikstad FK (Eliteserien round 16) on Wed 28 Apr has no date to move to if Viking FK reaches the champions League semi-final of UEFA 2026/27 spring (men)
+- SK Brann v Hamarkameratene (Eliteserien round 10) on Sun 30 May has no date to move to if Hamarkameratene or SK Brann reach the final of NM Cupen 2026/27 (menn)
+- Fredrikstad FK v Kristiansund BK (Eliteserien round 10) on Sun 30 May has no date to move to if Fredrikstad FK reaches the final of NM Cupen 2026/27 (menn)
+- Lillestrøm SK v FK Bodø/Glimt (Eliteserien round 10) on Sun 30 May has no date to move to if FK Bodø/Glimt or Lillestrøm SK reach the final of NM Cupen 2026/27 (menn)
+- Tromsø IL v KFUM Oslo (Eliteserien round 10) on Sun 30 May has no date to move to if KFUM Oslo or Tromsø IL reach the final of NM Cupen 2026/27 (menn)
+- Vålerenga Fotball v Sarpsborg 08 (Eliteserien round 10) on Sun 30 May has no date to move to if Sarpsborg 08 reaches the final of NM Cupen 2026/27 (menn)
+- Viking FK v Molde FK (Eliteserien round 10) on Sun 30 May has no date to move to if Molde FK or Viking FK reach the final of NM Cupen 2026/27 (menn)
 
 ### `blackout_dates` — 2
 

@@ -174,7 +174,7 @@ def test_a_match_without_any_valid_fallback_breaks_coverage():
     result = _evaluate(planner, season, world, [match], [ContingencyCoverage])
 
     assert result.result("contingency_coverage").count == 1
-    assert "has no date to move to if C1" in result.result("contingency_coverage").events[0].detail
+    assert "no valid fallback" in result.result("contingency_coverage").events[0].detail
 
 
 def test_a_fallback_must_leave_rest_against_the_teams_other_matches():
