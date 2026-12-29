@@ -243,6 +243,8 @@ def resolve_team_tree(
 
         tie = next((t for t in round_.ties if t.team == team_id), None)
         first_date, second_date = resolved_legs[(competition.id, round_.id)]
+        if tie is not None:
+            first_date, second_date = tie.leg_dates((first_date, second_date))
         tree.add(
             OutcomeNode(
                 node_id=node_id,

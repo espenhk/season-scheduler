@@ -967,7 +967,7 @@
   .move-row.clashing .move-clash { color: var(--warn-ink); font-weight: 600; }
   .moves-status:not(:empty) { margin: 8px 0; font-weight: 600; }
   .moves-rules-table { margin-bottom: 8px; }
-  .prov-tag { display: inline-block; font-size: 12px; font-weight: 600; padding: 0 6px; border-radius: 9px; border: 1px dashed var(--muted); color: var(--muted); white-space: nowrap; }
+  .prov-tag, .cert-tag { display: inline-block; font-size: 12px; font-weight: 600; padding: 0 6px; border-radius: 9px; border: 1px dashed var(--muted); color: var(--muted); white-space: nowrap; }
   .cal-prov { color: var(--muted); font-size: 12px; line-height: 1; font-weight: 700; }
   .moved-tag { display: inline-block; font-size: 12px; font-weight: 600; padding: 0 6px; border-radius: 9px; border: 1px solid var(--accent); color: var(--accent); white-space: nowrap; }
 
@@ -1231,7 +1231,7 @@
     .cal-day { min-height: 44px; }
     /* The tag of a moved match wraps with the card rather than running off it. */
     .fx-visual { flex-wrap: wrap; white-space: normal; }
-    .moved-tag, .prov-tag { white-space: normal; }
+    .moved-tag, .prov-tag, .cert-tag { white-space: normal; }
     .phone-desc {
       position: static; width: auto; height: auto; margin: 2px 0 0; overflow: visible; clip: auto; white-space: normal;
     }

@@ -31,11 +31,18 @@ cup_rounds:
     advance_probability: 0.5
     forced_date: 2027-03-07
     note: "Åsane - Arna-Bjørnar."
+    # https://www.fotball.no/footballapi/Calendar/GetCalendar?tournamentId=211130 (read 2026-12-29)
+    ties:
+      - {team: aasane_w, opponent: Arna-Bjørnar, home: true}
+      - {team: arna_bjornar_w, opponent: Åsane, home: false, ground: Åsane Arena}
   - id: r3
     name: Round 3
     advance_probability: 0.85
     forced_date: 2027-03-21
     note: "The winner is at home to Haugesund."
+    ties:
+      - {team: aasane_w, opponent: Haugesund, home: true}
+      - {team: arna_bjornar_w, opponent: Haugesund, home: true}
   - id: qf
     name: Quarter-final
     forced_date: 2027-03-30

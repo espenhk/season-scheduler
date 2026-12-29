@@ -114,10 +114,36 @@ cup_rounds:
       kfum_oslo_m: 2027-02-28
       viking_m: 2027-02-28
     note: "Main date Wed 28 Oct 2026. IK Start played Tue 6 Oct; Viking – KFUM and Sandnes Ulf – Bodø/Glimt are set for Sun 28 Feb 2027."
+    # The two ties left (read 2026-12-29):
+    # https://www.fotball.no/footballapi/Calendar/GetCalendar?tournamentId=209977 and
+    # https://www.fotball.no/turneringer/nm-menn/2027/nm-menn-disse-er-klare-for-4.-runde
+    ties:
+      - {team: viking_m, opponent: KFUM Oslo, home: true}
+      - {team: kfum_oslo_m, opponent: Viking, home: false, ground: Lyse Arena}
+      - {team: bodo_glimt_m, opponent: Sandnes Ulf, home: false, ground: Øster Hus Arena}
   - id: r4
     name: Round 4
     forced_date: 2027-03-07
     note: "Sun 7 Mar 2027 (NFF's Round 4 draw article and men's master calendar)."
+    # The draw, home team first (read 2026-12-29):
+    # https://www.fotball.no/turneringer/nm-menn/2027/nm-menn-slik-spilles-4.-runde
+    # NFF's cup overview (http://www.fotball.no/turneringer/cup/herrer/) still says
+    # 8 March. Away grounds are not in NFF's fixture list yet, so none is given.
+    # Åsane Arena may host Åsane's tie the day of the women's late tie there
+    # (https://en.wikipedia.org/wiki/2026%E2%80%9327_Norwegian_Football_Cup only).
+    ties:
+      - {team: lillestrom_m, possible_opponents: [Viking, KFUM Oslo], home: true}
+      - {team: viking_m, opponent: Lillestrøm, home: false}
+      - {team: kfum_oslo_m, opponent: Lillestrøm, home: false}
+      - {team: molde_m, opponent: Odd, home: true}
+      - {team: fredrikstad_m, opponent: Pors, home: false}
+      - {team: bodo_glimt_m, opponent: Åsane, home: false}
+      - {team: hamkam_m, opponent: Aalesund, home: true}
+      - {team: aalesund_m, opponent: HamKam, home: false}
+      - {team: brann_m, opponent: Egersund, home: true}
+      - {team: sarpsborg08_m, opponent: Start, home: true}
+      - {team: start_m, opponent: Sarpsborg 08, home: false}
+      - {team: tromso_m, opponent: Lyn, home: false}
   - id: qf
     name: Quarter-final
     preferred_weekday: wednesday

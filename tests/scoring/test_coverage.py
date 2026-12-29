@@ -76,10 +76,22 @@ def test_back_to_back_home_days_counts_home_matches_that_have_a_partner_out_of_a
         f.match("topp", "a_w", "opp_w", SUN, "va"),  # club A: a_w home Sunday, the pair
         f.match("elite", "a_m", "opp_m", date(2026, 6, 20), "va"),  # no partner
         f.match("elite", "b_m", "opp_m", date(2026, 6, 13), "vb"),  # club B: no partner
+        f.match("topp", "b_w", "opp_w", date(2026, 6, 27), "vb"),
     ]
     result = _run(ConsecutiveHomeDays(competitions=comps), matches)
     assert result.count == 1  # one back-to-back pair
-    assert (result.achieved, result.opportunities) == (2, 4)
+    assert (result.achieved, result.opportunities) == (2, 5)
+
+
+def test_back_to_back_home_days_leaves_out_a_club_with_one_team_playing():
+    _, _, comps = _world()
+    matches = [
+        f.match("elite", "a_m", "opp_m", SAT, "va"),
+        f.match("topp", "a_w", "opp_w", SUN, "va"),
+        f.match("elite", "b_m", "opp_m", date(2026, 6, 13), "vb"),  # b_w has no matches
+    ]
+    result = _run(ConsecutiveHomeDays(competitions=comps), matches)
+    assert (result.achieved, result.opportunities) == (2, 2)
 
 
 def test_comfortable_rest_counts_gaps_at_or_above_target_out_of_all_gaps():
