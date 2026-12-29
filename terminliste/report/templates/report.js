@@ -3721,8 +3721,9 @@
       this.store();
       // The fixtures take the new dates now, so a linked day can be found.
       this.applyMoves();
-      var section = panel.querySelector('.moves');
-      if (section && this.tickedUids().length) section.open = true;
+      if (this.tickedUids().length) {
+        panel.querySelectorAll('.summary-block, .moves').forEach(function (section) { section.open = true; });
+      }
     }
     if (found.club && DATA.clubs[found.club] !== undefined) state.club = found.club;
     var gender = found.gender;

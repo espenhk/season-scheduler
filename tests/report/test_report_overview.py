@@ -76,15 +76,19 @@ def _dialog_entry(page, rule):
     return entry
 
 
-def test_an_overview_card_opens_its_schedule_under_the_bar(page):
+def test_a_card_picks_its_option_and_the_dock_opens_its_schedule(page):
     cards = page.locator(".card")
     assert cards.count() == 2
+    cards.first.locator(".card-more > summary").click()
     assert "Cup and European outcomes: not computed" in cards.first.inner_text()
-    cards.nth(1).locator(".card-open").click()
-    assert page.get_attribute("#tab-2", "aria-selected") == "true"
-    # Scrolled to the schedule: the bar is at the top, as far as the short page allows.
-    assert page.locator("#panel-2 .controls").bounding_box()["y"] < 40
-    assert page.evaluate("document.activeElement.dataset.view") == "by-competition"
+    cards.nth(1).locator(".tab").click()
+    assert page.get_attribute("#tab-2", "aria-pressed") == "true"
+    assert page.evaluate("window.scrollY") < 200  # choosing does not move the page
+    assert page.locator(".dock-schedule").inner_text() == "Option 2 schedule ↓"
+    page.click(".dock-schedule")
+    # Scrolled to the schedule: the bar is near the top, as far as the short page allows.
+    assert page.locator("#panel-2 .controls").bounding_box()["y"] < 120
+    assert page.evaluate("document.activeElement.dataset.view") == "combined-calendar"
 
 
 def test_the_ground_view_lists_matches_beside_the_days_the_ground_is_closed(page):
@@ -145,6 +149,7 @@ def test_a_badge_leads_to_its_rules_value_and_the_rule_back_to_its_matches(page)
 
 
 def test_a_rule_figure_and_a_card_detail_link_to_the_rule(page):
+    page.click(".compare > summary")
     page.click(f'.compare a.rule-link[href="#rule-{PAIR}"]')
     _dialog_entry(page, PAIR)
     page.click(".rules-close")

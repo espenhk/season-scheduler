@@ -235,3 +235,10 @@ class Stub:
 cli.get_scheduler = lambda name, _overrides=None: Stub(name)
 sys.exit(cli.main(sys.argv[1:]))
 """
+
+
+def open_summaries(page) -> None:
+    """Unfolds each drawn option's "how it scores" and rules breakdown, folded by default (#267)."""
+    page.evaluate(
+        "document.querySelectorAll('.summary-block, .rules-breakdown').forEach(d => d.open = true)"
+    )

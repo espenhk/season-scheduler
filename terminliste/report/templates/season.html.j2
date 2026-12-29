@@ -470,8 +470,8 @@
     background: var(--panel); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
   }
   .legend-panel[hidden], .export-panel[hidden] { display: none; }
-  .export-panel h4 { margin: 12px 0 0; font-size: 13px; }
-  .legend-panel h4 { margin: 12px 0 0; font-size: 13px; }
+  .export-panel h3 { margin: 12px 0 0; font-size: 13px; }
+  .legend-panel h3 { margin: 12px 0 0; font-size: 13px; }
   .legend-panel .legend { margin-top: 8px; }
   .legend-panel .flag-legend { margin-top: 0; }
   .export-panel { width: min(440px, calc(100% - 2 * var(--panel-pad))); }
@@ -1301,13 +1301,13 @@
   <ul class="cards">
     {% for card in overview %}
     <li class="card{% if card.published %} card-published{% endif %}">
-      <button type="button" class="tab" id="tab-{{ loop.index }}" data-panel="panel-{{ loop.index }}" aria-pressed="{{ 'true' if loop.first else 'false' }}">
-        <span class="card-top"><span class="card-name">{{ card.label|breakable }}</span>{% if card.tag %} <span class="tab-tag{% if card.published %} tab-comparison{% endif %}">{{ card.tag }}</span>{% endif %}</span>
-        <span class="card-score"><span class="score"><span class="sr-only">score </span>{{ card.points_text }}</span><small>/ 100</small> <span class="card-band gauge-{{ card.band }}"><span class="gauge-label">{{ card.band }}</span></span> <span class="before-moves" hidden></span></span>
+      <button type="button" class="tab{% if card.published %} tab-published{% endif %}" id="tab-{{ loop.index }}" data-panel="panel-{{ loop.index }}" aria-pressed="{{ 'true' if loop.first else 'false' }}">
+        <span class="card-top"><span class="card-name">{{ card.label|breakable }}<span class="sr-sep">, </span></span>{% if card.tag %} <span class="tab-tag{% if card.published %} tab-comparison{% endif %}">{{ card.tag }}<span class="sr-sep">, </span></span>{% endif %}</span>
+        <span class="card-score"><span class="score"><span class="sr-only">score </span>{{ card.points_text }}</span><small>/ 100</small> <span class="card-band gauge-{{ card.band }}"><span class="gauge-label">{{ card.band }}<span class="sr-sep">, </span></span></span> <span class="before-moves" hidden></span></span>
         {% if card.hard_broken %}
-        <span class="card-hard fail">✗ Breaks hard rules ({{ card.hard_violations }})</span>
+        <span class="card-hard fail">✗ Breaks hard rules ({{ card.hard_violations }})<span class="sr-sep">, </span></span>
         {% else %}
-        <span class="card-hard ok">✓ Breaks no hard rule</span>
+        <span class="card-hard ok">✓ Breaks no hard rule<span class="sr-sep">, </span></span>
         {% endif %}
         <span class="card-numbers">{% for number in card.numbers %}<span class="card-number"><b>{{ number.value }}</b> {{ number.label }}</span> {% endfor %}</span>
       </button>
@@ -1779,7 +1779,7 @@
         <button type="button" class="bar-btn legend-toggle" aria-expanded="false" aria-controls="legend-{{ loop.index }}"><span class="key-long">Legend</span><span class="key-short">Key</span><span class="caret"> ▾</span></button>
         <div class="legend-panel" id="legend-{{ loop.index }}" hidden>
           <div class="legend-cards">
-            <h4>Fixture cards</h4>
+            <h3>Fixture cards</h3>
             <div class="legend">
               <span><span class="edge-demo edge-good" aria-hidden="true"></span>green edge: nets +{{ '%g' % tint_good }} or more</span>
               <span><span class="edge-demo edge-cost" aria-hidden="true"></span>amber edge: costs {{ '%g' % tint_cost }} or more</span>
@@ -1793,7 +1793,7 @@
           </div>
           {% if option.calendar_legend %}
           <div class="legend-dots">
-            <h4>Month calendar dots</h4>
+            <h3>Month calendar dots</h3>
             <div class="legend">
               {% for comp in option.calendar_legend %}
               <span><span class="cal-dot {{ comp.cls }}" aria-hidden="true"></span><b>{{ comp.short }}</b> {{ comp.name }}</span>
@@ -1802,7 +1802,7 @@
           </div>
           {% endif %}
           <div class="legend-keys">
-            <h4>Keyboard</h4>
+            <h3>Keyboard</h3>
             <p class="desc">Tab moves between sections. Each round, each day’s list and the season strip is one tab stop: inside it the arrow keys move between fixtures and badges, and Home and End jump to the first and last. The calendar’s days work the same way. Enter opens a fixture’s details.</p>
           </div>
           <details class="abbr-key">
@@ -1814,7 +1814,7 @@
           </details>
           {% if flag_legend %}
           <div class="flag-legend">
-            <h4>What the badges mean (tap any badge on a fixture for details)</h4>
+            <h3>What the badges mean (tap any badge on a fixture for details)</h3>
             <ul>
               {% for rule in flag_legend %}
               <li>
@@ -1830,7 +1830,7 @@
       <div class="legend-wrap">
         <button type="button" class="bar-btn export-toggle" aria-expanded="false" aria-controls="export-{{ loop.index }}">Export<span class="caret"> ▾</span></button>
         <div class="export-panel" id="export-{{ loop.index }}" hidden>
-          <h4>Export this schedule</h4>
+          <h3>Export this schedule</h3>
           <p class="desc export-scope"></p>
           <div class="export-actions">
             <button type="button" class="bar-btn export-csv">CSV</button>
