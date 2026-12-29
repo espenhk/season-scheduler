@@ -427,7 +427,7 @@
   // fallback day and its chance, or the number of alternatives. A match with no fallback says so.
 
   // Chances arrive as whole percents, so the page and the table print the same figure.
-  function percent(p) { return p + '%'; }
+  function percent(p) { return p ? p + '%' : '<1%'; }
 
   function isMoveFlag(flag, fx) {
     return flag.rule.id === 'expected_disruption' && (fx.moves.length > 0 || !!fx.noFallback);
