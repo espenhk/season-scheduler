@@ -109,6 +109,7 @@
   .summary-sub { display: block; font-weight: 400; font-size: 13px; color: var(--muted); }
   .summary-body { padding-bottom: 14px; }
   .rules-breakdown { margin-top: 16px; }
+  .rules-breakdown .section-list { margin-top: 0; border: 0; padding: 0; }
   .schedule-head { margin: 22px 0 0; font-size: 18px; letter-spacing: -0.01em; }
   .month-pick { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 12px 0 0; font-size: 13px; }
   .month-pick select { font: inherit; min-height: 44px; margin-left: 6px; padding: 5px 8px; border-radius: 6px; border: 1px solid var(--control-line); background: var(--panel); color: var(--ink); }
@@ -124,6 +125,13 @@
   .move-btn[hidden] { display: none; }
   .move-btns { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
   .fx-gone .ghost-body { opacity: 1; }
+  /* A timeline lane is narrow on a phone, so a possible date and its button wrap inside it. */
+  .tl-cell { min-width: 0; }
+  .tl-cell .fx-ghost { display: block; }
+  .tl-cell .ghost-body, .tl-cell .ghost-main { min-width: 0; overflow-wrap: anywhere; padding-inline: 6px; }
+  .tl-cell .fx-visual { flex-wrap: wrap; white-space: normal; }
+  .move-btn { max-width: 100%; white-space: normal; }
+  .fx-ghost .move-btns, .fx-gone .move-btns { padding-inline: 6px; }
   .gone-text { padding: 7px 12px 0 10px; font-size: 13px; display: block; }
   .fx-gone { border-style: dotted; }
   .fx-ghost .move-btns, .fx-gone .move-btns { padding: 0 10px 7px; }
