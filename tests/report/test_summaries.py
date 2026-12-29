@@ -33,14 +33,18 @@ def test_each_option_is_told_what_it_wins_and_gives_up_against_the_others():
     assert first == [
         "Highest score, with more back-to-back home days.",
         "Gives up: more lopsided season starts and finishes.",
-        "Less sturdy against cup and European results than B (100%); "
-        "about 5 matches are expected to move.",
+        (
+            "Less sturdy against cup and European results than B (100%); "
+            "about 5 matches are expected to move."
+        ),
     ]
     assert second == [
         "Scores 0.6 below the highest, with fewer lopsided season starts and finishes.",
         "Gives up: fewer back-to-back home days.",
-        "Sturdiest against cup and European results (next best 78%); "
-        "about 5 matches are expected to move.",
+        (
+            "Sturdiest against cup and European results (next best 78%); "
+            "about 5 matches are expected to move."
+        ),
     ]
 
 
