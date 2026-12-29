@@ -224,6 +224,7 @@ def fetch_stored(season: str, site_url: str | None, release_url: str | None) -> 
     copy with a fingerprint, else the live site's. A release asset newer than the live site means a solve was never deployed,
     or an older build overwrote it."""
     found = []
+    page = None
     if site_url:
         base = f"{site_url.rstrip('/')}/{season}"
         # The query gets past the CDN's cache of the previous deployment.
@@ -236,8 +237,6 @@ def fetch_stored(season: str, site_url: str | None, release_url: str | None) -> 
             if commit and not (stored.data.get("solve") or {}).get("commit"):
                 stored.data["solve"] = {**(stored.data.get("solve") or {}), "commit": commit[1]}
             found.append(stored)
-    else:
-        body = page = None
     if release_url:
         url = f"{release_url.rstrip('/')}/schedules-{season}/{season}.json"
         asset = download(url)
