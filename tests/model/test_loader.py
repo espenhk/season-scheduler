@@ -1103,3 +1103,34 @@ def test_discouraged_range_naming_an_unknown_competition_is_caught():
     )
     (error,) = _validate_blackout_range_scopes(f.world([], [], []), season)
     assert "discouraged range" in error and "nope" in error
+
+
+def _january_tie_world(**tie):
+    import factories as f
+
+    from terminliste.model.schema import EuropeanTie
+
+    v = f.venue("v1")
+    clubs = [f.club("c1", [f.team("t1", "c1", "v1")])]
+    round_ = f.european_round(
+        "md",
+        window_start=date(2027, 1, 19),
+        window_end=date(2027, 1, 20),
+        granularity="week",
+        ties=[EuropeanTie(team="t1", **tie)],
+    )
+    europe = f.competition("el", ["t1"], format="european", european_rounds=[round_])
+    return f.world(clubs, [v], [europe])
+
+
+def test_a_misspelt_key_on_a_european_tie_is_rejected():
+    with pytest.raises(ValueError, match="posible_opponents"):
+        _january_tie_world(posible_opponents=["AGF"])
+
+
+@pytest.mark.parametrize("key", ["first_leg_date", "second_leg_date"])
+def test_a_ties_own_day_outside_the_leg_window_is_caught(key):
+    errors = validate_world(_january_tie_world(**{key: date(2027, 10, 20)}))
+    assert any(key in e and "outside the leg's" in e for e in errors)
+    inside = validate_world(_january_tie_world(**{key: date(2027, 1, 20)}))
+    assert not any(key in e for e in inside)

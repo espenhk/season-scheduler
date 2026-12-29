@@ -17,7 +17,7 @@ from functools import cached_property
 from itertools import combinations_with_replacement
 from typing import Literal
 
-from pydantic import BaseModel, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 Gender = Literal["men", "women"]
 TeamLevel = Literal["senior", "second", "youth"]
@@ -200,6 +200,9 @@ class EuropeanTie(BaseModel):
     `opponent` stays `"TBD"` while it depends on another fixture in the draw
     (espenhk/espenhk-hobby-projects#32), and `home_leg` is `None` when even that isn't settled.
     """
+
+    # A misspelt key would otherwise be dropped without a word (#268).
+    model_config = ConfigDict(extra="forbid")
 
     team: str
     opponent: str = "TBD"

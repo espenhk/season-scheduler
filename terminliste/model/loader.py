@@ -529,6 +529,17 @@ def _validate_european_rounds(competition: Competition) -> list[str]:
                     f"competition {competition.id!r} round {round_.id!r} lists {tie.team!r} twice"
                 )
             seen_teams.add(tie.team)
+            # A team's own day becomes a commitment, so it has to be one of the leg's (#268).
+            for name, day, leg in (
+                ("first_leg_date", tie.first_leg_date, round_.first_leg),
+                ("second_leg_date", tie.second_leg_date, round_.second_leg),
+            ):
+                if day is not None and not leg.earliest <= day <= leg.latest:
+                    errors.append(
+                        f"competition {competition.id!r} round {round_.id!r} tie for "
+                        f"{tie.team!r}: {name} {day} is outside the leg's "
+                        f"{leg.earliest}..{leg.latest}"
+                    )
         if previous_round is not None and round_.latest < previous_round.earliest:
             errors.append(
                 f"competition {competition.id!r} european round {round_.id!r} "
