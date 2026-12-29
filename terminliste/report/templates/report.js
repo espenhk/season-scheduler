@@ -1288,6 +1288,13 @@
     return root;
   }
 
+  // A calendar day's spoken description. The rule points are a part of their own, so they
+  // are only named while they are shown (#272).
+  function dayName(label, net, found) {
+    return append(el('span', 'sr-only day-desc', label), net ? el('span', 'said-net', net) : null,
+      document.createTextNode((found || '') + '. '));
+  }
+
   // The month calendar. One button per date, every month a week grid. The day detail
   // opens as a block directly under the week row that holds the day.
   function monthCalendarView(ctx) {
@@ -1312,9 +1319,17 @@
         var comp = ctx.fx[uid].comp;
         counts[comp] = (counts[comp] || 0) + 1;
       });
-      return day.comps.filter(function (comp) { return counts[comp]; }).map(function (comp) {
-        return { comp: comp, n: counts[comp] };
+      // Competitions under one tag share a colour, so a day counts them together.
+      var tagged = [];
+      day.comps.forEach(function (comp) {
+        if (!counts[comp]) return;
+        var tag = DATA.competitions[comp].short;
+        var same = tagged.filter(function (c) { return DATA.competitions[c.comp].short === tag; })[0];
+        if (!same) return tagged.push({ comp: comp, n: counts[comp] });
+        same.n += counts[comp];
+        same.merged = true;
       });
+      return tagged;
     }
 
     // A date button: the day number, a dot and count per competition, and the day's figure.
@@ -1338,14 +1353,18 @@
         (ghosts.length ? ' (' + plural(ghosts.length, 'game', 'games') + ' may move here)' : '') +
         (left ? ' (' + plural(left, 'game', 'games') + ' moved from here)' : '') +
         (comps.length ? ': ' + comps.map(function (c) {
-          return DATA.competitions[c.comp].name + ' ' + c.n;
+          var meta = DATA.competitions[c.comp];
+          return (c.merged ? meta.short : meta.name) + ' ' + c.n;
         }).join(', ') : '') +
-        (sum ? '; ' + plural(sum.games, 'game', 'games') + (sum.badged ? '; net ' + netText(sum.net) + ' pts' : '') : '');
+        (sum ? '; ' + plural(sum.games, 'game', 'games') : '');
+      // Said only while the rule points are shown.
+      var net = sum && sum.badged ? '; net ' + netText(sum.net) + ' pts' : '';
       button.setAttribute('data-label', label);
+      button.setAttribute('data-net', net);
       // A day with codes or figures drawn is named by its content, the label first, so the
       // name always holds the visible text (WCAG 2.5.3); a bare day number is inside the label.
       var decorated = comps.length || sum || maybes[iso] || ghosts.length || left;
-      if (decorated) button.appendChild(el('span', 'sr-only day-desc', label + '. '));
+      if (decorated) button.appendChild(dayName(label, net));
       else button.setAttribute('aria-label', label);
       button.appendChild(el('span', 'cal-daynum', String(+iso.slice(8))));
       var box = el('span', 'cal-comps');
@@ -3211,10 +3230,10 @@
         count.setAttribute('aria-hidden', 'true');
         button.appendChild(count);
       }
-      var label = button.dataset.label + (n ? ': ' + plural(n, 'fixture', 'fixtures') + ' with ' + name : '');
+      var found = n ? ': ' + plural(n, 'fixture', 'fixtures') + ' with ' + name : '';
       var desc = button.querySelector('.day-desc');
-      if (desc) desc.textContent = desc.closest('.other-date') ? label.replace(/^\S+ \d+ /, '') : label + '. ';
-      else button.setAttribute('aria-label', label);
+      if (desc) button.replaceChild(dayName(button.dataset.label, button.dataset.net, found), desc);
+      else button.setAttribute('aria-label', button.dataset.label + found);
     });
   };
 
@@ -3978,6 +3997,15 @@
     // An empty hash is the page as it opens; leave it be rather than write the defaults in.
     if (location.hash) syncHash();
   }
+
+  // The comparison sits after the schedule; this opens it from under the cards.
+  document.addEventListener('click', function (e) {
+    if (!e.target.closest || !e.target.closest('.compare-open')) return;
+    var compare = document.querySelector('details.compare');
+    compare.open = true;
+    compare.scrollIntoView({ block: 'start', behavior: REDUCED_MOTION ? 'auto' : 'smooth' });
+    compare.querySelector('summary').focus({ preventScroll: true });
+  });
 
   // Rule points on calendar days are off until asked for, for every option alike (#272).
   document.addEventListener('change', function (e) {

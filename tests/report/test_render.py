@@ -302,13 +302,13 @@ def test_club_headlines_restate_matches_weekday_pct_and_pairing_counts_per_club(
 
     assert headlines["club_a"] == [
         {"value": "4", "label": "matches"},
-        {"value": "50%", "label": "on the preferred weekday"},
+        {"value": "50%", "label": "on their planned days"},
         {"value": "2", "label": "back-to-back home days"},
         {"value": "0", "label": "paired away days within travel range"},
     ]
     assert headlines["club_b"] == [
         {"value": "2", "label": "matches"},
-        {"value": "0%", "label": "on the preferred weekday"},
+        {"value": "0%", "label": "on their planned days"},
         {"value": "0", "label": "back-to-back home days"},
         {"value": "0", "label": "paired away days within travel range"},
     ]
@@ -327,7 +327,7 @@ def test_club_headlines_omit_pairing_rows_for_a_non_dual_club():
 
     assert headlines["opp1"] == [
         {"value": "1", "label": "matches"},
-        {"value": "0%", "label": "on the preferred weekday"},
+        {"value": "0%", "label": "on their planned days"},
     ]
 
 

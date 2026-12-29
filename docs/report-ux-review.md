@@ -142,7 +142,7 @@ first-time reader answer four questions from the folded page and at most one exp
 ### Length (review of the first draft)
 
 A first draft made the folded phone page 1,200 px longer and put the schedule twice as far
-down. Now, at 390 px, the schedule starts no lower than before this pass (1,372 px against
+down. Now, at 390 px, the schedule starts no lower than before this pass (1,384 px against
 1,395 on 2027): counts show on the chosen card only, the season table is folded, the
 comparison follows the schedule, and a phone leaves the intro line and how the page was made
 to the foot. The block before the league folds a long list of clubs and is about half a

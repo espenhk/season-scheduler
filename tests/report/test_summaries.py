@@ -31,10 +31,10 @@ def test_each_option_is_told_what_it_does_better_and_worse_than_the_others():
     )
     assert first == [
         "Better: more back-to-back home days.",
-        "Worse: less fair season starts and finishes.",
+        "Worse: more lopsided season starts and finishes.",
     ]
     assert second == [
-        "Better: fairer season starts and finishes.",
+        "Better: fewer lopsided season starts and finishes.",
         "Worse: fewer back-to-back home days.",
     ]
 
@@ -49,11 +49,13 @@ def test_three_options_are_each_measured_against_the_best_of_the_other_two():
     )
     # Ahead of the runner-up on all three rules: the two largest gaps are named.
     assert one == [
-        "Better: fairer season starts and finishes, fewer early rematches.",
+        "Better: fewer lopsided season starts and finishes, fewer early rematches.",
     ]
     # Ahead of the worst only, so nothing is better; the two largest shortfalls are named.
-    assert two == ["Worse: less fair season starts and finishes, more early rematches."]
-    assert three == ["Worse: fewer back-to-back home days, less fair season starts and finishes."]
+    assert two == ["Worse: more lopsided season starts and finishes, more early rematches."]
+    assert three == [
+        "Worse: fewer back-to-back home days, more lopsided season starts and finishes."
+    ]
 
 
 def test_options_level_on_every_rule_claim_no_difference():
@@ -76,7 +78,7 @@ def test_a_broken_hard_rule_is_said_first_and_two_sentences_are_the_most():
     first, _ = describe_options([_facts(hard=2, home=(440.0, 44), starts=(-90.0, 18)), _facts()])
     assert first == [
         "Breaks 2 hard rules, so it is not usable as it stands.",
-        "Better: more back-to-back home days.",
+        "Worse: more lopsided season starts and finishes.",
     ]
 
 

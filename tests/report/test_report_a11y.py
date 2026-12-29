@@ -266,7 +266,8 @@ def test_names_read_in_order_with_separators(browser, rules_url):
     )
     body = _view(desktop, "month-calendar")
     day = body.locator(f'.cal-day[data-date="{DAY}"]')
-    spoken = "Saturday 6 June 2026: NM Cup 1, cl 1, elite 2; 4 games; net +10.5 pts. 6"
+    # The rule points are named only while they are shown (#272).
+    spoken = "Saturday 6 June 2026: NM Cup 1, cl 1, elite 2; 4 games. 6"
     assert _accessible_name(day) == f"{spoken} NM CL elite 2"
     desktop.context_ref.close()
 

@@ -451,6 +451,8 @@ def _header_view(
             "reason": _SOLVE_REASONS.get(solved[1].get("reason")),
         },
         "generated": _stamp(generated_at),
+        # The day alone, for the header line a phone shows.
+        "solved_day": f"{(solved[0] if solved else generated_at):%-d %b %Y}",
         "commit": _git_short_commit(),
         "repo_url": REPO_URL,
         "page_url": f"{PAGE_URL}{season.id}/",
@@ -894,7 +896,7 @@ _COUNTED = {
     "kickoffs_apart": "Days with kickoffs close together",
     "late_kickoff_long_travel": "Late kickoffs after a long trip",
     "off_day_layout": "Rounds with the planned other-day matches",
-    "preferred_weekday": "Matches on the preferred weekday",
+    "preferred_weekday": "Matches on their planned days",
     "rematch_gap": "Pairs meeting again too soon",
     "rest_comfort": "Short rests between matches",
     "season_start_finish": "Lopsided season starts and finishes",
@@ -1801,7 +1803,7 @@ def _headlines(world: World, candidate: Candidate) -> list[dict]:
         headlines.append(
             {
                 "value": f"{100.0 * weekday.count / len(matches):.0f}%",
-                "label": "on the preferred weekday",
+                "label": "on their planned days",
                 "rule": "preferred_weekday",
             }
         )
@@ -1873,7 +1875,7 @@ def _club_headlines(
             {"value": str(len(matches)), "label": "matches"},
             {
                 "value": f"{100.0 * on_day / len(matches):.0f}%" if matches else "—",
-                "label": "on the preferred weekday",
+                "label": "on their planned days",
             },
         ]
         if club_id in dual_club_ids:

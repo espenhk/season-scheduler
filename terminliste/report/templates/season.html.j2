@@ -75,9 +75,9 @@
   body { padding-bottom: 60px; }
 
   /* -- the overview: one card per option, the card itself choosing it -- */{# (#234, #267) #}
-  .overview { margin: 18px 0 0; }
+  .overview { margin: 12px 0 0; }
   .overview h2 { margin: 0; font-size: 18px; letter-spacing: -0.01em; }
-  .cards { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr)); }
+  .cards { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 6px; grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr)); }
   .card { display: flex; flex-direction: column; min-width: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; }
   .card-published { border: 1px dashed var(--muted); }
   .card:has(.tab[aria-pressed="true"]) { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
@@ -110,19 +110,22 @@
   .card-holds.card-note, .card-of { color: var(--muted); }
   .card-summary { margin: 0; padding: 0 12px 4px; font-size: 12.5px; line-height: 1.35; }
   /* -- the season at a glance, and the ties before the league starts -- */{# (#272) #}
-  details.glance { margin: 14px 0 8px; border: 1px solid var(--line); border-radius: 8px; padding: 0 var(--panel-pad); }
+  .compare-open { display: block; margin: -2px 0 -8px; font-size: 13px; }
+  details.glance { margin: 4px 0 8px; border: 1px solid var(--line); border-radius: 8px; padding: 0 var(--panel-pad); }
   .glance > summary { padding: 8px 0; min-height: 44px; }
   .glance h2 { display: inline; margin: 0; font-size: 16px; }
   .glance[open] { padding-bottom: 10px; }
-  .made-foot { display: none; }
+  .made-foot, .solved-day { display: none; }
   /* A phone keeps the way to the schedule short: how the page was made moves to its foot. */{# (#272) #}
   @media (max-width: 600px) {
     header h1 { font-size: 22px; }
+    .solved-day { display: inline; }
     header .intro-choose, header .made, .summary-block > summary .summary-sub { display: none; }
     .made-foot { display: block; margin-top: 4px; }
   }
   table.glance-table { max-width: 560px; margin-top: 6px; font-size: 13px; }
-  .glance-table th, .glance-table td { padding: 3px 4px; text-transform: none; letter-spacing: 0; font-size: 13px; overflow-wrap: anywhere; }
+  .glance-table th, .glance-table td { padding: 3px 2px; text-transform: none; letter-spacing: 0; font-size: 13px; overflow-wrap: normal; word-break: keep-all; }
+  .glance-table thead th { font-size: 12px; }
   .glance-table td, .glance-table thead th + th { text-align: right; font-variant-numeric: tabular-nums; }
   .glance-table tbody th { font-weight: 400; color: var(--ink); }
   .glance-table tfoot th, .glance-table tfoot td { font-weight: 700; color: var(--ink); }
@@ -132,6 +135,8 @@
   .glance-break { white-space: nowrap; }
   .points-toggle { display: flex; align-items: center; gap: 8px; min-height: 44px; font-size: 13px; color: var(--muted); }
   body:not(.show-points) .cal-value { display: none; }
+  /* Not display:none, which would put a space before the full stop of a day's name. */
+  body:not(.show-points) .said-net { visibility: hidden; }
   .month-key { display: flex; flex-wrap: wrap; gap: 0 10px; margin: 0 0 6px; font-size: 12px; color: var(--muted); }
   .preseason { margin: 12px 0 0; padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; font-size: 12.5px; line-height: 1.35; }
   .preseason[hidden] { display: none; }
@@ -160,7 +165,7 @@
   .summary-body { padding-bottom: 14px; }
   .rules-breakdown { margin-top: 16px; }
   .rules-breakdown .section-list { margin-top: 0; border: 0; padding: 0; }
-  .schedule-head { margin: 22px 0 0; font-size: 18px; letter-spacing: -0.01em; }
+  .schedule-head { margin: 14px 0 0; font-size: 18px; letter-spacing: -0.01em; }
   .month-pick { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 12px 0 0; font-size: 13px; }
   .month-pick select { font: inherit; min-height: 44px; margin-left: 6px; padding: 5px 8px; border-radius: 6px; border: 1px solid var(--control-line); background: var(--panel); color: var(--ink); }
   .month-pick .bar-btn, .moved-bar .bar-btn { min-height: 44px; }
@@ -1369,8 +1374,8 @@
   </p>
   <div class="sub">
     {{ season.start|standalone_date }} – {{ season.end|standalone_date }}
-    <span class="made">· {{ made() }}</span>
-    · <a href="{{ header.repo_url }}">source</a>
+    <span class="made">· {{ made() }}</span><span class="solved-day">· solved {{ header.solved_day }}</span>
+    <span class="made">· <a href="{{ header.repo_url }}">source</a></span>
     {% if header.json_name %}· <a href="{{ header.json_name }}" download>download JSON</a>{% endif %}
   </div>
 </header>
@@ -1424,6 +1429,9 @@
     </li>
     {% endfor %}
   </ul>
+  {% if comparison %}
+  <button type="button" class="jump-link compare-open">Compare the {{ options|length }} options rule by rule ↓</button>
+  {% endif %}
 </section>
 
 {% for option in options %}

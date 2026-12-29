@@ -22,17 +22,18 @@ class _Words:
 
 
 _PHRASES: dict[str, _Words] = {
+    # Counts the planned other-day matches along with those on the preferred weekday.
     "preferred_weekday": _Words(
-        "more matches on the preferred day",
-        "fewer matches on the preferred day",
+        "more matches on their planned days",
+        "fewer matches on their planned days",
         True,
         "choice of match days",
     ),
     "off_day_layout": _Words(
-        "more rounds with the planned midweek games",
-        "fewer rounds with the planned midweek games",
+        "more rounds with their match days spread as planned",
+        "fewer rounds with their match days spread as planned",
         True,
-        "midweek layout",
+        "spread of match days within rounds",
     ),
     "consecutive_home_days": _Words(
         "more back-to-back home days",
@@ -44,8 +45,8 @@ _PHRASES: dict[str, _Words] = {
         "more paired away days", "fewer paired away days", True, "away-day pairing"
     ),
     "home_between_european_legs": _Words(
-        "more home games between European legs",
-        "fewer home games between European legs",
+        "more home league games between European legs",
+        "fewer home league games between European legs",
         True,
         "timing around European ties",
     ),
@@ -62,8 +63,8 @@ _PHRASES: dict[str, _Words] = {
         "home and away balance",
     ),
     "season_start_finish": _Words(
-        "fairer season starts and finishes",
-        "less fair season starts and finishes",
+        "fewer lopsided season starts and finishes",
+        "more lopsided season starts and finishes",
         False,
         "season starts and finishes",
     ),
@@ -72,16 +73,16 @@ _PHRASES: dict[str, _Words] = {
     ),
     "rest_comfort": _Words("fewer short rests", "more short rests", False, "rest between games"),
     "soft_venue_preference": _Words(
-        "fewer games on awkward dates",
-        "more games on awkward dates",
+        "fewer games on discouraged dates",
+        "more games on discouraged dates",
         False,
         "choice of dates",
     ),
     "higher_risk_match_day": _Words(
-        "fewer high-risk games on busy days",
-        "more high-risk games on busy days",
+        "fewer higher-risk games on days to avoid",
+        "more higher-risk games on days to avoid",
         False,
-        "days for high-risk games",
+        "days for higher-risk games",
     ),
     "grass_away_round_one": _Words(
         "more grass-pitch teams starting away",
@@ -96,16 +97,22 @@ _PHRASES: dict[str, _Words] = {
         "timing on grass pitches",
     ),
     "late_kickoff_long_travel": _Words(
-        "fewer late kickoffs after long trips",
-        "more late kickoffs after long trips",
+        "fewer late Sunday kickoffs far from home",
+        "more late Sunday kickoffs far from home",
         False,
-        "kickoff times after long trips",
+        "kickoff times for long trips home",
     ),
     "rivalry_fixture_on_date": _Words(
-        "more derbies on their date", "fewer derbies on their date", True, "derby dates"
+        "more yearly fixtures on their set date",
+        "fewer yearly fixtures on their set date",
+        True,
+        "dates of yearly fixtures",
     ),
     "kickoffs_apart": _Words(
-        "fewer clashing kickoffs", "more clashing kickoffs", False, "spread of kickoffs"
+        "fewer men’s and women’s kickoffs close together",
+        "more men’s and women’s kickoffs close together",
+        False,
+        "spacing of kickoffs",
     ),
     "expected_disruption": _Words(
         "fewer matches likely to move",
@@ -168,7 +175,8 @@ def describe_options(options: Sequence[OptionFacts]) -> list[list[str]]:
             rules = "rule" if one.hard == 1 else "rules"
             sentences.append(f"Breaks {one.hard} hard {rules}, so it is not usable as it stands.")
         ahead, behind = _differences(one, others)
-        if ahead:
+        # Beside a broken hard rule there is room for one sentence: what is worse.
+        if ahead and not (one.hard and behind):
             sentences.append(f"Better: {', '.join(ahead)}.")
         if behind:
             sentences.append(f"Worse: {', '.join(behind)}.")

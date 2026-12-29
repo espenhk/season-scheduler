@@ -155,7 +155,7 @@ def _counts(box):
 def test_the_chosen_card_shows_its_counts_and_the_others_keep_them_under_more(phone):
     first, second = phone.locator(".card").all()
     assert _counts(first.locator(".tab")) == [
-        "33% on the preferred weekday (1 of 3)",
+        "33% on their planned days (1 of 3)",
         "1 of 1 possible back-to-back home days",
         "0 of 0 possible paired away days within travel range",
     ]
@@ -281,8 +281,8 @@ def test_the_season_is_summed_up_by_month_with_breaks_and_double_headers(phone):
     table = phone.locator("#panel-1 .glance table")
     rows = [r.split() for r in table.locator("tbody tr, tfoot tr").all_inner_texts()]
     assert rows == [
-        ["June", "1", "1", "1"],
-        ["July", "1", "–", "–"],
+        ["Jun", "1", "1", "1"],
+        ["Jul", "1", "–", "–"],
         ["Season", "2", "1", "1"],
     ]
     assert "League rounds and home double-headers" in table.locator("caption").text_content()
@@ -308,3 +308,49 @@ def test_no_competition_is_named_by_a_later_year(phone):
     page_text = phone.locator("body").text_content()
     assert "NM Cup, next edition" in page_text
     assert "2026/27" not in phone.content()
+
+
+def test_the_comparison_is_one_tap_from_under_the_cards(phone):
+    assert phone.locator("details.compare").get_attribute("open") is None
+    phone.click(".compare-open")
+    assert phone.locator("details.compare").get_attribute("open") is not None
+    assert 0 <= phone.locator("details.compare").bounding_box()["y"] < 200
+
+
+def test_a_phone_says_when_the_schedule_was_solved_at_the_top(phone):
+    assert re.search(r"solved \d{1,2} \w{3} \d{4}", phone.locator("header").inner_text())
+    assert phone.locator("header .made").first.is_hidden()
+
+
+@pytest.mark.parametrize("width", [320, 360, 390])
+def test_the_season_table_breaks_no_word(phone, width):
+    phone.set_viewport_size({"width": width, "height": 844})
+    phone.locator("#panel-1 .glance > summary").click()
+    broken = phone.evaluate(
+        """() => {
+          const broken = [];
+          for (const cell of document.querySelectorAll('.panel:not([hidden]) .glance-table th, .panel:not([hidden]) .glance-table td')) {
+            const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
+            for (let node; (node = walker.nextNode());) {
+              if (node.parentElement.closest('.sr-only')) continue;
+              for (const word of node.textContent.matchAll(/[^\\s-]+/g)) {
+                const range = document.createRange();
+                range.setStart(node, word.index);
+                range.setEnd(node, word.index + word[0].length);
+                if (range.getClientRects().length > 1) broken.push(word[0]);
+              }
+            }
+          }
+          return broken;
+        }"""
+    )
+    assert broken == []
+    assert phone.evaluate("document.documentElement.scrollWidth") <= width
+
+
+def test_a_days_name_gives_its_rule_points_only_while_they_are_shown(phone):
+    press_view(phone, "month-calendar")
+    day = phone.locator('#panel-1 button[data-date="2026-06-06"]')
+    assert "pts" not in day.aria_snapshot()
+    phone.locator("#panel-1 .points-box").check()
+    assert "pts" in day.aria_snapshot()

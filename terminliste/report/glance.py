@@ -81,7 +81,7 @@ def season_glance(world: World, season: Season, candidate: Candidate) -> dict | 
         "leagues": [world.competition(c).name for c in leagues],
         "months": [
             {
-                "label": date(season.year, month, 1).strftime("%B"),
+                "label": date(season.year, month, 1).strftime("%b"),
                 "rounds": [rounds[(c, month)] for c in leagues],
                 "doubles": doubles[month],
             }
