@@ -21,7 +21,7 @@ import sys
 from pathlib import Path
 
 import pytest
-from report_support import STUBBED
+from report_support import STUBBED, press_view
 
 from terminliste.model.loader import load_world
 from terminliste.report.limits import MAX_BYTES, MAX_GZIP_BYTES, MAX_NODES
@@ -84,7 +84,7 @@ def node_counts(browser, url: str) -> dict[tuple[int, str, str], int]:
         for i in range(options):
             tabs.nth(i).click()
             for view in (default, BUSIEST):
-                page.click(f'#panel-{i + 1} .view-btn[data-view="{view}"]')
+                press_view(page, view, f"#panel-{i + 1}")
                 shown = page.get_attribute(f"#panel-{i + 1}", "data-current-view")
                 assert shown == view
                 counts[i + 1, device, view] = page.evaluate(COUNT)

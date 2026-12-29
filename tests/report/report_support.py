@@ -74,8 +74,7 @@ def midweek_url(tmp_path_factory):
 @pytest.fixture(scope="module")
 def other_months_url(tmp_path_factory):
     # League fixtures in June only; the cup round and the European leg fall in
-    # July and September, months with no league fixture, so they are listed under
-    # "Other dates".
+    # July and September, months with no league fixture.
     return _report_url(
         tmp_path_factory, _base_matches(), cup_on=date(2026, 7, 8), europe_on=date(2026, 9, 17)
     )
@@ -235,3 +234,42 @@ class Stub:
 cli.get_scheduler = lambda name, _overrides=None: Stub(name)
 sys.exit(cli.main(sys.argv[1:]))
 """
+
+
+def open_summaries(page) -> None:
+    """Unfolds each drawn option's "how it scores" and rules breakdown, folded by default (#267)."""
+    page.evaluate(
+        "document.querySelectorAll('.summary-block, .rules-breakdown').forEach(d => d.open = true)"
+    )
+
+
+def open_by_round(page) -> None:
+    """The page in its default state, with the folded sections open and, on a desktop, the
+    rounds view, where a test about rounds and their cards starts (#267)."""
+    open_summaries(page)
+    page.evaluate(
+        """() => {
+          if (!window.matchMedia('(max-width: 600px)').matches)
+            document.querySelector('.panel:not([hidden]) .view-btn[data-view="by-competition"]').click();
+          history.replaceState(null, '', location.pathname);
+        }"""
+    )
+
+
+def leagues_only(page) -> None:
+    """Switches the cups and Europe off, for a test that needs the two leagues alone."""
+    page.evaluate(
+        """() => {
+          const panel = document.querySelector('.panel:not([hidden])');
+          for (const kind of ['cup', 'european']) {
+            const button = panel.querySelector(`.kind-btn[data-kind="${kind}"]`);
+            if (button.getAttribute('aria-pressed') === 'true') button.click();
+          }
+          history.replaceState(null, '', location.pathname);
+        }"""
+    )
+
+
+def press_view(page, name: str, panel: str = ".panel:not([hidden])") -> None:
+    """Switches view, also to one a narrow bar keeps under "More" (#267)."""
+    page.locator(f'{panel} .view-btn[data-view="{name}"]').dispatch_event("click")

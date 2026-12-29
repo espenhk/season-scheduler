@@ -11,6 +11,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from report_support import open_summaries
 
 import cli
 from terminliste.external_schedule import ExternalScheduleError, load_schedule
@@ -106,9 +107,10 @@ def test_its_totals_are_the_committed_report_s_and_score_s(built):
 def test_it_is_the_last_tab_and_never_best(built):
     season, out, _, _ = built
     html = (out / f"{season}.html").read_text(encoding="utf-8")
-    tabs = re.findall(r'<button class="(tab[^"]*)" role="tab".*?</button>', html, re.DOTALL)
+    buttons = re.findall(r'<button type="button" class="tab[^"]*".*?</button>', html, re.DOTALL)
+    tabs = [re.search(r'class="([^"]*)"', button)[1] for button in buttons]
     assert tabs == ["tab", "tab", "tab tab-published"]
-    last = re.findall(r'<button class="tab[^"]*" role="tab".*?</button>', html, re.DOTALL)[-1]
+    last = buttons[-1]
     assert "comparison" in last and "top score" not in last
     table = html.split('id="compare-title"')[1].split("</table>")[0]
     cells = re.findall(rf'<td class="(cmp-cell[^"]*)" data-label="{LABELS[season]}">', table)
@@ -123,6 +125,7 @@ def test_the_tab_says_why_it_scores_low_and_leaves_out_what_would_mislead(built,
     page = browser.new_page()
     page.goto((out / f"{season}.html").as_uri())
     page.locator(".tab").last.click()
+    open_summaries(page)
     panel = page.locator(".panel").last
     why = panel.locator(".why-low").inner_text()
     broken = [r for r in option["breakdown"] if r["kind"] == "hard" and r["count"]]
@@ -159,6 +162,7 @@ def test_provisional_days_are_marked_in_every_view_and_export(built, browser):
     page.on("pageerror", lambda error: errors.append(str(error)))
     page.goto((out / f"{season}.html").as_uri())
     page.locator(".tab").last.click()
+    open_summaries(page)
     panel = page.locator(".panel").last
     assert "for comparison, not a solver result" in panel.locator(".published-note").inner_text()
     marked = season == "2027"

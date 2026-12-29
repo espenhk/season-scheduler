@@ -8,6 +8,8 @@
         --freeze-before 2026-08-15 --outcomes results.yml   # re-plan, past rounds frozen
     python cli.py score my_schedule.csv --season 2026
                                                    # score a real/proposed schedule
+    python cli.py render site/2027/2027.json --season 2027 --out out/
+                                                   # draw a stored schedule again, no solving
     python cli.py explain schedules/2026.json      # score breakdown in the terminal
     python cli.py explain schedules/2026.json --scenarios 200
                                                    # ...plus robustness to cup/UEFA outcomes
@@ -30,6 +32,7 @@ import argparse
 import json
 import sys
 import time
+from dataclasses import replace
 from datetime import date
 from pathlib import Path
 
@@ -73,6 +76,7 @@ from terminliste.replan import (  # noqa: E402
     settle_frame,
 )
 from terminliste.report.render import render_report, write_json  # noqa: E402
+from terminliste.report.wording import Wording, percent  # noqa: E402
 from terminliste.rounds.cup_schedule import CupSchedulingError  # noqa: E402
 from terminliste.rounds.european_schedule import (  # noqa: E402
     EuropeanCascadeError,
@@ -83,7 +87,7 @@ from terminliste.rounds.european_schedule import (  # noqa: E402
 from terminliste.rounds.known_outcomes import KnownOutcomeError  # noqa: E402
 from terminliste.scenarios import evaluate_robustness  # noqa: E402
 from terminliste.scoring.base import EvalContext, Score, evaluate  # noqa: E402
-from terminliste.scoring.registry import build_constraints  # noqa: E402
+from terminliste.scoring.registry import build_constraints, rule_name  # noqa: E402
 from terminliste.scoring.rule_list import build_rule_list, format_rule_list  # noqa: E402
 from terminliste.slot_planner import (  # noqa: E402
     SlotPlan,
@@ -103,6 +107,11 @@ from terminliste.solvers import (  # noqa: E402
     parse_solver_names,
     parse_top_n,
     solve_many,
+)
+from terminliste.stored import (  # noqa: E402
+    StoredScheduleError,
+    read_stored,
+    restore_slot_plans,
 )
 
 # TheSportsDB's league-name string per competition, as `search_all_leagues.php`
@@ -408,39 +417,19 @@ def cmd_generate(args: argparse.Namespace) -> int:
             print(f"FAIL: {exc}", file=sys.stderr)
             return 1
 
-    # After the search, on each finished option: a moved match would narrow the moves.
-    started = time.perf_counter()
-    for candidate in result.candidates:
-        candidate.move_alternatives = find_move_alternatives(
-            world,
-            season,
-            competitions,
-            commitments,
-            constraints,
-            ctx,
-            candidate.matches,
-            frozen=replan.frozen_keys if replan else frozenset(),
-            earliest=replan.freeze_before if replan else None,
-        )
-    if any(c.move_alternatives for c in result.candidates):
-        print(f"\nLooked for alternative dates in {time.perf_counter() - started:.1f}s")
-
-    if args.scenarios:
-        for candidate in result.candidates:
-            if candidate.contingency_plan is not None:
-                candidate.robustness = evaluate_robustness(
-                    world,
-                    season,
-                    competitions,
-                    planning_frame,
-                    candidate.matches,
-                    candidate.contingency_plan,
-                    candidate.score,
-                    ctx,
-                    args.scenarios,
-                    args.seed,
-                )
-
+    _analyse_options(
+        world,
+        season,
+        competitions,
+        planning_frame,
+        constraints,
+        ctx,
+        result.candidates,
+        args.scenarios,
+        args.seed,
+        frozen=replan.frozen_keys if replan else frozenset(),
+        earliest=replan.freeze_before if replan else None,
+    )
     published = _published_lists(baselines, world)
 
     out_dir = Path(args.out)
@@ -461,6 +450,7 @@ def cmd_generate(args: argparse.Namespace) -> int:
         json_name=json_path.name,
         commitments=commitments,
         published=published,
+        scorer=_scorer(world, season, constraints),
     )
     write_json(
         result,
@@ -485,6 +475,144 @@ def cmd_generate(args: argparse.Namespace) -> int:
     if args.require_feasible and not result.best.score.feasible:
         print("FAIL: the best option does not satisfy every hard rule.", file=sys.stderr)
         return 2
+    return 0
+
+
+def _analyse_options(
+    world,
+    season,
+    competitions,
+    frame,
+    constraints,
+    ctx,
+    candidates,
+    scenarios: int,
+    seed: int,
+    frozen: frozenset[str] = frozenset(),
+    earliest: date | None = None,
+) -> None:
+    """Attach each option's move alternatives and, with `scenarios`, its robustness."""
+    # After the search, on each finished option: a moved match would narrow the moves.
+    started = time.perf_counter()
+    for candidate in candidates:
+        candidate.move_alternatives = find_move_alternatives(
+            world,
+            season,
+            competitions,
+            frame.commitments,
+            constraints,
+            ctx,
+            candidate.matches,
+            frozen=frozen,
+            earliest=earliest,
+        )
+    if any(c.move_alternatives for c in candidates):
+        print(f"\nLooked for alternative dates in {time.perf_counter() - started:.1f}s")
+
+    if scenarios:
+        for candidate in candidates:
+            if candidate.contingency_plan is not None:
+                candidate.robustness = evaluate_robustness(
+                    world,
+                    season,
+                    competitions,
+                    frame,
+                    candidate.matches,
+                    candidate.contingency_plan,
+                    candidate.score,
+                    ctx,
+                    scenarios,
+                    seed,
+                )
+
+
+def cmd_render(args: argparse.Namespace) -> int:
+    """Draw a stored schedule again under the current rules and data; no solving (#266)."""
+    world, season = _season_world_or_exit(args.season)
+    competitions = [world.competition(c) for c in season.competitions]
+    try:
+        stored = read_stored(Path(args.stored), world, season)
+    except StoredScheduleError as exc:
+        print(f"FAIL: cannot read the stored schedule: {exc}", file=sys.stderr)
+        return 1
+    frame, frame_warnings = _build_frame_or_exit(world, season)
+    baselines = _find_baselines(season.id) if args.with_baseline else []
+    constraints = build_constraints(world, season, competitions, frame.commitments)
+    ctx = EvalContext(world=world, season=season, travel=ApiTravelModel(world))
+    try:
+        slot_plans = plan_slots(
+            world, season, competitions, build_calendar(world, season), frame, None
+        )
+    except SlotPlanningError as exc:
+        print(f"FAIL: {exc}", file=sys.stderr)
+        return 1
+
+    result = stored.result
+    locked: frozenset[str] = frozenset()
+    for option in stored.options:
+        score = evaluate(option.matches, constraints, replace(ctx, detail=True))
+        result.candidates.append(
+            Candidate(
+                matches=option.matches,
+                score=score,
+                label=option.label,
+                seed=option.seed,
+                solver=option.solver,
+                index=option.index,
+                slot_plans=restore_slot_plans(slot_plans, option),
+                contingency_plan=plan_for(option.matches, constraints),
+            )
+        )
+        locked |= option.locked
+    seed = next(s for s in (stored.robustness_seed, result.base_seed, 42) if s is not None)
+    _analyse_options(
+        world,
+        season,
+        competitions,
+        frame,
+        constraints,
+        ctx,
+        result.candidates,
+        stored.robustness_scenarios or args.scenarios,
+        seed,
+    )
+    published = _published_lists(baselines, world)
+
+    out_dir = Path(args.out)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    html_path = out_dir / f"{season.id}.html"
+    json_path = out_dir / f"{season.id}.json"
+    european_competitions, resolved_legs = _european_report_data(world, season, frame)
+    render_report(
+        world,
+        season,
+        result,
+        html_path,
+        warnings=frame_warnings,
+        cup_schedules=frame.cup_schedules,
+        european_competitions=european_competitions,
+        resolved_legs=resolved_legs,
+        json_name=json_path.name,
+        commitments=frame.commitments,
+        published=published,
+        solve_record=(stored.solved_at, stored.solve),
+        scorer=_scorer(world, season, constraints),
+    )
+    write_json(
+        result,
+        json_path,
+        locked,
+        season.id,
+        generated_at=stored.solved_at,
+        published=published,
+        solve=stored.solve,
+    )
+    for candidate in result.candidates:
+        print(
+            f"  {candidate.label}: {candidate.score.points:.1f}/100, "
+            f"{candidate.score.hard_violations} hard violation(s)"
+        )
+    print(f"\nWrote {html_path} and {json_path}")
     return 0
 
 
@@ -639,10 +767,16 @@ def cmd_score(args: argparse.Namespace) -> int:
         cup_schedules=frame.cup_schedules,
         european_competitions=european_competitions,
         resolved_legs=resolved_legs,
+        scorer=_scorer(world, season, constraints),
     )
     print(f"\nWrote {out_path}")
 
     return 0 if score.feasible else 2
+
+
+def _scorer(world, season, constraints):
+    ctx = EvalContext(world=world, season=season, travel=ApiTravelModel(world), detail=False)
+    return lambda matches: evaluate(matches, constraints, ctx)
 
 
 def cmd_explain(args: argparse.Namespace) -> int:
@@ -659,9 +793,13 @@ def cmd_explain(args: argparse.Namespace) -> int:
         print("FAIL: no matching option in that file.", file=sys.stderr)
         return 1
 
+    # The season's data is only needed to name things and to sample outcomes.
+    wording = str
     scenarios = None
-    if args.scenarios:
+    if args.scenarios or any(o.get("move_alternatives") for o in options):
         world, season = _season_world_or_exit(args.season or _schedule_season(payload, options))
+        wording = Wording(world, season)
+    if args.scenarios:
         competitions = [world.competition(c) for c in season.competitions]
         frame, _ = _build_frame_or_exit(world, season)
         ctx = EvalContext(world=world, season=season, travel=ApiTravelModel(world))
@@ -681,7 +819,7 @@ def cmd_explain(args: argparse.Namespace) -> int:
             print(
                 f"    {row['constraint']:<28} {row['total']:>9.1f}  (kind={row['kind']}, n={row['count']})"
             )
-        _print_alternatives(option.get("move_alternatives") or [])
+        _print_alternatives(option.get("move_alternatives") or [], wording)
         if scenarios is not None:
             print(f"  robustness over {args.scenarios} outcomes (seed {args.seed}):")
             for line in _robustness_from_json(
@@ -692,27 +830,31 @@ def cmd_explain(args: argparse.Namespace) -> int:
     return 0
 
 
-def _print_alternatives(alternatives: list[dict]) -> None:
+def _print_alternatives(alternatives: list[dict], wording=str) -> None:
     if not alternatives:
         return
     print("  matches between European legs, and where each could move:")
     for item in alternatives:
         tie = item["tie"]
         print(
-            f"    {item['from']} {item['home']} v {item['away']} — {tie['team']}, "
-            f"{tie['name']} {tie['first_leg']} / {tie['second_leg']} "
-            f"(p={tie['probability']:.2f})"
+            f"    {wording(item['from'])} {wording(item['home'])} v {wording(item['away'])} — "
+            f"{wording(tie['team'])}, {tie['name']} "
+            f"{wording(tie['first_leg'])} / {wording(tie['second_leg'])} "
+            f"({percent(tie['probability'])} chance the tie is played)"
         )
         if item["to"] is None:
-            print(f"      no valid date: {item['reason']}")
+            print(f"      no valid date: {wording(item['reason'])}")
             continue
-        rules = ", ".join(f"{name} {d:+.1f}" for name, d in item["delta"]["rules"].items())
+        rules = ", ".join(
+            f"{rule_name(name)} {d:+.1f}" for name, d in item["delta"]["rules"].items()
+        )
         print(
-            f"      move to {item['to']}: soft {item['delta']['total']:+.1f}"
+            f"      move to {wording(item['to'])}: soft {item['delta']['total']:+.1f}"
             + (f" ({rules})" if rules else "")
         )
         for clash in item["collides_with"]:
-            print(f"      not together with {clash['match']}: {', '.join(clash['rules'])}")
+            broken = ", ".join(rule_name(rule) for rule in clash["rules"])
+            print(f"      not together with {wording(clash['match'])}: {broken}")
 
 
 def _schedule_season(payload: dict, options: list[dict]) -> str | None:
@@ -1146,6 +1288,21 @@ def build_parser() -> argparse.ArgumentParser:
         help="exit 2 (after writing the report) when the best option breaks a hard rule",
     )
     p_generate.set_defaults(func=cmd_generate)
+
+    p_render = sub.add_parser(
+        "render", help="draw a stored schedule JSON again without solving (#266)"
+    )
+    p_render.add_argument("stored", help="a JSON written by generate or render")
+    p_render.add_argument("--season", help=SEASON_HELP)
+    p_render.add_argument("--out", default=str(SCHEDULES_ROOT), help="output folder")
+    p_render.add_argument("--with-baseline", action="store_true", help="as for generate")
+    p_render.add_argument(
+        "--scenarios",
+        type=int,
+        default=200,
+        help="cup/UEFA outcomes, when the stored file records none (default 200)",
+    )
+    p_render.set_defaults(func=cmd_render)
 
     p_score = sub.add_parser(
         "score", help="score a real or proposed schedule (CSV/JSON) against the rules"

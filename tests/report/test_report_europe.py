@@ -75,11 +75,10 @@ def _show(page, view):
 
 
 def test_european_entries_are_marked_certain_or_conditional(page):
-    body = _show(page, "combined-list")
-    certain = body.locator(".fx-row", has_text="Ajax")
-    assert certain.locator(".prov-tag").inner_text() == "certain"
-    conditional = body.locator(".fx-row", has_text="TBD")
-    assert conditional.locator(".prov-tag").inner_text() == "if they advance"
+    _show(page, "combined-list")
+    lines = page.locator("#panel-1 .preseason li")
+    assert "(certain)" in lines.filter(has_text="Ajax").inner_text()
+    assert "(if they advance)" in lines.filter(has_text="po").inner_text()
 
 
 def test_the_months_of_ties_before_the_league_are_drawn_as_months(page):

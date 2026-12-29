@@ -9,16 +9,20 @@ import math
 import re
 import tempfile
 from collections import Counter
+from dataclasses import replace
 from datetime import UTC, date
 from pathlib import Path
 
 import factories as f
 import pytest
 
+from terminliste.baseline import discover_baselines, evaluate_baseline
 from terminliste.display import short_date
+from terminliste.model.loader import load_world
 from terminliste.report import payload
 from terminliste.report.payload import json_for_script
 from terminliste.report.render import (
+    _both_leagues,
     _build_option,
     _club_headlines,
     _comparison_view,
@@ -28,11 +32,13 @@ from terminliste.report.render import (
     _entity_counts,
     _european_entries,
     _events,
+    _fairness_row,
     _fairness_rows,
     _headlines,
     _match_entries,
     _month_calendar_view,
     _option_summaries,
+    _published_view,
     _rule_ids,
     _score_marks,
     _search_stats_view,
@@ -296,13 +302,13 @@ def test_club_headlines_restate_matches_weekday_pct_and_pairing_counts_per_club(
 
     assert headlines["club_a"] == [
         {"value": "4", "label": "matches"},
-        {"value": "50%", "label": "on the preferred weekday"},
+        {"value": "50%", "label": "on their planned days"},
         {"value": "2", "label": "back-to-back home days"},
         {"value": "0", "label": "paired away days within travel range"},
     ]
     assert headlines["club_b"] == [
         {"value": "2", "label": "matches"},
-        {"value": "0%", "label": "on the preferred weekday"},
+        {"value": "0%", "label": "on their planned days"},
         {"value": "0", "label": "back-to-back home days"},
         {"value": "0", "label": "paired away days within travel range"},
     ]
@@ -321,7 +327,7 @@ def test_club_headlines_omit_pairing_rows_for_a_non_dual_club():
 
     assert headlines["opp1"] == [
         {"value": "1", "label": "matches"},
-        {"value": "0%", "label": "on the preferred weekday"},
+        {"value": "0%", "label": "on their planned days"},
     ]
 
 
@@ -811,8 +817,9 @@ def test_each_options_month_legend_names_only_the_competitions_it_shows():
     calendar_pane = rendered.split('class="cal-wrap view-pane" data-view="month-calendar"')[
         1
     ].split('<div class="pane-body">')[0]
-    assert f"<b>{comp_m.short_name}</b>" in calendar_pane
-    assert f"<b>{comp_w.short_name}</b>" not in calendar_pane  # no women's date in this option
+    # A league is tagged with its name, not its data's abbreviation (#272).
+    assert f"<b>{comp_m.name}</b>" in calendar_pane
+    assert f"<b>{comp_w.name}</b>" not in calendar_pane  # no women's date in this option
 
 
 def test_render_report_month_calendar_legend_and_colours_come_from_css_classes():
@@ -836,7 +843,7 @@ def test_render_report_month_calendar_legend_and_colours_come_from_css_classes()
     data = _report_data(rendered)
     assert data["clubs"]["club_a"] == "k-club_a"
     assert data["competitions"]["elite"]["cls"] == "c-elite"
-    assert data["competitions"]["elite"]["short"] == comp_m.short_name
+    assert data["competitions"]["elite"]["short"] == comp_m.name
     assert data["competitions"]["elite"]["name"] == comp_m.name
 
 
@@ -1542,8 +1549,8 @@ def test_round_slots_follow_each_options_own_plan():
     blocks = re.findall(r'data-slot-options="([^"]*)"( hidden)?', body)
     assert blocks == [("1 3", ""), ("2", " hidden")]
     first, second = body.split('class="slot-block"')[1:]
-    assert "Slots of Option 1 (local), Option 3 (local)" in first
-    assert "Slots of Option 2 (cpsat)" in second
+    assert "Slots of Option 1 (Simulated annealing), Option 3 (Simulated annealing)" in first
+    assert "Slots of Option 2 (Constraint programming)" in second
     line = f"default {short_date(spare.default_day)}"
     assert line not in first
     assert line in second.split("</details>")[0]
@@ -1595,7 +1602,8 @@ def test_header_intro_stamp_commit_and_links(monkeypatch):
         generated_at=datetime(2026, 11, 13, 9, 5, tzinfo=UTC),
     )
     header = rendered.split("<header>")[1].split("</header>")[0]
-    assert "back-to-back days" in header
+    assert "Fixture lists for both leagues, planned together." in " ".join(header.split())
+    assert "Its score and schedule are below." in header
     assert "generated Fri 13 Nov 2026 09:05 UTC" in header
     assert "<code>abc1234</code>" in header
     assert 'href="https://github.com/espenhk/season-scheduler"' in header
@@ -1692,7 +1700,7 @@ def test_diagnostics_follow_the_option_panels_in_one_collapsed_section():
 
     start = body.index('<details class="generation">')
     assert '<details class="generation" open' not in body
-    assert start > body.rindex('role="tabpanel"')
+    assert start > body.rindex('<section class="panel"')
     assert start < body.index("<footer>")
     section = body[start : body.index("<footer>")]
     for heading in ("Season exclusions", "Round slots", "How hard was this to schedule?"):
@@ -1799,7 +1807,7 @@ def test_lens_controls_and_chips_are_in_the_bar_and_the_caption_follows_it():
 
 def test_each_option_panel_has_one_sticky_bar_with_summary_legend_and_unique_ids():
     rendered, _ = _lens_page()
-    assert rendered.count('class="controls"') == rendered.count('role="tabpanel"')
+    assert rendered.count('class="controls"') == rendered.count('<section class="panel"')
     bar = rendered[rendered.index('class="controls"') :]
     bar = bar[: bar.index('class="lens-caption"')]
     for hook in (
@@ -1812,7 +1820,7 @@ def test_each_option_panel_has_one_sticky_bar_with_summary_legend_and_unique_ids
         "lens-clear",
     ):
         assert hook in bar
-    assert "jump-cal" in rendered
+    assert "dock-schedule" in rendered
     ids = re.findall(r' id="((?:legend|filters)-\d+)"', rendered)
     assert len(ids) == len(set(ids))
 
@@ -2166,8 +2174,8 @@ def test_the_top_score_is_marked_and_the_option_with_hard_violations_is_weakest_
     hard = _row(comparison, "Hard-rule violations", "Hard rules")
     assert [cell["text"] for cell in hard["cells"]] == ["0", str(bad.score.hard_violations)]
     assert [cell["best"] for cell in hard["cells"]] == [True, False]
-    assert comparison["columns"][0]["summary"].startswith("Leads on Hard-rule violations")
-    assert "rails on Hard-rule violations (" in comparison["columns"][1]["summary"]
+    assert comparison["columns"][0]["summary"]["leads"][0].startswith("Hard rules broken: 0 (")
+    assert "more than the best" in comparison["columns"][1]["summary"]["trails"][0]
 
 
 def test_three_options_get_three_columns_and_a_tie_for_the_top_is_tagged_on_each():
@@ -2233,7 +2241,7 @@ def test_identical_options_report_no_fixture_differences():
     assert diff["breakdown"] == "No fixture differs from the baseline."
 
 
-def test_the_page_shows_the_comparison_above_the_tabs_for_several_options():
+def test_the_page_shows_the_comparison_after_the_schedule_for_several_options():
     world, season, comp_m, comp_w = _two_dual_clubs_world()
     comps = [comp_m, comp_w]
     matches = [f.match("elite", "a_m", "opp_m", date(2026, 6, 14), "va")]
@@ -2244,10 +2252,11 @@ def test_the_page_shows_the_comparison_above_the_tabs_for_several_options():
         _candidate(world, season, matches, [], label="Option 2"),
     ]
     rendered = _render(world, season, candidates)
-    assert rendered.index('class="compare"') < rendered.index('class="tabs"')
+    # The comparison follows the schedule, which a phone reaches sooner for it (#272).
+    assert rendered.index('<section class="panel"') < rendered.index('class="compare"')
     assert rendered.count('class="cmp-open" data-option="') == 2
-    assert rendered.count('class="card-open" data-option="') == 2
-    assert rendered.index('class="overview"') < rendered.index('class="compare"')
+    assert rendered.count('class="tab" id="tab-') == 2
+    assert rendered.index('class="overview"') < rendered.index('<section class="panel"')
     assert rendered.count("Cup and European outcomes: not computed") == 2
 
     from terminliste.scenarios import RobustnessReport
@@ -2265,29 +2274,35 @@ def test_the_page_shows_the_comparison_above_the_tabs_for_several_options():
         base_points=80.0,
     )
     cards = _render(world, season, candidates)
-    assert "Holds in <b>about 87%</b> of 200 sampled cup and European outcomes." in cards
+    assert "Still so in <b>about 87% of 200</b> cup/Europe outcomes" in cards
     assert "Compare the 2 options" in rendered
 
 
-def test_option_summaries_name_only_gaps_big_enough_to_matter_and_say_how_big():
+def test_option_summaries_name_only_gaps_big_enough_to_matter_and_say_how_often():
     # The largest gap is 118 points (option 1 over option 3, back-to-back home days),
     # so gaps of 11.8 points or more are named; option 1's 5-point comfortable-rest
     # gap over option 3 is not.
     soft = [
-        ("Back-to-back home days", [130.0, 10.0, 12.0]),
-        ("Comfortable rest", [-20.0, -100.0, -15.0]),
+        ("Back-to-back home days", [130.0, 10.0, 12.0], [13, 1, 2]),
+        ("Comfortable rest", [-20.0, -100.0, -15.0], [4, 20, 3]),
     ]
-    assert _option_summaries(soft, [0, 0, 0]) == [
-        "Leads on Back-to-back home days (+118 pts).",
-        "Trails on Back-to-back home days (−120 pts), Comfortable rest (−85 pts).",
-        "Trails on Back-to-back home days (−118 pts).",
+    first, second, third = _option_summaries(soft, [0, 0, 0])
+    assert first["leads"] == ["Back-to-back home days: 13 (11 more than the next best)"]
+    assert first["trails"] == []
+    assert second["trails"] == [
+        "Back-to-back home days: 1 (12 fewer than the best)",
+        "Comfortable rest: 20 (17 more than the best)",
     ]
+    assert third["trails"] == ["Back-to-back home days: 2 (11 fewer than the best)"]
 
 
 def test_option_summaries_name_hard_violation_gaps_by_their_count_first():
-    summaries = _option_summaries([("Comfortable rest", [5.0, 5.0, -5.0])], [0, 0, 2])
-    assert summaries[0] == "Behind on no rule."
-    assert summaries[2] == "Trails on Hard-rule violations (2 more), Comfortable rest (−10 pts)."
+    summaries = _option_summaries([("Comfortable rest", [5.0, 5.0, -5.0], [1, 1, 3])], [0, 0, 2])
+    assert summaries[0]["note"] == "Behind on no rule."
+    assert summaries[2]["trails"] == [
+        "Hard rules broken: 2 (2 more than the best)",
+        "Comfortable rest: 3 (2 more than the best)",
+    ]
 
 
 def test_events_are_singular_only_for_one():
@@ -2468,7 +2483,7 @@ def test_the_head_carries_a_description_open_graph_tags_and_a_favicon():
 
 def test_the_collapsed_sections_sit_in_one_bordered_list_after_the_club_scorecard():
     rendered, _ = _lens_page()
-    panel = rendered[rendered.index('role="tabpanel"') :]
+    panel = rendered[rendered.index('<section class="panel"') :]
     start = panel.index('<div class="section-list">')
     listed = panel[start : panel.index("<noscript>")]
     assert panel.index('class="scope-card"') < start
@@ -2534,7 +2549,7 @@ def test_the_print_rules_drop_the_controls_and_keep_rounds_whole():
     css = _stylesheet(_lens_page()[0])
     printed = css[css.index("@media print") :]
     printed = printed[: printed.index("@media (max-width: 600px)")]
-    for hook in (".view-toggle", ".bar-filters", ".tabs", "break-inside: avoid", ".round"):
+    for hook in (".view-toggle", ".bar-filters", ".overview", "break-inside: avoid", ".round"):
         assert hook in printed
 
 
@@ -2576,18 +2591,18 @@ def test_the_page_opens_with_a_skip_link_and_wraps_its_content_in_main():
     assert body.index('<a class="skip-link" href="#main">') < body.index("<header>")
     assert body.index("<header>") < body.index('<main id="main" tabindex="-1">')
     assert body.index("</main>") < body.index("<footer>")
-    assert body.index('role="tabpanel"') > body.index("<main")
+    assert body.index('<section class="panel"') > body.index("<main")
     assert body.index("</header>") < body.index("<main")  # the banner stays outside main
 
 
-def test_option_tabs_are_wired_to_their_panels_for_the_aria_tabs_pattern():
+def test_each_option_card_is_a_toggle_wired_to_its_panel():
     body = _body(_top_render())
-    assert '<div class="tabs" role="tablist" aria-label="Schedule options">' in body
-    for number, tabindex in ((1, 0), (2, -1)):
-        tab = re.search(rf'<button class="tab" role="tab" id="tab-{number}"[^>]*>', body).group(0)
-        assert f'aria-controls="panel-{number}"' in tab and f'tabindex="{tabindex}"' in tab
-        panel = re.search(rf'<section class="panel" id="panel-{number}"[^>]*>', body).group(0)
-        assert f'aria-labelledby="tab-{number}"' in panel and 'role="tabpanel"' in panel
+    for number, pressed in ((1, "true"), (2, "false")):
+        tab = re.search(rf'<button type="button" class="tab" id="tab-{number}"[^>]*>', body).group(
+            0
+        )
+        assert f'data-panel="panel-{number}"' in tab and f'aria-pressed="{pressed}"' in tab
+        assert re.search(rf'<section class="panel" id="panel-{number}" aria-label="[^"]+"', body)
 
 
 def test_the_view_switcher_is_a_labelled_radio_group():
@@ -2604,8 +2619,8 @@ def test_the_view_switcher_is_a_labelled_radio_group():
 def test_every_option_panel_has_headings_for_its_score_and_its_fixtures():
     body = _body(_top_render())
     for label in ("Option 1", "Option 2"):
-        assert f'<h2 class="sr-only">{label}: score and rules</h2>' in body
-        assert f'<h2 class="sr-only">{label}: fixtures</h2>' in body
+        assert f"<h2>{label}: how it scores</h2>" in body
+        assert f'<h2 class="schedule-head">{label}: schedule</h2>' in body
 
 
 def test_a_rule_row_never_nests_a_button_inside_its_summary():
@@ -2779,7 +2794,7 @@ def test_the_export_panel_links_no_json_when_the_report_has_none():
 
 def test_the_page_names_the_season_for_the_files_it_builds():
     world, season, candidates = _dual_club_candidates()
-    assert _report_data(_render(world, season, candidates))["export"] == {"season": season.id}
+    assert _report_data(_render(world, season, candidates))["export"]["season"] == season.id
 
 
 def test_the_markup_carries_no_template_indentation_but_the_script_is_left_as_written():
@@ -2862,7 +2877,7 @@ def test_the_report_lists_each_contingency_move_with_its_triggers_and_the_robust
 
     html = _render(world, season, [candidate], commitments=commitments)
 
-    assert f"{world.team_label('a_m')}: NM Cup: Round 2 <b>50%</b>" in html
+    assert f"NM Cup: Round 2: {world.team_label('a_m')} <b>50%</b>" in html
     assert (
         "Sun 23 Aug" in html
         and "Wed 2 Sep" in html
@@ -2875,5 +2890,24 @@ def test_the_report_lists_each_contingency_move_with_its_triggers_and_the_robust
     assert fallback["r"] == "13%"
     assert "min_rest_days" in html and "at most 3" in html
     assert _report_data(html)["maybe"] == {
-        "2026-08-20": [f"{world.team_label('a_m')}: NM Cup: Round 2, if they advance (p=0.50)"]
+        "2026-08-20": [["NM Cup: Round 2", [[world.team_label("a_m"), "50%"]]]]
     }
+
+
+def test_fairness_leaves_out_a_club_whose_other_side_is_only_in_a_cup():
+    world, _, comp_m, comp_w = _two_dual_clubs_world()
+    relegated = comp_w.model_copy(update={"teams": [t for t in comp_w.teams if t != "b_w"]})
+    world = replace(world, competitions={comp_m.id: comp_m, comp_w.id: relegated})
+    entries = [("Club A", 2, "club_a"), ("Club B", 1, "club_b"), ("Club A too", 1, "club_a")]
+    (row,) = _both_leagues(world, [_fairness_row("rest_comfort", entries, "team")])
+    assert [entry["club"] for entry in row["entries"]] == ["club_a", "club_a"]
+
+
+def test_a_published_view_without_a_year_keeps_every_warning():
+    root = Path(__file__).resolve().parents[2]
+    world = load_world(root / "data")
+    (source,) = discover_baselines(root / "baselines" / "sources", "2027")
+    evaluation = evaluate_baseline(source, world)
+    assert evaluation.warnings
+    shown = _published_view(world.for_season("2027"), evaluation)["warnings"]
+    assert len(shown) == len(evaluation.warnings)

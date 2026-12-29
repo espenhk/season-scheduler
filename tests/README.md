@@ -16,13 +16,13 @@ tests/
 ├── rounds/              # round-robin pairing, cup/European resolution, kickoff assignment
 ├── scoring/              # the hard/soft constraint framework and its scoring math
 ├── solvers/               # the local-search and CP-SAT backends, and the contract both must satisfy
-├── report/                 # the Jinja2 → HTML report renderer; test_report_page.py, test_report_a11y.py (axe-core + keyboard flows), test_report_links.py (hash state, export) and test_report_size.py (page bytes, gzip and node counts) and test_report_polish.py (footer link colour, calendar figure and phone pill sizes, sticky-header clearance, head tags, print rules) and test_report_alternatives.py (moving a match between European legs) and test_report_phone_width.py (no sideways scrolling on a phone, on both real seasons) and test_landing_page_browser.py (the landing page) drive it in Chromium via Playwright
+├── report/                 # the Jinja2 → HTML report renderer; test_report_page.py, test_report_a11y.py (axe-core + keyboard flows), test_report_links.py (hash state, export) and test_report_size.py (page bytes, gzip and node counts) and test_report_polish.py (footer link colour, calendar figure and phone pill sizes, sticky-header clearance, head tags, print rules) and test_report_alternatives.py (moving a match between European legs) and test_report_simpler.py (the second UX review's requirements) and test_report_phone_width.py (no sideways scrolling on a phone, on both real seasons) and test_landing_page_browser.py (the landing page) drive it in Chromium via Playwright
 ├── refdata/                  # the optional reference-data and travel-time refresh/cache layer
 ├── scripts/                    # scripts/fetch_real_schedule.py's CSV conversion; the CI path-rules ↔ path-table sync check; the lint/format/mypy config checks
 └── integration/                 # whole-pipeline tests: baselines, external schedules, generate+score
 ```
 
-`tests/report/test_report_page.py`, `test_report_a11y.py`, `test_report_links.py`, `test_report_size.py`, `test_report_polish.py`, `test_report_alternatives.py`, `test_report_phone_width.py` and `test_landing_page_browser.py` need a browser: `poetry install --with browser` and `poetry run playwright install chromium`
+`tests/report/test_report_page.py`, `test_report_a11y.py`, `test_report_links.py`, `test_report_size.py`, `test_report_polish.py`, `test_report_alternatives.py`, `test_report_simpler.py`, `test_report_phone_width.py` and `test_landing_page_browser.py` need a browser: `poetry install --with browser` and `poetry run playwright install chromium`
 once (CI does this for the `report` suite). It skips itself when Playwright or a Chromium is
 unavailable; set `PLAYWRIGHT_CHROMIUM_EXECUTABLE` to point it at an existing binary.
 
@@ -44,7 +44,8 @@ tests having run first.
 | `terminliste/solvers/local_search.py`, `terminliste/solvers/domains.py` | `scoring`, `solvers`, `report`, `integration` — `tests/scoring/test_incremental.py` drives the real operators |
 | `terminliste/report/**` | `report` |
 | `terminliste/refdata/**` | `refdata`, `scripts` |
-| `terminliste/external_schedule.py`, `terminliste/baseline.py` | `integration` |
+| `terminliste/external_schedule.py`, `terminliste/baseline.py` | `scripts`, `integration` |
+| `terminliste/stored.py`, `build/**` | `scripts`, `integration` (`tests/scripts/test_stored_schedules.py` covers both, `tests/integration/test_render_stored.py` the round trip) |
 | `scripts/**` | `scripts`, `integration` (`refresh_baselines.py --check` is asserted by `tests/integration/test_baselines.py`) |
 | `scripts/bench_scoring.py` | `scoring`, `solvers`, `report`, `integration` (`tests/scoring/test_incremental.py` builds its schedule through it) |
 | `scripts/bench_solvers.py` | `scripts`, `solvers`, `integration` (its smoke test is `tests/solvers/test_bench.py`) |
@@ -56,13 +57,13 @@ tests having run first.
 | `data/**` | **all** |
 | `baselines/**` | `integration` |
 | `tests/conftest.py`, `tests/factories.py`, `conftest.py` (repo root) | **all** |
-| `.github/workflows/publish-pages.yml` | `scripts` |
+| `.github/workflows/publish-pages.yml`, `.github/workflows/solve-check.yml` | `scripts` |
 | `tests/README.md` | `scripts`, `integration` (`tests/scripts/test_workflow_paths.py` checks `scripts/select_test_suites.py` against this table and the source tree) |
 | `scripts/select_test_suites.py`, `.github/workflows/tests.yml` | **all** |
 | `pyproject.toml`, `poetry.lock` | **all** |
 | `.github/workflows/tests-reusable.yml` | **all** |
 
-`tests/scripts/test_workflow_paths.py` also checks that every external action in `.github/workflows/` is pinned to a commit SHA and that Dependabot and the `main` CodeQL scan are configured. It also checks that `publish-pages.yml` runs only via `workflow_run` of `tests` (plus manual dispatch), gates on a successful push run on `main`, builds the tested SHA, keeps `pages: write` / `id-token: write` on the `deploy` job, calls repo scripts with no flags or inline logic (bar the fallback for commits without `scripts/pages_build.py`), and the decisions in `scripts/pages_gate.py` (docs-only skip, older-than-live skip, manual deploy only for tested `main`). The real `workflow_run` and deploy path cannot run from a PR.
+`tests/scripts/test_workflow_paths.py` also checks that every external action in `.github/workflows/` is pinned to a commit SHA and that Dependabot and the `main` CodeQL scan are configured. It also checks that `publish-pages.yml` runs only via `workflow_run` of `tests` (plus manual dispatch), gates on a successful push run on `main`, builds the tested SHA, keeps `pages: write` / `id-token: write` on the `deploy` job and `contents: write` on the `build` job, calls repo scripts with no flags or inline logic, that `solve-check.yml` deploys nothing and runs on the paths that change what is solved, and the decisions in `scripts/pages_gate.py` (docs-only skip, older-than-live skip, manual deploy only for tested `main`). The real `workflow_run` and deploy path cannot run from a PR.
 
 `tests/scripts/test_lint_config.py` checks that `ruff` and `mypy` are exact pins in the `dev` group, that both `ruff-action` steps in `pr-checks.yml` read the version from `pyproject.toml` (no explicit `version`) and that a step asserts the installed ruff equals the pin, that the lint job runs `ruff format --check`, that the `mypy` job exists and is not in `tests-ok`'s needs, that mypy is scoped to `model` and `scoring` with the pydantic plugin and a per-module, per-error-code baseline, and that `.git-blame-ignore-revs` holds full SHAs. Whether mypy passes and whether the action really parses the pin is shown only by the CI jobs.
 

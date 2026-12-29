@@ -25,6 +25,7 @@ them beside the raw count.
 from __future__ import annotations
 
 import json
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 from itertools import product
@@ -42,6 +43,7 @@ from .frame import build_season_frame
 from .model.loader import World
 from .model.schema import Match
 from .model.travel import ApiTravelModel
+from .report.wording import Wording
 from .rounds.cup_schedule import CupSchedulingError
 from .rounds.european_schedule import EuropeanCascadeError
 from .scoring.base import (
@@ -118,6 +120,8 @@ class BaselineEvaluation:
     on_assumed_days: dict[str, tuple[int, float]] = field(default_factory=dict)
     # What it was scored with, so the season report can plan its fallbacks (#228).
     constraints: list[Constraint] = field(default_factory=list)
+    # Turns event details into what the markdown report prints (#267).
+    wording: Callable[[str], str] = str
 
 
 @dataclass
@@ -350,6 +354,7 @@ def evaluate_baseline(source: BaselineSource, world: World) -> BaselineEvaluatio
         provisional=schedule.provisional,
         on_assumed_days=on_assumed_days,
         constraints=constraints,
+        wording=Wording(world, season, frame.commitments),
     )
 
 
@@ -508,7 +513,7 @@ def _markdown(evaluation: BaselineEvaluation, world: World) -> str:
             lines.append(f"### `{result.constraint_id}` — {result.count}")
             lines.append("")
             for event in result.events[:10]:
-                lines.append(f"- {event.detail}")
+                lines.append(f"- {evaluation.wording(event.detail)}")
             if len(result.events) > 10:
                 lines.append(f"- …and {len(result.events) - 10} more")
             lines.append("")

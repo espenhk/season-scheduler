@@ -29,12 +29,16 @@
   .coverage-notes { margin: 0; }
   .coverage-notes > summary { font-weight: 400; padding: 0; }
   /* -- rules and settings: a dialog over the page, opened from the corner button or a rule's name -- */
-  .rules-open {
-    position: fixed; right: 12px; bottom: 12px; z-index: 15; min-height: 44px; padding: 0 16px; border-radius: 22px;
-    font: inherit; font-size: 14px; font-weight: 700; cursor: pointer;
-    background: var(--ink); color: var(--on-ink); border: 2px solid var(--panel); box-shadow: 0 3px 12px rgba(0, 0, 0, 0.3);
+  /* -- the dock: the way to the schedule and the rules from anywhere -- */{# (#267) #}
+  .dock {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 15; display: flex; justify-content: center; gap: 8px;
+    padding: 6px 12px calc(6px + env(safe-area-inset-bottom)); background: var(--panel); border-top: 1px solid var(--line);
   }
-  .rules-short { display: none; }
+  .dock button {
+    min-height: 44px; padding: 0 16px; border-radius: 8px; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer;
+    border: 1px solid var(--control-line); background: var(--panel); color: var(--ink);
+  }
+  .dock .dock-schedule { flex: 0 1 420px; border-color: var(--accent); background: var(--accent); color: var(--on-accent); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .rules-dialog {
     width: min(760px, calc(100% - 24px)); max-height: calc(100% - 32px); padding: 0; font-size: 14px;
     border: 1px solid var(--control-line); border-radius: 10px; background: var(--panel); color: var(--ink);
@@ -44,7 +48,13 @@
     position: sticky; top: 0; z-index: 1; display: flex; justify-content: space-between; align-items: center; gap: 12px;
     padding: 8px 16px; background: var(--panel); border-bottom: 1px solid var(--line);
   }
+  .rules-head { flex-wrap: wrap; }
   .rules-head h2 { margin: 0; font-size: 16px; }
+  .rules-jump { display: flex; flex: 1 0 100%; gap: 4px; }
+  .rules-jump .bar-btn { flex: 1 1 auto; }
+  h3.rules-section, .rules-body .rule-entry { scroll-margin-top: 120px; }
+  h3.rules-section { border-top: 2px solid var(--control-line); padding-top: 12px; }
+  .jump-link { font: inherit; min-height: 44px; padding: 0; text-align: left; background: none; border: 0; color: var(--accent); text-decoration: underline; cursor: pointer; }
   .rules-head .bar-btn { min-height: 44px; min-width: 64px; }
   .rules-body { max-width: 90ch; padding: 0 16px 16px; }
   details.rules-page { margin: 16px 0 0; border: 1px solid var(--line); border-radius: 8px; font-size: 14px; }
@@ -54,46 +64,132 @@
   .rules-text { white-space: pre-line; margin: 2px 0 0; }
   .rules-body h3 { margin: 22px 0 2px; font-size: 15px; }
   .rules-body h4 { margin: 0; font-size: 14px; }
-  .rule-entry { margin-top: 12px; padding: 4px 8px; margin-inline: -8px; border-radius: 6px; scroll-margin-top: 72px; }
+  .rule-entry { margin-top: 12px; padding: 4px 8px; margin-inline: -8px; border-radius: 6px; }
   .rule-entry:focus { outline: 2px solid var(--accent); background: var(--tint-accent); }
   .rule-cell { font-weight: 700; }
   .origin { font-size: 12px; font-weight: 400; color: var(--muted); }
   .rule-entry-actions { margin: 4px 0 0; color: var(--muted); font-size: 13px; }
   .value-link { font-size: 12.5px; font-weight: 600; margin-left: 8px; display: inline-block; }
   .name.rule-link, .cmp a.rule-link { color: var(--ink); text-decoration: underline; text-decoration-color: var(--control-line); text-underline-offset: 3px; }
-  html { scroll-padding-bottom: 64px; }
+  html { scroll-padding-bottom: 68px; }
+  body { padding-bottom: 60px; }
 
-  /* -- the overview: one card per option -- */{# (#234) #}
-  .overview { margin: 22px 0 0; }
+  /* -- the overview: one card per option, the card itself choosing it -- */{# (#234, #267) #}
+  .overview { margin: 12px 0 0; }
   .overview h2 { margin: 0; font-size: 18px; letter-spacing: -0.01em; }
-  .overview > .desc { margin: 4px 0 0; }
-  .cards { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr)); }
-  .card { display: flex; flex-direction: column; min-width: 0; padding: 14px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; }
+  .cards { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 6px; grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr)); }
+  .card { display: flex; flex-direction: column; min-width: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; }
   .card-published { border: 1px dashed var(--muted); }
-  .card h3 { margin: 0; font-size: 16px; overflow-wrap: anywhere; }
-  .card .cmp-tag { vertical-align: 2px; }
-  .card p { margin: 0; }
-  .card-note { font-size: 12.5px; color: var(--muted); }
-  .card-score { display: flex; align-items: baseline; gap: 10px; }
+  .card:has(.tab[aria-pressed="true"]) { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
+  .tab { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; padding: 8px 12px 2px; font: inherit; font-size: 13px; text-align: left; cursor: pointer; background: none; border: 0; border-radius: 10px; color: var(--ink); }
+  .tab:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+  /* Name beside score, so a long name takes no line of its own. */
+  .card-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; width: 100%; }
+  .card-top { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; flex: 1 1 0; min-width: 0; }
+  .card-name { font-size: 14px; font-weight: 700; overflow-wrap: anywhere; }
+  .card-score { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: baseline; gap: 0 6px; flex: 0 0 auto; }
+  .card-score .before-moves { width: 0; min-width: 100%; text-align: right; }
+  .card-score .score { font-size: 20px; font-weight: 700; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+  .card-score small { margin-left: -4px; color: var(--muted); }
   .card-hard { font-size: 13px; font-weight: 600; }
   .card-hard.ok { color: var(--good-ink); }
   .card-hard.fail { color: var(--bad-ink); }
-  .card-numbers { margin: 10px 0; }
-  .card-numbers div { display: flex; gap: 8px; align-items: baseline; }
-  .card-numbers dd { margin: 0; font-weight: 700; font-size: 17px; min-width: 2.9em; text-align: right; font-variant-numeric: tabular-nums; }
-  .card-numbers dt { font-size: 13px; color: var(--ink-2); }
-  .card .card-holds { font-size: 13.5px; margin-bottom: 10px; }
-  .card-holds b { font-size: 17px; white-space: nowrap; }
-  .card .card-summary { font-size: 12.5px; color: var(--muted); line-height: 1.4; margin-bottom: 10px; }
-  .card .card-seed { font-size: 12px; color: var(--muted); margin-bottom: 8px; }
-  .card-open {
-    margin-top: auto; min-height: 44px; font: inherit; font-weight: 700; cursor: pointer; border-radius: 8px;
-    border: 1px solid var(--accent); background: var(--accent); color: var(--on-accent);
+  .card-numbers { display: flex; flex-wrap: wrap; gap: 0 14px; color: var(--ink-2); font-size: 12.5px; }
+  /* The chosen card shows its counts; the others keep them under "More". */{# (#272) #}
+  .tab[aria-pressed="false"] .card-numbers, .card:has(.tab[aria-pressed="true"]) .card-more .card-numbers { display: none; }
+  .card-number b { font-size: 14px; color: var(--ink); font-variant-numeric: tabular-nums; }
+  .card-more { margin: auto 0 0; padding: 0 12px; border-top: 1px solid var(--line); }
+  .card-more > summary { min-height: 44px; align-content: center; font-size: 13px; color: var(--accent); }
+  .card-more[open] { padding-bottom: 10px; }
+  .card-more p { margin: 6px 0 0; font-size: 13px; }
+  .card-more .card-note, .card-more .card-seed { color: var(--muted); }
+  .card-list-title { margin: 10px 0 2px; font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+  .card-list { margin: 0; padding-left: 18px; font-size: 13px; }
+  .card-holds { font-size: 12.5px; color: var(--ink-2); }
+  .card-holds b { font-size: 14px; color: var(--ink); white-space: nowrap; }
+  .card-holds.card-note, .card-of { color: var(--muted); }
+  .card-summary { margin: 0; padding: 0 12px 4px; font-size: 12.5px; line-height: 1.35; }
+  /* -- the season at a glance, and the ties before the league starts -- */{# (#272) #}
+  .compare-open { display: block; margin: -2px 0 -8px; font-size: 13px; }
+  details.glance { margin: 4px 0 8px; border: 1px solid var(--line); border-radius: 8px; padding: 0 var(--panel-pad); }
+  .glance > summary { padding: 8px 0; min-height: 44px; }
+  .glance h2 { display: inline; margin: 0; font-size: 16px; }
+  .glance[open] { padding-bottom: 10px; }
+  .made-foot, .solved-day { display: none; }
+  /* A phone keeps the way to the schedule short: how the page was made moves to its foot. */{# (#272) #}
+  @media (max-width: 600px) {
+    header h1 { font-size: 22px; }
+    .solved-day { display: inline; }
+    header .intro-choose, header .made, .summary-block > summary .summary-sub { display: none; }
+    .made-foot { display: block; margin-top: 4px; }
   }
+  table.glance-table { max-width: 560px; margin-top: 6px; font-size: 13px; }
+  .glance-table th, .glance-table td { padding: 3px 2px; text-transform: none; letter-spacing: 0; font-size: 13px; overflow-wrap: normal; word-break: keep-all; }
+  .glance-table thead th { font-size: 12px; }
+  .glance-table td, .glance-table thead th + th { text-align: right; font-variant-numeric: tabular-nums; }
+  .glance-table tbody th { font-weight: 400; color: var(--ink); }
+  .glance-table tfoot th, .glance-table tfoot td { font-weight: 700; color: var(--ink); }
+  .glance-breaks { margin: 8px 0 0; font-size: 13px; }
+  .glance-breaks dt { font-weight: 700; }
+  .glance-breaks dd { margin: 0 0 4px; }
+  .glance-break { white-space: nowrap; }
+  .points-toggle { display: flex; align-items: center; gap: 8px; min-height: 44px; font-size: 13px; color: var(--muted); }
+  body:not(.show-points) .cal-value { display: none; }
+  /* Not display:none, which would put a space before the full stop of a day's name. */
+  body:not(.show-points) .said-net { visibility: hidden; }
+  .month-key { display: flex; flex-wrap: wrap; gap: 0 10px; margin: 0 0 6px; font-size: 12px; color: var(--muted); }
+  .preseason { margin: 12px 0 0; padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; font-size: 12.5px; line-height: 1.35; }
+  .preseason[hidden] { display: none; }
+  .preseason h3 { margin: 0; font-size: 14px; }
+  .preseason p { margin: 0; color: var(--muted); }
+  .preseason ul { list-style: none; margin: 0; padding: 0; }
+  .preseason li { margin-top: 4px; overflow-wrap: anywhere; line-height: 1.35; }
+  .preseason details { margin: 0; }
+  .preseason summary { min-height: 44px; align-content: center; padding: 0; font-size: 13px; font-weight: 400; color: var(--accent); }
+  .pre-team { white-space: nowrap; }
+  .before-moves { font-size: 12.5px; color: var(--muted); font-weight: 400; }
+  .before-moves[hidden] { display: none; }
+  /* In the bar it takes a line of its own where there is no room beside the score. */
+  .bar-summary { flex-wrap: wrap; }
+  .bar-summary .before-moves { min-width: 0; white-space: normal; grid-column: 1 / -1; }
   details.compare, details.solvers { margin: 16px 0 0; border: 1px solid var(--line); border-radius: 8px; padding: 0 16px; }
   details.compare[open], details.solvers[open] { padding-bottom: 14px; }
   .compare > summary h2, .solvers > summary h2 { display: inline; margin: 0; font-size: 16px; }
   .compare > summary, .solvers > summary { padding: 12px 0; min-height: 44px; }
+
+  /* -- the chosen option: its score folded away, then its schedule -- */
+  .summary-block, .rules-breakdown { border: 1px solid var(--line); border-radius: 8px; padding: 0 var(--panel-pad); }
+  .summary-block > summary, .rules-breakdown > summary { padding: 12px 0; min-height: 44px; font-weight: 700; }
+  .summary-block > summary h2 { display: inline; margin: 0; font-size: 16px; }
+  .summary-sub { display: block; font-weight: 400; font-size: 13px; color: var(--muted); }
+  .summary-body { padding-bottom: 14px; }
+  .rules-breakdown { margin-top: 16px; }
+  .rules-breakdown .section-list { margin-top: 0; border: 0; padding: 0; }
+  .schedule-head { margin: 14px 0 0; font-size: 18px; letter-spacing: -0.01em; }
+  .month-pick { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 12px 0 0; font-size: 13px; }
+  .month-pick select { font: inherit; min-height: 44px; margin-left: 6px; padding: 5px 8px; border-radius: 6px; border: 1px solid var(--control-line); background: var(--panel); color: var(--ink); }
+  .month-pick .bar-btn, .moved-bar .bar-btn { min-height: 44px; }
+  .month-pick .bar-btn:disabled { opacity: 0.45; cursor: default; }
+  .moved-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin: 10px 0 0; }
+  .moved-bar[hidden] { display: none; }
+  .move-btn {
+    font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; min-height: 32px; padding: 3px 10px; border-radius: 6px;
+    border: 1px dashed var(--move-line); background: var(--panel); color: var(--move-ink);
+  }
+  .move-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .move-btn[hidden] { display: none; }
+  .move-btns { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+  .fx-gone .ghost-body { opacity: 1; }
+  /* A timeline lane is narrow on a phone, so a possible date and its button wrap inside it. */
+  .tl-cell { min-width: 0; }
+  .tl-cell .fx-ghost { display: block; }
+  .tl-cell .ghost-body, .tl-cell .ghost-main { min-width: 0; overflow-wrap: anywhere; padding-inline: 6px; }
+  .tl-cell .fx-visual { flex-wrap: wrap; white-space: normal; }
+  .move-btn { max-width: 100%; white-space: normal; }
+  .fx-ghost .move-btns, .fx-gone .move-btns { padding-inline: 6px; }
+  .gone-text { padding: 7px 12px 0 10px; font-size: 13px; display: block; }
+  .fx-gone { border-style: dotted; }
+  .fx-ghost .move-btns, .fx-gone .move-btns { padding: 0 10px 7px; }
 
   /* -- one ground by date -- */
   .ground-pick { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 10px 0 0; font-size: 13px; }
@@ -121,34 +217,19 @@
   .hardbox h3 { margin: 0 0 10px; font-size: 14px; color: var(--bad-ink); text-transform: uppercase; letter-spacing: 0.05em; }
   .hardbox .item { border-left-color: var(--bad); }
 
-  /* -- option tabs -- */
-  .tabs { display: flex; gap: 6px; margin: 28px 0 0; flex-wrap: wrap; }
-  .tab {
-    border: 1px solid var(--line); background: var(--panel); color: var(--ink);
-    padding: 9px 16px; border-radius: 7px 7px 0 0; cursor: pointer;
-    font-size: 14px; font-weight: 600; border-bottom: none;
-  }
-  .tab .score { color: var(--muted); font-weight: 400; margin-left: 8px; }
-  .tab .tab-seed { color: var(--muted); font-weight: 400; font-size: 12px; margin-left: 8px; }
-  .tab .tab-tag, .cmp-tag {
+  /* -- option tags -- */
+  .tab-tag, .cmp-tag {
     display: inline-block; font-size: 12px; font-weight: 700; text-transform: uppercase;
     letter-spacing: 0.04em; padding: 1px 7px; border-radius: 9px; margin-left: 8px;
     background: var(--tint-good-strong); color: var(--good-ink); white-space: nowrap;
   }
-  .tab[aria-selected="true"] { background: var(--ink); color: var(--on-ink); }
-  .tab[aria-selected="true"] .score { color: var(--on-ink-muted); }
-  .tab[aria-selected="true"] .tab-seed { color: var(--on-ink-muted); }
-  .tab[aria-selected="true"] .tab-tag { background: var(--panel); color: var(--good-ink); }
-  /* -- a published list: comparison only -- */
-  .tab.tab-published { border: 1px dashed var(--muted); border-bottom: none; }
-  .tab .tag-short { display: none; }
-  .tab .tab-comparison, .cmp-tag.tab-comparison { background: var(--line); color: var(--ink); }
+  .tab .tab-tag { margin-left: 0; }
+  .tab-comparison, .cmp-tag.tab-comparison { background: var(--line); color: var(--ink); }
   .published-note { margin-top: 0; overflow-wrap: anywhere; }
   .published-note h3 { margin: 0; font-size: 15px; }
   .published-note p, .published-note ul, .published-note details { margin: 6px 0 0; }
-  .tab[aria-selected="true"] .tab-comparison { color: var(--ink); }
 
-  /* -- comparing the options (#35): a table of what each option scores per rule -- */
+  /* -- comparing the options: a table of what each option scores per rule -- */{# (#35) #}
   .compare { margin: 28px 0 0; }
   .compare h2 { margin: 0; font-size: 18px; letter-spacing: -0.01em; }
   .compare .desc { margin: 4px 0 0; }
@@ -192,7 +273,7 @@
   .cmp td.is-best { background: var(--tint-good-strong); }
   .cmp td.is-best .cmp-val { font-weight: 800; }
   .cmp-tag-short { display: none; }
-  /* Phones: each row is a card with one line per option{# (#227) #}, and the summaries move into a list under the cards. */
+  /* Phones: each row is a card with one line per option{# #}, and the summaries move into a list under the cards. */{# (#227) #}
   @media (max-width: 600px) {
     .cmp-wrap { border: 0; background: none; overflow: visible; }
     table.cmp, .cmp thead, .cmp tbody, .cmp tr, .cmp th, .cmp td { display: block; }
@@ -225,7 +306,7 @@
   .cmp-list { margin: 6px 0 0; padding-left: 18px; font-size: 13.5px; }
   .cmp-list li { margin: 2px 0; }
   .cmp-date { color: var(--muted); font-variant-numeric: tabular-nums; margin-right: 4px; }
-  /* A rule's description stays in the page for assistive technology where it is not drawn (#41). */
+  /* A rule's description stays in the page for assistive technology where it is not drawn. */{# (#41) #}
   .sr-only, .phone-desc {
     position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden;
     clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
@@ -238,10 +319,7 @@
   }
   .skip-link:focus { top: 8px; }
   main:focus { outline: none; }
-  .panel {
-    background: var(--panel); border: 1px solid var(--line);
-    border-radius: 0 8px 8px 8px; padding: var(--panel-pad);
-  }
+  .panel { padding: 0; margin-top: 16px; }
   .panel[hidden] { display: none; }
 
   /* -- score header -- */
@@ -264,7 +342,7 @@
      gets padding from summary.top/.item-body instead, further down. */
   .item:not(details) { padding: 8px 0 8px 12px; }
   .item.up { border-left-color: var(--good); }
-  /* Cost edges are dashed and upside edges solid, so the two differ without colour (#41). */
+  /* Cost edges are dashed and upside edges solid, so the two differ without colour. */{# (#41) #}
   .item.down { border-left-color: var(--bad); border-left-style: dashed; }
   .item .top { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; }
   details.item > summary.top { cursor: pointer; padding: 8px 8px 8px 4px; list-style: none; }
@@ -358,7 +436,7 @@
   .difficulty-hard { background: var(--tint-bad); color: var(--bad-ink); }
   .search-stats .desc { margin-top: 6px; }
 
-  /* -- rule contributions as a share of the season's movement (#34) -- */
+  /* -- rule contributions as a share of the season's movement -- */{# (#34) #}
   .contrib { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; font-variant-numeric: tabular-nums; }
   .contrib .share-track { display: block; width: 64px; height: 8px; background: var(--tint-neutral); border-radius: 4px; overflow: hidden; }
   .contrib .share-fill { display: block; height: 100%; border-radius: 4px; background: var(--muted); }
@@ -396,12 +474,17 @@
      Stacking order: bar (10) < tooltips (20). The legend popover lives inside the bar. */
   .controls {
     position: sticky; top: 0; z-index: 10;
-    margin: 26px calc(-1 * var(--panel-pad)) 0; padding: 8px var(--panel-pad);
+    /* No wider than the page's narrowest gutter, or it scrolls sideways. */
+    margin: 26px calc(-1 * min(var(--panel-pad), 12px)) 0; padding: 8px min(var(--panel-pad), 12px);
     background: var(--panel); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line);
     box-shadow: 0 3px 8px rgba(0, 0, 0, 0.06);
     display: grid; gap: 6px 14px; align-items: center;
     grid-template-columns: auto auto minmax(0, 1fr);
     grid-template-areas: "sum actions views" "filt filt filt";
+  }
+  /* With its "before moves" note the score is too wide to share a row with the views. */
+  .controls:has(.bar-summary .before-moves:not([hidden])) {
+    grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "sum actions" "views views" "filt filt";
   }
   .bar-summary { grid-area: sum; display: flex; align-items: baseline; gap: 8px; white-space: nowrap; min-width: 0; }
   .bar-opt { font-weight: 700; font-size: 14px; overflow: hidden; text-overflow: ellipsis; }
@@ -416,7 +499,7 @@
   }
   .bar-btn:hover, .bar-btn[aria-expanded="true"] { border-color: var(--accent); color: var(--accent); }
   .bar-btn:focus-visible, .chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-  .filters-toggle { display: none; }
+  .filters-toggle, .bar-extra { display: none; }
   .bar-filters { grid-area: filt; display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }
   .bar-fields { display: contents; }
   .bar-chips { display: flex; gap: 6px; flex-wrap: wrap; min-width: 0; }
@@ -448,7 +531,6 @@
   .kind-btn[aria-pressed="true"]::before { content: "✓ "; }
   .kind-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   .chip[hidden] { display: none; }
-  .jump-cal { margin-left: auto; align-self: center; }
   .legend-wrap { display: contents; }
   .legend-panel, .export-panel {
     position: absolute; left: var(--panel-pad); top: calc(100% + 6px); width: min(720px, calc(100% - 2 * var(--panel-pad)));
@@ -456,8 +538,8 @@
     background: var(--panel); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
   }
   .legend-panel[hidden], .export-panel[hidden] { display: none; }
-  .export-panel h4 { margin: 12px 0 0; font-size: 13px; }
-  .legend-panel h4 { margin: 12px 0 0; font-size: 13px; }
+  .export-panel h3 { margin: 12px 0 0; font-size: 13px; }
+  .legend-panel h3 { margin: 12px 0 0; font-size: 13px; }
   .legend-panel .legend { margin-top: 8px; }
   .legend-panel .flag-legend { margin-top: 0; }
   .export-panel { width: min(440px, calc(100% - 2 * var(--panel-pad))); }
@@ -556,7 +638,7 @@
 
   /* -- calendar -- */
   /* Positioned, so a scroll box also holds its visually hidden text rather than letting it widen the page. */
-  .cal-wrap, .cmp-wrap, .month-jump, .strip-cells { position: relative; }
+  .cal-wrap, .cmp-wrap { position: relative; }
   .cal-wrap { overflow-x: auto; }
   /* Sticky headings (By competition sections, the list's header) need their pane not to be a scroll box. */
   .view-pane[data-view="by-competition"], .view-pane[data-view="combined-list"] { overflow-x: clip; }
@@ -577,13 +659,7 @@
     font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted);
     margin: 22px 0 0;
   }
-  .comp-jump { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 16px; }
-  .comp-jump-btn {
-    font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; background: var(--panel); color: var(--ink);
-    border: 1px solid var(--line); padding: 3px 10px; border-radius: 14px;
-  }
-  .comp-jump-btn:hover { border-color: var(--accent); color: var(--accent); }
-  .comp-jump-btn:focus-visible, .comp > summary:focus-visible, .fx-group > summary:focus-visible, .fx-group-toggle:focus-visible, .list-filter:focus-visible {
+  .comp > summary:focus-visible, .list-filter:focus-visible {
     outline: 2px solid var(--accent); outline-offset: 2px;
   }
   .round { border-top: 1px solid var(--line); padding: 10px 0; display: grid; grid-template-columns: 200px 1fr; gap: 14px; }
@@ -605,13 +681,6 @@
   .day-head { flex: 0 0 100%; margin: 12px 0 0; font-size: 12.5px; font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; }
   .fixtures > .day-head:first-child { margin-top: 0; }
   /* A cup or European round date: one chip that opens to the teams. */
-  .fx-group { flex: 0 0 100%; margin: 0; border: 1px solid var(--line); border-radius: 7px; background: var(--surface); }
-  .fx-group > summary { list-style: none; cursor: pointer; padding: 7px 12px; font-size: 13px; font-weight: 600; }
-  .fx-group > summary::-webkit-details-marker { display: none; }
-  .fx-group > summary::before { content: "▸  "; color: var(--muted); }
-  .fx-group[open] > summary::before { content: "▾  "; }
-  .fx-group[open] > summary { border-bottom: 1px solid var(--line); }
-  .fx-group-body { padding: 10px; }
   /* `gap` alone spaces every child of the card (date, tag, swatches, names,
      the "v" separator, the pair dot) evenly — issue espenhk/espenhk-hobby-projects#61 asked for more
      breathing room here, so this replaced a set of per-element margins that
@@ -621,7 +690,7 @@
     border: 1px solid var(--line); border-left: 4px solid var(--line); border-radius: 7px;
     padding: 7px 12px 7px 10px; font-size: 13px; background: var(--surface); white-space: nowrap;
   }
-  /* The card's one control: the whole line, announced as a sentence, opens the detail (#41). */
+  /* The card's one control: the whole line, announced as a sentence, opens the detail. */{# (#41) #}
   .fx-main, .tl-main {
     font: inherit; color: inherit; background: none; border: 0; padding: 0; margin: 0; text-align: left; cursor: pointer;
     border-radius: 4px;
@@ -713,14 +782,7 @@
   }
   .fx-table .fx-time, .fx-table .fx-round { white-space: nowrap; font-variant-numeric: tabular-nums; color: var(--muted); }
   .fx-table .fx-venue { color: var(--muted); }
-  .fx-group-row td { padding: 6px 0 2px; }
-  .fx-group-toggle {
-    font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; text-align: left; color: var(--ink);
-    border: 1px solid var(--line); background: var(--surface); padding: 5px 12px; border-radius: 7px;
-  }
-  .fx-group-toggle::before { content: "▸  "; color: var(--muted); }
-  .fx-group-toggle[aria-expanded="true"]::before { content: "▾  "; }
-  .fx-row[hidden], .fx-member[hidden], .fx-group-row[hidden], .date-row[hidden] { display: none; }
+  .fx-row[hidden], .date-row[hidden] { display: none; }
   .swatch { border-radius: 2px; }
   .swatch-diamond { border-radius: 1px; transform: rotate(45deg); }
   /* Cup final only: neutral ground, so neither the square (home) nor the
@@ -764,19 +826,6 @@
   .cal-comp .cal-lbl { display: none; font-weight: 600; color: var(--ink); }
   .cal-comp .cal-n { color: var(--ink); }
   @media (min-width: 720px) { .cal-comp .cal-lbl { display: inline; } }
-  .month-jump { display: flex; gap: 6px; overflow-x: auto; white-space: nowrap; padding: 2px 0 12px; }
-  .month-jump button {
-    font: inherit; font-size: 12.5px; color: var(--ink); background: var(--panel);
-    border: 1px solid var(--line); border-radius: 999px; padding: 3px 11px; cursor: pointer; flex: none;
-  }
-  .month-jump button:hover, .month-jump button:focus-visible { border-color: var(--accent); }
-  .other-dates { margin-top: 26px; }
-  .other-dates h3 { margin: 0 0 8px; font-size: 15px; }
-  .other-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 12px; padding: 8px 0; border-bottom: 1px solid var(--line); }
-  .other-month { min-width: 9.5em; font-size: 13px; font-weight: 600; }
-  .other-chips { display: flex; flex-wrap: wrap; gap: 6px; }
-  .cal-day.other-date { flex-direction: row; align-items: center; gap: 6px; min-height: 0; padding: 4px 9px; border-radius: 999px; font-size: 12.5px; }
-  .other-day { white-space: nowrap; }
   .cal-day .cal-count { display: none; } /* the competition counts already give the total */
   .day-step { display: flex; justify-content: space-between; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
   .day-step button {
@@ -785,7 +834,7 @@
   }
   .day-step button:hover:not(:disabled), .day-step button:focus-visible { border-color: var(--accent); }
   .day-step button:disabled { color: var(--muted); cursor: default; }
-  .cal-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--comp-fg, var(--muted)); box-shadow: 0 0 0 1px var(--swatch-ring); }
+  .cal-dot, .key-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--comp-fg, var(--muted)); box-shadow: 0 0 0 1px var(--swatch-ring); }
   .legend .cal-dot { margin-right: 5px; }
   .day-details {
     margin: 6px 0 4px; padding: 12px 14px; background: var(--panel);
@@ -809,31 +858,6 @@
   .cal-value.cost { color: var(--warn-ink); }
 
   /* Season strip: one button per round; each league row scrolls inside itself. */
-  .season-strip { margin: 14px 0 0; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
-  .season-strip[hidden] { display: none; }
-  .strip-row { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 10px; align-items: center; margin-top: 6px; }
-  .strip-name { font-size: 12.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .strip-caption { font-size: 12px; color: var(--muted); margin-bottom: 4px; }
-  .strip-cells { display: flex; gap: 2px; min-width: 0; overflow-x: auto; padding: 8px 4px 4px 0; }
-  .strip-cell {
-    position: relative; flex: 1 1 0; min-width: 30px; max-width: 46px; display: flex; flex-direction: column; align-items: center; gap: 1px;
-    padding: 3px 2px 4px; font: inherit; font-size: 12px; line-height: 1.2; color: var(--ink);
-    background: var(--panel); border: 1px solid var(--line); border-left: 3px solid var(--line); border-radius: 5px; cursor: pointer;
-  }
-  .strip-tip { position: absolute; inset: -1px -1px -1px -3px; } /* the whole border box, the thicker left edge too */
-  .strip-cell:hover { border-color: var(--accent); }
-  .strip-cell:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-  .strip-cell.sc-good { border-left-color: var(--good); }
-  .strip-cell.sc-cost { border-left-color: var(--warn); border-left-style: dashed; }
-  .strip-cell.sc-cost .strip-net { color: var(--warn-ink); }
-  .strip-cell:disabled { opacity: 0.4; cursor: default; }
-  .strip-round { font-weight: 700; font-variant-numeric: tabular-nums; }
-  .strip-net { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
-  .strip-cell.sc-good .strip-net { color: var(--good-ink); }
-  .strip-hard {
-    position: absolute; top: -8px; right: -8px; min-width: 17px; height: 17px; padding: 0 3px; border-radius: 9px;
-    background: var(--bad); color: var(--on-bad); font-size: 12px; font-weight: 700; line-height: 17px; text-align: center;
-  }
 
   /* Combined list's score column, right-aligned so the signs line up. */
   .fx-score { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
@@ -900,7 +924,7 @@
   .tl-gap { display: block; font-size: 12px; color: var(--muted); margin-top: 1px; }
   .tl-fx .flags { margin-top: 4px; }
 
-  /* -- score gauge: where the 0-100 result sits, banded so 74 and 94 do not read alike (#39) -- */
+  /* -- score gauge: where the 0-100 result sits, banded so 74 and 94 do not read alike -- */{# (#39) #}
   .gauge { display: inline-flex; align-items: center; gap: 8px; align-self: center; }
   .gauge-track { position: relative; display: block; width: 170px; height: 10px; border-radius: 5px; background: var(--tint-neutral); overflow: hidden; }
   .gauge-fill { display: block; height: 100%; border-radius: 5px; background: var(--good); }
@@ -914,7 +938,7 @@
   .gauge-weak .gauge-label { color: var(--bad-ink); }
 
   /* -- matches between European legs: what a ticked box moves -- */
-  .moved-note { margin: 6px 0 0; font-size: 13px; font-weight: 600; color: var(--accent); }
+  .moved-note { margin: 0; font-size: 13px; font-weight: 600; color: var(--accent); }
   .moves { margin: 20px 0 0; border: 1px solid var(--line); border-radius: 8px; padding: 0 16px; }
   .moves > summary { padding: 12px 0; }
   .moves > summary h3 { display: inline; margin: 0; }
@@ -938,7 +962,7 @@
   .cal-prov { color: var(--muted); font-size: 12px; line-height: 1; font-weight: 700; }
   .moved-tag { display: inline-block; font-size: 12px; font-weight: 600; padding: 0 6px; border-radius: 9px; border: 1px solid var(--accent); color: var(--accent); white-space: nowrap; }
 
-  /* -- the collapsed sections under the scorecard read as one set (#39) -- */
+  /* -- the collapsed sections under the scorecard read as one set -- */{# (#39) #}
   .section-list { margin-top: 26px; border: 1px solid var(--line); border-radius: 8px; padding: 0 16px; }
   .section-list:not(:has(> details:not([hidden]))) { display: none; }
   .section-list > details { margin: 0; }
@@ -977,12 +1001,12 @@
   details.generation > summary { padding: 12px 0; }
   details.generation[open] { padding-bottom: 14px; }
 
-  /* -- weekday is the scheduling signal: bold, and boxed when it is not the league's preferred day (#39) -- */
+  /* -- weekday is the scheduling signal: bold, and boxed when it is not the league's preferred day -- */{# (#39) #}
   .day-head .wd { font-weight: 800; color: var(--ink); }
   .day-head .wd.off { color: var(--warn-ink); background: var(--tint-warn); border: 1px solid var(--warn-line); border-radius: 4px; padding: 0 5px; }
   .fx-table .date-row .wd.off { color: var(--warn-ink); background: var(--tint-warn); border: 1px solid var(--warn-line); border-radius: 4px; padding: 0 5px; }
 
-  /* -- card detail: full team names and the venue, for touch and for anyone who does not hover (#39) -- */
+  /* -- card detail: full team names and the venue, for touch and for anyone who does not hover -- */{# (#39) #}
   .fx.has-detail, .tl-fx.has-detail { cursor: pointer; }
   .fx-detail { display: block; white-space: normal; max-width: 34ch; font-size: 12px; line-height: 1.4; color: var(--ink-2); }
   .fx-detail b { font-weight: 600; color: var(--ink); }
@@ -1005,11 +1029,11 @@
     .panel { border: 0; padding: 0; }
     /* The bar keeps the option's name and score; everything you press or filter by goes. */
     .controls { position: static; display: block; margin: 16px 0 12px; padding: 6px 0; box-shadow: none; break-before: page; }
-    .bar-actions, .view-toggle, .bar-filters, .tabs, .season-strip, .jump-cal, .kind-hint, .lens-caption,
-    .scope-banner, .comp-jump, .list-tools, .day-step, .month-jump, .info-icon, .rules-open, .rules-dialog, .card-open { display: none; }
+    .bar-actions, .view-toggle, .bar-filters, .overview, .dock, .kind-hint, .lens-caption, .month-pick, .move-btns,
+    .scope-banner, .list-tools, .day-step, .info-icon, .rules-dialog { display: none; }
     .cal-wrap, .view-pane { overflow: visible; }
     .comp > summary, .view-pane[data-view="combined-list"] thead th { position: static; }
-    .round, .fx, .fx-group, .tl-row, .month, .day-row, .fx-table tr, .day-detail { break-inside: avoid; }
+    .round, .fx, .tl-row, .month, .day-row, .fx-table tr, .day-detail { break-inside: avoid; }
     .day-head, .comp > summary, .date-row { break-after: avoid; }
     thead { display: table-header-group; }
     /* A folded <details> prints only its summary unless its content is forced visible. */
@@ -1042,9 +1066,10 @@
     .move-choice label { min-height: 44px; }
     .rule-link.value-link { padding: 12px 0; }
     .detail-rules a, .card-hard a { display: inline-block; padding: 12px 0; }
+    .move-btn { min-height: 44px; }
   }
 
-  /* -- the folded bar: filters behind a button, on touch screens and narrow windows (#234) */
+  /* -- the folded bar: filters behind a button, on touch screens and narrow windows */{# (#234) #}
   @media (max-width: 760px), (pointer: coarse) and (max-width: 1024px) {
     .controls {
       padding: 6px var(--panel-pad); gap: 4px 8px;
@@ -1061,6 +1086,14 @@
     .bar-btn { padding: 3px 4px; font-size: 12px; }
     .bar-btn-text, .legend-toggle .caret, .export-toggle .caret { display: none; }
     .filters-toggle { display: inline-block; }
+    .view-btn[data-view="combined-list"]:not(.active), .view-btn[data-view="by-competition"]:not(.active) { display: none; }
+    .bar-extra { order: -1; display: flex; flex-wrap: wrap; gap: 6px; border-bottom: 1px solid var(--line); padding-bottom: 8px; }
+    .bar-extra .bar-btn { min-height: 44px; padding: 0 12px; }
+    .bar-extra .bar-btn-text, .bar-extra .caret, .bar-extra .key-long { display: inline; }
+    .bar-extra .key-short { display: none; }
+    .bar-extra .legend-panel, .bar-extra .export-panel {
+      position: static; flex: 1 0 100%; width: auto; max-height: none; box-shadow: none;
+    }
     /* All the views fit one row. */
     .view-toggle { flex-wrap: nowrap; gap: 2px; width: 100%; }
     .view-btn { flex: 1 1 0; padding: 4px 0; font-size: 12px; white-space: nowrap; }
@@ -1112,7 +1145,6 @@
     .view-pane[data-view="combined-list"] thead { display: none; }
     .fx-table .date-row, .fx-table .date-row th { display: block; }
     .fx-table .date-row th { padding: 10px 2px 4px; border-bottom: none; background: none; }
-    .fx-group-row, .fx-group-row td { display: block; }
     /* Each row becomes a small card: time and round, competition, the team, venue and score, rules. */
     .fx-row {
       display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto; gap: 2px 8px; align-items: center;
@@ -1130,14 +1162,6 @@
     /* No column header on a card, so the score carries its unit. */
     .fx-row td:nth-child(7) { grid-area: score; text-align: right; }
     .fx-row td.fx-score::after { content: " pts"; color: var(--muted); font-weight: 400; }
-    .strip-row { grid-template-columns: 84px minmax(0, 1fr); }
-    /* Phone: fixed-width cells that scroll; the fade says the row goes on. */
-    .strip-cells {
-      padding-right: 26px;
-      -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 26px), transparent);
-      mask-image: linear-gradient(to right, #000 calc(100% - 26px), transparent);
-    }
-    .strip-cell { flex: 0 0 auto; width: 44px; min-height: 44px; max-width: none; }
     .cal-net { font-size: 11px; }
     .fx-row td:first-child { border-left: none; }
     .fx-row.lens-hit { background: var(--tint-accent); box-shadow: inset 0 0 0 2px var(--accent); }
@@ -1158,20 +1182,18 @@
     .tl-tag { font-size: 10px; }
 
     .ground-row { grid-template-columns: minmax(0, 1fr); }
-    .rules-long { display: none; }
-    .rules-short { display: inline; }
 
-    /* -- phones (#40): the page opens on the month calendar; the rest is made compact -- */
+    /* -- phones: the page opens on the month calendar; the rest is made compact -- */{# (#40) #}
     .wrap { padding: 20px 12px 60px; }
-    .tabs { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; margin-top: 20px; }
-    .tab { display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 6px 4px; font-size: 13px; line-height: 1.3; text-align: center; }
-    .tab .score, .tab .tab-tag { margin-left: 0; }
-    .tab .tab-seed { display: none; }
-    .tab .tab-tag { font-size: 11px; padding: 0 6px; }
-    .tab .tag-long { display: none; }
-    .tab .tag-short { display: inline; }
-    /* Five tabs leave about 60px each, so a long solver name breaks. */
-    .tab { min-width: 0; overflow-wrap: anywhere; font-size: 12px; padding-inline: 1px; }
+    .dock { padding-inline: 8px; }
+    .cards { grid-template-columns: minmax(0, 1fr); }
+    /* One card per option stays short: name and score share a line, the counts pair up. */
+    .tab { flex-direction: row; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 8px; padding: 8px 12px 4px; }
+    .card-score .score { font-size: 21px; }
+    .card-hard, .card-numbers { flex: 0 0 100%; }
+    .card-numbers { column-gap: 10px; font-size: 12px; }
+    .card-number b { font-size: 12.5px; }
+    .header-meta { font-size: 12px; }
     .headlines { flex-direction: column; gap: 6px; margin-top: 14px; }
     .headline { display: flex; align-items: baseline; gap: 10px; }
     .headline .v { font-size: 20px; min-width: 3.2em; }
@@ -1198,7 +1220,9 @@
     .info-icon:hover, .info-icon:focus-visible { background: none; }
     .info-icon:hover::before, .info-icon:focus-visible::before { background: var(--accent); color: var(--on-accent); }
     .cal-day { min-height: 44px; }
-    .cal-day.other-date { min-height: 44px; padding: 4px 12px; }
+    /* The tag of a moved match wraps with the card rather than running off it. */
+    .fx-visual { flex-wrap: wrap; white-space: normal; }
+    .moved-tag, .prov-tag { white-space: normal; }
     .phone-desc {
       position: static; width: auto; height: auto; margin: 2px 0 0; overflow: visible; clip: auto; white-space: normal;
     }
@@ -1213,7 +1237,6 @@
     .fx .flags { flex: 0 1 auto; }
     .fx-detail { flex: 0 0 100%; max-width: none; }
     .fixtures > .day-head { margin-top: 10px; padding-bottom: 4px; }
-    .fixtures > .fx-group { margin-top: 6px; }
 
     /* Rounds fold under their summary; the whole heading is the button. */
     .round { grid-template-columns: minmax(0, 1fr); gap: 4px; }
@@ -1237,17 +1260,14 @@
     .fx-row td:nth-child(5), .fx-row td:nth-child(2) { color: var(--muted); font-size: 12px; }
     .fx-row td:nth-child(5):empty { display: none; }
 
-    /* -- nothing is wider than the screen, and controls take a thumb {# (#227) #}-- */
+    /* -- nothing is wider than the screen, and controls take a thumb {# #}-- */{# (#227) #}
     body { overflow-wrap: break-word; }
     .flag { white-space: normal; max-width: 100%; }
-    .month-jump { flex-wrap: wrap; overflow: visible; gap: 4px; }
-    .month-jump button { padding-inline: 8px; }
     summary { min-height: 44px; align-content: center; }
     /* The sticky bar's own pills and filters stay smaller, so it does not crowd the screen. */
-    .jump-cal, .expand-all, .export-actions .bar-btn, .scope-banner .chip, .lens-link, .kind-hint-btn,
-    .comp-jump-btn, .month-jump button, .day-step button, .cmp-open, .fx-group-toggle, .tl-club-btn, .card-open,
-    .list-filter, .move-choice label { min-height: 44px; }
-    .cmp-open, .scope-banner .chip, .month-jump button { min-width: 44px; }
+    .expand-all, .export-actions .bar-btn, .scope-banner .chip, .lens-link, .kind-hint-btn,
+    .day-step button, .cmp-open, .tl-club-btn, .list-filter, .move-choice label { min-height: 44px; }
+    .cmp-open, .scope-banner .chip { min-width: 44px; }
     .export-actions a.bar-btn { align-content: center; }
   }
 </style>
@@ -1338,21 +1358,24 @@
 {% macro fixture_list(row) %}{% if row.pinned %}<details class="fx-list" data-rule="{{ row.id }}"><summary>{{ row.pinned }} fixture{{ '' if row.pinned == 1 else 's' }}, by team</summary><div class="rule-fixtures"></div></details>{% endif %}{% endmacro %}
 <div class="wrap">
 
+{% macro made() %}generated {{ header.generated }}{% if header.commit %} from <code>{{ header.commit }}</code>{% endif %}
+{% if header.solved %} · schedules solved {{ header.solved.at }}{% if header.solved.commit %} at <code>{{ header.solved.commit }}</code>{% endif %}{% if header.solved.settings %} ({{ header.solved.settings }}){% endif %}{% if header.solved.reason %}, {{ header.solved.reason }}{% endif %}
+{% endif %}{% endmacro %}
 <header>
   <h1>{{ title }}</h1>
-  <p class="intro">
+  <p class="intro{{ '' if header.scoring_only else ' intro-choose' }}">
     {% if header.scoring_only %}
     This page scores one supplied fixture list against the same hard rules and soft preferences the generator uses.
     Read the score first, then the rule rows for what costs points, then the calendar.
     {% else %}
-    Proposed fixture lists for both leagues, planned together so that a club’s two teams can play at home on back-to-back days.
-    {% if overview %}Pick one below, then open its schedule to look at one club, one ground or one rule.{% else %}Below are its rules, calendar, club and ground views.{% endif %}
+    Fixture lists for both leagues, planned together.
+    {% if options|length > 1 %}Pick one, then read its schedule.{% else %}Its score and schedule are below.{% endif %}
     {% endif %}
   </p>
   <div class="sub">
     {{ season.start|standalone_date }} – {{ season.end|standalone_date }}
-    · generated {{ header.generated }}{% if header.commit %} from <code>{{ header.commit }}</code>{% endif %}
-    · <a href="{{ header.repo_url }}">source</a>
+    <span class="made">· {{ made() }}</span><span class="solved-day">· solved {{ header.solved_day }}</span>
+    <span class="made">· <a href="{{ header.repo_url }}">source</a></span>
     {% if header.json_name %}· <a href="{{ header.json_name }}" download>download JSON</a>{% endif %}
   </div>
 </header>
@@ -1362,39 +1385,647 @@
 <div class="notes {{ note.severity }}" role="{{ 'alert' if note.severity == 'error' else 'note' }}">{{ note.text }}</div>
 {% endfor %}
 
-{% if overview %}
+{% macro card_numbers(card) %}{% for number in card.numbers %}<span class="card-number">{% if loop.first %}<span class="sr-sep">, </span>{% endif %}{% if number.possible is not none %}<b>{{ number.value }} of {{ number.possible }}</b> possible{% else %}<b>{{ number.value }}</b>{% endif %} {{ number.label }}{% if number.of %} <span class="card-of">{{ number.of }}</span>{% endif %}{% if not loop.last %}<span class="sr-sep">, </span>{% endif %}</span> {% endfor %}{% endmacro %}
 <section class="overview" aria-labelledby="overview-title">
   <h2 id="overview-title">Choose a schedule</h2>
-  <p class="desc">Each card is one complete fixture list, scored 0–100 by the same rules.</p>
   <ul class="cards">
     {% for card in overview %}
     <li class="card{% if card.published %} card-published{% endif %}">
-      <h3>{{ card.label|breakable }}{% if card.tag %} <span class="cmp-tag{% if card.published %} tab-comparison{% endif %}">{{ card.tag }}</span>{% endif %}</h3>
-      {% if card.published %}<p class="card-note">For comparison only: not a solver result, never ranked.</p>{% endif %}
-      <p class="card-score"><span class="total">{{ card.points_text }}<small>/ 100</small></span> <span class="card-band gauge-{{ card.band }}"><span class="gauge-label">{{ card.band }}</span></span></p>
-      {% if card.hard_broken %}
-      <p class="card-hard fail">Breaks hard rules ({{ card.hard_violations }}):
-        {% for rule in card.hard_broken %}<a class="rule-link" href="#rule-{{ rule.id }}">{{ rule.name }}</a> ×{{ rule.count }}{{ ', ' if not loop.last }}{% endfor %}</p>
-      {% else %}
-      <p class="card-hard ok">✓ Breaks no hard rule</p>
+      <button type="button" class="tab{% if card.published %} tab-published{% endif %}" id="tab-{{ loop.index }}" data-panel="panel-{{ loop.index }}" aria-pressed="{{ 'true' if loop.first else 'false' }}">
+        <span class="card-head">
+          <span class="card-top"><span class="card-name">{{ card.label|breakable }}<span class="sr-sep">, </span></span>{% if card.tag %} <span class="tab-tag{% if card.published %} tab-comparison{% endif %}">{{ card.tag }}<span class="sr-sep">, </span></span>{% endif %}</span>
+          <span class="card-score"><span class="score"><span class="sr-only">score </span>{{ card.points_text }}</span><small>/ 100</small> <span class="card-band gauge-{{ card.band }}"><span class="gauge-label">{{ card.band }}<span class="sr-sep">, </span></span></span> <span class="before-moves" hidden></span></span>
+        </span>
+        {% if card.hard_broken %}
+        <span class="card-hard fail">✗ Breaks hard rules ({{ card.hard_violations }})<span class="sr-sep">, </span></span>
+        {% else %}
+        <span class="card-hard ok">✓ Breaks no hard rule<span class="sr-sep">, </span></span>
+        {% endif %}
+        {% if card.holds %}
+        <span class="card-holds">Still so in <b>{{ card.holds.share }}</b> cup/Europe outcomes</span>
+        {% else %}
+        <span class="card-holds card-note">Cup and European outcomes: not computed</span>
+        {% endif %}
+        <span class="card-numbers">{{ card_numbers(card) }}</span>
+      </button>
+      {% if card.sentences %}
+      <p class="card-summary">{{ card.sentences|join(' ') }}</p>
       {% endif %}
-      <dl class="card-numbers">
-        {% for number in card.numbers %}<div><dd>{{ number.value }}</dd><dt>{{ number.label }}</dt></div>{% endfor %}
-      </dl>
-      {% if card.holds %}
-      <p class="card-holds">Holds in <b>{{ card.holds.share }}</b> of {{ card.holds.outcomes }} {{ card.holds.mode }} cup and European outcomes.</p>
-      {% else %}
-      <p class="card-note">Cup and European outcomes: not computed{{ ' for a published list' if card.published }}.</p>
-      {% endif %}
-      {% if card.assumed_weekday %}<p class="card-note">The preferred-weekday figure rests largely on days we assumed.</p>{% endif %}
-      <p class="card-summary">{{ card.summary }}</p>
-      {% if card.seed %}<p class="card-seed">run seed {{ card.seed }}</p>{% endif %}
-      <button type="button" class="card-open" data-option="{{ loop.index0 }}">Open this schedule<span class="sr-only">: {{ card.label }}</span></button>
+      <details class="card-more">
+        <summary>More<span class="sr-only"> about {{ card.label }}</span></summary>
+        {% if card.published %}<p class="card-note">For comparison only: not a solver result, never ranked.</p>{% endif %}
+        <p class="card-numbers">{{ card_numbers(card) }}</p>
+        {% if card.hard_broken %}
+        <p class="card-hard fail">Broken: {% for rule in card.hard_broken %}<a class="rule-link" href="#rule-{{ rule.id }}">{{ rule.name }}</a> ×{{ rule.count }}{{ ', ' if not loop.last }}{% endfor %}</p>
+        {% endif %}
+        {% if card.assumed_weekday %}<p class="card-note">The preferred-weekday figure rests largely on days we assumed.</p>{% endif %}
+        {% if card.summary.note %}<p class="card-note">{{ card.summary.note }}</p>{% endif %}
+        {% for title, items in [('Leads on', card.summary.leads), ('Trails on', card.summary.trails)] if items %}
+        <h3 class="card-list-title">{{ title }}</h3>
+        <ul class="card-list">{% for item in items %}<li>{{ item }}</li>{% endfor %}</ul>
+        {% endfor %}
+        {% if card.seed %}<p class="card-seed">run seed {{ card.seed }}</p>{% endif %}
+      </details>
     </li>
     {% endfor %}
   </ul>
+  {% if comparison %}
+  <button type="button" class="jump-link compare-open">Compare the {{ options|length }} options rule by rule ↓</button>
+  {% endif %}
 </section>
-{% endif %}
+
+{% for option in options %}
+<section class="panel" id="panel-{{ loop.index }}" aria-label="{{ option.label }}" data-short="{{ option.short }}" {% if not loop.first %}hidden{% endif %}>
+{# Panels other than the first stay inert in a <template> until their tab is opened (#42). #}
+{% if not loop.first %}<template>{% endif %}
+
+  {% if option.glance %}
+  {% set glance = option.glance %}
+  <details class="glance">
+    <summary><h2>The season at a glance</h2><span class="summary-sub">{% for name in glance.leagues %}{{ glance.months|sum(attribute='rounds.' ~ loop.index0) }}{{ ' + ' if not loop.last }}{% endfor %} rounds · breaks{{ ' · double-headers' if glance.doubles is not none }}</span></summary>
+    <p class="desc">{{ option.short }}. Rounds per month{% if glance.doubles is not none %}, and double-headers: a club’s two teams at home on back-to-back days{% endif %}.</p>
+    <table class="glance-table">
+      <caption class="sr-only">League rounds{{ ' and home double-headers' if glance.doubles is not none }} per month, {{ option.label }}</caption>
+      <thead>
+        <tr><th scope="col">Month</th>{% for name in glance.leagues %}<th scope="col">{{ name }}<span class="sr-only"> rounds</span></th>{% endfor %}{% if glance.doubles is not none %}<th scope="col">Double-headers</th>{% endif %}</tr>
+      </thead>
+      <tbody>
+        {% for month in glance.months %}
+        <tr><th scope="row">{{ month.label }}</th>{% for n in month.rounds %}<td>{{ n or '–' }}</td>{% endfor %}{% if glance.doubles is not none %}<td>{{ month.doubles or '–' }}</td>{% endif %}</tr>
+        {% endfor %}
+      </tbody>
+      <tfoot>
+        <tr><th scope="row">Season</th>{% for name in glance.leagues %}<td>{{ glance.months|sum(attribute='rounds.' ~ loop.index0) }}</td>{% endfor %}{% if glance.doubles is not none %}<td>{{ glance.doubles }}</td>{% endif %}</tr>
+      </tfoot>
+    </table>
+    <dl class="glance-breaks">
+      {% for league in glance.breaks %}
+      <dt>{{ league.league }} breaks</dt>
+      <dd>{% for item in league['items'] %}<span class="glance-break">{{ item.dates }} {{ item.name }}</span>{{ ' · ' if not loop.last }}{% else %}None.{% endfor %}</dd>
+      {% endfor %}
+    </dl>
+  </details>
+  {% endif %}
+
+  <details class="summary-block"{% if option.full %} open{% endif %}>
+  <summary><h2>{{ option.short }}: how it scores</h2><span class="summary-sub">Score, upsides and problems, matches that can move, rules</span></summary>
+  <div class="summary-body">
+  {% if option.published %}
+  {% set pub = option.published %}
+  <div class="notes published-note" role="note">
+    <h3>{{ option.label }}: for comparison, not a solver result</h3>
+    <p>{{ pub.name }}: {{ pub.matches }} matches from a published fixture list, scored by the same rules as the options, without known cup or UEFA results. No solver sees it, and it is never ranked.</p>
+    {% if pub.split %}
+    <p><b>{{ pub.split.matches }} of {{ pub.matches }} matches have no published day.</b> Each sits on a day we assumed within its published window, and is marked “day assumed” (≈ in the month calendar).</p>
+    <p>Hard violations: <b>{{ pub.hard }}</b>, of which {{ pub.split.hard_any_day }} on any day in the published windows and {{ pub.split.hard_assumed }} only on our assumed day. Soft score: <b>{{ '%.1f'|format(pub.soft) }}</b>, of which {{ '%.1f'|format(pub.split.soft_published) }} from published days.</p>
+    <details>
+      <summary>What rests on assumed days</summary>
+      <table class="breakdown">
+        <thead><tr><th>Rule</th><th class="num">All</th><th class="num">Assumed days</th></tr></thead>
+        <tbody>
+          {% for rule, total, share in pub.split.rows %}
+          <tr><td>{{ rule }}</td><td class="num">{{ total }}</td><td class="num">{{ share }}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </details>
+    {% endif %}
+    {% if pub.hard %}
+    <div class="why-low">
+      <p><b>Why the score is so low.</b> Any broken hard rule caps the score at {{ pub.ceiling|int }}, and each further one shrinks it, however good the rest of the list is. These are our hard rules, not NFF’s, and the list was not planned against them. This list breaks {{ pub.hard }}: {% for name, number in pub.broken %}{{ name }} {{ number }}{{ ', ' if not loop.last else '.' }}{% endfor %}
+      {% if pub.fallbacks_broken %} Fallback coverage asks for a spare date for every match a later cup or European round could move, which a published list need not have.{% endif %}
+      {% if pub.split and pub.split.hard_assumed %} {{ pub.split.hard_assumed }} of the {{ pub.hard }} exist{{ 's' if pub.split.hard_assumed == 1 else '' }} only on days we assumed.{% endif %}
+       So the score is not a verdict on the list; compare it rule by rule in the table above.</p>
+      {% if pub.split %}
+      <p>Of its {{ '%.1f'|format(pub.soft) }} soft points, {{ '%.1f'|format(pub.split.soft_assumed) }} rest on days we assumed.{% if pub.split.weekday_assumed %} We put those matches on the preferred weekday where we could, so its “{{ pub.weekday_rule }}” figure is largely our own doing.{% endif %}</p>
+      {% endif %}
+    </div>
+    {% endif %}
+    {% if pub.expected %}
+    <details>
+      <summary>Known reasons for its hard violations</summary>
+      <ul>{% for entry in pub.expected %}<li>{{ entry }}</li>{% endfor %}</ul>
+    </details>
+    {% endif %}
+    <details>
+      <summary>Source, read {{ pub.retrieved }}{{ '' if pub.verified else ' (not verified)' }}</summary>
+      {% if pub.contains %}<p>{{ pub.contains }}</p>{% endif %}
+      <ul>{% for entry in pub.sources %}<li>{{ entry }}</li>{% endfor %}</ul>
+      {% if pub.warnings %}
+      <p>Coverage notes:</p>
+      <ul>{% for entry in pub.warnings %}<li>{{ entry }}</li>{% endfor %}</ul>
+      {% endif %}
+    </details>
+    <p>Robustness and possible moves are worked out for solver options only: {% if pub.hard %}this list breaks hard rules before any cup result, and {% endif %}its matches are not ours to move.{% if option.contingency and option.contingency.rows %} The fallback dates shown here are ours, not NFF’s.{% endif %}</p>
+    <p>Search statistics and round slots apply to solver options only.</p>
+  </div>
+  {% endif %}
+  <div class="scoreline">
+    <div class="total">{{ option.points_text }}<small>/ 100</small></div>
+    <span class="gauge gauge-{{ option.band }}" title="The 0–100 score; the marks are {{ band_fair }} and {{ band_strong }}, where weak, fair and strong meet">
+      <span class="gauge-track" aria-hidden="true"><span class="gauge-fill" style="width:{{ '%.1f'|format(option.points) }}%"></span></span>
+      <span class="gauge-label">{{ option.band }}</span>
+    </span>
+    {% if option.feasible %}
+      <span class="badge ok">feasible · 0 hard violations</span>
+    {% else %}
+      <span class="badge fail">{{ option.hard_violations }} hard violation{{ '' if option.hard_violations == 1 else 's' }}</span>
+    {% endif %}
+    <span class="before-moves" hidden></span>
+  </div>
+  <div class="moved-bar" hidden><p class="moved-note"></p><button type="button" class="bar-btn moves-reset">Reset moves</button></div>
+
+  <details class="how-scored">
+    <summary>How is this scored?</summary>
+    <div class="how-body">
+      {% set sc = option.scoring %}
+      {% if sc.feasible %}
+      <p>With no hard-rule violations the score is 20 + 80 × s, where s = 1 ÷ (1 + e^−(soft per match ÷ {{ '%g'|format(sc.soft_scale) }})). This schedule has {{ '%.1f'|format(sc.raw_soft) }} raw soft points over {{ sc.num_matches }} match{{ '' if sc.num_matches == 1 else 'es' }}, {{ '%.2f'|format(sc.soft_per_match) }} per match, so s = {{ '%.3f'|format(sc.saturation) }} and the score is {{ '%.1f'|format(sc.points) }}, shown as {{ option.points_text }}.</p>
+      <p>Soft points are scored per match, so seasons of different sizes compare fairly. Per match, 0 gives {{ '%.0f'|format(sc.example_zero) }}; about {{ '%g'|format(sc.example_per_match) }} gives {{ '%.0f'|format(sc.example_points) }}; more keeps helping, with diminishing returns.</p>
+      {% else %}
+      <p>{{ sc.hard_violations }} hard-rule violation{{ '' if sc.hard_violations == 1 else 's' }} cap the score at 20 and shrink it with each one: 20 × e^(−0.25 × {{ sc.hard_violations }}) = {{ '%.1f'|format(sc.points) }}, shown as {{ option.points_text }}. {% if not option.published %}Fix the broken rules below before comparing the soft rules.{% endif %}</p>
+      {% endif %}
+      <p>Each rule's bar is its share of the season's total soft movement: the absolute totals of all soft rules add up to {{ '%.1f'|format(sc.gross) }} points here. A green + adds points and a red − takes them away. Shares compare rules with each other; they are not points on the 0–100 scale.</p>
+    </div>
+  </details>
+
+  <div class="headlines">
+    {% for headline in option.headlines %}
+    <div class="headline">
+      <div class="v">{{ headline.value }}</div>
+      <div class="l">{{ headline.label }}</div>
+    </div>
+    {% endfor %}
+  </div>
+
+  {% if option.hard_violation_detail %}
+  <div class="hardbox">
+    <h3>Broken hard rules — this schedule is not usable as-is</h3>
+    {% for row in option.hard_violation_detail %}
+    <div class="item down">
+      <div class="top">
+        <span class="name-row">
+          <span class="name">{{ row.name }}</span>
+          <span class="info-wrap">
+            <button type="button" class="info-icon" aria-label="{{ row.name }} description">i</button>
+            <span class="tooltip" aria-hidden="true">{{ row.description }}</span>
+          </span>
+        </span>
+        <span class="delta">{{ row.count }} violation{{ '' if row.count == 1 else 's' }}</span>
+      </div>
+      <div class="rule-desc phone-desc">{{ row.description }}</div>
+      <div class="rule-actions">{{ lens_link(row) }} {{ value_link(row) }}</div>
+      {{ fixture_list(row) }}
+      {% if row.examples %}
+      <ul class="examples">{% for example in row.examples %}<li>{{ example }}</li>{% endfor %}</ul>
+      {% if row.more %}<div class="more">…and {{ row.more }} more</div>{% endif %}
+      {% endif %}
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  <div class="scope-banner" hidden>
+    <span class="scope-text"></span>
+    <span class="scope-count" aria-live="polite" hidden></span>
+    <button type="button" class="chip scope-clear">All clubs</button>
+  </div>
+
+  <div class="cols season-part">
+    <div class="col">
+      <h3>{{ 'Every upside' if option.full else 'Biggest upsides' }}</h3>
+      {% for row in option.upsides %}{{ rule_row(row, 'up') }}
+      {% else %}
+      <div class="desc">Nothing scored positively.</div>
+      {% endfor %}
+    </div>
+
+    <div class="col">
+      <h3>{{ 'Every problem (including the hard rules above)' if option.full else 'Biggest problems' }}</h3>
+      {% for row in option.problems %}{{ rule_row(row, 'down') }}
+      {% else %}
+      <div class="desc">Nothing scored negatively.</div>
+      {% endfor %}
+    </div>
+  </div>
+
+  {% set soft = option.soft %}
+  {# With a club selected, report.js draws the club's upsides, problems and breakdown here. #}
+  <div class="scope-card"></div>
+
+  {% if option.moves %}
+  {% set panel_no = loop.index %}
+  <details class="moves"{% if option.moves|length <= 6 %} open{% endif %}>
+    {% set stuck = option.moves|rejectattr('to')|list|length %}
+    <summary><h3>Matches between European legs: {{ option.moves|length - stuck }} that could move{% if stuck %}, {{ stuck }} with no valid date{% endif %}</h3></summary>
+    <p class="desc">Each of these league matches is scheduled between the two legs of a European tie. Where one can move, it has one other date, picked to cost the other rules as little as possible.<span class="moves-js" hidden> Tick a box to see the season with that match moved.</span></p>
+    <ul class="move-list">
+      {% for row in option.moves %}
+      <li class="move-row" data-move="{{ row.uid }}">
+        <p class="move-match"><b>{{ row.fixture }}</b> · {{ row.competition }} round {{ row.round }}, scheduled {{ row.from }}</p>
+        <ul class="move-ties">
+          {% for tie in row.ties %}
+          <li>{{ tie.team }}: between the legs ({{ tie.first_leg }} and {{ tie.second_leg }}) of the {{ tie.name }}; {{ tie.pct }}% chance the tie is played</li>
+          {% endfor %}
+        </ul>
+        {% if row.to %}
+        <p class="move-choice">
+          <label><input type="checkbox" class="move-box" value="{{ row.uid }}" hidden{% if row.clashes %} aria-describedby="clash-{{ panel_no }}-{{ row.uid }}"{% endif %}> Move to {{ row.to }}</label>
+          <span class="move-delta">{{ row.total }} soft points</span>
+        </p>
+        {% if row.rules %}
+        <details class="move-rules">
+          <summary>Change by rule</summary>
+          <p>{% for rule in row.rules %}{{ rule.name }} {{ rule.delta }}{{ '' if loop.last else ' · ' }}{% endfor %}</p>
+        </details>
+        {% endif %}
+        {% if row.clashes %}
+        <p class="move-clash" id="clash-{{ panel_no }}-{{ row.uid }}">
+          {% for clash in row.clashes %}
+          <span data-with="{{ clash.uid }}">Cannot be combined with moving {{ clash.fixture }}: together they break {{ clash.rules }}. </span>
+          {% endfor %}
+        </p>
+        {% endif %}
+        {% else %}
+        <p class="move-none">No valid date: {{ row.reason }}.</p>
+        {% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+    <div class="moves-result">
+      <p class="moves-status" role="status"></p>
+      <table class="breakdown moves-rules-table" hidden>
+        <thead><tr><th>Rule</th><th class="num">As generated</th><th class="num">With ticked moves</th></tr></thead>
+        <tbody></tbody>
+      </table>
+      <p class="desc moves-caveat" hidden>Approximate when several are ticked. A moved match shows no badges. Other badges, headline numbers, fairness, a club’s own scorecard, the option comparison and the contingency list still describe the schedule as generated.</p>
+    </div>
+  </details>
+  {% endif %}
+
+  {% if option.contingency and (option.contingency.rows or option.contingency.uncovered) %}
+  {% set cont = option.contingency %}
+  {% set option_no = loop.index %}
+  <details class="season-part contingency">
+    <summary>Contingency moves — {{ cont.moves }} match{{ '' if cont.moves == 1 else 'es' }} may move if a later cup or European round is reached</summary>
+    {% if option.published %}<p class="desc">These fallback dates are ours, not NFF’s.</p>{% endif %}
+    {% if cont.rows %}
+    <table class="breakdown contingency-table">
+      <thead>
+        <tr><th>Fixture</th><th>From</th><th>To</th><th>Shift</th><th>If they advance</th><th>Kind</th><th><span class="sr-only">Move</span></th></tr>
+      </thead>
+      <tbody>
+      {% for row in cont.rows %}
+        <tr>
+          <td><a class="cont-link" href="#option={{ option_no }}&amp;view=by-competition&amp;target=fx-{{ row.key }}">{{ row.fixture }}</a></td>
+          <td class="cont-day" data-label="From">{{ row.from }}</td>
+          <td class="cont-day" data-label="To">{{ row.to }}</td>
+          <td class="cont-day" data-label="Shift">{{ row.shift }}</td>
+          <td class="cont-if" data-label="If they advance"><ul class="cont-chips">{% for group in row.triggers %}<li class="cont-chip">{{ group.round }}: {% for t in group.teams %}{{ t.team }} <b>{{ t.pct }}</b>{{ ', ' if not loop.last }}{% endfor %}</li>{% endfor %}</ul></td>
+          <td data-label="Kind">{% if row.risk %}<span>{{ row.kind }}<span class="cont-risk">⚠ may still clash in {{ row.risk }} of outcomes</span></span>{% else %}{{ row.kind }}{% endif %}</td>
+          <td class="cont-move"><button type="button" class="move-btn" data-key="{{ row.key }}" data-to="{{ row.iso }}" hidden>Move to {{ row.to }}</button></td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% endif %}
+    {% if cont.uncovered %}
+    <h4 class="group-head">No fallback found ({{ cont.uncovered|length }})</h4>
+    <ul class="examples">{% for item in cont.uncovered %}<li>{{ item }}</li>{% endfor %}</ul>
+    {% endif %}
+  </details>
+  {% endif %}
+
+  <details class="rules-breakdown">
+  <summary>Rules breakdown</summary>
+  <div class="section-list">
+  <details class="season-part all-soft">
+    <summary>Show all {{ soft.count }} soft rules: helping, hurting, neutral</summary>
+    <p class="soft-sum" data-soft-sum>Helped by <b class="gain-text">{{ '%+.1f'|format(soft.helped)|replace('-', '−') }}</b>, hurt by <b class="cost-text">{{ '%+.1f'|format(soft.hurt)|replace('-', '−') }}</b>, net <b>{{ '%+.1f'|format(soft.net)|replace('-', '−') }}</b>.</p>
+    <div class="split-bar" aria-hidden="true"><span class="split-gain" style="width:{{ '%.1f'|format(soft.gain_pct) }}%"></span><span class="split-cost" style="width:{{ '%.1f'|format(100 - soft.gain_pct) }}%"></span></div>
+    <p class="desc">The gains and costs together are the rules’ gross movement of <span data-gross>{{ '%.1f'|format(soft.helped - soft.hurt) }}</span> points; the net is the raw soft score in the explanation above.</p>
+    <h4 class="group-head">Helping ({{ soft.helping|length }})</h4>
+    {% for row in soft.helping %}{{ rule_row(row, 'up', true) }}{% else %}<div class="desc">None.</div>{% endfor %}
+    <h4 class="group-head">Hurting ({{ soft.hurting|length }})</h4>
+    {% for row in soft.hurting %}{{ rule_row(row, 'down', true) }}{% else %}<div class="desc">None.</div>{% endfor %}
+    <h4 class="group-head">Neutral, zero or did not apply ({{ soft.neutral|length }})</h4>
+    {% if soft.neutral %}<p class="neutral-list">{{ soft.neutral|join(', ') }}</p>{% else %}<div class="desc">None.</div>{% endif %}
+  </details>
+
+  <details class="season-part">
+    <summary>Full score breakdown — every rule</summary>
+    <div class="cal-wrap">
+    {% set satisfied = option.breakdown|selectattr('kind', 'equalto', 'hard')|rejectattr('count')|list %}
+    {% if satisfied %}
+    <details class="hard-ok">
+      <summary>{{ satisfied|length }} hard rule{{ '' if satisfied|length == 1 else 's' }} satisfied ✓</summary>
+      <p class="desc">{{ satisfied|map(attribute='name')|join(', ') }}</p>
+    </details>
+    {% endif %}
+    <table class="breakdown">
+      <thead>
+        <tr><th>Rule</th><th>Type</th><th class="num">Contribution</th><th class="num">Events</th><th class="col-extra">Examples</th></tr>
+      </thead>
+      <tbody>
+      {% for row in option.breakdown if row.kind == 'soft' or row.count %}
+        <tr {% if row.kind == 'hard' and row.count %}class="violated"{% endif %}>
+          <td>
+            <span class="name-row">
+              <a class="rule-link rule-cell" href="#rule-{{ row.id }}">{{ row.name }}</a>
+              <span class="info-wrap">
+                <button type="button" class="info-icon" aria-label="{{ row.name }} description">i</button>
+                <span class="tooltip" aria-hidden="true">{{ row.description }}</span>
+              </span>
+            </span>
+            <div class="rule-desc phone-desc">{{ row.description }}</div>
+            {% if row.coverage %}<div class="coverage">{{ row.coverage.achieved }} of {{ row.coverage.opportunities }} {{ row.coverage.unit }} ({{ '%.0f'|format(row.coverage.pct) }}%)</div>{% endif %}
+          </td>
+          <td data-label="Type"><span class="kind {{ row.kind }}">{{ row.kind }}</span></td>
+          <td class="num" data-label="Contribution">{% if row.share is not none %}{{ contribution(row) }}<div class="raw" data-raw="{{ row.id }}">{{ '%+.1f'|format(row.total) }}</div>{% else %}{{ '%+.1f'|format(row.total) if row.total else '—' }}{% endif %}</td>
+          <td class="num" data-label="Events">{{ row.count }}</td>
+          <td class="col-extra" data-label="Examples">
+            {% if row.pinned %}<div class="rule-actions">{{ lens_link(row) }}</div>{{ fixture_list(row) }}{% endif %}
+            {% if row.examples %}
+            <ul class="examples" style="margin:0;padding-left:16px">
+              {% for example in row.examples %}<li>{{ example }}</li>{% endfor %}
+            </ul>
+            {% if row.more %}<span class="more">…and {{ row.more }} more</span>{% endif %}
+            {% elif not row.pinned %}—{% endif %}
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    </div>
+  </details>
+
+  {% if option.robustness %}
+  {% set rb = option.robustness %}
+  <details class="season-part robustness">
+    <summary>Robustness — does the plan hold if teams advance? ({% if rb.mode == 'sampled' %}about {{ rb.feasible_pct }}% of {{ rb.report.outcomes }} sampled outcomes{% else %}{{ rb.feasible_pct }}% of outcomes{% endif %} feasible)</summary>
+    <p class="desc">{{ rb.report.outcomes }} {{ rb.mode }} cup and European outcomes, each re-scored with its fallback moves applied: {{ 'about ' if rb.mode == 'sampled' }}{{ rb.feasible_pct }}% stay feasible{% if rb.mode == 'sampled' %} (a sample, so the figure can be a few points off){% endif %}. Moves per outcome: expected {{ '%.1f'|format(rb.report.expected_moves) }}, at most {{ rb.report.max_moves }}. Points: mean {{ '%.0f'|format(rb.report.mean_points) }}, lowest {{ '%.0f'|format(rb.report.min_points) }}, base plan {{ '%.0f'|format(rb.report.base_points) }}.</p>
+    {% if rb.worst %}
+    <p class="desc">Worst case, every team goes as far as it can ({{ rb.worst.moves }} move{{ '' if rb.worst.moves == 1 else 's' }}): {% if rb.worst.feasible %}feasible{% else %}{{ rb.worst.violations }} hard violation{{ '' if rb.worst.violations == 1 else 's' }} ({{ rb.worst.rules|join(', ') }}){% endif %}, {{ rb.worst.points }}/100.</p>
+    {% endif %}
+    {% if rb.failing %}
+    <h4 class="group-head">Rules that fail most often</h4>
+    <ul class="examples">
+      {% for rule in rb.failing %}<li><a class="rule-link" href="#rule-{{ rule.id }}"><b>{{ rule.id|rule_name }}</b></a> in {{ rule.pct }}% of outcomes, {{ rule.mean }} violations on average{% if rule.description %} — {{ rule.description }}{% endif %}</li>{% endfor %}
+    </ul>
+    {% endif %}
+  </details>
+  {% endif %}
+
+  {% if option.replan %}
+  {% set rp = option.replan %}
+  <details class="season-part replan">
+    <summary>Changes since the input schedule — {{ rp.rows|length }} of {{ rp.total }} match{{ '' if rp.total == 1 else 'es' }} moved, {{ rp.frozen }} frozen</summary>
+    {% if rp.rows %}
+    <table class="breakdown contingency-table">
+      <thead>
+        <tr><th>Fixture</th><th>From</th><th>To</th><th>Note</th></tr>
+      </thead>
+      <tbody>
+      {% for row in rp.rows %}
+        <tr>
+          <td>{{ row.fixture }}</td>
+          <td data-label="From">{{ row.from }}</td>
+          <td data-label="To">{{ row.to }}</td>
+          <td data-label="Note">{{ row.note }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <p class="desc">No open match moved.</p>
+    {% endif %}
+    {% if rp.triggered %}<p class="desc">Contingencies triggered: {{ rp.triggered|join(', ') }}.</p>{% endif %}
+    {% if rp.retired %}<p class="desc">Contingencies retired: {{ rp.retired|join(', ') }}.</p>{% endif %}
+    {% if rp.fallbacks %}<p class="desc">Fallback dates planned: {{ rp.fallbacks[0] }} before, {{ rp.fallbacks[1] }} now.</p>{% endif %}
+  </details>
+  {% endif %}
+
+  {% if option.fairness %}
+  <details class="fairness">
+    <summary>Fairness across teams — is any one team favoured or penalised?</summary>
+    <div class="desc" style="margin-top:8px">
+      Per-rule counts for the clubs with a team in both leagues: each of their teams, or,
+      for the two club-coupling rules, the club. A rule flagged ⚠ has a wider gap between its
+      best- and worst-treated team than the rule's own average — worth a
+      look before this schedule is accepted.
+    </div>
+    <div class="fairness-rows"></div>
+  </details>
+  {% endif %}
+  </div>
+  </details>
+  </div>
+  </details>
+
+  <noscript><div class="warnings">This report draws its fixtures with JavaScript; enable it to see them.</div></noscript>
+
+  <h2 class="schedule-head">{{ option.short }}: schedule</h2>
+  <div class="schedule-start"></div>
+  <div class="controls">
+    <div class="bar-summary">
+      <span class="bar-opt">{{ option.short }}</span>
+      <span class="bar-score">{{ option.points_text }}<small>/100</small></span> <span class="before-moves" hidden></span>
+      {% if option.feasible %}
+        <span class="badge ok">feasible</span>
+      {% else %}
+        <span class="badge fail">{{ option.hard_violations }} hard violation{{ '' if option.hard_violations == 1 else 's' }}</span>
+      {% endif %}
+      <span class="bar-active"></span>
+    </div>
+    <div class="bar-actions">
+      <button type="button" class="bar-btn back-to-score" aria-label="Back to options"><span aria-hidden="true">↑</span><span class="bar-btn-text"> Options</span></button>
+      <div class="legend-wrap">
+        <button type="button" class="bar-btn legend-toggle" aria-expanded="false" aria-controls="legend-{{ loop.index }}"><span class="key-long">Legend</span><span class="key-short">Key</span><span class="caret"> ▾</span></button>
+        <div class="legend-panel" id="legend-{{ loop.index }}" hidden>
+          <div class="legend-cards">
+            <h3>Fixture cards</h3>
+            <div class="legend">
+              <span><span class="edge-demo edge-good" aria-hidden="true"></span>green edge: nets +{{ '%g' % tint_good }} or more</span>
+              <span><span class="edge-demo edge-cost" aria-hidden="true"></span>amber edge: costs {{ '%g' % tint_cost }} or more</span>
+              <span><span class="edge-demo edge-broken" aria-hidden="true"></span>red edge: breaks a hard rule</span>
+              <span><span class="swatch" style="margin-right:5px" aria-hidden="true"></span>square = home club colour</span>
+              <span><span class="swatch-diamond" style="margin-right:5px" aria-hidden="true"></span>diamond = away club colour</span>
+              <span><span class="swatch-neutral" style="margin-right:5px" aria-hidden="true"></span>circle = cup final, neutral ground</span>
+              <span>with one club chosen, each card reads “H vs …” or “A at …” from that club’s side; click a card for full names and venue</span>
+              <span>round, week and day totals: net points of the badges on the games shown; midweek means all games Mon–Thu</span>
+            </div>
+          </div>
+          {% if option.calendar_legend %}
+          <div class="legend-dots">
+            <h3>Month calendar dots</h3>
+            <div class="legend">
+              {% for comp in option.calendar_legend %}
+              <span><span class="cal-dot {{ comp.cls }}" aria-hidden="true"></span><b>{{ comp.short }}</b> {{ comp.name }}</span>
+              {% endfor %}
+            </div>
+          </div>
+          {% endif %}
+          <div class="legend-keys">
+            <h3>Keyboard</h3>
+            <p class="desc">Tab moves between sections. Each round and each day’s list is one tab stop: inside it the arrow keys move between fixtures and badges, and Home and End jump to the first and last. The calendar’s days work the same way. Enter opens a fixture’s details.</p>
+          </div>
+          <details class="abbr-key">
+            <summary>Club abbreviations</summary>
+            <ul class="abbr-list">
+              {% for club in club_key %}<li><b>{{ club.short }}</b>{{ club.name }}</li>{% endfor %}
+            </ul>
+            <p class="abbr-note">A trailing K marks the women’s team of a club that also has a men’s side; a letter in brackets is a reserve or youth level.</p>
+          </details>
+          {% if flag_legend %}
+          <div class="flag-legend">
+            <h3>What the badges mean (tap any badge on a fixture for details)</h3>
+            <ul>
+              {% for rule in flag_legend %}
+              <li>
+                <span>{% for polarity in rule.polarities %}<span class="flag flag-{{ polarity }}" style="margin-right:4px">{{ rule.label }}</span>{% endfor %}</span>
+                <span>{{ rule.description }}</span>
+              </li>
+              {% endfor %}
+            </ul>
+          </div>
+          {% endif %}
+        </div>
+      </div>
+      <div class="legend-wrap">
+        <button type="button" class="bar-btn export-toggle" aria-expanded="false" aria-controls="export-{{ loop.index }}">Export<span class="caret"> ▾</span></button>
+        <div class="export-panel" id="export-{{ loop.index }}" hidden>
+          <h3>Export this schedule</h3>
+          <p class="desc export-scope"></p>
+          <div class="export-actions">
+            <button type="button" class="bar-btn export-csv">CSV</button>
+            <button type="button" class="bar-btn export-ics">Calendar (.ics)</button>
+            {% if header.json_name %}<a class="bar-btn" href="{{ header.json_name }}" download>JSON, whole run</a>{% endif %}
+          </div>
+          <p class="desc">The CSV can be scored again with <code>cli.py score</code>. Choose a club or team first for just its games.</p>
+          {% if option.moves and header.json_name %}<p class="desc">The CSV and calendar follow ticked moves; the JSON is the schedule as generated.</p>{% endif %}
+          <p class="desc export-note" role="status"></p>
+        </div>
+      </div>
+      <button type="button" class="bar-btn filters-toggle" aria-expanded="false" aria-controls="filters-{{ loop.index }}">More</button>
+    </div>
+    <div class="view-toggle" role="radiogroup" aria-label="View">
+      <button type="button" class="view-btn" role="radio" aria-checked="false" tabindex="-1" data-view="combined-calendar" title="Combined · calendar: every competition, week by week">Weeks</button>
+      <button type="button" class="view-btn" role="radio" aria-checked="false" tabindex="-1" data-view="month-calendar" title="Month calendar">Month</button>
+      <button type="button" class="view-btn" role="radio" aria-checked="false" tabindex="-1" data-view="combined-list" title="Combined · list: one searchable table">List</button>
+      <button type="button" class="view-btn" role="radio" aria-checked="false" tabindex="-1" data-view="by-competition" title="By competition: each league round by round">Rounds</button>
+      <button type="button" class="view-btn" role="radio" aria-checked="false" tabindex="-1" data-view="club-timeline" title="Club timeline: one club’s two teams side by side">Club</button>
+      <button type="button" class="view-btn" role="radio" aria-checked="false" tabindex="-1" data-view="ground" title="Every match at one ground, with its closed days">Ground</button>
+    </div>
+    <div class="bar-filters">
+      <div class="bar-fields" id="filters-{{ loop.index }}">
+        {# Competitions shown, by fixture kind; all of them to start with (#267). #}
+        <div class="kind-filter" role="group" aria-label="Competitions shown">
+          <span class="kind-label" aria-hidden="true">Show</span>
+          <button type="button" class="kind-btn" data-kind="league" aria-pressed="true">Leagues</button>
+          <button type="button" class="kind-btn" data-kind="cup" aria-pressed="true">Cups</button>
+          <button type="button" class="kind-btn" data-kind="european" aria-pressed="true">Europe</button>
+        </div>
+        <div class="kind-filter gender-filter" role="group" aria-label="Teams shown">
+          <span class="kind-label" aria-hidden="true">Teams</span>
+          <button type="button" class="kind-btn gender-btn" data-gender="" aria-pressed="true">Both</button>
+          <button type="button" class="kind-btn gender-btn" data-gender="men" aria-pressed="false">Men</button>
+          <button type="button" class="kind-btn gender-btn" data-gender="women" aria-pressed="false">Women</button>
+        </div>
+        <label class="club-filter">
+          Club
+          <select class="club-select">
+            <option value="">All clubs</option>
+            {% for club in all_clubs %}
+            <option value="{{ club.id }}">{{ club.name }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        {# Options are filled in by report.js from the rules this option has fixtures for. #}
+        <label class="club-filter lens-filter">
+          Highlight rule
+          <select class="lens-select"><option value="">No rule</option></select>
+        </label>
+        <label class="lens-only"><input type="checkbox" class="lens-only-box" disabled> Only matching</label>
+        {# A narrow bar keeps two views, the legend, the export and the way back in here (#267). #}
+        <div class="bar-extra">
+          <button type="button" class="bar-btn more-view" data-view-go="combined-list">List view</button>
+          <button type="button" class="bar-btn more-view" data-view-go="by-competition">Rounds view</button>
+        </div>
+      <div class="bar-chips">
+        <button type="button" class="chip club-clear" hidden><span class="chip-text"></span> <span aria-hidden="true">×</span></button>
+        <button type="button" class="chip gender-clear" hidden><span class="chip-text"></span> <span aria-hidden="true">×</span></button>
+        <button type="button" class="chip lens-clear" hidden><span class="chip-text"></span> <span aria-hidden="true">×</span></button>
+        <button type="button" class="chip kind-clear" hidden><span class="chip-text"></span> <span aria-hidden="true">×</span></button>
+        <a class="chip bar-value rule-link" href="#rules" hidden>Rule and value</a>
+      </div>
+      </div>
+    </div>
+  </div>
+
+
+  <div class="month-pick">
+    <label>Month <select class="month-select"><option value="">All months</option></select></label>
+    <button type="button" class="bar-btn month-clear" disabled>Clear<span class="sr-only"> the month</span></button>
+    <span class="lens-count" aria-live="polite" hidden></span>
+  </div>
+  <div class="moved-bar moved-bar-schedule" hidden><p class="moved-note"></p><button type="button" class="bar-btn moves-reset">Reset moves</button></div>
+
+  <div class="lens-caption" hidden>
+    <span class="lens-text" role="status"></span>
+  </div>
+
+  {# Fixtures are drawn into each `.pane-body` by report.js from #report-data. #}
+  <div class="preseason" hidden></div>
+
+  <div class="cal-wrap view-pane" data-view="by-competition" hidden>
+    <p class="kind-hint" hidden><span class="kind-hint-text"></span> <button type="button" class="kind-hint-btn"></button></p>
+    <div class="pane-body"></div>
+  </div>
+
+  <div class="cal-wrap view-pane" data-view="month-calendar" hidden>
+    <p class="kind-hint" hidden><span class="kind-hint-text"></span> <button type="button" class="kind-hint-btn"></button></p>
+    <div class="desc" style="margin-top:8px">
+      Tap a day to list its matches.
+    </div>
+    <label class="points-toggle"><input type="checkbox" class="points-box"> Show rule points on each day</label>
+    {% if option.calendar_legend %}
+    <div class="legend month-legend">
+      {% for comp in option.calendar_legend %}
+      <span><span class="cal-dot {{ comp.cls }}" aria-hidden="true"></span><b>{{ comp.short }}</b> {{ comp.name }}</span>
+      {% endfor %}
+    </div>
+    {% endif %}
+    <div class="pane-body"></div>
+  </div>
+
+  <div class="cal-wrap view-pane" data-view="combined-calendar" hidden>
+    <p class="kind-hint" hidden><span class="kind-hint-text"></span> <button type="button" class="kind-hint-btn"></button></p>
+    <div class="desc" style="margin-top:8px">
+      Every match and every cup or European date, in date order. A team reads "v TBD" until
+      the opponent is drawn.
+    </div>
+    <div class="pane-body"></div>
+  </div>
+
+  <div class="cal-wrap view-pane" data-view="combined-list" hidden>
+    <p class="kind-hint" hidden><span class="kind-hint-text"></span> <button type="button" class="kind-hint-btn"></button></p>
+    <div class="pane-body"></div>
+  </div>
+
+  <div class="cal-wrap view-pane" data-view="ground" hidden>
+    <p class="desc ground-intro">Every match at one ground by date, beside the days the season closes it, to check for collisions. The filters above do not apply here.
+      {% if events_doc_url %}<a href="{{ events_doc_url }}">Events with no date yet</a> are not listed.{% endif %}</p>
+    <div class="pane-body"></div>
+  </div>
+
+  <div class="cal-wrap view-pane" data-view="club-timeline" hidden>
+    <p class="kind-hint" hidden><span class="kind-hint-text"></span> <button type="button" class="kind-hint-btn"></button></p>
+    <div class="pane-body"></div>
+  </div>
+
+{% if not loop.first %}</template>{% endif %}
+</section>
+{% endfor %}
 
 {% if comparison %}
 <details class="compare">
@@ -1514,567 +2145,6 @@
   {% endif %}
 </div>
 {% endif %}
-
-<div class="tabs" role="tablist" aria-label="Schedule options">
-  {% for option in options %}
-  <button class="tab{% if option.published %} tab-published{% endif %}" role="tab" id="tab-{{ loop.index }}" data-panel="panel-{{ loop.index }}"
-          aria-controls="panel-{{ loop.index }}" tabindex="{{ 0 if loop.first else -1 }}"
-          aria-selected="{{ 'true' if loop.first else 'false' }}">
-    <span>{{ option.label|breakable }}<span class="sr-sep">, </span></span>{% if option.seed %}<span class="tab-seed">seed {{ option.seed }}<span class="sr-sep">, </span></span>{% endif %}{% if option.tag %}<span class="tab-tag{% if option.published %} tab-comparison{% endif %}"><span class="tag-long">{{ option.tag }}<span class="sr-sep">, </span></span><span class="tag-short">{{ option.tag_short }}<span class="sr-sep">, </span></span></span>{% endif %}<span class="score"><span class="sr-sep">score </span>{{ option.points_text }}</span>
-  </button>
-  {% endfor %}
-</div>
-
-{% for option in options %}
-<section class="panel" id="panel-{{ loop.index }}" role="tabpanel" aria-labelledby="tab-{{ loop.index }}" {% if not loop.first %}hidden{% endif %}>
-{# Panels other than the first stay inert in a <template> until their tab is opened (#42). #}
-{% if not loop.first %}<template>{% endif %}
-
-  <h2 class="sr-only">{{ option.label }}: score and rules</h2>
-  {% if option.published %}
-  {% set pub = option.published %}
-  <div class="notes published-note" role="note">
-    <h3>{{ option.label }}: for comparison, not a solver result</h3>
-    <p>{{ pub.name }}: {{ pub.matches }} matches from a published fixture list, scored by the same rules as the options, without known cup or UEFA results. No solver sees it, and it is never ranked.</p>
-    {% if pub.split %}
-    <p><b>{{ pub.split.matches }} of {{ pub.matches }} matches have no published day.</b> Each sits on a day we assumed within its published window, and is marked “day assumed” (≈ in the month calendar).</p>
-    <p>Hard violations: <b>{{ pub.hard }}</b>, of which {{ pub.split.hard_any_day }} on any day in the published windows and {{ pub.split.hard_assumed }} only on our assumed day. Soft score: <b>{{ '%.1f'|format(pub.soft) }}</b>, of which {{ '%.1f'|format(pub.split.soft_published) }} from published days.</p>
-    <details>
-      <summary>What rests on assumed days</summary>
-      <table class="breakdown">
-        <thead><tr><th>Rule</th><th class="num">All</th><th class="num">Assumed days</th></tr></thead>
-        <tbody>
-          {% for rule, total, share in pub.split.rows %}
-          <tr><td>{{ rule }}</td><td class="num">{{ total }}</td><td class="num">{{ share }}</td></tr>
-          {% endfor %}
-        </tbody>
-      </table>
-    </details>
-    {% endif %}
-    {% if pub.hard %}
-    <div class="why-low">
-      <p><b>Why the score is so low.</b> Any broken hard rule caps the score at {{ pub.ceiling|int }}, and each further one shrinks it, however good the rest of the list is. These are our hard rules, not NFF’s, and the list was not planned against them. This list breaks {{ pub.hard }}: {% for name, number in pub.broken %}{{ name }} {{ number }}{{ ', ' if not loop.last else '.' }}{% endfor %}
-      {% if pub.fallbacks_broken %} Fallback coverage asks for a spare date for every match a later cup or European round could move, which a published list need not have.{% endif %}
-      {% if pub.split and pub.split.hard_assumed %} {{ pub.split.hard_assumed }} of the {{ pub.hard }} exist{{ 's' if pub.split.hard_assumed == 1 else '' }} only on days we assumed.{% endif %}
-       So the score is not a verdict on the list; compare it rule by rule in the table above.</p>
-      {% if pub.split %}
-      <p>Of its {{ '%.1f'|format(pub.soft) }} soft points, {{ '%.1f'|format(pub.split.soft_assumed) }} rest on days we assumed.{% if pub.split.weekday_assumed %} We put those matches on the preferred weekday where we could, so its “{{ pub.weekday_rule }}” figure is largely our own doing.{% endif %}</p>
-      {% endif %}
-    </div>
-    {% endif %}
-    {% if pub.expected %}
-    <details>
-      <summary>Known reasons for its hard violations</summary>
-      <ul>{% for entry in pub.expected %}<li>{{ entry }}</li>{% endfor %}</ul>
-    </details>
-    {% endif %}
-    <details>
-      <summary>Source, read {{ pub.retrieved }}{{ '' if pub.verified else ' (not verified)' }}</summary>
-      {% if pub.contains %}<p>{{ pub.contains }}</p>{% endif %}
-      <ul>{% for entry in pub.sources %}<li>{{ entry }}</li>{% endfor %}</ul>
-      {% if pub.warnings %}
-      <p>Coverage notes:</p>
-      <ul>{% for entry in pub.warnings %}<li>{{ entry }}</li>{% endfor %}</ul>
-      {% endif %}
-    </details>
-    <p>Robustness and possible moves are worked out for solver options only: {% if pub.hard %}this list breaks hard rules before any cup result, and {% endif %}its matches are not ours to move.{% if option.contingency and option.contingency.rows %} The fallback dates shown here are ours, not NFF’s.{% endif %}</p>
-    <p>Search statistics and round slots apply to solver options only.</p>
-  </div>
-  {% endif %}
-  <div class="scoreline">
-    <div class="total">{{ option.points_text }}<small>/ 100</small></div>
-    <span class="gauge gauge-{{ option.band }}" title="The 0–100 score; the marks are {{ band_fair }} and {{ band_strong }}, where weak, fair and strong meet">
-      <span class="gauge-track" aria-hidden="true"><span class="gauge-fill" style="width:{{ '%.1f'|format(option.points) }}%"></span></span>
-      <span class="gauge-label">{{ option.band }}</span>
-    </span>
-    {% if option.feasible %}
-      <span class="badge ok">feasible · 0 hard violations</span>
-    {% else %}
-      <span class="badge fail">{{ option.hard_violations }} hard violation{{ '' if option.hard_violations == 1 else 's' }}</span>
-    {% endif %}
-    <button type="button" class="bar-btn jump-cal">Jump to schedule ↓</button>
-  </div>
-  {% if option.moves %}
-  <p class="moved-note" hidden></p>
-  {% endif %}
-
-  <details class="how-scored">
-    <summary>How is this scored?</summary>
-    <div class="how-body">
-      {% set sc = option.scoring %}
-      {% if sc.feasible %}
-      <p>With no hard-rule violations the score is 20 + 80 × s, where s = 1 ÷ (1 + e^−(soft per match ÷ {{ '%g'|format(sc.soft_scale) }})). This schedule has {{ '%.1f'|format(sc.raw_soft) }} raw soft points over {{ sc.num_matches }} match{{ '' if sc.num_matches == 1 else 'es' }}, {{ '%.2f'|format(sc.soft_per_match) }} per match, so s = {{ '%.3f'|format(sc.saturation) }} and the score is {{ '%.1f'|format(sc.points) }}, shown as {{ option.points_text }}.</p>
-      <p>Soft points are scored per match, so seasons of different sizes compare fairly. Per match, 0 gives {{ '%.0f'|format(sc.example_zero) }}; about {{ '%g'|format(sc.example_per_match) }} gives {{ '%.0f'|format(sc.example_points) }}; more keeps helping, with diminishing returns.</p>
-      {% else %}
-      <p>{{ sc.hard_violations }} hard-rule violation{{ '' if sc.hard_violations == 1 else 's' }} cap the score at 20 and shrink it with each one: 20 × e^(−0.25 × {{ sc.hard_violations }}) = {{ '%.1f'|format(sc.points) }}, shown as {{ option.points_text }}. {% if not option.published %}Fix the broken rules below before comparing the soft rules.{% endif %}</p>
-      {% endif %}
-      <p>Each rule's bar is its share of the season's total soft movement: the absolute totals of all soft rules add up to {{ '%.1f'|format(sc.gross) }} points here. A green + adds points and a red − takes them away. Shares compare rules with each other; they are not points on the 0–100 scale.</p>
-    </div>
-  </details>
-
-  <div class="headlines">
-    {% for headline in option.headlines %}
-    <div class="headline">
-      <div class="v">{{ headline.value }}</div>
-      <div class="l">{{ headline.label }}</div>
-    </div>
-    {% endfor %}
-  </div>
-
-  {% if option.moves %}
-  {% set panel_no = loop.index %}
-  <details class="moves"{% if option.moves|length <= 6 %} open{% endif %}>
-    {% set stuck = option.moves|rejectattr('to')|list|length %}
-    <summary><h3>Matches between European legs: {{ option.moves|length - stuck }} that could move{% if stuck %}, {{ stuck }} with no valid date{% endif %}</h3></summary>
-    <p class="desc">Each of these league matches is scheduled between the two legs of a European tie. Where one can move, it has one other date, picked to cost the other rules as little as possible.<span class="moves-js" hidden> Tick a box to see the season with that match moved.</span></p>
-    <ul class="move-list">
-      {% for row in option.moves %}
-      <li class="move-row" data-move="{{ row.uid }}">
-        <p class="move-match"><b>{{ row.fixture }}</b> · {{ row.competition }} round {{ row.round }}, scheduled {{ row.from }}</p>
-        <ul class="move-ties">
-          {% for tie in row.ties %}
-          <li>{{ tie.team }}: between the legs ({{ tie.first_leg }} and {{ tie.second_leg }}) of the {{ tie.name }}; {{ tie.pct }}% chance the tie is played</li>
-          {% endfor %}
-        </ul>
-        {% if row.to %}
-        <p class="move-choice">
-          <label><input type="checkbox" class="move-box" value="{{ row.uid }}" hidden{% if row.clashes %} aria-describedby="clash-{{ panel_no }}-{{ row.uid }}"{% endif %}> Move to {{ row.to }}</label>
-          <span class="move-delta">{{ row.total }} soft points</span>
-        </p>
-        {% if row.rules %}
-        <details class="move-rules">
-          <summary>Change by rule</summary>
-          <p>{% for rule in row.rules %}{{ rule.name }} {{ rule.delta }}{{ '' if loop.last else ' · ' }}{% endfor %}</p>
-        </details>
-        {% endif %}
-        {% if row.clashes %}
-        <p class="move-clash" id="clash-{{ panel_no }}-{{ row.uid }}">
-          {% for clash in row.clashes %}
-          <span data-with="{{ clash.uid }}">Cannot be combined with moving {{ clash.fixture }}: together they break {{ clash.rules }}. </span>
-          {% endfor %}
-        </p>
-        {% endif %}
-        {% else %}
-        <p class="move-none">No valid date: {{ row.reason }}.</p>
-        {% endif %}
-      </li>
-      {% endfor %}
-    </ul>
-    <div class="moves-result">
-      <p class="moves-status" role="status"></p>
-      <table class="breakdown moves-rules-table" hidden>
-        <thead><tr><th>Rule</th><th class="num">As generated</th><th class="num">With ticked moves</th></tr></thead>
-        <tbody></tbody>
-      </table>
-      <p class="desc moves-caveat" hidden>Approximate when several are ticked. A moved match shows no badges. Other badges, headline numbers, fairness, a club’s own scorecard, the option comparison and the contingency list still describe the schedule as generated.</p>
-    </div>
-  </details>
-  {% endif %}
-
-  {% if option.hard_violation_detail %}
-  <div class="hardbox">
-    <h3>Broken hard rules — this schedule is not usable as-is</h3>
-    {% for row in option.hard_violation_detail %}
-    <div class="item down">
-      <div class="top">
-        <span class="name-row">
-          <span class="name">{{ row.name }}</span>
-          <span class="info-wrap">
-            <button type="button" class="info-icon" aria-label="{{ row.name }} description">i</button>
-            <span class="tooltip" aria-hidden="true">{{ row.description }}</span>
-          </span>
-        </span>
-        <span class="delta">{{ row.count }} violation{{ '' if row.count == 1 else 's' }}</span>
-      </div>
-      <div class="rule-desc phone-desc">{{ row.description }}</div>
-      <div class="rule-actions">{{ lens_link(row) }} {{ value_link(row) }}</div>
-      {{ fixture_list(row) }}
-      {% if row.examples %}
-      <ul class="examples">{% for example in row.examples %}<li>{{ example }}</li>{% endfor %}</ul>
-      {% if row.more %}<div class="more">…and {{ row.more }} more</div>{% endif %}
-      {% endif %}
-    </div>
-    {% endfor %}
-  </div>
-  {% endif %}
-
-  <div class="scope-banner" hidden>
-    <span class="scope-text"></span>
-    <span class="scope-count" aria-live="polite" hidden></span>
-    <button type="button" class="chip scope-clear">All clubs</button>
-  </div>
-
-  <div class="cols season-part">
-    <div class="col">
-      <h3>{{ 'Every upside' if option.full else 'Biggest upsides' }}</h3>
-      {% for row in option.upsides %}{{ rule_row(row, 'up') }}
-      {% else %}
-      <div class="desc">Nothing scored positively.</div>
-      {% endfor %}
-    </div>
-
-    <div class="col">
-      <h3>{{ 'Every problem (including the hard rules above)' if option.full else 'Biggest problems' }}</h3>
-      {% for row in option.problems %}{{ rule_row(row, 'down') }}
-      {% else %}
-      <div class="desc">Nothing scored negatively.</div>
-      {% endfor %}
-    </div>
-  </div>
-
-  {% set soft = option.soft %}
-  {# With a club selected, report.js draws the club's upsides, problems and breakdown here. #}
-  <div class="scope-card"></div>
-
-  <div class="section-list">
-  <details class="season-part all-soft">
-    <summary>Show all {{ soft.count }} soft rules: helping, hurting, neutral</summary>
-    <p class="soft-sum" data-soft-sum>Helped by <b class="gain-text">{{ '%+.1f'|format(soft.helped)|replace('-', '−') }}</b>, hurt by <b class="cost-text">{{ '%+.1f'|format(soft.hurt)|replace('-', '−') }}</b>, net <b>{{ '%+.1f'|format(soft.net)|replace('-', '−') }}</b>.</p>
-    <div class="split-bar" aria-hidden="true"><span class="split-gain" style="width:{{ '%.1f'|format(soft.gain_pct) }}%"></span><span class="split-cost" style="width:{{ '%.1f'|format(100 - soft.gain_pct) }}%"></span></div>
-    <p class="desc">The gains and costs together are the rules’ gross movement of <span data-gross>{{ '%.1f'|format(soft.helped - soft.hurt) }}</span> points; the net is the raw soft score in the explanation above.</p>
-    <h4 class="group-head">Helping ({{ soft.helping|length }})</h4>
-    {% for row in soft.helping %}{{ rule_row(row, 'up', true) }}{% else %}<div class="desc">None.</div>{% endfor %}
-    <h4 class="group-head">Hurting ({{ soft.hurting|length }})</h4>
-    {% for row in soft.hurting %}{{ rule_row(row, 'down', true) }}{% else %}<div class="desc">None.</div>{% endfor %}
-    <h4 class="group-head">Neutral, zero or did not apply ({{ soft.neutral|length }})</h4>
-    {% if soft.neutral %}<p class="neutral-list">{{ soft.neutral|join(', ') }}</p>{% else %}<div class="desc">None.</div>{% endif %}
-  </details>
-
-  <details class="season-part">
-    <summary>Full score breakdown — every rule</summary>
-    <div class="cal-wrap">
-    {% set satisfied = option.breakdown|selectattr('kind', 'equalto', 'hard')|rejectattr('count')|list %}
-    {% if satisfied %}
-    <details class="hard-ok">
-      <summary>{{ satisfied|length }} hard rule{{ '' if satisfied|length == 1 else 's' }} satisfied ✓</summary>
-      <p class="desc">{{ satisfied|map(attribute='name')|join(', ') }}</p>
-    </details>
-    {% endif %}
-    <table class="breakdown">
-      <thead>
-        <tr><th>Rule</th><th>Type</th><th class="num">Contribution</th><th class="num">Events</th><th class="col-extra">Examples</th></tr>
-      </thead>
-      <tbody>
-      {% for row in option.breakdown if row.kind == 'soft' or row.count %}
-        <tr {% if row.kind == 'hard' and row.count %}class="violated"{% endif %}>
-          <td>
-            <span class="name-row">
-              <a class="rule-link rule-cell" href="#rule-{{ row.id }}">{{ row.name }}</a>
-              <span class="info-wrap">
-                <button type="button" class="info-icon" aria-label="{{ row.name }} description">i</button>
-                <span class="tooltip" aria-hidden="true">{{ row.description }}</span>
-              </span>
-            </span>
-            <div class="rule-desc phone-desc">{{ row.description }}</div>
-            {% if row.coverage %}<div class="coverage">{{ row.coverage.achieved }} of {{ row.coverage.opportunities }} {{ row.coverage.unit }} ({{ '%.0f'|format(row.coverage.pct) }}%)</div>{% endif %}
-          </td>
-          <td data-label="Type"><span class="kind {{ row.kind }}">{{ row.kind }}</span></td>
-          <td class="num" data-label="Contribution">{% if row.share is not none %}{{ contribution(row) }}<div class="raw" data-raw="{{ row.id }}">{{ '%+.1f'|format(row.total) }}</div>{% else %}{{ '%+.1f'|format(row.total) if row.total else '—' }}{% endif %}</td>
-          <td class="num" data-label="Events">{{ row.count }}</td>
-          <td class="col-extra" data-label="Examples">
-            {% if row.pinned %}<div class="rule-actions">{{ lens_link(row) }}</div>{{ fixture_list(row) }}{% endif %}
-            {% if row.examples %}
-            <ul class="examples" style="margin:0;padding-left:16px">
-              {% for example in row.examples %}<li>{{ example }}</li>{% endfor %}
-            </ul>
-            {% if row.more %}<span class="more">…and {{ row.more }} more</span>{% endif %}
-            {% elif not row.pinned %}—{% endif %}
-          </td>
-        </tr>
-      {% endfor %}
-      </tbody>
-    </table>
-    </div>
-  </details>
-
-  {% if option.robustness %}
-  {% set rb = option.robustness %}
-  <details class="season-part robustness">
-    <summary>Robustness — does the plan hold if teams advance? ({% if rb.mode == 'sampled' %}about {{ rb.feasible_pct }}% of {{ rb.report.outcomes }} sampled outcomes{% else %}{{ rb.feasible_pct }}% of outcomes{% endif %} feasible)</summary>
-    <p class="desc">{{ rb.report.outcomes }} {{ rb.mode }} cup and European outcomes, each re-scored with its fallback moves applied: {{ 'about ' if rb.mode == 'sampled' }}{{ rb.feasible_pct }}% stay feasible{% if rb.mode == 'sampled' %} (a sample, so the figure can be a few points off){% endif %}. Moves per outcome: expected {{ '%.1f'|format(rb.report.expected_moves) }}, at most {{ rb.report.max_moves }}. Points: mean {{ '%.0f'|format(rb.report.mean_points) }}, lowest {{ '%.0f'|format(rb.report.min_points) }}, base plan {{ '%.0f'|format(rb.report.base_points) }}.</p>
-    {% if rb.worst %}
-    <p class="desc">Worst case, every team goes as far as it can ({{ rb.worst.moves }} move{{ '' if rb.worst.moves == 1 else 's' }}): {% if rb.worst.feasible %}feasible{% else %}{{ rb.worst.violations }} hard violation{{ '' if rb.worst.violations == 1 else 's' }} ({{ rb.worst.rules|join(', ') }}){% endif %}, {{ rb.worst.points }}/100.</p>
-    {% endif %}
-    {% if rb.failing %}
-    <h4 class="group-head">Rules that fail most often</h4>
-    <ul class="examples">
-      {% for rule in rb.failing %}<li><a class="rule-link" href="#rule-{{ rule.id }}"><b>{{ rule.id|rule_name }}</b></a> in {{ rule.pct }}% of outcomes, {{ rule.mean }} violations on average{% if rule.description %} — {{ rule.description }}{% endif %}</li>{% endfor %}
-    </ul>
-    {% endif %}
-  </details>
-  {% endif %}
-
-  {% if option.replan %}
-  {% set rp = option.replan %}
-  <details class="season-part replan">
-    <summary>Changes since the input schedule — {{ rp.rows|length }} of {{ rp.total }} match{{ '' if rp.total == 1 else 'es' }} moved, {{ rp.frozen }} frozen</summary>
-    {% if rp.rows %}
-    <table class="breakdown contingency-table">
-      <thead>
-        <tr><th>Fixture</th><th>From</th><th>To</th><th>Note</th></tr>
-      </thead>
-      <tbody>
-      {% for row in rp.rows %}
-        <tr>
-          <td>{{ row.fixture }}</td>
-          <td data-label="From">{{ row.from }}</td>
-          <td data-label="To">{{ row.to }}</td>
-          <td data-label="Note">{{ row.note }}</td>
-        </tr>
-      {% endfor %}
-      </tbody>
-    </table>
-    {% else %}
-    <p class="desc">No open match moved.</p>
-    {% endif %}
-    {% if rp.triggered %}<p class="desc">Contingencies triggered: {{ rp.triggered|join(', ') }}.</p>{% endif %}
-    {% if rp.retired %}<p class="desc">Contingencies retired: {{ rp.retired|join(', ') }}.</p>{% endif %}
-    {% if rp.fallbacks %}<p class="desc">Fallback dates planned: {{ rp.fallbacks[0] }} before, {{ rp.fallbacks[1] }} now.</p>{% endif %}
-  </details>
-  {% endif %}
-
-  {% if option.contingency and (option.contingency.rows or option.contingency.uncovered) %}
-  {% set cont = option.contingency %}
-  {% set option_no = loop.index %}
-  <details class="season-part contingency">
-    <summary>Contingency moves — {{ cont.moves }} match{{ '' if cont.moves == 1 else 'es' }} may move if a later cup or European round is reached</summary>
-    {% if option.published %}<p class="desc">These fallback dates are ours, not NFF’s.</p>{% endif %}
-    {% if cont.rows %}
-    <table class="breakdown contingency-table">
-      <thead>
-        <tr><th>Fixture</th><th>From</th><th>To</th><th>Shift</th><th>If</th><th>Kind</th></tr>
-      </thead>
-      <tbody>
-      {% for row in cont.rows %}
-        <tr>
-          <td><a class="cont-link" href="#option={{ option_no }}&amp;view=by-competition&amp;target=fx-{{ row.key }}">{{ row.fixture }}</a></td>
-          <td class="cont-day" data-label="From">{{ row.from }}</td>
-          <td class="cont-day" data-label="To">{{ row.to }}</td>
-          <td class="cont-day" data-label="Shift">{{ row.shift }}</td>
-          <td class="cont-if" data-label="If"><ul class="cont-chips">{% for t in row.triggers %}<li class="cont-chip">{{ t.team }}: {{ t.round }} <b>{{ t.pct }}%</b></li>{% endfor %}</ul></td>
-          <td data-label="Kind">{% if row.risk %}<span>{{ row.kind }}<span class="cont-risk">⚠ may still clash in {{ row.risk }} of outcomes</span></span>{% else %}{{ row.kind }}{% endif %}</td>
-        </tr>
-      {% endfor %}
-      </tbody>
-    </table>
-    {% endif %}
-    {% if cont.uncovered %}
-    <h4 class="group-head">No fallback found ({{ cont.uncovered|length }})</h4>
-    <ul class="examples">{% for item in cont.uncovered %}<li>{{ item }}</li>{% endfor %}</ul>
-    {% endif %}
-  </details>
-  {% endif %}
-
-  {% if option.fairness %}
-  <details class="fairness">
-    <summary>Fairness across teams — is any one team favoured or penalised?</summary>
-    <div class="desc" style="margin-top:8px">
-      Per-rule counts for every team (or, for the two club-coupling rules,
-      every dual club). A rule flagged ⚠ has a wider gap between its
-      best- and worst-treated team than the rule's own average — worth a
-      look before this schedule is accepted.
-    </div>
-    <div class="fairness-rows"></div>
-  </details>
-  {% endif %}
-  </div>
-
-  <noscript><div class="warnings">This report draws its fixtures with JavaScript; enable it to see them.</div></noscript>
-
-  <div class="schedule-start"></div>
-  <div class="controls">
-    <div class="bar-summary">
-      <span class="bar-opt">{{ option.label }}</span>
-      <span class="bar-score">{{ option.points_text }}<small>/100</small></span>
-      {% if option.feasible %}
-        <span class="badge ok">feasible</span>
-      {% else %}
-        <span class="badge fail">{{ option.hard_violations }} hard violation{{ '' if option.hard_violations == 1 else 's' }}</span>
-      {% endif %}
-      <span class="bar-active"></span>
-    </div>
-    <div class="bar-actions">
-      <button type="button" class="bar-btn back-to-score" aria-label="Back to score"><span aria-hidden="true">↑</span><span class="bar-btn-text"> Score</span></button>
-      <div class="legend-wrap">
-        <button type="button" class="bar-btn legend-toggle" aria-expanded="false" aria-controls="legend-{{ loop.index }}"><span class="key-long">Legend</span><span class="key-short">Key</span><span class="caret"> ▾</span></button>
-        <div class="legend-panel" id="legend-{{ loop.index }}" hidden>
-          <div class="legend-cards">
-            <h4>Fixture cards</h4>
-            <div class="legend">
-              <span><span class="edge-demo edge-good" aria-hidden="true"></span>green edge: nets +{{ '%g' % tint_good }} or more</span>
-              <span><span class="edge-demo edge-cost" aria-hidden="true"></span>amber edge: costs {{ '%g' % tint_cost }} or more</span>
-              <span><span class="edge-demo edge-broken" aria-hidden="true"></span>red edge: breaks a hard rule</span>
-              <span><span class="swatch" style="margin-right:5px" aria-hidden="true"></span>square = home club colour</span>
-              <span><span class="swatch-diamond" style="margin-right:5px" aria-hidden="true"></span>diamond = away club colour</span>
-              <span><span class="swatch-neutral" style="margin-right:5px" aria-hidden="true"></span>circle = cup final, neutral ground</span>
-              <span>with one club chosen, each card reads “H vs …” or “A at …” from that club’s side; click a card for full names and venue</span>
-              <span>round, week and day totals: net points of the badges on the games shown; midweek means all games Mon–Thu</span>
-            </div>
-          </div>
-          {% if option.calendar_legend %}
-          <div class="legend-dots">
-            <h4>Month calendar dots</h4>
-            <div class="legend">
-              {% for comp in option.calendar_legend %}
-              <span><span class="cal-dot {{ comp.cls }}" aria-hidden="true"></span><b>{{ comp.short }}</b> {{ comp.name }}</span>
-              {% endfor %}
-            </div>
-          </div>
-          {% endif %}
-          <div class="legend-keys">
-            <h4>Keyboard</h4>
-            <p class="desc">Tab moves between sections. Each round, each day’s list and the season strip is one tab stop: inside it the arrow keys move between fixtures and badges, and Home and End jump to the first and last. The calendar’s days work the same way. Enter opens a fixture’s details.</p>
-          </div>
-          <details class="abbr-key">
-            <summary>Club abbreviations</summary>
-            <ul class="abbr-list">
-              {% for club in club_key %}<li><b>{{ club.short }}</b>{{ club.name }}</li>{% endfor %}
-            </ul>
-            <p class="abbr-note">A trailing K marks the women’s team of a club that also has a men’s side; a letter in brackets is a reserve or youth level.</p>
-          </details>
-          {% if flag_legend %}
-          <div class="flag-legend">
-            <h4>What the badges mean (tap any badge on a fixture for details)</h4>
-            <ul>
-              {% for rule in flag_legend %}
-              <li>
-                <span>{% for polarity in rule.polarities %}<span class="flag flag-{{ polarity }}" style="margin-right:4px">{{ rule.label }}</span>{% endfor %}</span>
-                <span>{{ rule.description }}</span>
-              </li>
-              {% endfor %}
-            </ul>
-          </div>
-          {% endif %}
-        </div>
-      </div>
-      <div class="legend-wrap">
-        <button type="button" class="bar-btn export-toggle" aria-expanded="false" aria-controls="export-{{ loop.index }}">Export<span class="caret"> ▾</span></button>
-        <div class="export-panel" id="export-{{ loop.index }}" hidden>
-          <h4>Export this schedule</h4>
-          <p class="desc export-scope"></p>
-          <div class="export-actions">
-            <button type="button" class="bar-btn export-csv">CSV</button>
-            <button type="button" class="bar-btn export-ics">Calendar (.ics)</button>
-            {% if header.json_name %}<a class="bar-btn" href="{{ header.json_name }}" download>JSON, whole run</a>{% endif %}
-          </div>
-          <p class="desc">The CSV can be scored again with <code>cli.py score</code>. Choose a club or team first for just its games.</p>
-          {% if option.moves and header.json_name %}<p class="desc">The CSV and calendar follow ticked moves; the JSON is the schedule as generated.</p>{% endif %}
-          <p class="desc export-note" role="status"></p>
-        </div>
-      </div>
-      <button type="button" class="bar-btn filters-toggle" aria-expanded="false" aria-controls="filters-{{ loop.index }}">Filters</button>
-    </div>
-    <div class="view-toggle" role="radiogroup" aria-label="View">
-      <button type="button" class="view-btn" role="radio" aria-checked="false" tabindex="-1" data-view="by-competition" title="By competition: each league round by round">Rounds</button>
-      <button type="button" class="view-btn" role="radio" aria-checked="false" tabindex="-1" data-view="month-calendar" title="Month calendar">Month</button>
-      <button type="button" class="view-btn" role="radio" aria-checked="false" tabindex="-1" data-view="combined-calendar" title="Combined · calendar: every competition, week by week">Weeks</button>
-      <button type="button" class="view-btn" role="radio" aria-checked="false" tabindex="-1" data-view="combined-list" title="Combined · list: one searchable table">List</button>
-      <button type="button" class="view-btn" role="radio" aria-checked="false" tabindex="-1" data-view="club-timeline" title="Club timeline: one club’s two teams side by side">Club</button>
-      <button type="button" class="view-btn" role="radio" aria-checked="false" tabindex="-1" data-view="ground" title="Every match at one ground, with its closed days">Ground</button>
-    </div>
-    <div class="bar-filters">
-      <div class="bar-fields" id="filters-{{ loop.index }}">
-        {# Competitions shown, by fixture kind. Leagues start on; cups and Europe are switched on here. #}
-        <div class="kind-filter" role="group" aria-label="Competitions shown">
-          <span class="kind-label" aria-hidden="true">Show</span>
-          <button type="button" class="kind-btn" data-kind="league" aria-pressed="true">Leagues</button>
-          <button type="button" class="kind-btn" data-kind="cup" aria-pressed="false">Cups</button>
-          <button type="button" class="kind-btn" data-kind="european" aria-pressed="false">Europe</button>
-        </div>
-        <div class="kind-filter gender-filter" role="group" aria-label="Teams shown">
-          <span class="kind-label" aria-hidden="true">Teams</span>
-          <button type="button" class="kind-btn gender-btn" data-gender="" aria-pressed="true">Both</button>
-          <button type="button" class="kind-btn gender-btn" data-gender="men" aria-pressed="false">Men</button>
-          <button type="button" class="kind-btn gender-btn" data-gender="women" aria-pressed="false">Women</button>
-        </div>
-        <label class="club-filter">
-          Club
-          <select class="club-select">
-            <option value="">All clubs</option>
-            {% for club in all_clubs %}
-            <option value="{{ club.id }}">{{ club.name }}</option>
-            {% endfor %}
-          </select>
-        </label>
-        {# Options are filled in by report.js from the rules this option has fixtures for. #}
-        <label class="club-filter lens-filter">
-          Highlight rule
-          <select class="lens-select"><option value="">No rule</option></select>
-        </label>
-        <label class="lens-only"><input type="checkbox" class="lens-only-box" disabled> Only matching</label>
-      <div class="bar-chips">
-        <button type="button" class="chip club-clear" hidden><span class="chip-text"></span> <span aria-hidden="true">×</span></button>
-        <button type="button" class="chip gender-clear" hidden><span class="chip-text"></span> <span aria-hidden="true">×</span></button>
-        <button type="button" class="chip lens-clear" hidden><span class="chip-text"></span> <span aria-hidden="true">×</span></button>
-        <button type="button" class="chip kind-clear" hidden><span class="chip-text"></span> <span aria-hidden="true">×</span></button>
-        <a class="chip bar-value rule-link" href="#rules" hidden>Rule and value</a>
-      </div>
-      </div>
-    </div>
-  </div>
-
-  <h2 class="sr-only">{{ option.label }}: fixtures</h2>
-
-  <div class="lens-caption" hidden>
-    <span class="lens-text" role="status"></span>
-    <span class="lens-count" aria-live="polite" hidden></span>
-  </div>
-
-  {# Drawn by report.js for the views that list rounds. #}
-  <div class="season-strip" role="group" aria-label="Season overview: one button per round" hidden></div>
-
-  {# Fixtures are drawn into each `.pane-body` by report.js from #report-data. #}
-  <div class="cal-wrap view-pane" data-view="by-competition" hidden>
-    <p class="kind-hint" hidden><span class="kind-hint-text"></span> <button type="button" class="kind-hint-btn"></button></p>
-    <div class="pane-body"></div>
-  </div>
-
-  <div class="cal-wrap view-pane" data-view="month-calendar" hidden>
-    <p class="kind-hint" hidden><span class="kind-hint-text"></span> <button type="button" class="kind-hint-btn"></button></p>
-    <div class="desc" style="margin-top:8px">
-      One dot per competition with something on that day (a match, cup round, or European leg) —
-      tap a day to list its games under that week. A figure under a day is the net rule points of its games shown.
-    </div>
-    {% if option.calendar_legend %}
-    <div class="legend month-legend">
-      {% for comp in option.calendar_legend %}
-      <span><span class="cal-dot {{ comp.cls }}" aria-hidden="true"></span><b>{{ comp.short }}</b> {{ comp.name }}</span>
-      {% endfor %}
-    </div>
-    {% endif %}
-    <div class="pane-body"></div>
-  </div>
-
-  <div class="cal-wrap view-pane" data-view="combined-calendar" hidden>
-    <p class="kind-hint" hidden><span class="kind-hint-text"></span> <button type="button" class="kind-hint-btn"></button></p>
-    <div class="desc" style="margin-top:8px">
-      Every league's matches and every cup or European round date, interleaved
-      by date. A round date with several teams is one chip: open it for the teams.
-      The opponent is drawn closer to each round, so a team reads "v TBD" — see
-      "By competition" for the venue rule behind each round.
-    </div>
-    <div class="pane-body"></div>
-  </div>
-
-  <div class="cal-wrap view-pane" data-view="combined-list" hidden>
-    <p class="kind-hint" hidden><span class="kind-hint-text"></span> <button type="button" class="kind-hint-btn"></button></p>
-    <div class="pane-body"></div>
-  </div>
-
-  <div class="cal-wrap view-pane" data-view="ground" hidden>
-    <p class="desc ground-intro">Every match at one ground by date, beside the days the season closes it, to check for collisions. The filters above do not apply here.
-      {% if events_doc_url %}<a href="{{ events_doc_url }}">Events with no date yet</a> are not listed.{% endif %}</p>
-    <div class="pane-body"></div>
-  </div>
-
-  <div class="cal-wrap view-pane" data-view="club-timeline" hidden>
-    <p class="kind-hint" hidden><span class="kind-hint-text"></span> <button type="button" class="kind-hint-btn"></button></p>
-    <div class="pane-body"></div>
-  </div>
-
-{% if not loop.first %}</template>{% endif %}
-</section>
-{% endfor %}
 
 <details class="generation">
   <summary>
@@ -2223,12 +2293,12 @@
   <summary><h2>{{ rules_title }}</h2></summary>
   <div class="rules-body">
     <p>{{ rules.intro }} <a href="{{ rules_doc_url }}">Read the source document</a>.</p>
-    <p class="desc">This page was made with solver {{ run_facts.solver }}{% if run_facts.base_seed is not none %}, seed {{ run_facts.base_seed }}{% endif %}{% if run_facts.requested_iterations %}, {{ '{:,}'.format(run_facts.requested_iterations) }} iterations{% endif %}. Season {{ season.start|standalone_date }} – {{ season.end|standalone_date }}.</p>
-    {% for section in rules.sections %}
-    <h3>{{ section.title }}</h3>
+    <p class="desc">This page was made with solver{{ 's' if ';' in run_facts.solver }} {{ run_facts.solver }}{% if run_facts.base_seed is not none %}, seed {{ run_facts.base_seed }}{% endif %}{% if run_facts.requested_iterations %}, {{ '{:,}'.format(run_facts.requested_iterations) }} iterations{% endif %}. Season {{ season.start|standalone_date }} – {{ season.end|standalone_date }}.</p>
+    {% for section in rule_sections %}
+    <h3 class="rules-section" id="{{ section.id }}" tabindex="-1">{{ section.title }}</h3>
     <p class="rules-text">{{ section.intro }}</p>
     {% for entry in section.entries %}
-    <section class="rule-entry"{% if entry.rule_id %} id="rule-{{ entry.rule_id }}" data-entry="{{ entry.rule_id }}" tabindex="-1"{% endif %}>
+    <section class="rule-entry"{% if entry.rule_id %} id="rule-{{ entry.rule_id }}" data-entry="{{ entry.rule_id }}" tabindex="-1"{% elif entry.anchor %} id="{{ entry.anchor }}" tabindex="-1"{% endif %}>
       <h4>{{ entry.title }}{% if entry.tag %} <span class="origin">[{{ entry.tag }}]</span>{% elif entry.rule_id %} <span class="origin">project default</span>{% endif %}</h4>
       <p class="rules-text">{{ entry.body }}</p>
       {% if entry.rule_id %}<p class="rule-entry-actions" hidden></p>{% endif %}
@@ -2239,17 +2309,26 @@
 </details>
 </main>
 
-<button type="button" class="rules-open" aria-haspopup="dialog" aria-controls="rules" aria-label="Rules and settings"><span class="rules-long">Rules and settings</span><span class="rules-short" aria-hidden="true">Rules</span></button>
+<nav class="dock" aria-label="Shortcuts">
+  <button type="button" class="dock-schedule">Schedule ↓</button>
+  <button type="button" class="rules-open" aria-haspopup="dialog" aria-controls="rules" aria-label="Rules and settings">Rules</button>
+</nav>
 <dialog class="rules-dialog" id="rules" aria-labelledby="rules-title">
   <div class="rules-head">
     <h2 id="rules-title" tabindex="-1">{{ rules_title }}</h2>
     <button type="button" class="bar-btn rules-close">Close</button>
+    <nav class="rules-jump" aria-label="Jump to">
+      {% for section in rule_sections %}
+      <button type="button" class="bar-btn" data-jump="{{ section.id }}">{{ section.short }}{% if section.count %} ({{ section.count }}){% endif %}</button>
+      {% endfor %}
+    </nav>
   </div>
 </dialog>
-<noscript><style>.rules-open { display: none; }</style></noscript>
+<noscript><style>.dock { display: none; }</style></noscript>
 
 <footer>
   Generated by <a href="{{ header.repo_url }}">terminliste</a>.
+  <div class="made-foot">This page was {{ made() }}.</div>
 </footer>
 
 </div>

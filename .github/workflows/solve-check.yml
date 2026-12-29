@@ -1,0 +1,70 @@
+name: solve check
+
+# Solves and checks, publishing nothing: every solver must return a schedule with no broken hard
+# rule. Automatic on pull requests that can change what is solved; by hand with any budget (#266).
+# Path-filtered, so it is not a required check: `tests-ok` stays the one to require.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    branches: [main]
+    paths:
+      - "terminliste/solvers/**"
+      - "terminliste/scoring/**"
+      - "terminliste/rounds/**"
+      - "terminliste/model/**"
+      - "data/**"
+      - "scripts/solve_check.py"
+      - ".github/workflows/solve-check.yml"
+  workflow_dispatch:
+    inputs:
+      season:
+        description: "Season to check, as named in data/seasons/ (empty: every season)"
+        type: string
+        default: ""
+      solvers:
+        description: "Comma-separated solvers (local, cpsat, local+cpsat, alns)"
+        type: string
+        default: local
+      iterations:
+        description: "Fixed amount of work per solver; 0 paces to the time budget instead"
+        type: number
+        default: 150000
+      time_budget_minutes:
+        description: "Minutes per solver when iterations is 0 (ignored otherwise)"
+        type: number
+        default: 1
+
+permissions:
+  contents: read
+
+concurrency:
+  group: solve-check-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  solve:
+    if: github.event_name == 'workflow_dispatch' || !github.event.pull_request.draft
+    runs-on: ubuntu-latest
+    timeout-minutes: ${{ github.event_name == 'workflow_dispatch' && 180 || 30 }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+
+      - uses: snok/install-poetry@a783c322200f0519c7926aa6faa857c4e23e9263 # v1.4.2
+        with:
+          virtualenvs-create: true
+          virtualenvs-in-project: true
+
+      - run: poetry install --only main,cpsat
+
+      - name: Solve and check
+        # Empty after a pull request: the script's defaults apply.
+        env:
+          SEASON: ${{ inputs.season }}
+          SOLVERS: ${{ inputs.solvers }}
+          ITERATIONS: ${{ inputs.iterations }}
+          TIME_BUDGET_MINUTES: ${{ inputs.time_budget_minutes }}
+        run: poetry run python scripts/solve_check.py

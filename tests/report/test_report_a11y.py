@@ -14,7 +14,7 @@ import pytest
 sync_api = pytest.importorskip("playwright.sync_api")
 axe_api = pytest.importorskip("axe_playwright_python.sync_playwright")
 
-from report_support import DAY, control_label  # noqa: E402
+from report_support import DAY, control_label, open_summaries, press_view  # noqa: E402
 
 VIEWS = (
     "by-competition",
@@ -50,8 +50,8 @@ def kb(browser, rules_url):
 
 
 def _view(page, name, panel="#panel-1"):
-    button = page.locator(f'{panel} .view-btn[data-view="{name}"]')
-    button.click()
+    press_view(page, name, panel)
+    page.mouse.move(0, 0)  # off any badge, whose tooltip would otherwise be open
     return page.locator(f'{panel} .view-pane[data-view="{name}"] .pane-body')
 
 
@@ -84,6 +84,8 @@ def _walk_the_page(page, club="club_a"):
         if panel_number == 2:
             page.click("#tab-2")
             found += _violations(page, "option 2")
+        found += _violations(page, f"{panel} folded")
+        open_summaries(page)
         for kind in ("cup", "european"):
             _open_filters(page, panel)
             button = page.locator(f'{panel} .kind-btn[data-kind="{kind}"]')
@@ -122,6 +124,8 @@ def _walk_the_page(page, club="club_a"):
             elif view == "ground":
                 body.locator(".ground-select").select_option(index=1)
             found += _violations(page, f"{panel} {view}")
+        page.evaluate("p => document.querySelector(p + ' .controls').scrollIntoView()", panel)
+        _open_filters(page, panel)
         page.click(f"{panel} .legend-toggle")
         found += _violations(page, f"{panel} legend")
         page.click(f"{panel} .legend-toggle")
@@ -141,15 +145,6 @@ def test_axe_finds_no_violations_in_any_view(browser, rules_url, scheme, viewpor
     assert not found, "\n".join(found)
 
 
-@pytest.mark.parametrize("scheme", ["light", "dark"])
-def test_axe_finds_no_violations_in_the_months_listed_apart(browser, other_months_url, scheme):
-    page = _open(browser, other_months_url, scheme)
-    _view(page, "month-calendar").locator(".other-date").first.click()
-    found = _violations(page, "other dates")
-    page.context_ref.close()
-    assert not found, "\n".join(found)
-
-
 @pytest.mark.parametrize("viewport", ["desktop", "phone"])
 @pytest.mark.parametrize("scheme", ["light", "dark"])
 def test_axe_finds_no_violations_with_the_export_panel_open_and_a_link_applied(
@@ -157,9 +152,12 @@ def test_axe_finds_no_violations_with_the_export_panel_open_and_a_link_applied(
 ):
     page = _open(browser, rules_url, scheme, viewport)
     page.goto(rules_url + "#option=2&view=combined-list&club=club_a")
+    page.evaluate("document.querySelector('#panel-2 .controls').scrollIntoView()")
+    _open_filters(page, "#panel-2")
     page.click("#panel-2 .export-toggle")
     found = _violations(page, "export open")
     page.press("body", "Escape")
+    open_summaries(page)
     page.locator("#panel-2 details.fairness > summary").click()
     found += _violations(page, "fairness open")
     assert page.problems == []
@@ -208,10 +206,11 @@ def test_headings_never_skip_a_level_in_any_view(kb):
 
 def test_the_option_panel_and_its_fixtures_have_headings(kb):
     names = kb.locator("#panel-1 h2").all_inner_texts()
-    assert names == ["Option 1: score and rules", "Option 1: fixtures"]
+    assert names == ["The season at a glance", "Option 1: how it scores", "Option 1: schedule"]
 
 
 def test_a_rules_description_is_in_the_page_for_assistive_technology_not_only_a_tooltip(kb):
+    open_summaries(kb)
     kb.locator("#panel-1 details.season-part", has_text="Full score breakdown").locator(
         "summary"
     ).first.click()
@@ -250,68 +249,33 @@ def test_option_tabs_name_holds_their_visible_text(kb):
     _assert_name_holds_visible_text(kb.locator(".tab"))
 
 
-def test_season_strip_cells_name_holds_their_visible_text(kb):
-    _view(kb, "by-competition")
-    _assert_name_holds_visible_text(kb.locator("#panel-1 .strip-cell"))
-
-
 @pytest.mark.parametrize("viewport", ["desktop", "phone"])
-def test_calendar_days_and_month_jumps_name_hold_their_visible_text(browser, rules_url, viewport):
+def test_calendar_days_name_holds_their_visible_text(browser, rules_url, viewport):
     page = _open(browser, rules_url, viewport=viewport)
     body = _view(page, "month-calendar")
     _assert_name_holds_visible_text(body.locator(".cal-day[data-date]"))
-    _assert_name_holds_visible_text(body.locator(".month-jump button"))
     page.context_ref.close()
 
 
-def test_names_read_in_order_with_separators(browser, rules_url, other_months_url):
+def test_names_read_in_order_with_separators(browser, rules_url):
     """Pins what is announced: the description, a full stop, then the drawn pieces."""
     desktop = _open(browser, rules_url)
-    assert _accessible_name(desktop.locator("#tab-2")) == "Option 2, top score, score 84"
+    assert _accessible_name(desktop.locator("#tab-2")) == (
+        "Option 2, top score, score 84 / 100 strong, ✓ Breaks no hard rule, "
+        "Cup and European outcomes: not computed"
+    )
     body = _view(desktop, "month-calendar")
     day = body.locator(f'.cal-day[data-date="{DAY}"]')
-    assert _accessible_name(day) == "Saturday 6 June 2026: elite 2; 2 games; net +10.5 pts. 6 ELI 2"
-    assert _accessible_name(body.locator(".month-jump button").first) == "Jun 2026"
-    _view(desktop, "by-competition")
-    strip = desktop.locator("#panel-1 .strip-cell")
-    assert _accessible_name(strip.nth(0)) == "Round 1: +11.5 pts · 1 game · 1 hard break. 1 +12"
-    assert _accessible_name(strip.nth(3)) == "Round 2: 0 pts · 1 game. 2 0"
+    # The rule points are named only while they are shown (#272).
+    spoken = "Saturday 6 June 2026: NM Cup 1, cl 1, elite 2; 4 games. 6"
+    assert _accessible_name(day) == f"{spoken} NM CL elite 2"
     desktop.context_ref.close()
 
     phone = _open(browser, rules_url, viewport="phone")
     body = _view(phone, "month-calendar")
-    assert _accessible_name(body.locator(f'.cal-day[data-date="{DAY}"]')) == (
-        "Saturday 6 June 2026: elite 2; 2 games; net +10.5 pts. 6 2"
-    )
+    # A phone draws the dots without their codes.
+    assert _accessible_name(body.locator(f'.cal-day[data-date="{DAY}"]')) == f"{spoken} 2"
     phone.context_ref.close()
-
-    apart = _open(browser, other_months_url)
-    body = _view(apart, "month-calendar")
-    assert [_accessible_name(b) for b in body.locator(".month-jump button").all()] == [
-        "Jun 2026",
-        "Jul 2026",
-        "Sep 2026",
-    ]
-    assert _accessible_name(body.locator(".other-date").first) == "Wed 8 July 2026"
-    apart.context_ref.close()
-
-
-def test_the_strip_tooltip_covers_the_whole_cell_without_adding_a_description(kb):
-    _view(kb, "by-competition")
-    cell = kb.locator("#panel-1 .strip-cell").first
-    tip = cell.locator(".strip-tip")
-    assert tip.get_attribute("title") == "Round 1: +11.5 pts · 1 game · 1 hard break"
-    assert tip.get_attribute("aria-hidden") == "true"
-    assert (
-        tip.bounding_box() == cell.bounding_box()
-    )  # the tooltip shows wherever the pointer is on the cell
-    assert cell.get_attribute("title") is None
-    assert "description" not in cell.aria_snapshot()  # nothing is announced a second time
-    jumped = kb.evaluate("() => window.scrollY")
-    cell.click(
-        position={"x": 3, "y": 3}
-    )  # the corner of the overlay still reaches the button's handler
-    kb.wait_for_function("y => window.scrollY > y", arg=jumped, timeout=3000)
 
 
 def test_the_competitions_reset_chip_name_holds_its_visible_text(browser, rules_url):
@@ -321,40 +285,25 @@ def test_the_competitions_reset_chip_name_holds_its_visible_text(browser, rules_
     chip = page.locator("#panel-1 .kind-clear")
     assert chip.is_visible()
     _assert_name_holds_visible_text(chip)
-    assert _accessible_name(chip) == "Shown: Leagues + Cups, reset competitions shown to Leagues"
+    assert _accessible_name(chip) == (
+        "Shown: Leagues + Europe, reset competitions shown to Leagues + Cups + Europe"
+    )
     page.context_ref.close()
 
 
-# -- option tabs --------------------------------------------------------------
+# -- option cards -------------------------------------------------------------
 
 
-def test_option_tabs_follow_the_aria_tabs_pattern(kb):
-    tabs = kb.get_by_role("tablist", name="Schedule options").get_by_role("tab")
-    assert tabs.count() == 2
-    for number in (1, 2):
-        assert kb.get_attribute(f"#tab-{number}", "aria-controls") == f"panel-{number}"
-        assert kb.get_attribute(f"#panel-{number}", "aria-labelledby") == f"tab-{number}"
-        assert kb.get_attribute(f"#panel-{number}", "role") == "tabpanel"
-    assert [t.get_attribute("tabindex") for t in tabs.all()] == ["0", "-1"]
-    assert re.fullmatch(r"Option 1, score [\d.]+", _accessible_name(tabs.first))
-
-
-def test_arrow_keys_move_between_option_tabs_and_enter_opens_one(kb):
-    kb.focus("#tab-1")
-    kb.keyboard.press("ArrowRight")
-    assert _active(kb) == "tab-2"
-    assert kb.get_attribute("#tab-1", "aria-selected") == "true"  # moving does not open
+def test_each_card_is_a_toggle_button_chosen_from_the_keyboard(kb):
+    buttons = kb.locator(".card .tab")
+    assert buttons.count() == 2
+    assert [b.get_attribute("aria-pressed") for b in buttons.all()] == ["true", "false"]
+    assert kb.get_attribute("#panel-2", "aria-label") == "Option 2"
+    kb.focus("#tab-2")
     assert kb.locator("#panel-2").is_hidden()
     kb.keyboard.press("Enter")
     assert kb.locator("#panel-2").is_visible() and kb.locator("#panel-1").is_hidden()
-    assert kb.get_attribute("#tab-2", "aria-selected") == "true"
-    assert [kb.get_attribute(f"#tab-{n}", "tabindex") for n in (1, 2)] == ["-1", "0"]
-    kb.keyboard.press("ArrowRight")  # wraps
-    assert _active(kb) == "tab-1"
-    kb.keyboard.press("End")
-    assert _active(kb) == "tab-2"
-    kb.keyboard.press("Home")
-    assert _active(kb) == "tab-1"
+    assert [b.get_attribute("aria-pressed") for b in buttons.all()] == ["false", "true"]
 
 
 # -- view switcher ------------------------------------------------------------
@@ -372,7 +321,7 @@ def test_the_view_switcher_is_a_labelled_radio_group_with_arrow_key_selection(kb
             if r.get_attribute("aria-checked") == "true"
         ]
 
-    assert checked() == ["by-competition"]
+    assert checked() == ["combined-calendar"]
     assert [r.get_attribute("tabindex") for r in radios.all()] == [
         "0",
         "-1",
@@ -389,7 +338,7 @@ def test_the_view_switcher_is_a_labelled_radio_group_with_arrow_key_selection(kb
     kb.keyboard.press("End")
     assert checked() == ["ground"]
     kb.keyboard.press("ArrowRight")  # wraps
-    assert checked() == ["by-competition"]
+    assert checked() == ["combined-calendar"]
     kb.keyboard.press("ArrowLeft")
     assert checked() == ["ground"]
     assert [r.get_attribute("tabindex") for r in radios.all()] == ["-1"] * 5 + ["0"]
@@ -578,37 +527,13 @@ def test_edges_and_badges_differ_without_colour(kb):
 
 
 def test_a_club_scope_rule_row_prints_its_description_where_the_icon_cannot_be_focused(kb):
+    open_summaries(kb)
     kb.select_option("#panel-1 .club-select", "club_a")
     descriptions = kb.locator("#panel-1 .scope-card summary.top .rule-desc")
     assert descriptions.count() > 0
     for description in descriptions.all():
         assert description.bounding_box()["width"] > 1
         assert description.inner_text().strip()
-
-
-def test_leaving_the_tabs_puts_the_tab_stop_back_on_the_open_option(kb):
-    kb.focus("#tab-1")
-    kb.keyboard.press("ArrowRight")
-    assert _active(kb) == "tab-2"
-    kb.keyboard.press("Tab")
-    assert kb.evaluate("!document.activeElement.closest('[role=tablist]')")
-    kb.keyboard.press("Shift+Tab")
-    assert _active(kb) == "tab-1"
-    assert [kb.get_attribute(f"#tab-{n}", "tabindex") for n in (1, 2)] == ["0", "-1"]
-
-
-def test_the_season_strip_is_one_tab_stop_walked_with_the_arrow_keys(kb):
-    cells = kb.locator("#panel-1 .strip-cell:not([disabled])")
-    assert cells.count() >= 3
-    assert cells.evaluate_all("els => els.filter(e => e.tabIndex === 0).length") == 1
-    cells.first.focus()
-    kb.keyboard.press("ArrowRight")
-    assert cells.evaluate_all("els => els.indexOf(document.activeElement)") == 1
-    kb.keyboard.press("End")
-    assert cells.evaluate_all("(els) => els.indexOf(document.activeElement)") == cells.count() - 1
-    kb.keyboard.press("Home")
-    assert cells.evaluate_all("els => els.indexOf(document.activeElement)") == 0
-    assert cells.evaluate_all("els => els.filter(e => e.tabIndex === 0).length") == 1
 
 
 def test_a_neutral_row_draws_no_bar_but_a_small_gain_or_cost_keeps_a_visible_one(kb):
