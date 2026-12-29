@@ -1453,8 +1453,9 @@
       var left = ctx.ghostsOn(iso).length - ghosts.length;
       var guesses = shownToday.filter(function (uid) { return assumed(ctx.fx[uid]); }).length;
       var blocks = blocksOn(iso);
-      // Greyed only when none of the leagues shown can play.
-      if (blocks.length && blocks.length === leaguesShown().length) button.setAttribute('data-shut', '');
+      // Greyed only when none of the leagues shown can play: a closed home ground still leaves away matches.
+      var shut = blocks.filter(function (block) { return !block.ground; }).length;
+      if (shut && shut === leaguesShown().length) button.setAttribute('data-shut', '');
       var label = longDateUnpadded(iso) + (blocks.length ? ' (' + blockLines(blocks).join('. ') + ')' : '') + (maybes[iso] ? ' (a team may play, if it advances)' : '') +
         (guesses ? ' (' + plural(guesses, 'game', 'games') + ' on an assumed day)' : '') +
         (ghosts.length ? ' (' + plural(ghosts.length, 'game', 'games') + ' may move here)' : '') +

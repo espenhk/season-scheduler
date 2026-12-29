@@ -158,11 +158,11 @@ def _pick(page, control, value):
 
 
 @pytest.mark.parametrize("iso", [GROUND, BUSY])
-def test_a_picked_club_is_greyed_when_its_ground_is_closed(calendar, iso):
+def test_a_picked_clubs_closed_ground_is_said_but_greys_nothing(calendar, iso):
     page, body = calendar
     assert not _greyed(body, iso)
     _pick(page, ".club-select", "club_a")
-    assert _greyed(body, iso)
+    assert not _greyed(body, iso)
     line = "No home match for Club A: ground closed (Concert)"
     assert line in control_label(_cell(body, iso))
     assert _detail(body, iso).locator(".day-block").all_inner_texts() == [line]

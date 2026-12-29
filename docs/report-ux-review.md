@@ -155,6 +155,6 @@ A day is greyed, dimmed like a disabled day, only when no league can play it: wi
 holidays, breaks and out of season alike, in any combination. A day shut for one league is
 drawn as usual, and its detail and spoken label say so. A day with a league match listed is not
 blocked for that league, and catch-up midweeks are not blocked. A club or the Men/Women filter
-narrows the leagues to those shown. With a club picked, a closed home ground (every ground the
-team has) counts too, unless that team plays that day; the detail lists single closed grounds
-either way. The ground view's closed rows are dimmed alike.
+narrows the leagues to those shown. A closed ground greys nothing, as away matches stay possible:
+the detail lists it, and with a club picked says "No home match" when every ground the team has is
+closed and the team does not play that day. The ground view's closed rows are dimmed alike.
