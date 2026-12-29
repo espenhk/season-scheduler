@@ -181,9 +181,9 @@ def render_report(
 
     # Cup and European entries are the same in every option, so they are built
     # (and later encoded) once; league matches follow them in the `uid` space.
-    shared_entries = _cup_entries(world, cup_schedules, competition_colors)
+    shared_entries = _cup_entries(world, cup_schedules, competition_colors, commitments)
     shared_entries += _european_entries(
-        world, european_competitions, resolved_legs, competition_colors
+        world, european_competitions, resolved_legs, competition_colors, commitments
     )
     # The season's own year: not the played rounds before it, nor anything after (#267).
     shared_entries = [e for e in shared_entries if e["date"].year == season.year]
@@ -2305,8 +2305,8 @@ def _cup_views(cup_schedules: list[CupSchedule], cup_entries: list[dict]) -> lis
     """Cup rounds, in the same shape `_competition_views` uses for leagues.
 
     Pairings are drawn round by round, so there is no home-vs-away fixture
-    list and the opponent is always "TBD". What is known per entered team is
-    its own resolved date and which side of the undrawn tie it is on.
+    list: each entered team has its own date, side of the tie and, once drawn,
+    opponent.
     """
     views: list[dict] = []
     for schedule in sorted(cup_schedules, key=lambda s: s.competition_id):
@@ -2317,9 +2317,9 @@ def _cup_views(cup_schedules: list[CupSchedule], cup_entries: list[dict]) -> lis
                 "kind": "cup",
                 "name": schedule.competition_name,
                 "meta": (
-                    f"{team_count} teams entered · opponent drawn closer to each round, so dates "
-                    "are per-team, not fixtures · home/away assumed per NM rules (away for the "
-                    "first three rounds, then alternating; final always neutral)"
+                    f"{team_count} teams entered · dates are per team, not fixtures · until a draw "
+                    "is made, home/away is assumed per NM rules (away for the first three rounds, "
+                    "then alternating; final always neutral)"
                 ),
                 "rounds": [
                     _cup_round(placement, _round_fixtures(cup_entries, schedule.competition_id, i))
@@ -2335,7 +2335,8 @@ def _cup_round(placement: CupRoundPlacement, fixtures: list[dict]) -> dict:
         dates = _standalone_date(placement.earliest_date)
     else:
         dates = f"{short_date(placement.earliest_date)} – {_standalone_date(placement.latest_date)}"
-    venue_summary = _cup_venue_summary(placement.venue_type)
+    drawn = any(f["opponent"] != "TBD" for f in fixtures)
+    venue_summary = _cup_venue_summary(placement.venue_type, drawn)
     return {
         "note": placement.note,
         "title": placement.round_name,
@@ -2348,15 +2349,39 @@ def _cup_entries(
     world: World,
     cup_schedules: list[CupSchedule],
     competition_colors: dict[str, dict],
+    commitments: CommitmentSet | None = None,
 ) -> list[dict]:
     """Cup rounds at one row per entered team per round, so the combined views
     can merge them with league entries.
+
+    A round a team has no commitment to, in a cup where it has others, is one it
+    is out of and gets no row (#275).
     """
+    chances = {
+        (c.team_id, c.competition_id, c.date): c.reached_probability for c in commitments or ()
+    }
+    entered = {(team, competition) for team, competition, _ in chances}
     entries: list[dict] = []
     for schedule in cup_schedules:
         comp_color = competition_colors.get(schedule.competition_id, _DEFAULT_COMP_COLOR)
+        competition = world.competitions.get(schedule.competition_id)
+        rounds = {r.id: r for r in competition.cup_rounds} if competition else {}
         for round_index, placement in enumerate(schedule.rounds):
+            round_ = rounds.get(placement.round_id)
+            ties = {t.team: t for t in round_.ties} if round_ else {}
             for team_id, team_date in placement.dates.items():
+                chance = chances.get((team_id, schedule.competition_id, team_date))
+                if chance is None and (team_id, schedule.competition_id) in entered:
+                    continue
+                tie = ties.get(team_id)
+                venue_type = placement.venue_type
+                if tie and tie.home is not None:
+                    venue_type = "home" if tie.home else "away"
+                label = _cup_venue_label(world, team_id, venue_type)
+                if tie and tie.venue:
+                    label = world.venue(tie.venue).name
+                elif tie and tie.ground:
+                    label = tie.ground
                 entries.append(
                     {
                         "date": team_date,
@@ -2369,8 +2394,12 @@ def _cup_entries(
                         "round_name": placement.round_name,
                         "team_id": team_id,
                         "team": world.team_short_label(team_id),
-                        "venue_type": placement.venue_type,
-                        "venue_label": _cup_venue_label(world, team_id, placement.venue_type),
+                        "venue_type": venue_type,
+                        "venue_label": label,
+                        "venue_id": tie.venue if tie else None,
+                        "opponent": tie.opponent_label() if tie else "TBD",
+                        "draw_date": round_.draw_date if round_ else None,
+                        "certain": None if chance is None else chance >= 1.0,
                     }
                 )
     return entries
@@ -2384,7 +2413,9 @@ def _cup_venue_label(world: World, team_id: str, venue_type: str) -> str:
     return "Away (opponent's ground)"
 
 
-def _cup_venue_summary(venue_type: str) -> str:
+def _cup_venue_summary(venue_type: str, drawn: bool = False) -> str:
+    if drawn:
+        return "Ties drawn"
     if venue_type == "home":
         return "Home leg · opponent drawn later"
     if venue_type == "neutral":
@@ -2459,20 +2490,31 @@ def _european_entries(
     european_competitions: list[Competition],
     resolved_legs: ResolvedLegs,
     competition_colors: dict[str, dict],
+    commitments: CommitmentSet | None = None,
 ) -> list[dict]:
     """European rounds at one row per entered team per leg, so the combined
     views can merge them with league and cup entries. Tagged `is_european` so
     the page picks the opponent-aware card.
     """
+    chances = {
+        (c.team_id, c.competition_id, c.date): c.reached_probability for c in commitments or ()
+    }
     entries: list[dict] = []
     for competition in european_competitions:
         comp_color = competition_colors.get(competition.id, _DEFAULT_COMP_COLOR)
         for round_index, round_ in enumerate(competition.european_rounds):
-            first_date, second_date = resolved_legs[(competition.id, round_.id)]
             for tie in round_.ties:
-                for leg_label, leg_date in _round_legs(first_date, second_date):
+                dates = tie.leg_dates(resolved_legs[(competition.id, round_.id)])
+                for leg_label, leg_date in _round_legs(*dates):
                     venue_type = _european_venue_type(tie.home_leg, leg_label)
                     round_name = f"{round_.name} ({leg_label} leg)" if leg_label else round_.name
+                    chance = chances.get((tie.team, competition.id, leg_date))
+                    at_venue = tie.first_leg_venue if venue_type == "home" else None
+                    if leg_label == "second":
+                        at_venue = None
+                    label = _european_venue_label(world, tie.team, venue_type)
+                    if at_venue:
+                        label = world.venue(at_venue).name
                     entries.append(
                         {
                             "is_european": True,
@@ -2486,9 +2528,12 @@ def _european_entries(
                             "round_name": round_name,
                             "team_id": tie.team,
                             "team": world.team_short_label(tie.team),
-                            "opponent": tie.opponent,
+                            "opponent": tie.opponent_label(leg_label),
                             "venue_type": venue_type,
-                            "venue_label": _european_venue_label(world, tie.team, venue_type),
+                            "venue_label": label,
+                            "venue_id": at_venue,
+                            "draw_date": round_.draw_date,
+                            "certain": None if chance is None else chance >= 1.0,
                         }
                     )
     return entries

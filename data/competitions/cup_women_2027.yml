@@ -67,11 +67,28 @@ cup_rounds:
       valerenga_w: 2026-10-21
       lyn_w: 2027-02-25
     note: "Main dates Tue 20 and Wed 21 Oct 2026. Haugesund and Røa played Thu 8 Oct; Kolbotn – Lyn is set for Thu 25 Feb 2027."
+    # https://www.fotball.no/footballapi/Calendar/GetCalendar?tournamentId=211130 (read 2026-12-29)
+    ties:
+      - {team: lyn_w, opponent: Kolbotn, home: false, ground: Østre Greverud kunstgress}
   - id: r3
     name: Round 3
     advance_probability: 0.85
     forced_date: 2027-03-21
     note: "Sun 21 Mar 2027 in NFF's fixture list; NFF's hovedterminliste article says 20 March."
+    # The draw (read 2026-12-29):
+    # https://www.fotball.no/turneringer/nm-kvinner/2026/nm-kvinner-slik-spilles-3.-runde
+    # and the grounds in NFF's fixture list:
+    # https://www.fotball.no/footballapi/Calendar/GetCalendar?tournamentId=211130
+    ties:
+      - {team: rosenborg_w, possible_opponents: [Kolbotn, Lyn], home: false}
+      - {team: lyn_w, opponent: Rosenborg, home: true}
+      - {team: haugesund_w, possible_opponents: [Åsane, Arna-Bjørnar], home: false}
+      - {team: aalesund_w, possible_opponents: [Medkila, Frigg], home: false}
+      - {team: molde_w, opponent: Grei, home: false, ground: Grei kunstgress}
+      - {team: lsk_kvinner_w, opponent: Odd, home: false, ground: Skagerak Arena}
+      - {team: valerenga_w, opponent: Viking, home: false, ground: Lyse Arena}
+      - {team: stabak_w, opponent: Sogndal, home: false, ground: Fosshaugane Campus}
+      - {team: brann_w, opponent: Tromsø, home: false, ground: Romssa Arena}
   - id: qf
     name: Quarter-final
     forced_date: 2027-03-30

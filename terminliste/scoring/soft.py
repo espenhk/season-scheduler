@@ -222,9 +222,10 @@ class ConsecutiveHomeDays:
             for first, second in _team_pairs(club):
                 first_days = index.home_dates_by_team.get(first, set())
                 second_days = index.home_dates_by_team.get(second, set())
-                opportunities += len(first_days) + len(second_days)
                 if not first_days or not second_days:
                     continue
+                # Only a club with both teams playing could have paired them (#268).
+                opportunities += len(first_days) + len(second_days)
                 weight = max(
                     self._weight_by_team.get(first, self.weight),
                     self._weight_by_team.get(second, self.weight),

@@ -17,8 +17,9 @@ Wire shapes, one per fixture kind (short keys: league matches dominate the size)
                                          fallback (below), p=[first, last] day of the
                                          published window of a match on an assumed day,
                                          mv=moved out of its round's slot (published list only)
-    cup       {k: "cup", d, c, n, t, vt, vl}
-    european  {k: "eu",  d, c, n, t, vt, vl, o}
+    cup       {k: "cup", d, c, n, t, vt, vl, o?, s?, g?}
+    european  {k: "eu",  d, c, n, t, vt, vl, o, s=1 certain | 0 if they advance,
+                                                        g=venue id when not the team's own}
               round name, team, venue type (home/away/neutral/unknown), venue label,
               opponent
 
@@ -252,8 +253,15 @@ def shared_entry_wire(entry: dict) -> dict:
         "vt": entry["venue_type"],
         "vl": entry["venue_label"],
     }
-    if entry.get("is_european"):
-        wire["o"] = entry["opponent"]
+    opponent = entry.get("opponent", "TBD")
+    if opponent == "TBD" and entry.get("draw_date"):
+        opponent = f"TBD (draw {entry['draw_date'].day} {entry['draw_date']:%b})"
+    if entry.get("is_european") or opponent != "TBD":
+        wire["o"] = opponent
+    if entry.get("certain") is not None:
+        wire["s"] = int(entry["certain"])
+    if entry.get("venue_id"):
+        wire["g"] = entry["venue_id"]
     return wire
 
 

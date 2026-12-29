@@ -211,10 +211,10 @@
     var shape = SHAPE_BY_VENUE_TYPE[e.vt] || 'square-dim';
     var home = side(e.t, shape);
     return withFlags({
-      uid: uid, key: e.c + '-' + e.d + '-' + e.t, venueId: '',
+      uid: uid, key: e.c + '-' + e.d + '-' + e.t, venueId: e.g || '',
       kind: european ? 'european' : 'cup', date: e.d, time: '', comp: e.c,
-      clubs: [home.club], teams: [e.t], home: home, away: null, versus: european ? e.o : 'TBD', round: e.n,
-      venue: e.vl, moves: [], noFallback: null
+      clubs: [home.club], teams: [e.t], home: home, away: null, versus: e.o || 'TBD', round: e.n,
+      venue: e.vl, moves: [], noFallback: null, certain: e.s
     }, null, null, null);
   }
 
@@ -292,6 +292,7 @@
     var parts = [when, matchupText(fx)];
     if (fx.venue) parts.push(fx.venue);
     if (assumed(fx)) parts.push(assumedWords(fx));
+    if (certaintyWords(fx)) parts.push(certaintyWords(fx));
     if (fx.movedFrom) parts.push('moved from ' + longDateUnpadded(fx.movedFrom).slice(0, -5) + ', a change of ' + signed(fx.moveDelta) + ' points');
     var text = parts.join(', ') + '. ' + comp + (fx.kind === 'league' ? ' round ' + fx.roundNo : ', ' + fx.round) + '.';
     if (fx.broken) text += ' Breaks a hard rule.';
@@ -343,6 +344,15 @@
     var node = el('span', 'prov-tag', 'day assumed');
     node.title = assumedWords(fx);
     return node;
+  }
+
+  // Whether a European tie is played for certain or only if the team gets there (#268).
+  function certaintyWords(fx) {
+    return fx.certain === undefined ? '' : fx.certain ? 'certain' : 'if they advance';
+  }
+
+  function certaintyTag(fx) {
+    return certaintyWords(fx) ? el('span', 'cert-tag', certaintyWords(fx)) : null;
   }
 
   function competitionTag(fx) {
@@ -612,7 +622,7 @@
         append(visual, el('span', 'vs', versusText(fx)));
       }
     }
-    append(visual, movedTag(fx), assumedTag(fx));
+    append(visual, movedTag(fx), assumedTag(fx), certaintyTag(fx));
     return append(card, fixtureControl('fx-main', visual, fixtureSentence(fx)), flagBox(fx), moveButtons(fx));
   }
 
@@ -710,8 +720,10 @@
     if (moved) append(visual, space(), moved);
     var guess = assumedTag(fx);
     if (guess) append(visual, space(), guess);
+    var sure = certaintyTag(fx);
+    if (sure) append(visual, space(), sure);
     append(team, visual, el('span', 'sr-only', matchupText(fx) + (moved ? ', moved from ' + longDate(fx.movedFrom) : '') +
-      (guess ? ', ' + assumedWords(fx) : '')));
+      (guess ? ', ' + assumedWords(fx) : '') + (sure ? ', ' + certaintyWords(fx) : '')));
     return append(
       row,
       el('td', 'fx-time', fx.time || '–'),
@@ -744,7 +756,7 @@
       }
     }
     if (fx.time) main.appendChild(el('span', 'd', fx.time));
-    append(main, movedTag(fx), assumedTag(fx));
+    append(main, movedTag(fx), assumedTag(fx), certaintyTag(fx));
     return append(row, main, el('span', 'sr-only', fixtureSentence(fx)), flagBox(fx), moveButtons(fx));
   }
 
@@ -1664,7 +1676,7 @@
       append(el('span', 'tl-top'), competitionTag(fx), venue),
       el('span', 'tl-opp', opponentText(fx, teamId)),
       el('span', 'tl-gap', (fx.time ? fx.time + ' · ' : '') + gapText),
-      movedTag(fx), assumedTag(fx)
+      movedTag(fx), assumedTag(fx), certaintyTag(fx)
     );
     return append(card, fixtureControl('tl-main', visual, fixtureSentence(fx) + ' ' + gapText + '.'), flagBox(fx), moveButtons(fx));
   }
@@ -1877,7 +1889,7 @@
     }
     if (assumed(fx)) note.push(assumedWords(fx));
     body.appendChild(el('span', 'ground-note', note.join(' · ')));
-    append(body, movedTag(fx), flagBox(fx), moveButtons(fx));
+    append(body, movedTag(fx), certaintyTag(fx), flagBox(fx), moveButtons(fx));
     return body;
   }
 
@@ -2234,12 +2246,12 @@
   }
 
   // "Tue 19 Jan", with home or away, the opponent and the condition where known.
-  function legWords(fx) {
+  function legWords(fx, unconditioned) {
     var words = [shortDate(fx.date)];
     if (fx.home.shape === 'square') words.push('home');
     else if (fx.home.shape === 'diamond') words.push('away');
-    if (fx.versus && fx.versus !== 'TBD') words.push(versusText(fx));
-    var condition = conditionWords(fx);
+    if (fx.versus && fx.versus.indexOf('TBD') !== 0) words.push(versusText(fx));
+    var condition = !unconditioned && conditionWords(fx);
     if (condition) words.push('(' + condition + ')');
     return words.join(' ');
   }
@@ -2275,12 +2287,19 @@
       // Teams that share their dates and opponents share their words.
       var lines = [];
       round.teams.forEach(function (team) {
-        var said = team.legs.map(legWords).join(', ');
+        // A condition all the legs share is said once, after them.
+        var condition = conditionWords(team.legs[0]);
+        var shared = team.legs.every(function (fx) { return conditionWords(fx) === condition; });
+        var said = team.legs.map(function (fx) { return legWords(fx, shared); }).join(', ') +
+          (shared && condition ? ' (' + condition + ')' : '');
+        var draw = /^TBD \((draw .*)\)$/.exec(team.legs[0].versus);
+        if (draw) said += ', ' + draw[1];
         var line = lines.filter(function (l) { return l.said === said; })[0];
         if (!line) lines.push(line = { said: said, teams: [] });
         line.teams.push(team);
       });
       // A European round's name says what it is; a cup round needs its cup.
+      // With more than one tie in a round, each has a line of its own.
       var item = append(el('li'), round.first.kind === 'cup' ? competitionTag(round.first) : null, el('b', '', ' ' + round.name));
       lines.forEach(function (line) {
         var names = el('span');
@@ -2293,6 +2312,8 @@
         });
         if (line.teams.length > PRESEASON_NAMES) {
           append(item, append(el('details'), el('summary', '', line.teams.length + ' clubs: ' + line.said), names));
+        } else if (lines.length > 1) {
+          append(item, append(el('div'), names, document.createTextNode(': ' + line.said)));
         } else {
           append(item, document.createTextNode(' · '), names, document.createTextNode(': ' + line.said));
         }
