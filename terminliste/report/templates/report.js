@@ -128,7 +128,7 @@
 
   function side(teamId, shape) {
     var team = DATA.teams[teamId];
-    return { team: teamId, name: team.short, full: team.label, club: team.club, cls: DATA.clubs[team.club], shape: shape };
+    return { team: teamId, name: team.label, full: team.label, club: team.club, cls: DATA.clubs[team.club], shape: shape };
   }
 
   // The club's teams, in the order the wire lists them.
@@ -955,6 +955,9 @@
   function noMatches() {
     return el('div', 'desc', 'No fixtures match the filters selected.');
   }
+
+  // The views of the whole season by date.
+  var SEASON_VIEWS = ['combined-calendar', 'month-calendar', 'combined-list'];
 
   // Competitions by fixture kind: league matches, cup rounds, European ties, all shown to start with (#267).
   var ALL_KINDS = ['league', 'cup', 'european'];
@@ -2133,7 +2136,9 @@
   // Every month a fixture of this option can sit in, its possible dates included.
   Option.prototype.months = function () {
     var seen = {};
+    var start = SEASON_VIEWS.indexOf(this.state.view) === -1 ? '' : this.leagueStart();
     this.fx.forEach(function (fx) {
+      if (fx.kind !== 'league' && fx.date < start) return;
       seen[fx.date.slice(0, 7)] = true;
       ghostsOf(fx).forEach(function (move) { seen[move.to.slice(0, 7)] = true; });
     });
@@ -2180,7 +2185,9 @@
       return kinds.indexOf(f.kind) !== -1 && ofTeams(f, club, gender) && (!only || matches(f));
     }
     function inMonth(move) { return !month || move.to.slice(0, 7) === month; }
-    function show(f) { return filters(f) && (!month || f.date.slice(0, 7) === month); }
+    // The season views open at the first league round; what comes before it is listed above them.
+    var start = SEASON_VIEWS.indexOf(this.state.view) === -1 ? '' : this.leagueStart();
+    function show(f) { return filters(f) && !(f.kind !== 'league' && f.date < start) && (!month || f.date.slice(0, 7) === month); }
     return {
       opt: this,
       fx: fx,
@@ -2198,6 +2205,82 @@
         return (opt.movesByDate()[iso] || []).filter(function (move) { return filters(move.fx) && inMonth(move); }).sort(byKickoff);
       }
     };
+  };
+
+  // The day of the option's first league match as generated, or ''.
+  Option.prototype.leagueStart = function () {
+    return this.data.matches.reduce(function (first, m) { return !first || m.d < first ? m.d : first; }, '');
+  };
+
+  // Whether a cup or European tie is played only if the team gets that far (#268).
+  function conditionWords(fx) {
+    if (fx.certain !== undefined) return fx.certain ? 'certain' : 'if they advance';
+    var maybe = (DATA.maybe || {})[fx.date] || [];
+    return maybe.some(function (round) { return round[1].some(function (t) { return t[0] === fx.home.full; }); }) ? 'if they advance' : '';
+  }
+
+  // "Tue 19 Jan", with home or away, the opponent and the condition where known.
+  function legWords(fx) {
+    var words = [shortDate(fx.date)];
+    if (fx.home.shape === 'square') words.push('home');
+    else if (fx.home.shape === 'diamond') words.push('away');
+    if (fx.versus && fx.versus !== 'TBD') words.push(versusText(fx));
+    var condition = conditionWords(fx);
+    if (condition) words.push('(' + condition + ')');
+    return words.join(' ');
+  }
+
+  // The cup and European ties before the first league round, a block of their own above
+  // the season views: by competition and round, one line per team (#272).
+  Option.prototype.renderPreseason = function () {
+    var box = this.panel.querySelector('.preseason');
+    var state = this.state;
+    var start = this.leagueStart();
+    box.textContent = '';
+    var ctx = this.context();
+    var shown = SEASON_VIEWS.indexOf(state.view) === -1 || state.month || !start ? [] : this.fx.filter(function (fx) {
+      return fx.kind !== 'league' && fx.date < start && ctx.filters(fx);
+    });
+    box.hidden = !shown.length;
+    if (!shown.length) return;
+    shown.sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : a.uid - b.uid; });
+    var rounds = [];
+    shown.forEach(function (fx) {
+      var name = fx.round.replace(/ \((first|second) leg\)$/, '');
+      var round = rounds.filter(function (r) { return r.comp === fx.comp && r.name === name; })[0];
+      if (!round) rounds.push(round = { comp: fx.comp, name: name, first: fx, teams: [] });
+      var team = round.teams.filter(function (t) { return t.id === fx.teams[0]; })[0];
+      if (!team) round.teams.push(team = { id: fx.teams[0], legs: [] });
+      team.legs.push(fx);
+    });
+    var list = el('ul');
+    rounds.forEach(function (round) {
+      // Teams that share their dates and opponents share a line.
+      var lines = [];
+      round.teams.forEach(function (team) {
+        var said = team.legs.map(legWords).join(', ');
+        var line = lines.filter(function (l) { return l.said === said; })[0];
+        if (!line) lines.push(line = { said: said, teams: [] });
+        line.teams.push(team);
+      });
+      var teams = el('ul');
+      lines.forEach(function (line) {
+        var item = el('li');
+        line.teams.forEach(function (team, i) {
+          var who = team.legs[0].home;
+          var node = append(el('span', 'pre-team'), marker(who), document.createTextNode(' ' + who.full));
+          // Each tie keeps its own element, so a link or a count finds it.
+          team.legs.forEach(function (fx) { node = tag(append(el('span'), node), fx); });
+          append(item, node, document.createTextNode(i < line.teams.length - 1 ? ', ' : ': '));
+        });
+        append(item, document.createTextNode(line.said));
+        teams.appendChild(item);
+      });
+      append(list, append(el('li'), append(el('h4'), competitionTag(round.first), el('span', '', round.name)), teams));
+    });
+    append(box, el('h3', '', 'Before the league starts'),
+      el('p', '', 'Cup and European ties before ' + shortDate(start) + '. Where no opponent is named, or a match reads “v TBD”, it is not drawn yet.'),
+      list);
   };
 
   // Headline numbers restated for the selected club, in place of the
@@ -3226,7 +3309,8 @@
       redraw = true;
     }
     if (redraw) this.render();
-    var node = this.activeBody().querySelector('[data-uid="' + uid + '"]');
+    var node = this.activeBody().querySelector('[data-uid="' + uid + '"]') ||
+      this.panel.querySelector('.preseason [data-uid="' + uid + '"]');
     if (!node) return;
     openAround(node);
     flashNode(node);
@@ -3310,6 +3394,7 @@
       }
     });
     this.renderMonth();
+    this.renderPreseason();
     this.renderHeadlines();
     this.renderKinds();
     this.renderHints();
@@ -3389,7 +3474,7 @@
   var tabs = document.querySelectorAll('.tab');
 
   function labelDock() {
-    var name = panels[current].getAttribute('aria-label');
+    var name = panels[current].getAttribute('data-short');
     document.querySelector('.dock-schedule').textContent = (tabs.length > 1 ? name + ' schedule' : 'Schedule') + ' ↓';
   }
 
@@ -3516,6 +3601,11 @@
   rulesDialog.addEventListener('click', function (e) {
     // The backdrop is the dialog element itself; its content covers the rest.
     if (e.target === rulesDialog || e.target.closest('.rules-close')) rulesDialog.close();
+    var jump = e.target.closest ? e.target.closest('[data-jump]') : null;
+    if (!jump) return;
+    var to = rulesDialog.querySelector('[id="' + jump.getAttribute('data-jump') + '"]');
+    to.scrollIntoView({ block: 'start' });
+    to.focus({ preventScroll: true });
   });
   document.addEventListener('click', function (e) {
     var link = e.target.closest ? e.target.closest('a.rule-link') : null;

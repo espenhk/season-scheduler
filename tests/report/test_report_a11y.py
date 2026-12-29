@@ -206,7 +206,7 @@ def test_headings_never_skip_a_level_in_any_view(kb):
 
 def test_the_option_panel_and_its_fixtures_have_headings(kb):
     names = kb.locator("#panel-1 h2").all_inner_texts()
-    assert names == ["Option 1: how it scores", "Option 1: schedule"]
+    assert names == ["The season at a glance", "Option 1: how it scores", "Option 1: schedule"]
 
 
 def test_a_rules_description_is_in_the_page_for_assistive_technology_not_only_a_tooltip(kb):
@@ -262,12 +262,13 @@ def test_names_read_in_order_with_separators(browser, rules_url):
     desktop = _open(browser, rules_url)
     assert _accessible_name(desktop.locator("#tab-2")) == (
         "Option 2, top score, score 84 / 100 strong, ✓ Breaks no hard rule, "
-        "— on the preferred weekday 1 back-to-back home days"
+        "— on the preferred weekday, 1 back-to-back home days (2 of 5 home matches), "
+        "Cup and European outcomes: not computed"
     )
     body = _view(desktop, "month-calendar")
     day = body.locator(f'.cal-day[data-date="{DAY}"]')
     spoken = "Saturday 6 June 2026: NM Cup 1, cl 1, elite 2; 4 games; net +10.5 pts. 6"
-    assert _accessible_name(day) == f"{spoken} NM CL ELI 2"
+    assert _accessible_name(day) == f"{spoken} NM CL elite 2"
     desktop.context_ref.close()
 
     phone = _open(browser, rules_url, viewport="phone")

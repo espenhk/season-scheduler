@@ -55,7 +55,7 @@ from ..scoring.registry import (
     rule_name,
 )
 from ..scoring.rule_list import TITLE as RULES_TITLE
-from ..scoring.rule_list import build_rule_list
+from ..scoring.rule_list import Entry, RuleList, build_rule_list
 from ..scoring.soft import PreferredWeekday
 from ..slot_planner import SlotPlan, search_space_log10
 from ..solvers.base import Candidate, SearchStats, SolverResult, SolverRun, severity_of
@@ -71,6 +71,16 @@ from .contingency_view import (
     replan_view,
     robustness_view,
 )
+from .glance import season_glance
+from .names import (
+    drop_later_editions,
+    name_solvers,
+    option_titles,
+    reader_world,
+    solver_short,
+    solver_title,
+)
+from .summaries import GAP, OptionFacts, describe_options
 from .wording import KIND_LABELS, Wording
 
 TEMPLATE_DIR = Path(__file__).parent / "templates"
@@ -149,13 +159,24 @@ def render_report(
     env.filters["rule_name"] = rule_name
     template = env.get_template("season.html.j2")
 
+    # What the page calls things; scoring and the JSON keep the data's own names (#272).
+    world = reader_world(world)
+    cup_schedules = [
+        replace(
+            schedule,
+            competition_short_name=world.competitions[schedule.competition_id].short_name,
+        )
+        if schedule.competition_id in world.competitions
+        else schedule
+        for schedule in cup_schedules or []
+    ]
+    european_competitions = [world.competitions.get(c.id, c) for c in european_competitions or []]
+
     # Every team's marker is filled from its club's colour, dual club or not;
     # dual clubs separately drive the back-to-back-home-day pairing below.
     club_colors = {club.id: club.color for club in world.clubs.values()}
     dual_club_ids = {c.id for c in world.dual_clubs()}
     competition_colors = _competition_colors(world)
-    cup_schedules = cup_schedules or []
-    european_competitions = european_competitions or []
     resolved_legs = resolved_legs or {}
 
     # Cup and European entries are the same in every option, so they are built
@@ -229,8 +250,9 @@ def render_report(
     for option in options[len(solved) :]:
         option["points_text"] = f"{option['points']:.{decimals}f}"
         option["tag"] = "comparison"
-    for option in options:
+    for option, candidate in zip(options, candidates, strict=True):
         option["tag_short"] = _TAG_SHORT.get(option["tag"])
+        option["glance"] = season_glance(world, season, candidate)
     comparison = _comparison_view(world, candidates, options, rule_ids, evaluations)
 
     shown_season = _within_year(season)
@@ -274,13 +296,14 @@ def render_report(
         "options": [option["client"] for option in options],
     }
 
+    rules = build_rule_list(world, shown_season)
     html = template.render(
         title=title or _default_title(world, season),
         header=header,
         season=season,
         result=result,
         banner_notes=[
-            {"text": wording(str(n)), "severity": severity_of(n)}
+            {"text": name_solvers(wording(str(n))), "severity": severity_of(n)}
             for n in result.notes
             if severity_of(n) != "info" and not _names_a_later_year(wording(str(n)), season.year)
         ],
@@ -288,13 +311,13 @@ def render_report(
             text
             for n in result.notes
             if severity_of(n) == "info"
-            and not _names_a_later_year(text := wording(str(n)), season.year)
+            and not _names_a_later_year(text := name_solvers(wording(str(n))), season.year)
         ],
         data_caveat=_data_caveat(world),
         run_facts=_run_facts(result),
         options=options,
         comparison=comparison,
-        overview=_overview(options, comparison),
+        overview=_overview(options, comparison, _descriptions(candidates[: len(solved)], solved)),
         events_doc_url=_events_doc_url(season),
         solver_groups=_solver_groups(result, solved, _leagues(world)),
         search_stats=_search_stats_view(result.search_stats, _leagues(world)),
@@ -302,10 +325,11 @@ def render_report(
         warnings=[
             text
             for w in warnings or []
-            if not _names_a_later_year(text := wording(str(w)), season.year)
+            if not _names_a_later_year(text := name_solvers(wording(str(w))), season.year)
         ],
         rules_title=RULES_TITLE,
-        rules=build_rule_list(world, shown_season),
+        rules=rules,
+        rule_sections=_rule_sections(rules),
         rules_doc_url=f"{REPO_URL}/blob/main/{SOURCE_DOC}",
         season_exclusions=_season_exclusions(world, shown_season),
         slot_views=_slot_views(world, season, result),
@@ -324,7 +348,9 @@ def render_report(
         playoff_views=_playoff_views(world, season),
     )
     output_path.parent.mkdir(parents=True, exist_ok=True)
-    output_path.write_text(_drop_indentation(html), encoding="utf-8")
+    output_path.write_text(
+        drop_later_editions(_drop_indentation(html), season.year), encoding="utf-8"
+    )
     return output_path
 
 
@@ -394,7 +420,7 @@ def _stamp(when: datetime) -> str:
 
 def _settings_text(settings: dict) -> str:
     """The solve's settings in a few words."""
-    text = ", ".join(settings["solvers"])
+    text = ", ".join(map(solver_short, settings["solvers"]))
     if settings.get("iterations"):
         return f"{text}; {settings['iterations']:,} iterations each"
     return f"{text}; {settings['time_budget_minutes']:g} min each"
@@ -446,7 +472,8 @@ def _data_caveat(world: World) -> str | None:
 def _run_facts(result: SolverResult) -> dict:
     seeds = sorted({c.seed for c in result.candidates})
     return {
-        "solver": result.solver,
+        # A multi-solver result names its solvers as "a + b".
+        "solver": "; ".join(map(solver_title, result.solver.split(" + "))),
         "base_seed": result.base_seed,
         "requested_iterations": result.requested_iterations,
         "seeds": seeds if seeds != [0] else [],
@@ -483,7 +510,7 @@ def _solver_groups(
         rows = sorted(
             (
                 {
-                    "label": option["label"],
+                    "label": option["short"],
                     "index": i,
                     "solver_index": candidate.index,
                     "points": option["points_text"],
@@ -501,9 +528,9 @@ def _solver_groups(
         ok = run.status == "ok"
         groups.append(
             {
-                "solver": run.solver,
+                "solver": solver_title(run.solver),
                 "status": run.status,
-                "message": run.message,
+                "message": run.message and name_solvers(run.message),
                 # Only the whole run is timed, so it is shown once per solver.
                 "elapsed": f"{run.elapsed_s:.1f}s" if ok else "",
                 "iterations": run.iterations,
@@ -564,8 +591,10 @@ def _build_option(
     month_calendar, month_calendar_details = _month_calendar_view(combined_entries, move_days)
     shown_competitions = {entry["competition_id"] for entry in combined_entries}
     gross = _gross_movement(score)
+    title, short = option_titles(candidate.solver, candidate.label)
     return {
-        "label": candidate.label,
+        "label": title,
+        "short": short,
         "published": _published_view(world, evaluation, wording or str, year)
         if evaluation
         else None,
@@ -819,7 +848,7 @@ def _fixture_diff(world: World, baseline: list[Match], other: list[Match]) -> di
 
 # A lead or trail is named from this many soft points; a fixed figure, so a weak
 # option cannot widen what counts as level for the others.
-_SUMMARY_GAP = 10.0
+_SUMMARY_GAP = GAP
 # Per option and per side (leads, trails), so the summary stays a line or two.
 _SUMMARY_NAMES = 3
 
@@ -1031,7 +1060,7 @@ def _comparison_view(
 
     diffs = [_fixture_diff(world, candidates[0].matches, c.matches) for c in candidates[1:solved]]
     fixture_row = {
-        "label": f"Fixtures that differ from {options[0]['label']}",
+        "label": f"Fixtures that differ from {options[0]['short']}",
         "cells": [{"text": "baseline", "sub": "", "best": False}]
         + [
             {"text": f"{diff['count']} of {diff['total']}", "sub": "", "best": False}
@@ -1130,7 +1159,7 @@ def _comparison_view(
         columns.append(
             {
                 "index": i,
-                "label": option["label"],
+                "label": option["short"],
                 "seed": candidates[i].seed or None,
                 "tag": tag,
                 "tag_short": _TAG_SHORT.get(tag),
@@ -1142,10 +1171,10 @@ def _comparison_view(
         "columns": columns,
         "sections": sections,
         "quiet": quiet,
-        "baseline": options[0]["label"],
+        "baseline": options[0]["short"],
         "published": count - solved,
         "diffs": [
-            {"label": option["label"], **diff}
+            {"label": option["short"], **diff}
             for option, diff in zip(options[1:solved], diffs, strict=True)
         ],
     }
@@ -1167,7 +1196,31 @@ def _holds_up(option: dict) -> dict | None:
     }
 
 
-def _overview(options: list[dict], comparison: dict | None) -> list[dict]:
+def _descriptions(candidates: list[Candidate], options: list[dict]) -> list[list[str]]:
+    """The plain-words summary of each solver option (#272)."""
+    facts = []
+    for candidate, option in zip(candidates, options, strict=True):
+        robustness = candidate.robustness
+        holds = option["robustness"]
+        facts.append(
+            OptionFacts(
+                name=option["short"],
+                points=option["points"],
+                hard=option["hard_violations"],
+                holds=holds["feasible_pct"] if holds else None,
+                expected_moves=robustness.expected_moves if robustness else None,
+                rules={
+                    r.constraint_id: (r.total, r.count, rule_name(r.constraint_id))
+                    for r in candidate.score.soft_results()
+                },
+            )
+        )
+    return describe_options(facts)
+
+
+def _overview(
+    options: list[dict], comparison: dict | None, descriptions: list[list[str]]
+) -> list[dict]:
     """One card per option."""
     labels: dict[str, str] = {}
     for option in options:
@@ -1178,6 +1231,7 @@ def _overview(options: list[dict], comparison: dict | None) -> list[dict]:
     return [
         {
             "label": option["label"],
+            "sentences": descriptions[i] if i < len(descriptions) else [],
             "seed": column["seed"] if column else option["seed"],
             "tag": option["tag"],
             "published": bool(option["published"]),
@@ -1190,6 +1244,7 @@ def _overview(options: list[dict], comparison: dict | None) -> list[dict]:
                 {
                     "label": label,
                     "value": {h["rule"]: h["value"] for h in option["headlines"]}.get(rule_id, "—"),
+                    "of": {h["rule"]: h.get("of") for h in option["headlines"]}.get(rule_id),
                 }
                 for rule_id, label in labels.items()
             ],
@@ -1199,7 +1254,67 @@ def _overview(options: list[dict], comparison: dict | None) -> list[dict]:
             ),
             "summary": column["summary"] if column else empty,
         }
-        for option, column in zip(options, columns, strict=True)
+        for i, (option, column) in enumerate(zip(options, columns, strict=True))
+    ]
+
+
+# A rule entry's line that sends the reader to the calendar -> the entry it means.
+_CALENDAR_POINTERS = {
+    "Closed dates are listed under Calendar": "Closed dates (no matches)",
+    "Discouraged dates are listed under Calendar": "Discouraged dates and periods",
+    "The dates are listed under Calendar": "Required home matches",
+    "The pairings and weights are listed under Calendar": "Rivalry fixtures",
+    "The reserve dates are listed under Calendar": "Reserve dates (kept free for moved matches)",
+}
+# The round rules' dates are listed with the other full and fixed rounds.
+_ROUND_DATE_RULES = {"fixed_round_dates", "full_round_on_date"}
+
+
+def _rule_sections(rules: RuleList) -> list[dict]:
+    """The rule list as the dialog draws it: each section and calendar entry with an
+    anchor, and each pointer to the calendar a button that goes there (#272)."""
+    anchors = {
+        entry.title: f"rules-cal-{n}"
+        for section in rules.sections
+        if section.title == "Calendar"
+        for n, entry in enumerate(section.entries)
+    }
+
+    def line(rule_id: str, text: str) -> Markup:
+        for pointer, title in _CALENDAR_POINTERS.items():
+            if pointer not in text:
+                continue
+            if rule_id in _ROUND_DATE_RULES:
+                title = "Full, fixed and play-off dates"
+            if title in anchors:
+                return Markup(
+                    '• <button type="button" class="jump-link" data-jump="{}">{} ↓</button>'
+                ).format(anchors[title], text)
+        return Markup("• {}").format(text)
+
+    def body(entry: Entry) -> Markup:
+        lines = [line(entry.rule_id, text) for text in entry.lines]
+        return Markup("\n").join([Markup.escape(entry.text), *lines] if entry.text else lines)
+
+    return [
+        {
+            "id": f"rules-{section.title.split()[0].lower()}",
+            "title": section.title,
+            "short": section.title.split()[0],
+            "count": sum(1 for e in section.entries if e.rule_id),
+            "intro": section.intro,
+            "entries": [
+                {
+                    "title": entry.title,
+                    "tag": entry.tag,
+                    "rule_id": entry.rule_id,
+                    "anchor": anchors.get(entry.title, "") if section.title == "Calendar" else "",
+                    "body": body(entry),
+                }
+                for entry in section.entries
+            ],
+        }
+        for section in rules.sections
     ]
 
 
@@ -1663,10 +1778,16 @@ def _headlines(world: World, candidate: Candidate) -> list[dict]:
             }
         )
 
+    weekday_of = f"{weekday.count} of {len(matches)} matches" if weekday and matches else ""
+    if headlines:
+        headlines[0]["of"] = weekday_of
+
     home_pairs = score.result("consecutive_home_days")
     if home_pairs is not None:
         headlines.append(
             {
+                "of": home_pairs.opportunities
+                and f"{home_pairs.achieved} of {home_pairs.opportunities} home matches",
                 "value": str(home_pairs.count),
                 "label": "back-to-back home days",
                 "rule": "consecutive_home_days",
@@ -1675,8 +1796,12 @@ def _headlines(world: World, candidate: Candidate) -> list[dict]:
 
     away_pairs = score.result("consecutive_away_days")
     if away_pairs is not None:
+        dual = {team.id for club in world.dual_clubs() for team in club.teams}
+        away = {m.key for m in matches if m.away_team in dual}
+        paired = away & {key for event in away_pairs.events for key in event.match_keys}
         headlines.append(
             {
+                "of": paired and f"{len(paired)} of {len(away)} away matches",
                 "value": str(away_pairs.count),
                 "label": "paired away days within travel range",
                 "rule": "consecutive_away_days",

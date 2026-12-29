@@ -814,8 +814,9 @@ def test_each_options_month_legend_names_only_the_competitions_it_shows():
     calendar_pane = rendered.split('class="cal-wrap view-pane" data-view="month-calendar"')[
         1
     ].split('<div class="pane-body">')[0]
-    assert f"<b>{comp_m.short_name}</b>" in calendar_pane
-    assert f"<b>{comp_w.short_name}</b>" not in calendar_pane  # no women's date in this option
+    # A league is tagged with its name, not its data's abbreviation (#272).
+    assert f"<b>{comp_m.name}</b>" in calendar_pane
+    assert f"<b>{comp_w.name}</b>" not in calendar_pane  # no women's date in this option
 
 
 def test_render_report_month_calendar_legend_and_colours_come_from_css_classes():
@@ -839,7 +840,7 @@ def test_render_report_month_calendar_legend_and_colours_come_from_css_classes()
     data = _report_data(rendered)
     assert data["clubs"]["club_a"] == "k-club_a"
     assert data["competitions"]["elite"]["cls"] == "c-elite"
-    assert data["competitions"]["elite"]["short"] == comp_m.short_name
+    assert data["competitions"]["elite"]["short"] == comp_m.name
     assert data["competitions"]["elite"]["name"] == comp_m.name
 
 
@@ -2269,7 +2270,10 @@ def test_the_page_shows_the_comparison_above_the_tabs_for_several_options():
         base_points=80.0,
     )
     cards = _render(world, season, candidates)
-    assert "Holds in <b>about 87%</b> of 200 sampled cup and European outcomes." in cards
+    assert (
+        "Still breaks no hard rule in <b>about 87%</b> of 200 sampled cup and European outcomes"
+        in cards
+    )
     assert "Compare the 2 options" in rendered
 
 

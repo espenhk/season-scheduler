@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 from html import unescape
 
+from terminliste.report.names import drop_later_editions
 from terminliste.report.render import _within_year, render_report
 from terminliste.scoring.base import EvalContext, evaluate
 from terminliste.scoring.registry import build_constraints
@@ -28,4 +29,6 @@ def test_the_whole_rule_list_is_in_the_page_folded(world, season, competitions, 
     for part in rules.sections:
         for entry in part.entries:
             for value in (entry.title, entry.text, *entry.lines):
-                assert " ".join(value.split()) in text
+                # An edition running into next year goes without its years (#272).
+                shown = drop_later_editions(value, season.year)
+                assert " ".join(shown.split()) in text

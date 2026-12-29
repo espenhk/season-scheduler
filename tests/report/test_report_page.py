@@ -97,9 +97,9 @@ def test_by_competition_shows_league_cup_and_european_fixtures(page, world):
 
     cards = _texts(body.locator(".fx"))
     assert len(cards) == 5
-    assert any("v TBD" in c and world.team_short_label("a_m") in c for c in cards)  # cup
+    assert any("v TBD" in c and world.team_label("a_m") in c for c in cards)  # cup
     assert any(f"v {OPPONENT}" in c for c in cards)  # European
-    assert any("18:00" in c and world.team_short_label("opp_m") in c for c in cards)  # league
+    assert any("18:00" in c and world.team_label("opp_m") in c for c in cards)  # league
 
 
 def test_combined_views_tag_each_fixture_with_its_competition(page):
@@ -1679,7 +1679,7 @@ def test_day_cells_count_each_competitions_games_under_the_club_filter(rules_pag
     cell = body.locator(f'.cal-day[data-date="{DAY}"]')
     # Club A's men play twice on 6 June, so Eliteserien shows a count of 2.
     assert _texts(cell.locator(".cal-comp .cal-n")) == ["2"]
-    assert elite.short_name in _texts(cell.locator(".cal-comp .cal-lbl"))
+    assert elite.name in _texts(cell.locator(".cal-comp .cal-lbl"))
     label = control_label(cell)
     assert label.startswith("Saturday 6 June 2026: ")  # full date, no zero before the day
     assert f"{elite.name} 2" in label
