@@ -111,6 +111,8 @@
   .rules-breakdown { margin-top: 16px; }
   .rules-breakdown .section-list { margin-top: 0; border: 0; padding: 0; }
   .schedule-head { margin: 22px 0 0; font-size: 18px; letter-spacing: -0.01em; }
+  .month-list .day-head { margin: 10px 0 4px; font-size: 13px; }
+  .month-list .day-maybe { margin-top: 2px; }
   .month-pick { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 12px 0 0; font-size: 13px; }
   .month-pick select { font: inherit; min-height: 44px; margin-left: 6px; padding: 5px 8px; border-radius: 6px; border: 1px solid var(--control-line); background: var(--panel); color: var(--ink); }
   .month-pick .bar-btn, .moved-bar .bar-btn { min-height: 44px; }
@@ -439,7 +441,7 @@
   }
   .bar-btn:hover, .bar-btn[aria-expanded="true"] { border-color: var(--accent); color: var(--accent); }
   .bar-btn:focus-visible, .chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-  .filters-toggle { display: none; }
+  .filters-toggle, .bar-extra { display: none; }
   .bar-filters { grid-area: filt; display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }
   .bar-fields { display: contents; }
   .bar-chips { display: flex; gap: 6px; flex-wrap: wrap; min-width: 0; }
@@ -1026,6 +1028,13 @@
     .bar-btn { padding: 3px 4px; font-size: 12px; }
     .bar-btn-text, .legend-toggle .caret, .export-toggle .caret { display: none; }
     .filters-toggle { display: inline-block; }
+    .view-btn[data-view="combined-list"]:not(.active), .view-btn[data-view="by-competition"]:not(.active) { display: none; }
+    .bar-extra { display: flex; flex-wrap: wrap; gap: 6px; border-top: 1px solid var(--line); padding-top: 8px; }
+    .bar-extra .bar-btn { min-height: 44px; padding: 0 12px; }
+    .bar-extra .bar-btn-text, .bar-extra .caret { display: inline; }
+    .bar-extra .legend-panel, .bar-extra .export-panel {
+      position: static; flex: 1 0 100%; width: auto; max-height: none; box-shadow: none;
+    }
     /* All the views fit one row. */
     .view-toggle { flex-wrap: nowrap; gap: 2px; width: 100%; }
     .view-btn { flex: 1 1 0; padding: 4px 0; font-size: 12px; white-space: nowrap; }
@@ -1145,6 +1154,7 @@
     .info-icon:hover, .info-icon:focus-visible { background: none; }
     .info-icon:hover::before, .info-icon:focus-visible::before { background: var(--accent); color: var(--on-accent); }
     .cal-day { min-height: 44px; }
+    .month-list .day-head { margin: 8px 0 2px; }
     .phone-desc {
       position: static; width: auto; height: auto; margin: 2px 0 0; overflow: visible; clip: auto; white-space: normal;
     }
@@ -1852,7 +1862,7 @@
           <p class="desc export-note" role="status"></p>
         </div>
       </div>
-      <button type="button" class="bar-btn filters-toggle" aria-expanded="false" aria-controls="filters-{{ loop.index }}">Filters</button>
+      <button type="button" class="bar-btn filters-toggle" aria-expanded="false" aria-controls="filters-{{ loop.index }}">More</button>
     </div>
     <div class="view-toggle" role="radiogroup" aria-label="View">
       <button type="button" class="view-btn" role="radio" aria-checked="false" tabindex="-1" data-view="combined-calendar" title="Combined · calendar: every competition, week by week">Weeks</button>
@@ -1892,6 +1902,11 @@
           <select class="lens-select"><option value="">No rule</option></select>
         </label>
         <label class="lens-only"><input type="checkbox" class="lens-only-box" disabled> Only matching</label>
+        {# A narrow bar keeps two views, the legend, the export and the way back in here (#267). #}
+        <div class="bar-extra">
+          <button type="button" class="bar-btn more-view" data-view-go="combined-list">List view</button>
+          <button type="button" class="bar-btn more-view" data-view-go="by-competition">Rounds view</button>
+        </div>
       <div class="bar-chips">
         <button type="button" class="chip club-clear" hidden><span class="chip-text"></span> <span aria-hidden="true">×</span></button>
         <button type="button" class="chip gender-clear" hidden><span class="chip-text"></span> <span aria-hidden="true">×</span></button>
@@ -1924,8 +1939,7 @@
   <div class="cal-wrap view-pane" data-view="month-calendar" hidden>
     <p class="kind-hint" hidden><span class="kind-hint-text"></span> <button type="button" class="kind-hint-btn"></button></p>
     <div class="desc" style="margin-top:8px">
-      One dot per competition with something on that day (a match, cup round, or European leg) —
-      tap a day to list its games under that week. A figure under a day is the net rule points of its games shown.
+      Tap a day to list its matches. A figure under a day is the net rule points of its matches.
     </div>
     {% if option.calendar_legend %}
     <div class="legend month-legend">

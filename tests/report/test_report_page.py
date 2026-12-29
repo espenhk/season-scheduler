@@ -1948,10 +1948,10 @@ def test_a_desktop_bar_keeps_its_height_when_a_competition_is_toggled(page):
 def test_a_phone_counts_the_competitions_switched_on_and_its_clear_chip_resets_them(touch_page):
     page = touch_page
     page.evaluate("document.querySelector('#panel-1 .kind-clear').click()")
-    assert page.text_content("#panel-1 .filters-toggle") == "Filters"
+    assert page.text_content("#panel-1 .filters-toggle") == "More"
     _open_filters(page)
     page.click('#panel-1 .kind-btn[data-kind="cup"]')
-    assert page.text_content("#panel-1 .filters-toggle") == "Filters 1"
+    assert page.text_content("#panel-1 .filters-toggle") == "More 1"
     assert page.text_content("#panel-1 .bar-active") == "Leagues + Europe"
     chip = page.locator("#panel-1 .kind-clear")
     assert chip.is_visible() and chip.text_content().strip() == "Shown: Leagues + Europe ×"

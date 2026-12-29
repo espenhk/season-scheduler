@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -66,6 +67,18 @@ def test_rendering_reproduces_the_fixtures_scores_and_solve_time(solved, tmp_pat
         assert again[key] == data[key], key
     page = (tmp_path / "2027.html").read_text(encoding="utf-8")
     assert "schedules solved" in page
+
+
+def test_a_rendered_page_carries_what_each_move_does_to_the_score(solved, tmp_path):
+    out, _ = solved
+    again = _render(out / "2027.json", tmp_path)
+    page = (tmp_path / "2027.html").read_text(encoding="utf-8")
+    data = json.loads(re.search(r'id="report-data">(.*?)</script>', page, re.DOTALL)[1])
+    solvers = [o for o in again["options"] if o["label"].startswith("Option")]
+    assert solvers
+    for stored, drawn in zip(solvers, data["options"], strict=False):
+        planned = {(f["match"], f["to"]) for f in stored["contingency_plan"]["fallbacks"]}
+        assert planned and len(drawn["alternatives"]["fallbacks"]) == len(planned)
 
 
 def test_a_json_from_before_the_format_field_renders_the_same(solved, tmp_path):

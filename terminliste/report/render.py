@@ -805,6 +805,27 @@ def _gaps(numbers: list[float | None]) -> list[float | None]:
     return gaps
 
 
+# What a rule's events are, for the lists that give them as numbers.
+_COUNTED = {
+    "consecutive_away_days": "Paired away days",
+    "consecutive_home_days": "Back-to-back home days",
+    "expected_disruption": "Matches that may have to move",
+    "grass_away_round_one": "Grass-pitch teams starting away",
+    "grass_season_edge": "Matches on grass early or late in the year",
+    "home_away_balance": "Uneven home and away halves",
+    "home_away_breaks": "Long runs of home or away matches",
+    "home_between_european_legs": "Home matches between European legs",
+    "kickoffs_apart": "Days with kickoffs close together",
+    "late_kickoff_long_travel": "Late kickoffs after a long trip",
+    "off_day_layout": "Rounds with the planned other-day matches",
+    "preferred_weekday": "Matches on the preferred weekday",
+    "rematch_gap": "Pairs meeting again too soon",
+    "rest_comfort": "Short rests between matches",
+    "season_start_finish": "Lopsided season starts and finishes",
+    "soft_venue_preference": "Matches on discouraged dates",
+}
+
+
 def _difference(diff: int, other: str) -> str:
     return f"{abs(diff)} {'more' if diff > 0 else 'fewer'} than {other}"
 
@@ -1050,7 +1071,14 @@ def _comparison_view(
 
     summaries = (
         _option_summaries(
-            [(entry[1]["label"], entry[2][:solved], entry[3][:solved]) for entry in soft_rows],
+            [
+                (
+                    _COUNTED.get(entry[1]["rule"], entry[1]["label"]),
+                    entry[2][:solved],
+                    entry[3][:solved],
+                )
+                for entry in soft_rows
+            ],
             [option["hard_violations"] for option in options[:solved]],
         )
         if solved > 1

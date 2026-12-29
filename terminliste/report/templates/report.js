@@ -1391,9 +1391,42 @@
     var live = el('div', 'sr-only');
     live.setAttribute('role', 'status');
 
+    // A month with no league match holds a handful of cup or European ones: a list, not a grid.
+    function hasLeague(month) {
+      return month.weeks.some(function (week) {
+        return week.some(function (iso) {
+          return iso && days[iso] && days[iso].ids.some(function (uid) { return ctx.fx[uid].kind === 'league'; });
+        });
+      });
+    }
+
+    function monthList(month, wrap) {
+      var rows = 0;
+      month.weeks.forEach(function (week) {
+        week.forEach(function (iso) {
+          if (!iso) return;
+          var day = days[iso];
+          var items = day ? drawItems(ctx, day.ids) : [];
+          var ghosts = ctx.ghostsOn(iso);
+          if (!items.length && !ghosts.length) return;
+          rows++;
+          var box = appendItems(roveGroup(el('div', 'fixtures')), items, function (fx) { return dayRow(fx, ctx.club); });
+          ghosts.forEach(function (move) { box.appendChild(ghostCard(move, ctx.club)); });
+          append(wrap, dayHeading(iso, items, 4), box, maybeList(iso));
+        });
+      });
+      return rows;
+    }
+
     months.forEach(function (month) {
       var wrap = el('div', 'month');
       wrap.setAttribute('data-month-key', month.key);
+      if (!hasLeague(month)) {
+        wrap.classList.add('month-list');
+        wrap.appendChild(el('h3', '', month.label));
+        if (monthList(month, wrap)) root.appendChild(wrap);
+        return;
+      }
       var grid = el('div', 'month-grid');
       var head = el('div', 'month-grid-row month-grid-head');
       WEEKDAYS.slice(1).concat(WEEKDAYS[0]).forEach(function (name) { head.appendChild(el('span', '', name)); });
@@ -1417,11 +1450,21 @@
     });
     if (!months.length) root.appendChild(noMatches());
 
+    // The teams that play on `iso` only if they advance, one line per round; null when none.
+    function maybeList(iso) {
+      if (!maybes[iso]) return null;
+      var list = el('ul', 'day-maybe');
+      maybes[iso].forEach(function (round) {
+        list.appendChild(el('li', '', round[0] + ' — ' + round[1].map(function (t) { return t[0] + ' (' + t[1] + ')'; }).join(', ')));
+      });
+      return list;
+    }
+
     // Previous and next match day: the nearest dates with a visible game.
     function matchDayFrom(iso, step) {
       var found = null;
       data.days.forEach(function (day) {
-        if (day.date === iso) return;
+        if (day.date === iso || !cells[day.date]) return;
         var inRange = step < 0 ? day.date < iso : day.date > iso;
         if (inRange && ctx.visible(day.ids).length && (found === null || (step < 0 ? day.date > found : day.date < found))) {
           found = day.date;
@@ -1468,13 +1511,7 @@
           body.appendChild(ghostBox);
         }
       }
-      if (maybes[iso]) {
-        var maybeList = el('ul', 'day-maybe');
-        maybes[iso].forEach(function (round) {
-          maybeList.appendChild(el('li', '', round[0] + ' — ' + round[1].map(function (t) { return t[0] + ' (' + t[1] + ')'; }).join(', ')));
-        });
-        body.appendChild(maybeList);
-      }
+      append(body, maybeList(iso));
       append(details, body, dayStep(iso));
       anchor.closest('.month-grid-row').insertAdjacentElement('afterend', details);
       return details;
@@ -3106,7 +3143,7 @@
     lensChip.setAttribute('aria-label', lensName + ', clear highlighted rule');
     kindChip.setAttribute('aria-label', 'Shown: ' + kindsText(state.kinds) + ', reset competitions shown to ' + kindsText(DEFAULT_KINDS));
     var count = (state.club ? 1 : 0) + (state.gender ? 1 : 0) + (stats ? 1 : 0) + (changedKinds ? 1 : 0);
-    this.panel.querySelector('.filters-toggle').textContent = count ? 'Filters ' + count : 'Filters';
+    this.panel.querySelector('.filters-toggle').textContent = count ? 'More ' + count : 'More';
     var active = [state.club ? clubName : '', state.gender, lensName, changedKinds ? kindsText(state.kinds) : ''].filter(Boolean);
     this.panel.querySelector('.bar-active').textContent = active.join(' · ');
     this.panel.querySelector('.controls').classList.toggle('has-filters', !!count);
@@ -3286,6 +3323,7 @@
         panels[index].appendChild(template.content);
         template.remove();
       }
+      placeExtras(panels[index]);
       options[index] = new Option(index, panels[index]);
       options[index].ticked = storedMoves(options[index].data);
     }
@@ -3305,6 +3343,30 @@
     syncBar();
   }
   window.addEventListener('resize', syncBar);
+
+  // A narrow bar folds the way back, the legend and the export in with its filters.
+  function placeExtras(panel) {
+    var extra = panel.querySelector('.bar-extra');
+    var actions = panel.querySelector('.bar-actions');
+    if (!extra) return;
+    var moving = panel.querySelectorAll('.back-to-score, .legend-wrap');
+    var toggle = actions.querySelector('.filters-toggle');
+    Array.prototype.forEach.call(moving, function (node) {
+      if (FOLDED.matches) extra.appendChild(node);
+      else actions.insertBefore(node, toggle);
+    });
+  }
+
+  document.addEventListener('click', function (e) {
+    var button = e.target.closest ? e.target.closest('.more-view') : null;
+    if (!button) return;
+    var opt = optionOf(button);
+    opt.state.view = button.getAttribute('data-view-go');
+    pushNext = true;
+    setFilters(button.closest('.controls'), false);
+    opt.render();
+    opt.panel.querySelector('.view-btn.active').focus({ preventScroll: true });
+  });
 
   var tabs = document.querySelectorAll('.tab');
 
@@ -3347,7 +3409,7 @@
   document.addEventListener('keydown', function (e) {
     var group = e.target.closest ? e.target.closest('[role="radiogroup"]') : null;
     if (!group || e.altKey || e.ctrlKey || e.metaKey) return;
-    var buttons = Array.prototype.slice.call(group.querySelectorAll('[role="radio"]'));
+    var buttons = Array.prototype.filter.call(group.querySelectorAll('[role="radio"]'), function (b) { return b.offsetParent; });
     var target = arrowTarget(buttons, buttons.indexOf(e.target), e.key);
     if (!target) return;
     e.preventDefault();
@@ -3821,6 +3883,11 @@
     if (location.hash) applyHash();
     // Rounds fold only on a phone, so crossing the breakpoint redraws the open view.
     var redrawOnResize = function () { if (options[current]) options[current].render(); };
+    var placeAll = function () {
+      options.forEach(function (opt) { if (opt) placeExtras(opt.panel); });
+    };
+    if (FOLDED.addEventListener) FOLDED.addEventListener('change', placeAll);
+    else FOLDED.addListener(placeAll);
     if (PHONE.addEventListener) PHONE.addEventListener('change', redrawOnResize);
     else PHONE.addListener(redrawOnResize);
   }

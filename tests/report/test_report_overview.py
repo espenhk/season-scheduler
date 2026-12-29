@@ -219,7 +219,7 @@ def test_the_bar_is_no_taller_on_a_touch_screen_with_a_club_and_a_rule(
     page.set_viewport_size({"width": width, "height": height})
     page.goto(closed_url + f"#option=1&view=combined-list&club=club_a&rule={PAIR}")
     page.reload()
-    assert page.locator("#panel-1 .filters-toggle").inner_text() == "Filters 2"
+    assert page.locator("#panel-1 .filters-toggle").inner_text() == "More 2"
     assert page.locator("#panel-1 .controls").bounding_box()["height"] <= most
     # The corner button is the way to the highlighted rule's value.
     page.click(".rules-open")
