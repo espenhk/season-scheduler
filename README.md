@@ -677,8 +677,8 @@ and `Competition.advance_probability` (default 0.5) for everything else,
 including main-tournament stages. A tie marked `reached: true` (or a team in
 `CupRound.reached_teams`) is certain, and so is every round before it. A tie with
 `entry_probability` below 1 is a place the team does not have yet, such as the cup winner's
-(#192): a dateless node ahead of the round leads to it, or to `otherwise_competition` /
-`otherwise_round`. Results already played go in the season's `known_outcomes`, in the format of
+(#192), settled on `entry_decided`: a dateless node ahead of the round leads to it, or to
+`otherwise_competition` / `otherwise_round`. Results already played go in the season's `known_outcomes`, in the format of
 `--outcomes`, which adds to it.
 
 The tree yields one `Commitment(team_id, date, min_rest_days, label, source,
