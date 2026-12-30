@@ -357,8 +357,8 @@ def schedule_cups(
     """Resolve every cup competition, pooling their warnings.
 
     Global blackouts plus the ranges scoped to the cup's gender apply, so a
-    FIFA window stops the matching cup. Venue blackouts don't: cups book no
-    venues. Blackouts are plain dates, so they cover rounds outside the
+    FIFA window stops the matching cup. Venue blackouts don't: a cup date is
+    NFF's, whatever else the ground holds. Blackouts are plain dates, so they cover rounds outside the
     season's own start..end too (the cup runs into 2027).
     """
     schedules: list[CupSchedule] = []

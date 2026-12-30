@@ -15,6 +15,7 @@ from ..contingency import ContingencyPlanner
 from ..model.loader import World
 from ..model.schema import Competition, Season
 from ..rounds.commitments import CommitmentSet, qualifying_ties
+from ..rounds.home_ties import home_ties
 from .base import Constraint
 from .hard import (
     BlackoutDates,
@@ -86,7 +87,7 @@ def build_constraints(
         OneMatchPerTeamPerDay(),
         MinRestDays(competitions=competitions),
         BlackoutDates(),
-        VenueDoubleBooking(),
+        VenueDoubleBooking(ties=home_ties(world, season, commitments or CommitmentSet())),
         ClubHomeClash(),
         LegOrdering(),
         FinalRoundSameSlot(competitions=competitions),
@@ -182,7 +183,10 @@ CONSTRAINT_DESCRIPTIONS: dict[str, str] = {
     "one_match_per_team_per_day": "A team plays at most one match per day.",
     "min_rest_days": "At least {days} days off between a team's matches, counting only the days in between (Thursday to Sunday is two).",
     "blackout_dates": "No match on a closed date, whether it is closed for everyone or for one ground.",
-    "venue_double_booking": "A venue hosts at most one match per day.",
+    "venue_double_booking": (
+        "A venue hosts at most one match per day; a home cup or European tie a team is sure "
+        "to play counts as one."
+    ),
     "club_home_clash": "A club's teams are never both at home on the same day.",
     "leg_ordering": "Every pair meets once before any pair meets a second time, moved matches aside.",
     "fixed_requirement": "A named team must be at home on a named date.",

@@ -16,13 +16,13 @@ tests/
 ├── rounds/              # round-robin pairing, cup/European resolution, kickoff assignment
 ├── scoring/              # the hard/soft constraint framework and its scoring math
 ├── solvers/               # the local-search and CP-SAT backends, and the contract both must satisfy
-├── report/                 # the Jinja2 → HTML report renderer; test_report_page.py, test_report_a11y.py (axe-core + keyboard flows), test_report_links.py (hash state, export) and test_report_size.py (page bytes, gzip and node counts) and test_report_polish.py (footer link colour, calendar figure and phone pill sizes, sticky-header clearance, head tags, print rules) and test_report_alternatives.py (moving a match between European legs) and test_report_simpler.py (the second UX review's requirements) and test_report_blocked.py (greyed days in the month calendar) and test_report_phone_width.py (no sideways scrolling on a phone, on both real seasons) and test_landing_page_browser.py (the landing page) drive it in Chromium via Playwright
+├── report/                 # the Jinja2 → HTML report renderer; test_report_page.py, test_report_a11y.py (axe-core + keyboard flows), test_report_links.py (hash state, export) and test_report_size.py (page bytes, gzip and node counts) and test_report_polish.py (footer link colour, calendar figure and phone pill sizes, sticky-header clearance, head tags, print rules) and test_report_alternatives.py (moving a match between European legs) and test_report_simpler.py (the second UX review's requirements) and test_report_blocked.py (greyed days in the month calendar) and test_report_home_ties.py (the grounds home ties take, and the block before the league) and test_report_phone_width.py (no sideways scrolling on a phone, on both real seasons) and test_landing_page_browser.py (the landing page) drive it in Chromium via Playwright
 ├── refdata/                  # the optional reference-data and travel-time refresh/cache layer
 ├── scripts/                    # scripts/fetch_real_schedule.py's CSV conversion; the CI path-rules ↔ path-table sync check; the lint/format/mypy config checks
 └── integration/                 # whole-pipeline tests: baselines, external schedules, generate+score
 ```
 
-`tests/report/test_report_page.py`, `test_report_a11y.py`, `test_report_links.py`, `test_report_size.py`, `test_report_polish.py`, `test_report_alternatives.py`, `test_report_simpler.py`, `test_report_blocked.py`, `test_report_phone_width.py` and `test_landing_page_browser.py` need a browser: `poetry install --with browser` and `poetry run playwright install chromium`
+`tests/report/test_report_page.py`, `test_report_a11y.py`, `test_report_links.py`, `test_report_size.py`, `test_report_polish.py`, `test_report_alternatives.py`, `test_report_simpler.py`, `test_report_blocked.py`, `test_report_home_ties.py`, `test_report_phone_width.py` and `test_landing_page_browser.py` need a browser: `poetry install --with browser` and `poetry run playwright install chromium`
 once (CI does this for the `report` suite). It skips itself when Playwright or a Chromium is
 unavailable; set `PLAYWRIGHT_CHROMIUM_EXECUTABLE` to point it at an existing binary.
 
@@ -38,7 +38,7 @@ tests having run first.
 | `terminliste/rounds/cup_schedule.py` | **all** |
 | `terminliste/rounds/european_schedule.py` | **all** |
 | `terminliste/rounds/round_robin.py`, `terminliste/rounds/kickoff.py`, `terminliste/rounds/known_outcomes.py` | `rounds`, `solvers`, `integration` |
-| `terminliste/rounds/commitments.py`, `terminliste/rounds/outcome_tree.py` | `rounds`, `scoring`, `solvers`, `report`, `integration` |
+| `terminliste/rounds/commitments.py`, `terminliste/rounds/outcome_tree.py`, `terminliste/rounds/home_ties.py` | `rounds`, `scoring`, `solvers`, `report`, `integration` |
 | `terminliste/scoring/**`, `terminliste/contingency.py`, `terminliste/alternatives.py`, `terminliste/scenarios.py` | `scoring`, `solvers`, `report`, `integration` |
 | `terminliste/solvers/**`, `terminliste/slot_planner.py`, `terminliste/frame.py`, `terminliste/replan.py` | `solvers`, `integration` |
 | `terminliste/solvers/local_search.py`, `terminliste/solvers/domains.py` | `scoring`, `solvers`, `report`, `integration` — `tests/scoring/test_incremental.py` drives the real operators |

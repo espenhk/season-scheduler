@@ -262,6 +262,8 @@ def shared_entry_wire(entry: dict) -> dict:
         wire["s"] = int(entry["certain"])
     if entry.get("venue_id"):
         wire["g"] = entry["venue_id"]
+    if entry.get("opponent_teams"):
+        wire["f"] = entry["opponent_teams"]
     return wire
 
 

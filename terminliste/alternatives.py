@@ -24,7 +24,7 @@ from .model.schema import Competition, Match, Season
 from .rounds.commitments import CommitmentSet, TwoLeggedTie, qualifying_ties
 from .rounds.outcome_tree import OutcomeTree
 from .scoring.base import Constraint, EvalContext, ScheduleIndex, Score, evaluate
-from .scoring.hard import CommitmentConflict
+from .scoring.hard import CommitmentConflict, VenueDoubleBooking
 
 _WEEKEND = frozenset({4, 5, 6, 0})  # Fri-Mon
 _MIDWEEK = frozenset({1, 2, 3})  # Tue-Thu
@@ -288,6 +288,8 @@ def _category(reason: str) -> str:
         return "too close to a cup or European date"
     if reason.startswith("too close to"):
         return "too close to another league match"
+    if " is taken by " in reason:
+        return "the ground is taken by a cup or European tie"
     if reason.endswith("is at home the same day"):
         return "the club's other team is at home"
     return reason
@@ -359,6 +361,9 @@ def _forced(matches: list[Match], constraints: list[Constraint]) -> dict[str, tu
         if isinstance(rule, CommitmentConflict):
             for _, match, commitment in rule.clashes(index):
                 found.setdefault(match.key, []).append(commitment.node_id)
+        elif isinstance(rule, VenueDoubleBooking):
+            for match, tie in rule.tie_clashes(index):
+                found.setdefault(match.key, []).append(tie.node_id)
     plan = plan_for(matches, constraints)
     if plan is not None:
         for key in plan.uncovered:

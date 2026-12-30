@@ -22,6 +22,7 @@ from .contingency import ContingencyPlan
 from .model.loader import World
 from .model.schema import Competition, Match, Season
 from .rounds.commitments import Commitment, CommitmentSet
+from .rounds.home_ties import home_ties
 from .rounds.outcome_tree import OutcomeTree
 from .scoring.base import EvalContext, Score, evaluate
 from .scoring.registry import build_constraints
@@ -129,6 +130,7 @@ class ScenarioEvaluator:
         self._by_node: dict[str, list[Commitment]] = {}
         for commitment in commitments:
             self._by_node.setdefault(commitment.node_id, []).append(commitment)
+        self._ties = home_ties(world, season, commitments)
         self._paths = [tree.paths() for tree in self.trees]
         self._cache: dict[tuple, Score] = {}
 
@@ -212,10 +214,18 @@ class ScenarioEvaluator:
         for m in scenario:
             by_team.setdefault(m.home_team, []).append(m)
             by_team.setdefault(m.away_team, []).append(m)
-        # Only a played commitment close to one of its team's matches can move
-        # a score, so outcomes differing elsewhere share one evaluation.
+        # Only a played commitment close to one of its team's matches, or whose home
+        # tie takes a match's ground, can move a score, so outcomes differing
+        # elsewhere share one evaluation.
+        taken = {
+            tie.node_id
+            for m in scenario
+            for tie in self._ties.at(m.venue, m.date)
+            if tie.node_id in played
+        }
         relevant = sorted(
-            {
+            taken
+            | {
                 c.node_id
                 for node in played
                 for c in self._by_node.get(node, ())

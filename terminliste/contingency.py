@@ -22,6 +22,7 @@ from .model.loader import World
 from .model.schema import WEEKDAYS, Competition, FallbackKind, Match, PairedHomeGround, Season
 from .model.slots import reserved_by_frame
 from .rounds.commitments import CommitmentSet, is_hard
+from .rounds.home_ties import home_ties
 
 if TYPE_CHECKING:
     from .scoring.base import ScheduleIndex
@@ -289,6 +290,16 @@ class ContingencyPlanner:
         self.policy = season.contingency_policy
         self.grounds = Grounds(world, season)
         self.commitments = commitments
+        self._ties = home_ties(world, season, commitments)
+        # (ground, day) -> the ties there a team only maybe plays (#277).
+        self._tie_cells: dict[tuple[str, date], tuple[tuple[str, str], ...]] = {}
+        for tie in self._ties.ties:
+            if not tie.certain:
+                cell = (tie.venue, tie.date)
+                self._tie_cells[cell] = (
+                    *self._tie_cells.get(cell, ()),
+                    (tie.team_id, tie.node_id),
+                )
         # Matches that stay as announced are never exposed: they get no
         # fallback, and so need none (#13).
         self._frozen = frozen
@@ -346,7 +357,7 @@ class ContingencyPlanner:
             for team_id in commitments.team_ids
         }
         self._candidate_days: dict[tuple[date, str], tuple[date, ...]] = {}
-        self._risk: dict[tuple[str, str, date, tuple[str, ...]], float] = {}
+        self._risk: dict[tuple[str, str, str, date, tuple[str, ...]], float] = {}
         self._node_team: dict[str, str] = {}
         self._node_exclusive: dict[str, frozenset[str]] = {}
         self._node_probability: dict[str, float] = {}
@@ -403,7 +414,8 @@ class ContingencyPlanner:
     # -- exposure -------------------------------------------------------------
 
     def triggers_of(self, match: Match) -> tuple[str, ...]:
-        """Outcome-tree nodes whose commitments sit too close to `match`."""
+        """Outcome-tree nodes whose commitments sit too close to `match`, or whose
+        home tie would take its ground that day."""
         if self._frozen and match.key in self._frozen:
             return ()
         day = match.date.toordinal()
@@ -411,6 +423,11 @@ class ContingencyPlanner:
         for team_id in (match.home_team, match.away_team):
             for ordinal, rest, node_id in self._contingent_flat.get(team_id, ()):
                 if abs(day - ordinal) - 1 < rest:
+                    nodes.add(node_id)
+        if self._tie_cells:
+            # A team's own tie is already one of its commitments.
+            for team_id, node_id in self._tie_cells.get((match.venue, match.date), ()):
+                if team_id not in (match.home_team, match.away_team):
                     nodes.add(node_id)
         return tuple(sorted(nodes))
 
@@ -512,6 +529,9 @@ class ContingencyPlanner:
         ground = self.grounds.at(match.home_team, day, match.venue)
         if self.grounds.closed(ground, day):
             return "venue blackout"
+        taken = self._tie_reason(match, ground, day, triggers)
+        if taken is not None:
+            return taken
         skip = self._skip_dates.get(match.competition_id, frozenset())
         if reserved_by_frame(day, competition.id, season, skip):
             return "cup weekend or play-off reservation"
@@ -537,6 +557,9 @@ class ContingencyPlanner:
             if ordinal not in self._node_forbidden[node_id]:
                 continue
             team_id = self._node_team[node_id]
+            # Another team's round, whose tie takes the ground, keeps only that ground.
+            if team_id not in (match.home_team, match.away_team):
+                continue
             excluded = self._node_exclusive[node_id]
             for other_ordinal, rest, other_node, label in self._clash_flat.get(team_id, ()):
                 if other_node not in excluded and abs(ordinal - other_ordinal) - 1 < rest:
@@ -566,20 +589,45 @@ class ContingencyPlanner:
                 return "after the next leg starts"
         return None
 
+    def _tie_reason(
+        self, match: Match, ground: str, day: date, triggers: tuple[str, ...]
+    ) -> str | None:
+        """Why a cup or European tie keeps `match` off `ground` on `day`: one sure to
+        be played, or one that comes with a trigger (#277)."""
+        for tie in self._ties.at(ground, day):
+            if tie.team_id in (match.home_team, match.away_team):
+                continue
+            if tie.certain or any(
+                tie.node_id == node_id
+                or (
+                    tie.team_id == self._node_team[node_id]
+                    and tie.node_id not in self._node_exclusive[node_id]
+                )
+                for node_id in triggers
+            ):
+                return tie.reason(self.world)
+        return None
+
     def residual_risk(self, match: Match, day: date, triggers: tuple[str, ...]) -> float:
         """Chance that a fallback on `day`, when needed, is too close to a cup or
-        European date either team only maybe reaches (#262).
+        European date either team only maybe reaches (#262), or on a ground another
+        team's tie may take (#277).
 
         Teams count as independent. Depends on no other match, so it is
         remembered for good.
         """
-        key = (match.home_team, match.away_team, day, triggers)
+        teams = (match.home_team, match.away_team)
+        ground = self.grounds.at(match.home_team, day, match.venue) if self._tie_cells else ""
+        key = (*teams, ground, day, triggers)
         found = self._risk.get(key)
         if found is None:
-            found = self._risk[key] = combined_probability(
-                self._team_risk(team_id, day, triggers)
-                for team_id in (match.home_team, match.away_team)
-            )
+            risks = [self._team_risk(team_id, day, triggers) for team_id in teams]
+            risks += [
+                self._node_probability[node_id]
+                for team_id, node_id in self._tie_cells.get((ground, day), ())
+                if team_id not in teams and self._co_triggerable(triggers, (node_id,))
+            ]
+            found = self._risk[key] = combined_probability(risks)
         return found
 
     def _team_risk(self, team_id: str, day: date, triggers: tuple[str, ...]) -> float:
