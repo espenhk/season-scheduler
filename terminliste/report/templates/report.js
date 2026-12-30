@@ -346,9 +346,9 @@
     return node;
   }
 
-  // Whether a European tie is played for certain or only if the team gets there (#268).
+  // Only a European tie the team may not reach is marked; one without the mark is played (#278).
   function certaintyWords(fx) {
-    return fx.certain === undefined ? '' : fx.certain ? 'certain' : 'if they advance';
+    return fx.certain === undefined || fx.certain ? '' : 'if they advance';
   }
 
   function certaintyTag(fx) {
@@ -2338,7 +2338,7 @@
 
   // Whether a cup or European tie is played only if the team gets that far (#268).
   function conditionWords(fx) {
-    if (fx.certain !== undefined) return fx.certain ? 'certain' : 'if they advance';
+    if (fx.certain !== undefined) return certaintyWords(fx);
     var maybe = (DATA.maybe || {})[fx.date] || [];
     return maybe.some(function (round) { return round[1].some(function (t) { return t[0] === fx.home.full; }); }) ? 'if they advance' : '';
   }
