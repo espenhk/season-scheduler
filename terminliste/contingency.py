@@ -26,10 +26,12 @@ from .rounds.commitments import CommitmentSet, is_hard
 if TYPE_CHECKING:
     from .scoring.base import ScheduleIndex
 
-# Soft cost of a move by kind, plus `DAY_COST` per day moved; the order mirrors
-# the preference order in the policy.
+# Soft cost of a move by kind, plus the policy's `move_day_cost` per day moved; the
+# order mirrors the preference order in the policy.
 KIND_COST: dict[str, float] = {"same_slot": 1.0, "reserve_date": 2.0, "next_free_slot": 3.0}
-DAY_COST = 0.25
+# Prices a match with no date at all: the dearest kind plus this for every day of the
+# fallback horizon.
+NO_DATE_DAY_COST = 0.25
 _CERTAIN = 1e-9
 
 # Friday to Monday: the span a league round occupies; a midweek round's is
@@ -198,7 +200,7 @@ def combined_probability(probabilities: Iterable[float]) -> float:
     return 1.0 - stay
 
 
-def _one_day(match: Match, day: date) -> bool:
+def is_one_day(match: Match, day: date) -> bool:
     """At most a day from its date, which needs no new travel plans (#220)."""
     return abs((day - match.date).days) <= 1
 
@@ -439,7 +441,7 @@ class ContingencyPlanner:
         if day <= decided:
             return "on or before the day it is known that the match must move"
         short = (day - decided).days < self.policy.reschedule_min_notice_days
-        if short and not _one_day(match, day):
+        if short and not is_one_day(match, day):
             return "too little notice after it is known that the match must move"
         return None
 
@@ -455,9 +457,9 @@ class ContingencyPlanner:
             def rank(option: tuple[date, str]) -> tuple[bool, int]:
                 day = option[0]
                 if decided is None:
-                    return not _one_day(match, day), 0
+                    return not is_one_day(match, day), 0
                 notice = min((day - decided).days, full)
-                return not (_one_day(match, day) and day > decided), -notice
+                return not (is_one_day(match, day) and day > decided), -notice
 
             options = [
                 (day, kind)
@@ -924,13 +926,13 @@ class ContingencyPlanner:
         return analysis
 
     def move_cost(self, match: Match, fallback: Fallback | None) -> float:
-        """The cost of the move; a match with no fallback is priced as the
-        worst kind at the full horizon, and so is the share of a fallback's
-        outcomes in which its date is lost (#262)."""
-        worst = max(KIND_COST.values()) + DAY_COST * self.policy.max_fallback_days
+        """The cost of the move; a match with no fallback costs the most, and so does
+        the share of a fallback's outcomes in which its date is lost (#262)."""
+        worst = max(KIND_COST.values()) + NO_DATE_DAY_COST * self.policy.max_fallback_days
         if fallback is None:
             return worst
-        cost = KIND_COST[fallback.kind] + DAY_COST * abs((fallback.date - match.date).days)
+        days = abs((fallback.date - match.date).days)
+        cost = KIND_COST[fallback.kind] + self.policy.move_day_cost * days
         return cost + fallback.residual_risk * (worst - cost)
 
 
@@ -955,5 +957,6 @@ __all__ = [
     "ReasonCache",
     "combined_probability",
     "decision_day",
+    "is_one_day",
     "plan_for",
 ]

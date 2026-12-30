@@ -757,8 +757,11 @@ Rules: `contingency_coverage` (hard) every exposed match has a valid fallback;
 only if their triggers can never both happen (one team's Europa League and
 Conference League play-offs can share; two teams' independent wins cannot);
 `expected_disruption` (soft, weight 3.0 x probability x move cost) steers the
-base plan away from likely moves, and `move_notice` (soft, up to
-`contingency_policy.move_notice_weight`, 10, times the move's probability)
+base plan away from likely moves; it charges by the kind of move, and nothing
+for the days moved (`contingency_policy.move_day_cost`, 0), since a later date
+gives travelling fans longer to rebook. `move_notice` (soft, up to
+`contingency_policy.move_notice_weight`, 10, times the move's probability;
+all of it for a one-day move however late it is known)
 earns points for each fallback, rising from none at 7 days of notice to all at
 28. Cup and European ties are never moved: NFF and UEFA date them and the season
 data keeps each competition's rounds in order, so only league matches get
@@ -1055,7 +1058,7 @@ unless it says otherwise; Lillestrøm v Rosenborg off Saturdays, #246),
 `schedule_stability` (only in a re-plan, #13: a fixture off the date it had in
 the schedule being revised), `expected_disruption` (the expected cost of the
 fallback moves, weighted by the chance each cup or UEFA round is reached),
-`move_notice` (points for fallbacks known long before the new date, weighted by
+`move_notice` (points for fallbacks of one day or known long before the new date, weighted by
 the same chance, #280),
 and `fixed_requirement_preferred` (a `Season.fixed_requirements` entry with
 `hard: false`: the named team should be at home on the named date).

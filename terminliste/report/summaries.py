@@ -121,10 +121,10 @@ _PHRASES: dict[str, _Words] = {
         "resilience to moved matches",
     ),
     "move_notice": _Words(
-        "more warning before moved matches",
-        "less warning before moved matches",
+        "easier moves for travelling fans",
+        "harder moves for travelling fans",
         True,
-        "warning before moved matches",
+        "ease of moved matches for travelling fans",
     ),
     "schedule_stability": _Words(
         "fewer moved matches", "more moved matches", False, "schedule stability"

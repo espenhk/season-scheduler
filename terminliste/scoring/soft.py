@@ -16,7 +16,7 @@ from dataclasses import dataclass, field
 from datetime import date, timedelta
 from typing import ClassVar
 
-from ..contingency import ContingencyPlanner
+from ..contingency import ContingencyPlanner, is_one_day
 from ..model.schema import (
     WEEKDAYS,
     Competition,
@@ -1301,8 +1301,9 @@ class ExpectedDisruption:
 class MoveNotice:
     """Points for planned moves known well before the new date (#280).
 
-    Each fallback earns the chance its move is needed times a share rising from
-    nothing at the minimum notice to the whole weight at full notice.
+    Each fallback earns the chance its move is needed times a share of the weight:
+    all of it for a one-day move, which keeps fans on the same weekend, else
+    rising from nothing at the minimum notice to all at full notice.
     """
 
     delta_scope: ClassVar[str | None] = "contingency"
@@ -1311,7 +1312,9 @@ class MoveNotice:
     id: str = "move_notice"
     kind: str = "soft"
 
-    def share(self, decided: date | None, new: date) -> float:
+    def share(self, match: Match, decided: date | None, new: date) -> float:
+        if is_one_day(match, new):
+            return 1.0
         if decided is None:
             return 0.0
         policy = self.planner.policy
@@ -1326,19 +1329,21 @@ class MoveNotice:
             fallback = analysis.plan.fallbacks.get(match.key)
             if fallback is None:
                 continue
-            share = self.share(fallback.decided, fallback.date)
-            if not share or fallback.decided is None:
+            share = self.share(match, fallback.decided, fallback.date)
+            if not share:
                 continue
             delta = self.weight * self.planner.disruption_probability(triggers) * share
             deltas.append(delta)
             if ctx.detail:
+                how = (
+                    "is one day"
+                    if is_one_day(match, fallback.date) or fallback.decided is None
+                    else f"is known {(fallback.date - fallback.decided).days} days ahead"
+                )
                 events.append(
                     Event(
                         delta=delta,
-                        detail=(
-                            f"{match.key}: the move to {fallback.date} is known "
-                            f"{(fallback.date - fallback.decided).days} days ahead"
-                        ),
+                        detail=f"{match.key}: the move to {fallback.date} {how}",
                         match_keys=(match.key,),
                         team_ids=(match.home_team, match.away_team),
                     )

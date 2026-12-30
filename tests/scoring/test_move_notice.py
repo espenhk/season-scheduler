@@ -165,14 +165,33 @@ def test_between_longer_moves_the_one_with_more_notice_wins():
 def test_the_soft_rules_share_of_the_weight(days, share):
     planner, _, _ = _setup(EARLY)
     rule = MoveNotice(planner=planner, weight=10.0)
+    match = _match(date(2026, 6, 1))
 
-    assert rule.share(EARLY, EARLY + timedelta(days=days)) == pytest.approx(share)
-    assert rule.share(None, EARLY) == 0.0
+    assert rule.share(match, EARLY, EARLY + timedelta(days=days)) == pytest.approx(share)
+    assert rule.share(match, None, EARLY) == 0.0
+
+
+@pytest.mark.parametrize("known", [SUN, SUN - timedelta(days=60), None])
+def test_a_one_day_move_earns_all_of_it_however_late_it_is_known(known):
+    planner, season, world = _setup(known, p=0.25)
+    match = _match()
+    rule = MoveNotice(planner=planner, weight=10.0)
+
+    result = _evaluate(planner, season, world, [match], rule)
+
+    assert planner.analyse(ScheduleIndex([match])).plan.fallbacks[match.key].date == MON
+    assert result.soft_total == pytest.approx(2.5)
 
 
 def test_the_soft_rule_weights_notice_by_the_chance_of_the_move():
-    # Known on 6 August, moved to Monday 24: 18 days ahead.
-    planner, season, world = _setup(date(2026, 8, 6), p=0.25)
+    # Known on 15 August, moved to 2 September: 18 days ahead.
+    reserve = date(2026, 9, 2)
+    planner, season, world = _setup(
+        date(2026, 8, 15),
+        p=0.25,
+        contingency_policy=ContingencyPolicy(fallback_kinds=["reserve_date"]),
+        reserve_dates=[ReserveDate(date=reserve)],
+    )
     match = _match()
 
     result = _evaluate(planner, season, world, [match], MoveNotice(planner=planner, weight=10.0))

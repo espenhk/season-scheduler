@@ -896,7 +896,7 @@ _COUNTED = {
     "consecutive_away_days": "Paired away days",
     "consecutive_home_days": "Back-to-back home days",
     "expected_disruption": "Matches that may have to move",
-    "move_notice": "Planned moves with more than the minimum notice",
+    "move_notice": "Planned moves of one day or with more than the minimum notice",
     "fixed_requirement_preferred": "Preferred home dates missed",
     "grass_away_round_one": "Grass-pitch teams starting away",
     "grass_season_edge": "Matches on grass early or late in the year",

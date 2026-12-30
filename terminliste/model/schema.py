@@ -916,11 +916,14 @@ class ContingencyPolicy(BaseModel):
     # date: the fewest allowed (a one-day move aside), and how many are preferred.
     # A re-plan's move earns `reschedule_notice_weight`, a planned fallback
     # `move_notice_weight` times its chance, both from none at the minimum to
-    # all at full (#220, #280).
+    # all at full; a planned one-day move earns all of it (#220, #280).
     reschedule_min_notice_days: int = Field(default=7, ge=0)
     reschedule_full_notice_days: int = Field(default=28, ge=1)
     reschedule_notice_weight: float = Field(default=20.0, ge=0.0)
     move_notice_weight: float = Field(default=10.0, ge=0.0)
+    # What `expected_disruption` adds to a move's cost per day from the match's date.
+    # Nothing by default: a later date gives travelling fans longer to rebook (#280).
+    move_day_cost: float = Field(default=0.0, ge=0.0)
 
     @model_validator(mode="after")
     def _full_notice_is_longer(self) -> ContingencyPolicy:

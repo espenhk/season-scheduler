@@ -67,12 +67,12 @@ EFFECTS: dict[str, str] = {
     "grass_season_edge": "Costs {points} for each week outside the good period.",
     "late_kickoff_long_travel": "Costs {points} each time it is broken.",
     "expected_disruption": (
-        "Costs more the likelier the move and the further the match has to go: {points} "
-        "times the cost of the move times its chance."
+        "Costs more the likelier the move: {points} times the cost of the move times its chance."
     ),
     "move_notice": (
-        "Earns up to {points} for each such match, times the chance it has to move: nothing at "
-        "the fewest days of notice allowed, all of it at the full figure."
+        "Earns up to {points} for each such match, times the chance it has to move: all of it "
+        "for a move of one day; for a longer one, nothing at the fewest days of notice allowed "
+        "and all of it at the full figure."
     ),
     "fixed_requirement_preferred": "Costs {points} each time it is broken.",
     "schedule_stability": "Costs {points} for each match that moves.",
@@ -331,6 +331,15 @@ class _Builder:
                 value_origin("reschedule_full_notice_days", full),
             ),
         ]
+
+    def day_cost_line(self) -> str:
+        cost = self.season.contingency_policy.move_day_cost
+        if cost:
+            return f"Plus {_number(cost)} per day moved"
+        return (
+            "Nothing per day moved: a later date gives travelling fans longer to rebook "
+            "[owner's choice; 30 Dec 2026]"
+        )
 
     def layout_lines(self, label: str, value: Callable[[Any], str]) -> list[str]:
         if not any(c.round_layout for c in self.leagues):
@@ -948,7 +957,11 @@ class _Builder:
                     "Cost of moving a match",
                     "terminliste/contingency.py and terminliste/scoring/soft.py",
                     f"Cost of a move by where it goes: {kind_costs}",
-                    f"Plus {_number(contingency.DAY_COST)} per day moved",
+                    "A match with no spare date, or a spare date lost to a later round, costs "
+                    f"{_number(max(contingency.KIND_COST.values()))} plus "
+                    f"{_number(contingency.NO_DATE_DAY_COST)} for each of the "
+                    f"{self.season.contingency_policy.max_fallback_days} days a match may move",
+                    self.day_cost_line(),
                     f"Expected disruption weight: {_number(soft.EXPECTED_DISRUPTION_WEIGHT)}",
                 ),
                 entry(

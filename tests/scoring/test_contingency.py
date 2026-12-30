@@ -324,8 +324,24 @@ def test_expected_disruption_prices_the_move_by_its_probability():
 
     result = _evaluate(planner, season, world, [match], [ExpectedDisruption])
 
-    # 3.0 * p 0.5 * (same_slot 1.0 + 0.25 per day * 1 day)
-    assert result.result("expected_disruption").total == -1.875
+    # 3.0 * p 0.5 * same_slot 1.0
+    assert result.result("expected_disruption").total == -1.5
+
+
+def test_moving_further_costs_nothing_more_unless_the_season_prices_days():
+    near = Fallback(MON, "v1", None, ("t1/uecl/a",), "same_slot")
+    far = Fallback(MON + timedelta(days=20), "v1", None, ("t1/uecl/a",), "same_slot")
+    match = f.match("league", "t1", "t2", SUN, "v1")
+    free, _, _ = _planner([_maybe("t1", THU, "a")])
+    priced, _, _ = _planner(
+        [_maybe("t1", THU, "a")],
+        season_args={"contingency_policy": ContingencyPolicy(move_day_cost=0.25)},
+    )
+
+    assert free.move_cost(match, near) == free.move_cost(match, far) == 1.0
+    assert priced.move_cost(match, far) - priced.move_cost(match, near) == 0.25 * 20
+    # No date at all is still the dearest.
+    assert free.move_cost(match, None) == 3.0 + 0.25 * 21
 
 
 def test_expected_disruption_is_zero_for_a_match_nothing_threatens():
