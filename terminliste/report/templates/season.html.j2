@@ -989,6 +989,7 @@
   .cont-chip { font-size: 12px; padding: 0 8px; border-radius: 9px; background: var(--move-tint); color: var(--move-ink); border: 1px dashed var(--move-line); }
   .contingency-table td.cont-if { text-align: left; }
   .contingency-table td.cont-day { white-space: nowrap; }
+  .cont-known { display: block; font-size: 12px; color: var(--muted); }
   .day-maybe { margin: 8px 0 0; padding: 0; list-style: none; color: var(--muted); font-size: 13px; }
   .day-maybe::before { content: "If they advance"; display: block; font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; }
   .cal-maybe { color: var(--muted); font-size: 12px; line-height: 1; }
@@ -1355,6 +1356,7 @@
 <div class="notes {{ note.severity }}" role="{{ 'alert' if note.severity == 'error' else 'note' }}">{{ note.text }}</div>
 {% endfor %}
 
+{% macro notice_lines(notice) %}<p class="card-note notice-note">Notice on {{ notice.dated }} planned move{{ '' if notice.dated == 1 else 's' }}, counted from the day we know. Warning before the original date: median {{ notice.warning.median }}, least {{ notice.warning.min }}. Time to rebook before the new date: median {{ notice.rebook.median }}, least {{ notice.rebook.min }}.</p>{% endmacro %}
 {% macro card_numbers(card) %}{% for number in card.numbers %}<span class="card-number">{% if loop.first %}<span class="sr-sep">, </span>{% endif %}{% if number.possible is not none %}<b>{{ number.value }} of {{ number.possible }}</b> possible{% else %}<b>{{ number.value }}</b>{% endif %} {{ number.label }}{% if number.of %} <span class="card-of">{{ number.of }}</span>{% endif %}{% if not loop.last %}<span class="sr-sep">, </span>{% endif %}</span> {% endfor %}{% endmacro %}
 <section class="overview" aria-labelledby="overview-title">
   <h2 id="overview-title">Choose a schedule</h2>
@@ -1390,6 +1392,7 @@
         {% endif %}
         {% if card.assumed_weekday %}<p class="card-note">The preferred-weekday figure rests largely on days we assumed.</p>{% endif %}
         {% if card.summary.note %}<p class="card-note">{{ card.summary.note }}</p>{% endif %}
+        {% if card.notice %}{{ notice_lines(card.notice) }}{% endif %}
         {% for title, items in [('Leads on', card.summary.leads), ('Trails on', card.summary.trails)] if items %}
         <h3 class="card-list-title">{{ title }}</h3>
         <ul class="card-list">{% for item in items %}<li>{{ item }}</li>{% endfor %}</ul>
@@ -1633,6 +1636,8 @@
   </details>
   {% endif %}
 
+  {% if option.notice %}{{ notice_lines(option.notice) }}{% endif %}
+
   {% if option.contingency and (option.contingency.rows or option.contingency.uncovered) %}
   {% set cont = option.contingency %}
   {% set option_no = loop.index %}
@@ -1651,7 +1656,7 @@
           <td class="cont-day" data-label="From">{{ row.from }}</td>
           <td class="cont-day" data-label="To">{{ row.to }}</td>
           <td class="cont-day" data-label="Shift">{{ row.shift }}</td>
-          <td class="cont-if" data-label="If they advance"><ul class="cont-chips">{% for group in row.triggers %}<li class="cont-chip">{{ group.round }}: {% for t in group.teams %}{{ t.team }} <b>{{ t.pct }}</b>{{ ', ' if not loop.last }}{% endfor %}</li>{% endfor %}</ul></td>
+          <td class="cont-if" data-label="If they advance"><ul class="cont-chips">{% for group in row.triggers %}<li class="cont-chip">{{ group.round }}: {% for t in group.teams %}{{ t.team }} <b>{{ t.pct }}</b>{{ ', ' if not loop.last }}{% endfor %}</li>{% endfor %}</ul><span class="cont-known">{{ 'known ' ~ row.known if row.known else 'no date for when it is known' }}</span></td>
           <td data-label="Kind">{% if row.risk %}<span>{{ row.kind }}<span class="cont-risk">⚠ may still clash in {{ row.risk }} of outcomes</span></span>{% else %}{{ row.kind }}{% endif %}</td>
           <td class="cont-move"><button type="button" class="move-btn" data-key="{{ row.key }}" data-to="{{ row.iso }}" hidden>Move to {{ row.to }}</button></td>
         </tr>

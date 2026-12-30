@@ -48,7 +48,7 @@ european_rounds:
     ties:
       - {team: rosenborg_m}
       - {team: lillestrom_m}
-      - {team: tromso_m, entry_probability: 0.684}
+      - {team: tromso_m, entry_probability: 0.684, entry_decided: 2027-05-29}
 
   - id: q3
     name: Third qualifying round

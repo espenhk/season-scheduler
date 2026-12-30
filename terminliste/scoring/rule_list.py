@@ -67,8 +67,12 @@ EFFECTS: dict[str, str] = {
     "grass_season_edge": "Costs {points} for each week outside the good period.",
     "late_kickoff_long_travel": "Costs {points} each time it is broken.",
     "expected_disruption": (
-        "Costs more the likelier the move and the further the match has to go: {points} "
-        "times the cost of the move times its chance."
+        "Costs more the likelier the move: {points} times the cost of the move times its chance."
+    ),
+    "move_notice": (
+        "Costs up to {points} for each such match, times the chance it has to move: nothing for "
+        "a move of one day or one known the full figure ahead, all of it at the fewest days of "
+        "notice allowed. A match that never has to move costs nothing."
     ),
     "fixed_requirement_preferred": "Costs {points} each time it is broken.",
     "schedule_stability": "Costs {points} for each match that moves.",
@@ -274,6 +278,8 @@ class _Builder:
 
         if rule_id == "expected_disruption":
             points = _points(soft.EXPECTED_DISRUPTION_WEIGHT)
+        elif rule_id == "move_notice":
+            points = _points(self.season.contingency_policy.move_notice_weight)
         elif rule_id == "schedule_stability":
             points = _points(self.param(rule_id, "weight"))
         elif rule_id == "rivalry_fixture_on_date":
@@ -308,6 +314,33 @@ class _Builder:
                 value_origin("reschedule_notice_weight", weight),
             ),
         ]
+
+    def notice_lines(self) -> list[str]:
+        """How long before its new date a planned move must be known (#280)."""
+        policy = self.season.contingency_policy
+        low = policy.reschedule_min_notice_days
+        full = policy.reschedule_full_notice_days
+        return [
+            "A spare date falls after the day it is known that the match must move; where UEFA "
+            "gives two days for a second leg, that is the later one",
+            _marked(
+                f"It is at least {low} days after that day, unless it moves the match one day only",
+                value_origin("reschedule_min_notice_days", low),
+            ),
+            _marked(
+                f"Between dates equally clear, a one-day move comes first, then more notice up to {full} days",
+                value_origin("reschedule_full_notice_days", full),
+            ),
+        ]
+
+    def day_cost_line(self) -> str:
+        cost = self.season.contingency_policy.move_day_cost
+        if cost:
+            return f"Plus {_number(cost)} per day moved"
+        return (
+            "Nothing per day moved: a later date gives travelling fans longer to rebook "
+            "[owner's choice; 30 Dec 2026]"
+        )
 
     def layout_lines(self, label: str, value: Callable[[Any], str]) -> list[str]:
         if not any(c.round_layout for c in self.leagues):
@@ -383,7 +416,7 @@ class _Builder:
             return [
                 sure,
                 f"A match moves at most {policy.max_fallback_days} days",
-                "Spare dates are tried in this order: "
+                "Between spare dates equal in every other way, the order is: "
                 + _join(kinds[k] for k in policy.fallback_kinds),
                 (
                     "A date a team is sure to play around, in one competition or another, "
@@ -393,6 +426,7 @@ class _Builder:
                     "A spare date clear of what either team may still reach comes first, "
                     "else the one least likely to be lost to it"
                 ),
+                *self.notice_lines(),
                 *self.reschedule_lines(),
             ]
         if rule_id == "preferred_weekday":
@@ -526,6 +560,7 @@ class _Builder:
             "contingency_coverage": "there is no cup or European round that a team may or may not reach",
             "contingency_collision": "there is no cup or European round that a team may or may not reach",
             "expected_disruption": "there is no cup or European round that a team may or may not reach",
+            "move_notice": "there is no cup or European round that a team may or may not reach",
             "fixed_requirement_preferred": "every required home match is compulsory",
             "fixed_round_dates": "no round has a fixed date",
             "higher_risk_match_day": "no higher-risk match is configured this season",
@@ -923,7 +958,11 @@ class _Builder:
                     "Cost of moving a match",
                     "terminliste/contingency.py and terminliste/scoring/soft.py",
                     f"Cost of a move by where it goes: {kind_costs}",
-                    f"Plus {_number(contingency.DAY_COST)} per day moved",
+                    "A match with no spare date, or a spare date lost to a later round, costs "
+                    f"{_number(max(contingency.KIND_COST.values()))} plus "
+                    f"{_number(contingency.NO_DATE_DAY_COST)} for each of the "
+                    f"{self.season.contingency_policy.max_fallback_days} days a match may move",
+                    self.day_cost_line(),
                     f"Expected disruption weight: {_number(soft.EXPECTED_DISRUPTION_WEIGHT)}",
                 ),
                 entry(

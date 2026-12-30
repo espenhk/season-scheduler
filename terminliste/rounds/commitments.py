@@ -48,6 +48,8 @@ class Commitment:
     # Both leg dates when this is a leg of a two-legged UEFA qualifying or
     # play-off tie; carried on each, as a re-plan drops a leg once past (#188).
     tie_legs: tuple[date, date] | None = None
+    # The day it is known whether the team plays it (`OutcomeTree.known_on`, #280).
+    known_on: date | None = None
 
     def clashes(self, day: date) -> bool:
         """Whether a match on `day` leaves fewer than `min_rest_days` between
@@ -70,6 +72,8 @@ class TwoLeggedTie:
     first_leg: date
     second_leg: date
     probability: float
+    # `Commitment.known_on` of the tie (#280).
+    known_on: date | None = None
 
     def between(self, day: date) -> bool:
         return self.first_leg < day < self.second_leg
@@ -102,6 +106,7 @@ def qualifying_ties(commitments: Iterable[Commitment]) -> list[TwoLeggedTie]:
                 first_leg=first_leg,
                 second_leg=second_leg,
                 probability=commitment.reached_probability,
+                known_on=commitment.known_on,
             ),
         )
     return list(ties.values())

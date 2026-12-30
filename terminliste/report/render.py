@@ -73,6 +73,7 @@ from .contingency_view import (
     contingency_view,
     maybe_by_day,
     moves_wire,
+    notice_view,
     replan_view,
     robustness_view,
 )
@@ -648,6 +649,7 @@ def _build_option(
         ],
         "soft": _soft_summary(score, gross, world, pinned),
         "fairness": _both_leagues(world, fairness),
+        "notice": notice_view(candidate.contingency_plan, candidate.matches),
         "contingency": contingency_view(
             world,
             candidate.contingency_plan,
@@ -894,6 +896,7 @@ _COUNTED = {
     "consecutive_away_days": "Paired away days",
     "consecutive_home_days": "Back-to-back home days",
     "expected_disruption": "Matches that may have to move",
+    "move_notice": "Planned moves with less than full notice",
     "fixed_requirement_preferred": "Preferred home dates missed",
     "grass_away_round_one": "Grass-pitch teams starting away",
     "grass_season_edge": "Matches on grass early or late in the year",
@@ -1269,6 +1272,7 @@ def _overview(
                 for rule_id, label in labels.items()
             ],
             "holds": _holds_up(option),
+            "notice": option["notice"],
             "assumed_weekday": bool(
                 option["published"] and (option["published"]["split"] or {}).get("weekday_assumed")
             ),

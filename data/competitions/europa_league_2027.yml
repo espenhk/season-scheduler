@@ -12,7 +12,7 @@
 # (https://kassiesa.net/uefa/files/2027-28-uefa-access-list.pdf, a copy of the
 # list in UEFA circular 54/2026, read 2026-12-28, #229).
 #
-# The cup winner is known only on 29 May 2027, so the Europa League places are
+# The cup winner is known only on 29 May 2027 (`entry_decided`), so the Europa League places are
 # conditional (`entry_probability`), from NM win chances per club as of
 # 13 December 2026 (https://gemaka.no/nm-menn-2027/): Bodø/Glimt or Viking
 # (already in the Champions League, so third-placed Rosenborg takes the place)
@@ -56,11 +56,11 @@ european_rounds:
     drop_to_round: playoff
     ties:
       - {team: viking_m}
-      - {team: rosenborg_m, entry_probability: 0.579, otherwise_competition: conference_league_2027, otherwise_round: q2}
-      - {team: molde_m, entry_probability: 0.102}
-      - {team: tromso_m, entry_probability: 0.096, otherwise_competition: conference_league_2027, otherwise_round: q2}
-      - {team: brann_m, entry_probability: 0.073}
-      - {team: lillestrom_m, entry_probability: 0.039, otherwise_competition: conference_league_2027, otherwise_round: q2}
+      - {team: rosenborg_m, entry_probability: 0.579, entry_decided: 2027-05-29, otherwise_competition: conference_league_2027, otherwise_round: q2}
+      - {team: molde_m, entry_probability: 0.102, entry_decided: 2027-05-29}
+      - {team: tromso_m, entry_probability: 0.096, entry_decided: 2027-05-29, otherwise_competition: conference_league_2027, otherwise_round: q2}
+      - {team: brann_m, entry_probability: 0.073, entry_decided: 2027-05-29}
+      - {team: lillestrom_m, entry_probability: 0.039, entry_decided: 2027-05-29, otherwise_competition: conference_league_2027, otherwise_round: q2}
 
   - id: playoff
     name: Play-off round

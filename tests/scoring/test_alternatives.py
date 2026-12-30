@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 from datetime import date, timedelta
 
 import factories as f
+import pytest
 
 import cli
 from terminliste.alternatives import apply_moves, find_move_alternatives, repair_stuck
@@ -376,3 +378,26 @@ def test_a_match_with_no_valid_date_stays_and_says_why():
 
     assert moved is None
     assert "too little notice (1 dates)" in stuck[_match().key]
+
+
+@pytest.mark.parametrize(
+    ("known", "offered"),
+    [
+        (date(2026, 7, 1), True),
+        # Exactly a week's notice, then one day short of it.
+        (date(2026, 8, 15), True),
+        (date(2026, 8, 16), False),
+        # After the only date: never offered before the tie is decided.
+        (date(2026, 8, 23), False),
+    ],
+)
+def test_an_optional_date_needs_notice_after_the_tie_is_decided(known, offered):
+    day = date(2026, 8, 22)
+    ties = [replace(c, known_on=known) for c in _tie("t1", probability=0.5)]
+    _, find, _ = _setup(ties, _second_leg_match(), **_only_open(day, SUN))
+
+    [found] = find()
+
+    assert found.to_date == (day if offered else None)
+    if not offered:
+        assert "too soon after the tie is decided" in found.reason

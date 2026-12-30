@@ -46,6 +46,7 @@ from .soft import (
     HomeBetweenEuropeanLegs,
     KickoffsApart,
     LateKickoffLongTravel,
+    MoveNotice,
     OffDayLayout,
     PreferredWeekday,
     RematchGap,
@@ -145,6 +146,9 @@ def build_constraints(
         constraints.append(HomeBetweenEuropeanLegs(competitions=competitions, ties=ties))
     if planner is not None:
         constraints.append(ExpectedDisruption(planner=planner))
+        constraints.append(
+            MoveNotice(planner=planner, weight=season.contingency_policy.move_notice_weight)
+        )
 
     # Soft fixed requirements ride on the same constraint as hard ones, scored
     # rather than enforced.
@@ -188,6 +192,7 @@ CONSTRAINT_DESCRIPTIONS: dict[str, str] = {
     "contingency_coverage": "Every match that a later cup or European round could force to move has a spare date ready.",
     "contingency_collision": "Two matches that share a team, ground or club may be given the same spare date only if they can never both have to move.",
     "expected_disruption": "Matches avoid dates they are likely to be moved from because a team goes further in a cup or in Europe.",
+    "move_notice": "A match that has to move goes one day, or to a date long after it is known that it must.",
     "fixed_requirement_preferred": "A named team should be at home on a named date.",
     "preferred_weekday": "Matches on the league's preferred weekday.",
     "consecutive_home_days": "A club's two teams at home on back-to-back days.",
@@ -231,6 +236,7 @@ RULE_NAMES: dict[str, str] = {
     "contingency_coverage": "Fallback coverage",
     "contingency_collision": "Fallback collision",
     "expected_disruption": "Expected disruption",
+    "move_notice": "Notice of moved matches",
     "fixed_requirement_preferred": "Preferred home date",
     "preferred_weekday": "Preferred weekday",
     "consecutive_home_days": "Back-to-back home days",
@@ -274,6 +280,7 @@ BADGE_LABELS: dict[str, str] = {
     "contingency_coverage": "no fallback",
     "contingency_collision": "fallback clash",
     "expected_disruption": "may move",
+    "move_notice": "short notice",
     "fixed_requirement_preferred": "preferred date",
     "preferred_weekday": "off-day",
     "consecutive_home_days": "home pair",

@@ -3,7 +3,7 @@
 A league match is *exposed* when a commitment the team only maybe reaches (a
 contingent one, see `rounds/commitments.py`) sits too close to it. Each exposed
 match gets one pre-designated `Fallback`, valid in the scenario where its
-trigger rounds are reached. The planner is deterministic, so every solver and
+trigger rounds are reached and after the day that is known. The planner is deterministic, so every solver and
 rule sees the same plan for the same schedule.
 """
 
@@ -14,6 +14,7 @@ from bisect import bisect_left
 from collections.abc import Iterable
 from dataclasses import dataclass, field, replace
 from datetime import date, timedelta
+from statistics import median
 from typing import TYPE_CHECKING, Any
 
 from .model.grounds import Grounds
@@ -25,10 +26,13 @@ from .rounds.commitments import CommitmentSet, is_hard
 if TYPE_CHECKING:
     from .scoring.base import ScheduleIndex
 
-# Soft cost of a move by kind, plus `DAY_COST` per day moved; the order mirrors
-# the preference order in the policy.
+# Soft cost of a move by kind, plus the policy's `move_day_cost` per day moved; the
+# order mirrors the preference order in the policy.
 KIND_COST: dict[str, float] = {"same_slot": 1.0, "reserve_date": 2.0, "next_free_slot": 3.0}
-DAY_COST = 0.25
+# Prices a match with no date at all: the dearest kind plus this for every day of the
+# fallback horizon.
+NO_DATE_DAY_COST = 0.25
+_CERTAIN = 1e-9
 
 # Friday to Monday: the span a league round occupies; a midweek round's is
 # Tuesday to Thursday.
@@ -46,6 +50,8 @@ class Fallback:
     kind: FallbackKind
     # `ContingencyPlanner.residual_risk` of `date` (#262).
     residual_risk: float = 0.0
+    # `decision_day` of the triggers, None when nothing dates it (#280).
+    decided: date | None = None
 
 
 @dataclass(frozen=True)
@@ -57,6 +63,25 @@ class ContingencyMove:
     from_date: date
     to_date: date
     kind: FallbackKind
+    decided: date | None = None
+
+
+def decision_day(
+    triggers: Iterable[tuple[float, date | None]], earliest: date | None = None
+) -> date | None:
+    """The day it is known whether a match must move, from each trigger's chance
+    and the day it is settled: the last of those days, never before `earliest` (a
+    re-plan's own), which is the answer once a trigger is certain (#220, #280)."""
+    days: list[date | None] = [earliest]
+    for probability, known in triggers:
+        if probability >= 1.0 - _CERTAIN:
+            return earliest
+        days.append(known)
+    return max((day for day in days if day is not None), default=None)
+
+
+def _spread(days: list[int]) -> dict[str, float] | None:
+    return {"median": float(median(days)), "min": min(days)} if days else None
 
 
 @dataclass
@@ -72,11 +97,28 @@ class ContingencyPlan:
     def moves(self, matches: list[Match]) -> list[ContingencyMove]:
         by_key = {m.key: m for m in matches}
         return [
-            ContingencyMove(key, trigger, by_key[key].date, fallback.date, fallback.kind)
+            ContingencyMove(
+                key, trigger, by_key[key].date, fallback.date, fallback.kind, fallback.decided
+            )
             for key, fallback in self.fallbacks.items()
             if key in by_key
             for trigger in fallback.trigger_node_ids
         ]
+
+    def notice(self, matches: list[Match]) -> dict[str, Any]:
+        """Days of warning before the original date, and days to rebook before
+        the new one, over the planned moves whose decision day is known (#280)."""
+        dated = [
+            (m.date, self.fallbacks[m.key].date, decided)
+            for m in matches
+            if m.key in self.fallbacks and (decided := self.fallbacks[m.key].decided)
+        ]
+        return {
+            "moves": sum(m.key in self.fallbacks for m in matches),
+            "dated": len(dated),
+            "warning_days": _spread([(old - decided).days for old, _, decided in dated]),
+            "rebook_days": _spread([(new - decided).days for _, new, decided in dated]),
+        }
 
     def to_dict(self, matches: list[Match]) -> dict[str, Any]:
         return {
@@ -87,6 +129,7 @@ class ContingencyPlan:
                     "from": move.from_date.isoformat(),
                     "to": move.to_date.isoformat(),
                     "kind": move.kind,
+                    "decided": move.decided.isoformat() if move.decided else None,
                     "venue": self.fallbacks[move.match_key].venue,
                     "kickoff_time": self.fallbacks[move.match_key].kickoff_time,
                     "residual_risk": round(self.fallbacks[move.match_key].residual_risk, 4),
@@ -94,6 +137,7 @@ class ContingencyPlan:
                 for move in self.moves(matches)
             ],
             "uncovered": list(self.uncovered),
+            "notice": self.notice(matches),
         }
 
 
@@ -154,6 +198,11 @@ def combined_probability(probabilities: Iterable[float]) -> float:
     for p in probabilities:
         stay *= 1.0 - p
     return 1.0 - stay
+
+
+def is_one_day(match: Match, day: date) -> bool:
+    """At most a day from its date, which needs no new travel plans (#220)."""
+    return abs((day - match.date).days) <= 1
 
 
 def _date_of(match: Match) -> date:
@@ -301,6 +350,9 @@ class ContingencyPlanner:
         self._node_team: dict[str, str] = {}
         self._node_exclusive: dict[str, frozenset[str]] = {}
         self._node_probability: dict[str, float] = {}
+        self._node_known: dict[str, date | None] = {}
+        self._decided: dict[tuple[str, ...], date | None] = {}
+        self._ordered_days: dict[tuple[date, date | None], tuple[tuple[date, str], ...]] = {}
         self._node_group: dict[str, tuple[str, int]] = {}
         teams_in_group: dict[str, set[str]] = {}
         for items in self._contingent.values():
@@ -308,6 +360,7 @@ class ContingencyPlanner:
                 self._node_team[c.node_id] = c.team_id
                 self._node_exclusive[c.node_id] = c.exclusive_with
                 self._node_probability[c.node_id] = c.reached_probability
+                self._node_known[c.node_id] = c.known_on
                 if c.source == "cup":
                     teams_in_group.setdefault(c.node_id.split("/", 1)[1], set()).add(c.team_id)
         # Days (as ordinals) too close to a commitment that comes with each
@@ -370,6 +423,52 @@ class ContingencyPlanner:
         round, none of their matches is exempt from a fallback."""
         self._unknown_rounds = self._unknown_rounds | competition_ids
 
+    # -- notice ---------------------------------------------------------------
+
+    def decision_day(self, triggers: tuple[str, ...]) -> date | None:
+        """`decision_day` of these trigger rounds (#280)."""
+        if triggers not in self._decided:
+            self._decided[triggers] = decision_day(
+                ((self._node_probability[n], self._node_known[n]) for n in triggers),
+                self._earliest,
+            )
+        return self._decided[triggers]
+
+    def notice_reason(self, match: Match, day: date, decided: date | None) -> str | None:
+        """Why `day` gives travelling fans too little notice (#280)."""
+        if decided is None:
+            return None
+        if day <= decided:
+            return "on or before the day it is known that the match must move"
+        short = (day - decided).days < self.policy.reschedule_min_notice_days
+        if short and not is_one_day(match, day):
+            return "too little notice after it is known that the match must move"
+        return None
+
+    def _preferred(self, match: Match, decided: date | None) -> tuple[tuple[date, str], ...]:
+        """Every (day, kind) a fallback could take, best first: a one-day move,
+        then more notice up to the full figure, then the policy's order of kinds,
+        nearest first (#280)."""
+        key = (match.date, decided)
+        found = self._ordered_days.get(key)
+        if found is None:
+            full = self.policy.reschedule_full_notice_days
+
+            def rank(option: tuple[date, str]) -> tuple[bool, int]:
+                day = option[0]
+                if decided is None:
+                    return not is_one_day(match, day), 0
+                notice = min((day - decided).days, full)
+                return not (is_one_day(match, day) and day > decided), -notice
+
+            options = [
+                (day, kind)
+                for kind in self.policy.fallback_kinds
+                for day in self._candidates(match, kind)
+            ]
+            found = self._ordered_days[key] = tuple(sorted(options, key=rank))
+        return found
+
     def movable(self, match: Match) -> bool:
         """Whether the match may leave its date: not a final round, a pinned
         fixture or part of a required full round."""
@@ -402,6 +501,10 @@ class ContingencyPlanner:
         season = self.season
         if day == match.date:
             return "same date as the base fixture"
+        if triggers:
+            early = self.notice_reason(match, day, self.decision_day(triggers))
+            if early is not None:
+                return early
         if not (competition.start or season.start) <= day <= (competition.end or season.end):
             return "outside the competition window"
         if day in season.blacked_out_dates or day in self._scoped_blackouts[match.competition_id]:
@@ -729,27 +832,25 @@ class ContingencyPlanner:
         either team may yet reach; else the valid date least likely to be lost to
         it (#262)."""
         best: Fallback | None = None
-        for kind in self.policy.fallback_kinds:
-            for day in self._candidates(match, kind):
-                risk = self.residual_risk(match, day, triggers)
-                if best is not None and risk >= best.residual_risk:
-                    continue
-                if self._reason(match, day, triggers, index, leg_bounds, cache) is not None:
-                    continue
-                ground = self.grounds.at(match.home_team, day, match.venue)
-                fallback = Fallback(day, ground, match.kickoff_time, triggers, kind, risk)
-                if kind == "reserve_date" and (
-                    self._reserve_load([*on_reserve.get(day, ()), fallback])
-                    > self._reserve_capacity[day]
-                ):
-                    continue
-                if any(
-                    self._clash((match, fallback), other) for other in chosen.near(match, fallback)
-                ):
-                    continue
-                if not risk:
-                    return fallback
-                best = fallback
+        decided = self.decision_day(triggers)
+        for day, kind in self._preferred(match, decided):
+            risk = self.residual_risk(match, day, triggers)
+            if best is not None and risk >= best.residual_risk:
+                continue
+            if self._reason(match, day, triggers, index, leg_bounds, cache) is not None:
+                continue
+            ground = self.grounds.at(match.home_team, day, match.venue)
+            fallback = Fallback(day, ground, match.kickoff_time, triggers, kind, risk, decided)
+            if kind == "reserve_date" and (
+                self._reserve_load([*on_reserve.get(day, ()), fallback])
+                > self._reserve_capacity[day]
+            ):
+                continue
+            if any(self._clash((match, fallback), other) for other in chosen.near(match, fallback)):
+                continue
+            if not risk:
+                return fallback
+            best = fallback
         return best
 
     # -- checking -------------------------------------------------------------
@@ -825,13 +926,13 @@ class ContingencyPlanner:
         return analysis
 
     def move_cost(self, match: Match, fallback: Fallback | None) -> float:
-        """The cost of the move; a match with no fallback is priced as the
-        worst kind at the full horizon, and so is the share of a fallback's
-        outcomes in which its date is lost (#262)."""
-        worst = max(KIND_COST.values()) + DAY_COST * self.policy.max_fallback_days
+        """The cost of the move; a match with no fallback costs the most, and so does
+        the share of a fallback's outcomes in which its date is lost (#262)."""
+        worst = max(KIND_COST.values()) + NO_DATE_DAY_COST * self.policy.max_fallback_days
         if fallback is None:
             return worst
-        cost = KIND_COST[fallback.kind] + DAY_COST * abs((fallback.date - match.date).days)
+        days = abs((fallback.date - match.date).days)
+        cost = KIND_COST[fallback.kind] + self.policy.move_day_cost * days
         return cost + fallback.residual_risk * (worst - cost)
 
 
@@ -855,5 +956,7 @@ __all__ = [
     "PlanFootprint",
     "ReasonCache",
     "combined_probability",
+    "decision_day",
+    "is_one_day",
     "plan_for",
 ]

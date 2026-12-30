@@ -11,6 +11,7 @@ from dataclasses import dataclass, field
 from datetime import date
 
 from ..contingency import ContingencyPlan, combined_probability
+from ..display import short_date
 from ..model.loader import World
 from ..model.schema import FallbackKind, Match, Season
 from ..replan import ReplanDiff
@@ -74,6 +75,8 @@ class Destination:
     probability: float
     # The fallback's `residual_risk` (#262).
     risk: float = 0.0
+    # The day it is known whether the move is needed (#280).
+    decided: date | None = None
 
 
 class MoveIndex:
@@ -118,6 +121,7 @@ class MoveIndex:
                         tuple(triggers),
                         self.probability(triggers),
                         fallback.residual_risk,
+                        fallback.decided,
                     )
                 )
             entry.moves.sort(key=lambda d: (d.to_date, KIND_ORDER.index(d.kind)))
@@ -155,6 +159,30 @@ class MoveIndex:
         return min(dates, key=lambda d: abs((d - match_day).days)) if dates else None
 
 
+def notice_view(plan: ContingencyPlan | None, matches: list[Match]) -> dict | None:
+    """How early the planned moves are known, as median and least days: before the
+    original date and before the new one (#280)."""
+    if plan is None:
+        return None
+    stats = plan.notice(matches)
+    if not stats["dated"]:
+        return None
+
+    def spread(found: dict) -> dict:
+        return {name: _days(value) for name, value in found.items()}
+
+    return {
+        "moves": stats["moves"],
+        "dated": stats["dated"],
+        "warning": spread(stats["warning_days"]),
+        "rebook": spread(stats["rebook_days"]),
+    }
+
+
+def _days(count: float) -> str:
+    return f"{count:g} day{'' if count == 1 else 's'}".replace("-", "\u2212")
+
+
 def contingency_view(
     world: World,
     plan: ContingencyPlan | None,
@@ -181,6 +209,7 @@ def contingency_view(
                     "to": day_label(move.to_date),
                     "iso": move.to_date.isoformat(),
                     "shift": shift_text((move.to_date - match.date).days),
+                    "known": short_date(move.decided, match.date.year) if move.decided else None,
                     "kind": KIND_LABELS[move.kind],
                     "risk": _risk_text(move.risk),
                     "triggers": _by_round(index, move.triggers),

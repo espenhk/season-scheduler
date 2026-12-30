@@ -45,7 +45,12 @@ ROUND_KEYED_RULES = (
 )
 # Rules built on `ContingencyPlanner`, which reads it to exempt a league's
 # final round from fallbacks.
-PLANNER_RULES = ("contingency_coverage", "contingency_collision", "expected_disruption")
+PLANNER_RULES = (
+    "contingency_coverage",
+    "contingency_collision",
+    "expected_disruption",
+    "move_notice",
+)
 
 
 class ExternalScheduleError(Exception):

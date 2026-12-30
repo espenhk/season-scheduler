@@ -125,6 +125,13 @@ def resolve_all_legs(
     return resolved, warnings
 
 
+def _last_possible(leg: EuropeanLeg | None) -> date | None:
+    """The later day of a leg UEFA gives two possible days for, None otherwise."""
+    if leg is None or leg.is_forced or (leg.window_end - leg.window_start).days > 2:
+        return None
+    return leg.window_end
+
+
 @dataclass(frozen=True)
 class MainStage:
     """One stage of a main tournament a team may play: the league phase (all
@@ -134,6 +141,7 @@ class MainStage:
     name: str
     legs: tuple[tuple[str, date], ...]
     advance_probability: float
+    settled: date | None = None
 
 
 def resolve_team_tree(
@@ -192,6 +200,7 @@ def resolve_team_tree(
                     legs=stage.legs,
                     on_win=f"{team_id}/{main.id}/{following.id}" if following else None,
                     win_probability=stage.advance_probability,
+                    settled=stage.settled,
                 )
             )
 
@@ -262,6 +271,7 @@ def resolve_team_tree(
                 win_probability=tie.win_probability if tie else 0.5,
                 known_reached=tie.reached if tie else False,
                 qualifying_tie=round_.stage == "qualifying",
+                settled=None if tie and tie.second_leg_date else _last_possible(round_.second_leg),
             )
         )
         for target in (win_target, loss_target):
@@ -304,6 +314,7 @@ def resolve_team_tree(
                 on_win=round_node(competition, round_),
                 on_loss=otherwise,
                 win_probability=tie.entry_probability,
+                settled=tie.entry_decided,
             )
         )
         return node_id
@@ -413,7 +424,11 @@ def resolve_main_stages(
             if round_.advance_probability is not None
             else competition.advance_probability
         )
-        stages.append(MainStage(round_.id, round_.name, tuple(legs), advance))
+        stages.append(
+            MainStage(
+                round_.id, round_.name, tuple(legs), advance, _last_possible(round_.second_leg)
+            )
+        )
 
     return stages, warnings
 

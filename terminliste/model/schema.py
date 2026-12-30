@@ -251,6 +251,8 @@ class EuropeanTie(BaseModel):
     entry_probability: float = Field(default=1.0, ge=0.0, le=1.0)
     otherwise_competition: str | None = None
     otherwise_round: str | None = None
+    # The day `entry_probability` is settled, such as the cup final (#280).
+    entry_decided: date | None = None
 
     @model_validator(mode="after")
     def _otherwise_is_paired(self) -> EuropeanTie:
@@ -261,6 +263,10 @@ class EuropeanTie(BaseModel):
             )
         if self.otherwise_competition is not None and self.entry_probability >= 1.0:
             raise ValueError(f"tie for {self.team!r}: otherwise_* needs entry_probability below 1")
+        if self.entry_decided is not None and self.entry_probability >= 1.0:
+            raise ValueError(
+                f"tie for {self.team!r}: entry_decided needs entry_probability below 1"
+            )
         return self
 
     def leg_dates(self, resolved: tuple[date, date]) -> tuple[date, date]:
@@ -912,12 +918,18 @@ class ContingencyPolicy(BaseModel):
     fallback_kinds: list[FallbackKind] = Field(
         default_factory=lambda: ["same_slot", "reserve_date", "next_free_slot"]
     )
-    # A re-plan that moves a match out of its round's slot: the days between the
-    # outcome that forces it being known and the new date, and the soft points
-    # that notice earns, rising from none at the minimum to all at full (#220).
+    # The days between the outcome that forces a move being known and the new
+    # date: the fewest allowed (a one-day move aside), and how many are preferred.
+    # A re-plan's move earns `reschedule_notice_weight`, from none at the minimum to
+    # all at full. A planned fallback costs `move_notice_weight` times its chance at
+    # the minimum, falling to nothing at full or for a one-day move (#220, #280).
     reschedule_min_notice_days: int = Field(default=7, ge=0)
     reschedule_full_notice_days: int = Field(default=28, ge=1)
     reschedule_notice_weight: float = Field(default=20.0, ge=0.0)
+    move_notice_weight: float = Field(default=10.0, ge=0.0)
+    # What `expected_disruption` adds to a move's cost per day from the match's date.
+    # Nothing by default: a later date gives travelling fans longer to rebook (#280).
+    move_day_cost: float = Field(default=0.0, ge=0.0)
 
     @model_validator(mode="after")
     def _full_notice_is_longer(self) -> ContingencyPolicy:

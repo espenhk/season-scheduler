@@ -4,6 +4,7 @@ badges, tooltips and ghost fixtures."""
 from __future__ import annotations
 
 import re
+from dataclasses import replace
 from datetime import date
 
 import factories as f
@@ -15,6 +16,7 @@ from terminliste.report.contingency_view import (
     MoveIndex,
     contingency_view,
     moves_wire,
+    notice_view,
     reach_phrase,
     shift_text,
 )
@@ -469,3 +471,17 @@ def test_the_week_view_puts_a_ghost_in_the_week_of_its_destination(browser, next
     # Cards in this view carry their competition's tag, and so does the ghost; no kickoff is set to show.
     assert ghost.locator(".comp-tag").count() == 1 and ghost.locator(".d").count() == 0
     page.close()
+
+
+def test_a_row_says_when_the_move_is_known_and_the_option_how_much_notice_that_is():
+    matches = _matches()
+    world, season = _world()
+    commitments = f.commitment_set(*(replace(c, known_on=date(2026, 5, 1)) for c in _commitments()))
+    _, plan = _plan_for(world, season, matches, commitments)
+
+    rows = contingency_view(world, plan, matches, commitments)["rows"]
+    notice = notice_view(plan, matches)
+
+    assert rows and {row["known"] for row in rows} == {"Fri 1 May"}
+    assert notice["dated"] == notice["moves"] == len(plan.fallbacks)
+    assert notice["warning"]["min"].endswith(" days")

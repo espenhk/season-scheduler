@@ -95,3 +95,21 @@ def test_a_toppserien_match_on_a_womens_european_date_is_exposed_to_that_tie(res
     match = f.match(league.id, "brann_w", "rosenborg_w", q3.date, "brann_stadion")
 
     assert q3.node_id in planner.triggers_of(match)
+
+
+@pytest.mark.parametrize("season_id", ["2026", "2027"])
+def test_competitions_the_league_waits_on_keep_their_rounds_in_order(world, season_id):
+    season = world.season(season_id)
+    frame = build_season_frame(world.for_season(season_id), season)[0]
+
+    for tree in [*frame.cup_trees.values(), *frame.uefa_trees.values()]:
+        for node in tree.nodes.values():
+            for target in (node.on_win, node.on_loss):
+                if target and node.legs and tree.nodes[target].legs:
+                    assert max(d for _, d in node.legs) < min(d for _, d in tree.nodes[target].legs)
+    # No round comes so soon after the one deciding it that a match it displaces
+    # would have to be played before anyone knew (#280).
+    commitments = [*frame.commitments]
+    assert not [
+        c for c in commitments if c.known_on and (c.date - c.known_on).days <= c.min_rest_days
+    ]

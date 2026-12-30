@@ -16,7 +16,7 @@ from dataclasses import dataclass, field
 from datetime import date, timedelta
 from typing import ClassVar
 
-from ..contingency import ContingencyPlanner
+from ..contingency import ContingencyPlanner, is_one_day
 from ..model.schema import (
     WEEKDAYS,
     Competition,
@@ -1295,6 +1295,58 @@ class ExpectedDisruption:
                     )
                 )
         return ConstraintResult(self.id, "soft", total, count, events)
+
+
+@dataclass
+class MoveNotice:
+    """What planned moves cost in missing notice (#280).
+
+    Each fallback costs the chance its move is needed times a share of the weight:
+    nothing for a one-day move, which keeps fans on the same weekend, or for full
+    notice, rising to all of it at the minimum notice. A charge, so that a match no
+    later round touches is never worse off than one that may have to move.
+    """
+
+    delta_scope: ClassVar[str | None] = "contingency"
+    planner: ContingencyPlanner
+    weight: float
+    id: str = "move_notice"
+    kind: str = "soft"
+
+    def missing(self, match: Match, decided: date | None, new: date) -> float:
+        # Nothing dates an undated trigger, so no notice can be shown missing.
+        if decided is None or is_one_day(match, new):
+            return 0.0
+        policy = self.planner.policy
+        low, full = policy.reschedule_min_notice_days, policy.reschedule_full_notice_days
+        return min(max((full - (new - decided).days) / (full - low), 0.0), 1.0)
+
+    def evaluate(self, index: ScheduleIndex, ctx: EvalContext) -> ConstraintResult:
+        analysis = self.planner.analyse(index)
+        events: list[Event] = []
+        deltas: list[float] = []
+        for match, triggers in analysis.exposed:
+            fallback = analysis.plan.fallbacks.get(match.key)
+            if fallback is None or fallback.decided is None:
+                continue
+            missing = self.missing(match, fallback.decided, fallback.date)
+            if not missing:
+                continue
+            delta = -self.weight * self.planner.disruption_probability(triggers) * missing
+            deltas.append(delta)
+            if ctx.detail:
+                events.append(
+                    Event(
+                        delta=delta,
+                        detail=(
+                            f"{match.key}: the move to {fallback.date} is known only "
+                            f"{(fallback.date - fallback.decided).days} days ahead"
+                        ),
+                        match_keys=(match.key,),
+                        team_ids=(match.home_team, match.away_team),
+                    )
+                )
+        return ConstraintResult(self.id, "soft", math.fsum(deltas), len(deltas), events)
 
 
 @dataclass
