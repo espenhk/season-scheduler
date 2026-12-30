@@ -70,9 +70,9 @@ EFFECTS: dict[str, str] = {
         "Costs more the likelier the move: {points} times the cost of the move times its chance."
     ),
     "move_notice": (
-        "Earns up to {points} for each such match, times the chance it has to move: all of it "
-        "for a move of one day; for a longer one, nothing at the fewest days of notice allowed "
-        "and all of it at the full figure."
+        "Costs up to {points} for each such match, times the chance it has to move: nothing for "
+        "a move of one day or one known the full figure ahead, all of it at the fewest days of "
+        "notice allowed. A match that never has to move costs nothing."
     ),
     "fixed_requirement_preferred": "Costs {points} each time it is broken.",
     "schedule_stability": "Costs {points} for each match that moves.",
@@ -321,7 +321,8 @@ class _Builder:
         low = policy.reschedule_min_notice_days
         full = policy.reschedule_full_notice_days
         return [
-            "A spare date falls after the day it is known that the match must move",
+            "A spare date falls after the day it is known that the match must move; where UEFA "
+            "gives two days for a second leg, that is the later one",
             _marked(
                 f"It is at least {low} days after that day, unless it moves the match one day only",
                 value_origin("reschedule_min_notice_days", low),
@@ -415,7 +416,7 @@ class _Builder:
             return [
                 sure,
                 f"A match moves at most {policy.max_fallback_days} days",
-                "Spare dates are tried in this order: "
+                "Between spare dates equal in every other way, the order is: "
                 + _join(kinds[k] for k in policy.fallback_kinds),
                 (
                     "A date a team is sure to play around, in one competition or another, "

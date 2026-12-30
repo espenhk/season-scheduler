@@ -123,7 +123,7 @@ _PHRASES: dict[str, _Words] = {
     "move_notice": _Words(
         "easier moves for travelling fans",
         "harder moves for travelling fans",
-        True,
+        False,
         "ease of moved matches for travelling fans",
     ),
     "schedule_stability": _Words(

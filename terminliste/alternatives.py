@@ -215,7 +215,7 @@ class _Finder:
         return evaluate(moved, self.constraints, self.ctx)
 
     def best_date(
-        self, match: Match, notice: _Notice | None = None
+        self, match: Match, notice: _Notice | None = None, decided: date | None = None
     ) -> tuple[date | None, Score | None, str | None]:
         """The valid date with the best soft score. With `notice`, for a forced
         move: the date must lower the number of hard violations and be far
@@ -232,6 +232,9 @@ class _Finder:
             reason = self.planner.invalid_reason(match, day, (), self.index)
             if reason is None and notice is not None and notice.too_short(day):
                 reason = "too little notice"
+            # An optional date is only offered with notice after the tie is decided (#280).
+            if reason is None and self.planner.notice_reason(match, day, decided):
+                reason = "too soon after the tie is decided"
             if reason is not None:
                 reason = _category(reason)
             else:
@@ -417,7 +420,16 @@ def find_move_alternatives(
     for tie, match in between:
         if match.key in best:
             continue
-        day, score, reason = finder.best_date(match)
+        # With several ties around one match, the last to be decided governs (#280).
+        decided = decision_day(
+            (
+                (other.probability, other.known_on)
+                for other, shared in between
+                if shared.key == match.key
+            ),
+            earliest,
+        )
+        day, score, reason = finder.best_date(match, decided=decided)
         total, rules = finder.deltas(score) if score else (0.0, {})
         ground = match.venue
         if day:

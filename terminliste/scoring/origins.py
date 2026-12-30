@@ -62,7 +62,8 @@ RULES: dict[str, Origin] = {
         "NFF's usual times",
     ),
     "move_notice": Origin(
-        OWNER, "30 Dec 2026, one-day moves earning all of it; the size of the weight is ours"
+        OWNER,
+        "30 Dec 2026, one-day moves costing nothing; charging for missing notice and the weight are ours",
     ),
     "off_day_layout": Origin(OWNER, "28 Dec 2026; the size of the bonus is ours"),
     "kickoffs_apart": Origin(OWNER, "A small preference, after NTF's aim; its size is ours"),

@@ -434,7 +434,7 @@ class ContingencyPlanner:
             )
         return self._decided[triggers]
 
-    def _notice_reason(self, match: Match, day: date, decided: date | None) -> str | None:
+    def notice_reason(self, match: Match, day: date, decided: date | None) -> str | None:
         """Why `day` gives travelling fans too little notice (#280)."""
         if decided is None:
             return None
@@ -502,7 +502,7 @@ class ContingencyPlanner:
         if day == match.date:
             return "same date as the base fixture"
         if triggers:
-            early = self._notice_reason(match, day, self.decision_day(triggers))
+            early = self.notice_reason(match, day, self.decision_day(triggers))
             if early is not None:
                 return early
         if not (competition.start or season.start) <= day <= (competition.end or season.end):

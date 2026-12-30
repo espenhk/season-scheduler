@@ -219,9 +219,9 @@ reserve_dates:
   - {date: 2026-11-25, reason: "Catch-up midweek", verified: false}
   - {date: 2026-12-02, reason: "Catch-up midweek", verified: false}
 
-# `move_notice` gives a planned move of one day, or one known four weeks ahead, this many points
-# times its chance. A move costs nothing more for going further: a later date gives travelling fans
-# longer to rebook (#280).
+# `move_notice` charges a planned move this many points times its chance when it is known only the
+# minimum ahead, nothing for a one-day move or four weeks' notice. A move costs nothing more for
+# going further: a later date gives travelling fans longer to rebook (#280).
 contingency_policy:
   move_notice_weight: 10
   move_day_cost: 0

@@ -727,11 +727,12 @@ Sunday (`next_free_slot`). A
 forward only, within `max_fallback_days` after the base date.
 
 Each fallback has a **decision day** (`decided`, #280): the last leg of the round
-leading to its trigger (the latest, with several triggers or rounds), as for a
-re-plan. A fallback date on or before it is not valid, and a date less than
+leading to its trigger (the latest, with several triggers or rounds; where UEFA
+gives two days for a second leg, the later one), as for a re-plan. A European
+place not yet secured is decided on its tie's `entry_decided` (the cup final).
+A fallback date on or before it is not valid, and a date less than
 `reschedule_min_notice_days` (7) after it is valid only when it moves the match
-one day. A trigger nothing dates (a European place not yet secured) sets no
-limit. Among valid dates, those clear of every cup or European date either team
+one day. A trigger nothing dates sets no limit. Among valid dates, those clear of every cup or European date either team
 may still reach together with the trigger come first; then a one-day move; then
 the most notice, counted up to `reschedule_full_notice_days` (28); then the
 order of kinds above, nearest first. When no valid date is clear, the one least
@@ -760,10 +761,9 @@ Conference League play-offs can share; two teams' independent wins cannot);
 base plan away from likely moves; it charges by the kind of move, and nothing
 for the days moved (`contingency_policy.move_day_cost`, 0), since a later date
 gives travelling fans longer to rebook. `move_notice` (soft, up to
-`contingency_policy.move_notice_weight`, 10, times the move's probability;
-all of it for a one-day move however late it is known)
-earns points for each fallback, rising from none at 7 days of notice to all at
-28. Cup and European ties are never moved: NFF and UEFA date them and the season
+`contingency_policy.move_notice_weight`, 10, times the move's probability)
+charges for missing notice: all of it at 7 days, none at 28 or for a one-day
+move, so a match that never has to move is never worse off. Cup and European ties are never moved: NFF and UEFA date them and the season
 data keeps each competition's rounds in order, so only league matches get
 fallbacks, with no limit on where the order of league rounds puts them. The slot planner also penalises a round slot
 that more than three teams share with a contingent commitment, since those
@@ -786,6 +786,9 @@ forward), never between the legs of a tie either team may play or
 within rest of one. A date must pass the fallback validity check above, leg
 order aside since a moved match counts in its original round, and
 break no hard rule under the full scorer; the one losing least soft score wins.
+A date is also held to the notice a planned fallback gets (#280): after the day
+the tie is decided, the last one with several ties around the match, and at
+least 7 days after it unless it moves the match one day.
 The schedule itself is not changed.
 
 Each option's `move_alternatives` in the JSON has one entry per team, tie and
@@ -1058,7 +1061,7 @@ unless it says otherwise; Lillestrøm v Rosenborg off Saturdays, #246),
 `schedule_stability` (only in a re-plan, #13: a fixture off the date it had in
 the schedule being revised), `expected_disruption` (the expected cost of the
 fallback moves, weighted by the chance each cup or UEFA round is reached),
-`move_notice` (points for fallbacks of one day or known long before the new date, weighted by
+`move_notice` (the cost of fallbacks known less than full notice before the new date, weighted by
 the same chance, #280),
 and `fixed_requirement_preferred` (a `Season.fixed_requirements` entry with
 `hard: false`: the named team should be at home on the named date).

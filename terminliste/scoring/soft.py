@@ -1299,11 +1299,12 @@ class ExpectedDisruption:
 
 @dataclass
 class MoveNotice:
-    """Points for planned moves known well before the new date (#280).
+    """What planned moves cost in missing notice (#280).
 
-    Each fallback earns the chance its move is needed times a share of the weight:
-    all of it for a one-day move, which keeps fans on the same weekend, else
-    rising from nothing at the minimum notice to all at full notice.
+    Each fallback costs the chance its move is needed times a share of the weight:
+    nothing for a one-day move, which keeps fans on the same weekend, or for full
+    notice, rising to all of it at the minimum notice. A charge, so that a match no
+    later round touches is never worse off than one that may have to move.
     """
 
     delta_scope: ClassVar[str | None] = "contingency"
@@ -1312,14 +1313,13 @@ class MoveNotice:
     id: str = "move_notice"
     kind: str = "soft"
 
-    def share(self, match: Match, decided: date | None, new: date) -> float:
-        if is_one_day(match, new):
-            return 1.0
-        if decided is None:
+    def missing(self, match: Match, decided: date | None, new: date) -> float:
+        # Nothing dates an undated trigger, so no notice can be shown missing.
+        if decided is None or is_one_day(match, new):
             return 0.0
         policy = self.planner.policy
         low, full = policy.reschedule_min_notice_days, policy.reschedule_full_notice_days
-        return min(max(((new - decided).days - low) / (full - low), 0.0), 1.0)
+        return min(max((full - (new - decided).days) / (full - low), 0.0), 1.0)
 
     def evaluate(self, index: ScheduleIndex, ctx: EvalContext) -> ConstraintResult:
         analysis = self.planner.analyse(index)
@@ -1327,23 +1327,21 @@ class MoveNotice:
         deltas: list[float] = []
         for match, triggers in analysis.exposed:
             fallback = analysis.plan.fallbacks.get(match.key)
-            if fallback is None:
+            if fallback is None or fallback.decided is None:
                 continue
-            share = self.share(match, fallback.decided, fallback.date)
-            if not share:
+            missing = self.missing(match, fallback.decided, fallback.date)
+            if not missing:
                 continue
-            delta = self.weight * self.planner.disruption_probability(triggers) * share
+            delta = -self.weight * self.planner.disruption_probability(triggers) * missing
             deltas.append(delta)
             if ctx.detail:
-                how = (
-                    "is one day"
-                    if is_one_day(match, fallback.date) or fallback.decided is None
-                    else f"is known {(fallback.date - fallback.decided).days} days ahead"
-                )
                 events.append(
                     Event(
                         delta=delta,
-                        detail=f"{match.key}: the move to {fallback.date} {how}",
+                        detail=(
+                            f"{match.key}: the move to {fallback.date} is known only "
+                            f"{(fallback.date - fallback.decided).days} days ahead"
+                        ),
                         match_keys=(match.key,),
                         team_ids=(match.home_team, match.away_team),
                     )

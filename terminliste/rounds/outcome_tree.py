@@ -44,6 +44,8 @@ class OutcomeNode:
     win_probability: float = 0.5
     known_reached: bool = False
     qualifying_tie: bool = False
+    # The latest day the result can come, where UEFA still gives two for the last leg (#280).
+    settled: date | None = None
 
 
 @dataclass
@@ -169,11 +171,14 @@ class OutcomeTree:
 
     def known_on(self, node_id: str) -> date | None:
         """The day it is known whether the team plays `node_id`: the last leg of
-        any round leading to it, None for a round nothing here leads to."""
+        any round leading to it, its `settled` day where that is later, None for a round nothing here leads to."""
         days = []
         for node in self.nodes.values():
             if node_id in (node.on_win, node.on_loss):
-                day = max((d for _, d in node.legs), default=None) or self.known_on(node.node_id)
+                day = max(
+                    (d for d in (node.settled, *(d for _, d in node.legs)) if d is not None),
+                    default=None,
+                ) or self.known_on(node.node_id)
                 if day is not None:
                     days.append(day)
         return max(days, default=None)
