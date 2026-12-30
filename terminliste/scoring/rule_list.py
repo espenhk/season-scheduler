@@ -70,6 +70,10 @@ EFFECTS: dict[str, str] = {
         "Costs more the likelier the move and the further the match has to go: {points} "
         "times the cost of the move times its chance."
     ),
+    "move_notice": (
+        "Earns up to {points} for each such match, times the chance it has to move: nothing at "
+        "the fewest days of notice allowed, all of it at the full figure."
+    ),
     "fixed_requirement_preferred": "Costs {points} each time it is broken.",
     "schedule_stability": "Costs {points} for each match that moves.",
 }
@@ -274,6 +278,8 @@ class _Builder:
 
         if rule_id == "expected_disruption":
             points = _points(soft.EXPECTED_DISRUPTION_WEIGHT)
+        elif rule_id == "move_notice":
+            points = _points(self.season.contingency_policy.move_notice_weight)
         elif rule_id == "schedule_stability":
             points = _points(self.param(rule_id, "weight"))
         elif rule_id == "rivalry_fixture_on_date":
@@ -306,6 +312,23 @@ class _Builder:
             _marked(
                 f"Full notice is worth {_points(weight)} when the dates are compared",
                 value_origin("reschedule_notice_weight", weight),
+            ),
+        ]
+
+    def notice_lines(self) -> list[str]:
+        """How long before its new date a planned move must be known (#280)."""
+        policy = self.season.contingency_policy
+        low = policy.reschedule_min_notice_days
+        full = policy.reschedule_full_notice_days
+        return [
+            "A spare date falls after the day it is known that the match must move",
+            _marked(
+                f"It is at least {low} days after that day, unless it moves the match one day only",
+                value_origin("reschedule_min_notice_days", low),
+            ),
+            _marked(
+                f"Between dates equally clear, a one-day move comes first, then more notice up to {full} days",
+                value_origin("reschedule_full_notice_days", full),
             ),
         ]
 
@@ -393,6 +416,7 @@ class _Builder:
                     "A spare date clear of what either team may still reach comes first, "
                     "else the one least likely to be lost to it"
                 ),
+                *self.notice_lines(),
                 *self.reschedule_lines(),
             ]
         if rule_id == "preferred_weekday":
@@ -526,6 +550,7 @@ class _Builder:
             "contingency_coverage": "there is no cup or European round that a team may or may not reach",
             "contingency_collision": "there is no cup or European round that a team may or may not reach",
             "expected_disruption": "there is no cup or European round that a team may or may not reach",
+            "move_notice": "there is no cup or European round that a team may or may not reach",
             "fixed_requirement_preferred": "every required home match is compulsory",
             "fixed_round_dates": "no round has a fixed date",
             "higher_risk_match_day": "no higher-risk match is configured this season",

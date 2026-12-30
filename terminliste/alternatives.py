@@ -17,7 +17,7 @@ from datetime import date, timedelta
 from itertools import combinations
 from typing import Any
 
-from .contingency import ContingencyPlanner, plan_for
+from .contingency import ContingencyPlanner, decision_day, plan_for
 from .model.grounds import Grounds
 from .model.loader import World
 from .model.schema import Competition, Match, Season
@@ -368,19 +368,18 @@ def _decision_day(
     triggers: tuple[str, ...],
     earliest: date | None,
 ) -> date | None:
-    """The day it is known whether a match must move, never before the re-plan's
-    own: that day when a trigger is already certain, else the last of the days
-    its triggers are settled (#220)."""
-    days: list[date | None] = []
-    for by_team in trees:
-        for tree in by_team.values():
-            for node_id in triggers:
-                if node_id not in tree.nodes:
-                    continue
-                if tree.probabilities[node_id] >= 1.0 - _NO_CHANGE:
-                    return earliest
-                days.append(tree.known_on(node_id))
-    return max((day for day in [earliest, *days] if day is not None), default=None)
+    """`decision_day` of the triggers as the re-plan's outcome trees hold them,
+    certain rounds included (#220)."""
+    return decision_day(
+        (
+            (tree.probabilities[node_id], tree.known_on(node_id))
+            for by_team in trees
+            for tree in by_team.values()
+            for node_id in triggers
+            if node_id in tree.nodes
+        ),
+        earliest,
+    )
 
 
 def find_move_alternatives(

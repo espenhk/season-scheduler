@@ -723,10 +723,18 @@ Fri-Mon weekend, or of its Tuesday-Thursday for a midweek match (`same_slot`),
 a `Season.reserve_dates` midweek (`reserve_date`), or the next Saturday or
 Sunday (`next_free_slot`). A
 `same_slot` fallback may go earlier within the weekend; the other kinds go
-forward only, within `max_fallback_days` after the base date. Among valid
-dates the first one, in that order, that is also clear of every cup or European
-date either team may still reach together with the trigger is taken; when none
-is, the one least likely to be too close to such a date (teams counted as
+forward only, within `max_fallback_days` after the base date.
+
+Each fallback has a **decision day** (`decided`, #280): the last leg of the round
+leading to its trigger (the latest, with several triggers or rounds), as for a
+re-plan. A fallback date on or before it is not valid, and a date less than
+`reschedule_min_notice_days` (7) after it is valid only when it moves the match
+one day. A trigger nothing dates (a European place not yet secured) sets no
+limit. Among valid dates, those clear of every cup or European date either team
+may still reach together with the trigger come first; then a one-day move; then
+the most notice, counted up to `reschedule_full_notice_days` (28); then the
+order of kinds above, nearest first. When no valid date is clear, the one least
+likely to be too close to such a date (teams counted as
 independent), kept on the fallback as `residual_risk` (#262).
 `expected_disruption` prices that share of the move as if there were no
 fallback. A date a team is sure to play around in one branch or another (two
@@ -748,7 +756,12 @@ Rules: `contingency_coverage` (hard) every exposed match has a valid fallback;
 only if their triggers can never both happen (one team's Europa League and
 Conference League play-offs can share; two teams' independent wins cannot);
 `expected_disruption` (soft, weight 3.0 x probability x move cost) steers the
-base plan away from likely moves. The slot planner also penalises a round slot
+base plan away from likely moves, and `move_notice` (soft, up to
+`contingency_policy.move_notice_weight`, 10, times the move's probability)
+earns points for each fallback, rising from none at 7 days of notice to all at
+28. Cup and European ties are never moved: NFF and UEFA date them and the season
+data keeps each competition's rounds in order, so only league matches get
+fallbacks, with no limit on where the order of league rounds puts them. The slot planner also penalises a round slot
 that more than three teams share with a contingent commitment, since those
 matches cannot all be covered. CP-SAT does not model fallbacks: after each
 Level 2 solve it runs the planner, bans the days of matches left uncovered and
@@ -1041,6 +1054,8 @@ unless it says otherwise; Lillestrøm v Rosenborg off Saturdays, #246),
 `schedule_stability` (only in a re-plan, #13: a fixture off the date it had in
 the schedule being revised), `expected_disruption` (the expected cost of the
 fallback moves, weighted by the chance each cup or UEFA round is reached),
+`move_notice` (points for fallbacks known long before the new date, weighted by
+the same chance, #280),
 and `fixed_requirement_preferred` (a `Season.fixed_requirements` entry with
 `hard: false`: the named team should be at home on the named date).
 

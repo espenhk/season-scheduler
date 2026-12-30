@@ -1298,6 +1298,55 @@ class ExpectedDisruption:
 
 
 @dataclass
+class MoveNotice:
+    """Points for planned moves known well before the new date (#280).
+
+    Each fallback earns the chance its move is needed times a share rising from
+    nothing at the minimum notice to the whole weight at full notice.
+    """
+
+    delta_scope: ClassVar[str | None] = "contingency"
+    planner: ContingencyPlanner
+    weight: float
+    id: str = "move_notice"
+    kind: str = "soft"
+
+    def share(self, decided: date | None, new: date) -> float:
+        if decided is None:
+            return 0.0
+        policy = self.planner.policy
+        low, full = policy.reschedule_min_notice_days, policy.reschedule_full_notice_days
+        return min(max(((new - decided).days - low) / (full - low), 0.0), 1.0)
+
+    def evaluate(self, index: ScheduleIndex, ctx: EvalContext) -> ConstraintResult:
+        analysis = self.planner.analyse(index)
+        events: list[Event] = []
+        deltas: list[float] = []
+        for match, triggers in analysis.exposed:
+            fallback = analysis.plan.fallbacks.get(match.key)
+            if fallback is None:
+                continue
+            share = self.share(fallback.decided, fallback.date)
+            if not share or fallback.decided is None:
+                continue
+            delta = self.weight * self.planner.disruption_probability(triggers) * share
+            deltas.append(delta)
+            if ctx.detail:
+                events.append(
+                    Event(
+                        delta=delta,
+                        detail=(
+                            f"{match.key}: the move to {fallback.date} is known "
+                            f"{(fallback.date - fallback.decided).days} days ahead"
+                        ),
+                        match_keys=(match.key,),
+                        team_ids=(match.home_team, match.away_team),
+                    )
+                )
+        return ConstraintResult(self.id, "soft", math.fsum(deltas), len(deltas), events)
+
+
+@dataclass
 class ScheduleStability:
     """Penalise each fixture a re-plan places differently from the schedule it
     revises, so what the new frame does not touch stays where it was (#13).

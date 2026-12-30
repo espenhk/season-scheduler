@@ -48,6 +48,8 @@ class Commitment:
     # Both leg dates when this is a leg of a two-legged UEFA qualifying or
     # play-off tie; carried on each, as a re-plan drops a leg once past (#188).
     tie_legs: tuple[date, date] | None = None
+    # The day it is known whether the team plays it (`OutcomeTree.known_on`, #280).
+    known_on: date | None = None
 
     def clashes(self, day: date) -> bool:
         """Whether a match on `day` leaves fewer than `min_rest_days` between

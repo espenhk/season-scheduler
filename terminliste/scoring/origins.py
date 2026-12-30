@@ -61,6 +61,7 @@ RULES: dict[str, Origin] = {
         "28 Dec 2026; the 14:30 early match and Toppserien's afternoon kickoffs follow "
         "NFF's usual times",
     ),
+    "move_notice": Origin(OWNER, "30 Dec 2026; the size of the weight is ours"),
     "off_day_layout": Origin(OWNER, "28 Dec 2026; the size of the bonus is ours"),
     "kickoffs_apart": Origin(OWNER, "A small preference, after NTF's aim; its size is ours"),
     "final_round_same_slot": Origin(REQUIREMENT),

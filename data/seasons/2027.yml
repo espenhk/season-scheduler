@@ -315,3 +315,7 @@ reserve_dates:
   - {date: 2027-10-27, reason: "Catch-up midweek", verified: false}
   - {date: 2027-11-17, reason: "Catch-up midweek", verified: false}
   - {date: 2027-12-01, reason: "Catch-up midweek"}
+
+# What the `move_notice` rule gives a planned move known four weeks ahead, times its chance (#280).
+contingency_policy:
+  move_notice_weight: 10
