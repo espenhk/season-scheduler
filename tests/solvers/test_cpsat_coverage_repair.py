@@ -128,7 +128,7 @@ def test_a_slot_choice_with_uncovered_matches_is_cut_and_level_one_re_solved(mon
 
     calls = []
 
-    def repair(cp, problem, placed, previous_dates, matches, deadline, seed, relax):
+    def repair(cp, problem, placed, previous_dates, matches, deadline, seed, relax, cover):
         calls.append(matches)
         return matches, ([matches[0].key] if len(calls) == 1 else [])
 
@@ -152,7 +152,7 @@ def test_a_coverage_cut_stays_in_its_pass(monkeypatch):
 
     cut_rounds = []
 
-    def repair(cp, problem, placed, previous_dates, matches, deadline, seed, relax):
+    def repair(cp, problem, placed, previous_dates, matches, deadline, seed, relax, cover):
         if not cut_rounds:
             cut_rounds.append(cpsat._rounds_of([matches[0].key]))
             return matches, [matches[0].key]

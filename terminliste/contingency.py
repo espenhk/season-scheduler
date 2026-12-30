@@ -713,6 +713,37 @@ class ContingencyPlanner:
                 load += 1
         return load + sum(min(n, self._bracket_cap[g]) for g, n in per_group.items())
 
+    # -- what a solver models -------------------------------------------------
+
+    def static_fallbacks(self, match: Match) -> list[tuple[date, FallbackKind]]:
+        """The days `match` could move to whatever the rest of the schedule holds: every
+        check of `invalid_reason` that reads no other match. Empty when it cannot move."""
+        from .scoring.base import ScheduleIndex
+
+        if not self.movable(match):
+            return []
+        triggers = self.triggers_of(match)
+        empty = ScheduleIndex([])
+        found: dict[date, FallbackKind] = {}
+        for day, kind in self._preferred(match, self.decision_day(triggers)):
+            if day not in found and self.invalid_reason(match, day, triggers, empty) is None:
+                found[day] = kind
+        return list(found.items())
+
+    def min_rest(self, team_id: str) -> int:
+        return self._min_rest.get(team_id, 0)
+
+    def siblings(self, team_id: str) -> tuple[str, ...]:
+        return self._siblings.get(team_id, ())
+
+    def clashes(self, a: tuple[Match, Fallback], b: tuple[Match, Fallback]) -> bool:
+        """Whether two fallbacks cannot both be played."""
+        return self._clash(a, b) is not None
+
+    def reserve_limits(self, day: date) -> tuple[int, dict[str, int]]:
+        """A reserve date's capacity, and the most each cup round can put on it."""
+        return self._reserve_capacity[day], self._bracket_cap
+
     # -- planning -------------------------------------------------------------
 
     def _candidates(self, match: Match, kind: FallbackKind) -> tuple[date, ...]:

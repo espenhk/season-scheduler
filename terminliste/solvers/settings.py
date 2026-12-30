@@ -172,6 +172,14 @@ class CpSatSettings(_Overridable):
     # Well above any real soft weight, so a relaxed `min_rest_days` is only
     # traded away when the model has no legal alternative.
     min_rest_relax_price: float = 500.0
+    # What a match left without a fallback date costs either level (#120): above any rest
+    # relaxation, so coverage is given up only when nothing else can give.
+    uncovered_price: float = 1000.0
+    # Share of a Level 2 solve's time that minimising the uncovered matches alone may take.
+    coverage_solve_share: float = 0.5
+    # Level 1 choices a pass may try when fallbacks are modelled: a slot choice that loses
+    # one is proven so in under a second, so it is worth more tries than a slow dead end.
+    max_covering_retries: int = 12
 
     def __post_init__(self) -> None:
         _require_bool("pattern_start", self.pattern_start)

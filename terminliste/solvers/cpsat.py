@@ -8,7 +8,8 @@ and orients every pairing home or away. Rounds keep their order, so the leg
 boundary and the final round fall out of the slot order, and a team's
 home/away sequence is the round sequence — which is what makes break
 minimisation and back-to-back home weekends for dual clubs expressible without
-dates. Level 2 then picks a match day per fixture inside its round's slot.
+dates. Level 2 then picks a match day per fixture inside its round's slot, and
+a fallback date for each match a later cup or UEFA round may displace (#120).
 
 Level 1 carries every condition Level 2 could not repair (a slot a team cannot
 play in at all, a home venue blacked out on every day of a slot, two sides
@@ -58,6 +59,7 @@ from .base import (
     resolve_slot_plans,
     select_diverse,
 )
+from .coverage import Coverage, add_fallbacks, planner_of
 from .greedy import PlannedCompetition, plan_competitions
 from .pattern_start import assign_placeholders
 from .settings import CpSatSettings
@@ -269,6 +271,8 @@ class _Problem:
             ),
         )
         self.planned = planned
+        planner = planner_of(request.constraints)
+        self.coverage = Coverage(planner) if planner else None
         self._clear: dict[tuple[str, date], bool] = {}
         self._days: dict[tuple[str, str, str, RoundSlot], tuple[date, ...]] = {}
         self.leagues = [
@@ -628,7 +632,11 @@ class CpSatScheduler:
                 notes.extend(
                     Note(
                         f"{name}: slots over the contingent allowance were restored because "
-                        + outcome.value.format(retries=problem.settings.max_level_two_retries),
+                        + outcome.value.format(
+                            retries=problem.settings.max_covering_retries
+                            if problem.coverage
+                            else problem.settings.max_level_two_retries
+                        ),
                         "warning",
                     )
                     for name in names
@@ -752,7 +760,13 @@ class CpSatScheduler:
                 f"{meter.budget_text()} leaves under {problem.settings.min_pass_budget_s:g}s "
                 "for each further one"
             )
-        chosen = select_diverse(candidates, request.top_n)
+        # An option breaking a hard rule is only worth returning when none keeps them all.
+        usable = [c for c in candidates if c.score.feasible] or candidates
+        if len(usable) < len(candidates):
+            notes.append(
+                info(f"{len(candidates) - len(usable)} option(s) left out for breaking a hard rule")
+            )
+        chosen = select_diverse(usable, request.top_n)
         for position, candidate in enumerate(chosen, start=1):
             candidate.label = f"Option {position}"
         for candidate in chosen:
@@ -760,8 +774,8 @@ class CpSatScheduler:
             if plan is not None and plan.uncovered:
                 notes.append(
                     Note(
-                        f"{candidate.label}: fallbacks are planned after solving, not by the "
-                        f"model, and {len(plan.uncovered)} exposed match(es) have none "
+                        f"{candidate.label}: {len(plan.uncovered)} exposed match(es) have no "
+                        f"fallback date "
                         f"(contingency_coverage): "
                         + ", ".join(plan.uncovered[:5])
                         + (" ..." if len(plan.uncovered) > 5 else ""),
@@ -1124,6 +1138,9 @@ def _run_pass(
     """
     request = problem.request
     repairable = _has_contingency(request)
+    # A hinted pass keeps the model its start was priced on (#128); the start stands if it
+    # is the better of the two.
+    cover = start is None and problem.coverage is not None
     cuts: list[_LevelOneSolution] = list(previous)
     tried = learned
     # Coverage failures and those owed to this pass's diversity cap are not
@@ -1153,12 +1170,15 @@ def _run_pass(
             "conflicts involve " + ", ".join(culprits)
         )
 
-    for attempt in range(problem.settings.max_level_two_retries):
+    retries = (
+        problem.settings.max_covering_retries if cover else problem.settings.max_level_two_retries
+    )
+    for attempt in range(retries):
         remaining = deadline - problem.meter.now()
         if remaining <= 1.0:
             out_of_time = True
             break
-        level_one = _build_level_one(cp_model, problem, cuts, tried + coverage_cuts)
+        level_one = _build_level_one(cp_model, problem, cuts, tried + coverage_cuts, cover=cover)
         complete = False
         if start is not None:
             _hint_level_one(level_one, start)
@@ -1223,6 +1243,7 @@ def _run_pass(
             previous_dates,
             relax=False,
             hint=start.dates if start is not None else None,
+            cover=cover,
         )
         complete = False
         if start is not None:
@@ -1234,12 +1255,14 @@ def _run_pass(
             remaining = deadline - problem.meter.now()
         # Leave the repairs time: Level 2 otherwise optimises until the deadline.
         share = problem.settings.first_solve_share if repairable else 1.0
-        two = problem.meter.solver(
-            cp_model, max(1.0, remaining * share), request.seed + pass_index + attempt
-        )
+        seconds = max(1.0, remaining * share)
+        two = problem.meter.solver(cp_model, seconds, request.seed + pass_index + attempt)
         if start is not None:
             two.parameters.repair_hint = not complete
-        status2 = problem.meter.solve(two, built.model)
+        # A slot choice proven to leave matches without a fallback is not worth
+        # optimising while another may still be tried.
+        retry = attempt + 1 < retries
+        two, status2, lost = _solve_covering(cp_model, problem, two, built, seconds, retry)
         if attempt == 0 and pass_index == 0:
             notes.append(
                 info(
@@ -1247,16 +1270,35 @@ def _run_pass(
                     f"{built.counts[1]} constraints"
                 )
             )
+        if lost:
+            matches = _extract(two, built.placed, built.days, problem.grounds)
+            if best is None or len(lost) < best[0]:
+                best = (len(lost), solution, matches)
+            # A proof about the matches around them holds in every pass, so it is learned
+            # as one; failing that, only these rounds are cut, in this pass.
+            near = _around(problem, placed, lost)
+            if _covers_all(cp_model, problem, near, deadline, request):
+                coverage_cuts.append((solution, _rounds_of(lost)))
+            else:
+                tried.append(
+                    (solution, _shrunk(cp_model, problem, near, deadline, request, cover=True))
+                )
+            continue
+
         relaxed_model = False
         if status2 == cp_model.INFEASIBLE and request.relax_min_rest:
             relaxed_model = True
-            relaxed = _build_level_two(cp_model, problem, placed, previous_dates, relax=True)
+            relaxed = _build_level_two(
+                cp_model, problem, placed, previous_dates, relax=True, cover=cover
+            )
             two = problem.meter.solver(
                 cp_model,
                 max(1.0, deadline - problem.meter.now()),
                 request.seed + pass_index + attempt,
             )
-            relaxed_status = problem.meter.solve(two, relaxed.model)
+            two, relaxed_status, _ = _solve_covering(
+                cp_model, problem, two, relaxed, max(1.0, deadline - problem.meter.now())
+            )
             # Failure analysis below must describe the model that was last tried.
             status2, built = relaxed_status, relaxed
             if relaxed_status in (cp_model.OPTIMAL, cp_model.FEASIBLE):
@@ -1276,8 +1318,9 @@ def _run_pass(
                 deadline,
                 request.seed + pass_index + attempt,
                 relaxed_model,
+                cover,
             )
-            if uncovered and attempt + 1 < problem.settings.max_level_two_retries:
+            if uncovered and attempt + 1 < retries:
                 # Repairs left these matches uncovered, so Level 1 must not repeat
                 # this slot choice for their rounds.
                 if best is None or len(uncovered) < best[0]:
@@ -1319,17 +1362,7 @@ def _run_pass(
                 continue
             culprits = _culprits(two, status2, free.assumptions, cp_model)
         failed_culprits.append(culprits or [two.StatusName(status2)])
-        shrink_deadline = problem.meter.now() + problem.settings.shrink_budget_share * (
-            deadline - problem.meter.now()
-        )
-        tried.append(
-            (
-                solution,
-                _conflicting_rounds(
-                    cp_model, problem, placed, shrink_deadline, relax=request.relax_min_rest
-                ),
-            )
-        )
+        tried.append((solution, _shrunk(cp_model, problem, placed, deadline, request)))
 
     if best is not None:
         return best[1], best[2], _slot_plans(problem, best[1])
@@ -1338,6 +1371,73 @@ def _run_pass(
         return _Failure.OTHER if out_of_time else _Failure.LEVEL_TWO_EXHAUSTED
     notes.append(f"pass {pass_index}: time budget ran out before a schedule was found")
     return _Failure.OTHER
+
+
+def _solve_covering(
+    cp_model, problem: _Problem, solver, built: _LevelTwo, seconds: float, skip_if_lost=False
+) -> tuple[object, int, list[str]]:
+    """Solve a Level 2 model, settling coverage before anything else (#120).
+
+    Minimising the matches without a fallback alone is quick; `solver` then starts from
+    that schedule and may lose no more of them. With `skip_if_lost`, a proof that some
+    have to go without ends it there. Returns the solver holding the result, its status
+    and, for such a proof only, the keys of those matches.
+    """
+    model = built.model
+    if not built.lost:
+        return solver, problem.meter.solve(solver, model), []
+    first = model.Clone()
+    first.Minimize(sum(first.GetBoolVarFromProtoIndex(v.Index()) for _, v in built.lost))
+    probe = problem.meter.solver(
+        cp_model,
+        max(1.0, seconds * problem.settings.coverage_solve_share),
+        solver.parameters.random_seed,
+    )
+    status = problem.meter.solve(probe, first)
+    if status not in (cp_model.OPTIMAL, cp_model.FEASIBLE):
+        return solver, problem.meter.solve(solver, model), []
+    lost = [key for key, var in built.lost if probe.Value(var)]
+    if lost and skip_if_lost and status == cp_model.OPTIMAL:
+        return probe, status, lost
+    model.Add(sum(var for _, var in built.lost) <= len(lost))
+    model.ClearHints()
+    values = list(probe.ResponseProto().solution)
+    model.Proto().solution_hint.vars.extend(range(len(values)))
+    model.Proto().solution_hint.values.extend(values)
+    return solver, problem.meter.solve(solver, model), []
+
+
+def _shrunk(cp_model, problem: _Problem, placed, deadline, request, cover: bool = False):
+    """The rounds of a slot choice to blame, within the shrink's share of the pass."""
+    share = problem.settings.shrink_budget_share * (deadline - problem.meter.now())
+    return _conflicting_rounds(
+        cp_model,
+        problem,
+        placed,
+        problem.meter.now() + share,
+        relax=request.relax_min_rest,
+        cover=cover,
+    )
+
+
+def _around(problem: _Problem, placed, keys: list[str]) -> list[_Placed]:
+    """The fixtures near enough to the matches `keys` to bear on their fallbacks."""
+    reach = timedelta(days=problem.coverage.planner.policy.max_fallback_days)
+    starts = [p.slot.start for p in placed if p.key in keys]
+    return [p for p in placed if any(abs(p.slot.start - start) <= reach for start in starts)]
+
+
+def _covers_all(cp_model, problem: _Problem, placed, deadline, request) -> bool:
+    """Whether `placed` alone could give every exposed match a fallback; a probe that
+    proves nothing counts as yes."""
+    built = _build_level_two(
+        cp_model, problem, placed, [], relax=request.relax_min_rest, cover=True
+    )
+    for _, var in built.lost:
+        built.model.Add(var == 0)
+    seconds = problem.settings.shrink_budget_share * (deadline - problem.meter.now())
+    solver = problem.meter.solver(cp_model, max(1.0, seconds), request.seed)
+    return problem.meter.solve(solver, built.model) != cp_model.INFEASIBLE
 
 
 def _has_contingency(request: SolveRequest) -> bool:
@@ -1356,13 +1456,21 @@ def _rounds_of(keys: list[str]) -> list[tuple[str, int]]:
 
 
 def _repair_coverage(
-    cp_model, problem: _Problem, placed, previous_dates, matches, deadline, seed, relax
+    cp_model,
+    problem: _Problem,
+    placed,
+    previous_dates,
+    matches,
+    deadline,
+    seed,
+    relax,
+    cover: bool = False,
 ):
     """Re-solve Level 2 with the days of matches that have no fallback banned,
     so they move to a day the planner can cover (#53).
 
-    Fallback availability depends on other matches' days (rest, venue), which
-    Level 2 does not model, so it is learned from the planner instead. Returns
+    The planner picks fallbacks one match at a time, so it can miss one a Level 2
+    that models them found, and a hinted pass does not model them at all. Returns
     the schedule with the fewest uncovered matches and those matches' keys; the
     bans may run out of days, which leaves the slot choice to blame.
     """
@@ -1384,11 +1492,12 @@ def _repair_coverage(
             relax=relax,
             banned=banned,
             hint={m.key: m.date for m in current},
+            cover=cover,
         )
-        solver = problem.meter.solver(
-            cp_model, max(1.0, remaining * problem.settings.repair_budget_share), seed
-        )
-        if problem.meter.solve(solver, built.model) not in (cp_model.OPTIMAL, cp_model.FEASIBLE):
+        seconds = max(1.0, remaining * problem.settings.repair_budget_share)
+        solver = problem.meter.solver(cp_model, seconds, seed)
+        solver, status, _ = _solve_covering(cp_model, problem, solver, built, seconds)
+        if status not in (cp_model.OPTIMAL, cp_model.FEASIBLE):
             break
         current = _extract(solver, built.placed, built.days, problem.grounds)
         uncovered = _uncovered(problem, current)
@@ -1400,7 +1509,7 @@ def _repair_coverage(
 # -- level 1 ------------------------------------------------------------------
 
 
-def _build_level_one(cp_model, problem: _Problem, cuts, tried) -> _LevelOne:
+def _build_level_one(cp_model, problem: _Problem, cuts, tried, cover: bool = False) -> _LevelOne:
     model = cp_model.CpModel()
     season = problem.season
     settings, prices = problem.settings, problem.prices
@@ -1782,6 +1891,9 @@ def _build_level_one(cp_model, problem: _Problem, cuts, tried) -> _LevelOne:
                         (-_scaled(edge_weight * outside / 7), home_at(lg, team, s, exact=True))
                     )
 
+    if cover:
+        terms.extend(_uncoverable(model, problem, x, orient))
+
     # -- diversity ---------------------------------------------------------------
     total_rounds = sum(lg.rounds for lg in problem.leagues)
     for earlier in cuts:
@@ -1818,6 +1930,55 @@ def _build_level_one(cp_model, problem: _Problem, cuts, tried) -> _LevelOne:
     )
 
 
+def _uncoverable(model, problem: _Problem, x, orient) -> list[tuple[int, object]]:
+    """Terms charging each pairing for a slot where every day it could take leaves it
+    exposed with nowhere to move, whatever the other matches do (#120)."""
+    terms: list[tuple[int, object]] = []
+    price = _scaled(problem.settings.uncovered_price)
+    for lg in problem.leagues:
+        for (league, r, s), var in x.items():
+            if league != lg.id:
+                continue
+            slot = lg.slots[s]
+            final = r == lg.rounds - 1
+            for fixture in lg.round_fixtures[r]:
+                keep = orient[(lg.id, frozenset((fixture.home_team, fixture.away_team)))]
+                for kept in (True, False):
+                    oriented = fixture if kept else _flipped(fixture)
+                    days = problem.fixture_days(lg, oriented.home_team, oriented.away_team, slot)
+                    forced = _forced_day(problem, lg, oriented, slot)
+                    if forced is not None:
+                        days = tuple(d for d in days if d == forced)
+                    if final:
+                        common = set(problem.common_days(lg, slot))
+                        days = tuple(d for d in days if d in common)
+                    if not days or not all(_lost(problem, lg, oriented, d) for d in days):
+                        continue
+                    hit = model.NewBoolVar(f"uncovered_{lg.id}_{r}_{s}_{oriented.home_team}")
+                    model.AddBoolOr([var.Not(), keep.Not() if kept else keep, hit])
+                    terms.append((-price, hit))
+    return terms
+
+
+def _lost(problem: _Problem, lg: _League, fixture: Fixture, day: date) -> bool:
+    """Whether `fixture` on `day` is exposed with no day it could ever move to."""
+    final = fixture.round_index == lg.rounds - 1
+    venue = problem.grounds.of(fixture.home_team, day)
+    found = problem.coverage.options(
+        lambda: Match(
+            competition_id=lg.id,
+            home_team=fixture.home_team,
+            away_team=fixture.away_team,
+            leg=fixture.leg,
+            round_index=fixture.round_index,
+            date=day,
+            venue=venue,
+        ),
+        (lg.id, fixture.home_team, fixture.away_team, final, day, venue),
+    )
+    return found is not None and not found[2]
+
+
 def _final_days(problem: _Problem, lg: _League, slot: RoundSlot, pinned_day) -> tuple[date, ...]:
     days = problem.common_days(lg, slot)
     return tuple(d for d in days if pinned_day is None or d == pinned_day)
@@ -1844,10 +2005,13 @@ def _can_be_adjacent(first: RoundSlot, second: RoundSlot) -> bool:
     return any(abs((a - b).days) == 1 for a in first.days for b in second.days)
 
 
-def _conflicting_rounds(cp_model, problem: _Problem, placed, deadline, relax: bool = False):
+def _conflicting_rounds(
+    cp_model, problem: _Problem, placed, deadline, relax: bool = False, cover: bool = False
+):
     """A small set of `(league, round)` whose placed fixtures Level 2 still
     cannot fit, found by dropping rounds one at a time.
 
+    With `cover`, "cannot fit" also means "cannot give every exposed match a fallback".
     Runs without the per-pass diversity cap and with the Level 2 model the pass
     used (`relax`), so infeasibility is monotone in the rounds kept and the set
     is a conflict in every pass. If the time runs out, the set so far is
@@ -1861,7 +2025,9 @@ def _conflicting_rounds(cp_model, problem: _Problem, placed, deadline, relax: bo
         subset = [p for p in placed if (p.fixture.competition_id, p.fixture.round_index) in trial]
         if not subset:
             continue
-        built = _build_level_two(cp_model, problem, subset, [], relax=relax)
+        built = _build_level_two(cp_model, problem, subset, [], relax=relax, cover=cover)
+        for _, var in built.lost:
+            built.model.Add(var == 0)
         solver = problem.meter.solver(
             cp_model, min(0.5, max(0.05, deadline - problem.meter.now())), problem.request.seed
         )
@@ -2001,10 +2167,14 @@ def _forced_day(problem: _Problem, lg: _League, fixture: Fixture, slot: RoundSlo
 
 def _oriented(fixture: Fixture, solution: _LevelOneSolution, lg: _League) -> Fixture:
     if solution.flipped[(lg.id, frozenset((fixture.home_team, fixture.away_team)))]:
-        return fixture.model_copy(
-            update={"home_team": fixture.away_team, "away_team": fixture.home_team}
-        )
+        return _flipped(fixture)
     return fixture
+
+
+def _flipped(fixture: Fixture) -> Fixture:
+    return fixture.model_copy(
+        update={"home_team": fixture.away_team, "away_team": fixture.home_team}
+    )
 
 
 # -- level 2 --------------------------------------------------------------------
@@ -2019,6 +2189,8 @@ class _LevelTwo:
     counts: tuple[int, int] = (0, 0)
     # The objective's (coefficient, variable) terms, for a caller that bounds it.
     terms: list[tuple[int, object]] = field(default_factory=list)
+    # (match key, variable) per exposed match: true when it is left without a fallback.
+    lost: list[tuple[str, object]] = field(default_factory=list)
 
 
 def _build_level_two(
@@ -2030,6 +2202,7 @@ def _build_level_two(
     banned: set[tuple[str, date]] | None = None,
     hint: dict[str, date] | None = None,
     extra=None,
+    cover: bool = False,
 ):
     """`extra(model, flips, placed, days)` returns more objective terms, given each flip group's
     literal and each item's day variables."""
@@ -2179,8 +2352,7 @@ def _build_level_two(
     _price_off_days(cp_model, problem, model, placed, days, terms)
 
     # Same price scale as the scorer's `expected_disruption`, so a day near a
-    # commitment the team only maybe reaches is steered away from (#8). The
-    # fallbacks themselves are planned after solving (#9).
+    # commitment the team only maybe reaches is steered away from (#8).
     contingent_weight = prices.base("expected_disruption")
     for item in placed:
         teams = (item.fixture.home_team, item.fixture.away_team)
@@ -2299,6 +2471,12 @@ def _build_level_two(
                 sum(same) <= int(len(same) * problem.settings.slot_reuse_share)
             ).OnlyEnforceIf(assume(_DIVERSITY))
 
+    lost: list[tuple[str, object]] = []
+    if cover:
+        lost = add_fallbacks(model, problem.coverage, placed, days)
+        price = _scaled(settings.uncovered_price)
+        terms.extend((-price, var) for _, var in lost)
+
     if extra is not None:
         terms.extend(extra(model, flips, placed, days))
     model.Maximize(sum(coefficient * var for coefficient, var in terms + relax_terms))
@@ -2313,6 +2491,7 @@ def _build_level_two(
         assumptions,
         counts=(len(proto.variables), len(proto.constraints)),
         terms=terms + relax_terms,
+        lost=lost,
     )
 
 
