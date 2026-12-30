@@ -251,7 +251,11 @@ def open_by_round(page) -> None:
     page.evaluate(
         """() => {
           if (!window.matchMedia('(max-width: 600px)').matches)
-            document.querySelector('.panel:not([hidden]) .view-btn[data-view="by-competition"]').click();
+            {
+              const view = document.querySelector('.panel:not([hidden]) .view-select');
+              view.value = 'by-competition';
+              view.dispatchEvent(new Event('change'));
+            }
           history.replaceState(null, '', location.pathname);
         }"""
     )
@@ -272,5 +276,36 @@ def leagues_only(page) -> None:
 
 
 def press_view(page, name: str, panel: str = ".panel:not([hidden])") -> None:
-    """Switches view, also to one a narrow bar keeps under "More" (#267)."""
-    page.locator(f'{panel} .view-btn[data-view="{name}"]').dispatch_event("click")
+    """Switches view."""
+    page.locator(f"{panel} .view-select").select_option(name)
+
+
+def set_filter(page, selector: str, value: str | None = None) -> None:
+    """Changes one filter as a reader does: opens the Filters panel, picks or presses, and
+    closes it again, so it is not left over the view (#283)."""
+    scope = selector.split()[0] if selector.startswith("#panel") else ".panel:not([hidden])"
+    toggle = page.locator(f"{scope} .filters-toggle")
+    assert toggle.is_visible()
+    # A jump still smooth-scrolling would close the panel as soon as it opened.
+    page.evaluate(
+        """() => new Promise(done => {
+          let last = window.scrollY, still = 0;
+          const tick = () => {
+            still = window.scrollY === last ? still + 1 : 0;
+            last = window.scrollY;
+            if (still < 10) requestAnimationFrame(tick); else done();
+          };
+          requestAnimationFrame(tick);
+        })"""
+    )
+    # Pressed by script: Playwright's own click scrolls the page to get a stuck bar out from
+    # under the root's scroll padding, which a reader's tap does not.
+    if toggle.get_attribute("aria-expanded") != "true":
+        toggle.dispatch_event("click")
+    control = page.locator(selector)
+    if value is None:
+        control.click()
+    else:
+        control.select_option(value)
+    if toggle.get_attribute("aria-expanded") == "true":
+        toggle.dispatch_event("click")

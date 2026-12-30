@@ -17,7 +17,7 @@ def _open(browser, url, viewport, scheme="light", view=None):
     page = browser.new_page(viewport=viewport, color_scheme=scheme)
     page.goto(url)
     if view:
-        page.click(f'.view-btn[data-view="{view}"]')
+        page.select_option(".view-select", f"{view}")
     return page
 
 
@@ -51,11 +51,11 @@ def test_calendar_net_figures_are_readable(browser, report_url, viewport):
 def test_phone_toolbar_pills_are_tall_enough_to_tap(browser, report_url, scheme):
     page = _open(browser, report_url, PHONE, scheme)
     heights = page.evaluate(
-        """() => [...document.querySelectorAll('.controls .bar-btn, .controls .view-btn')]
+        """() => [...document.querySelectorAll('.controls .bar-btn, .controls .view-pick select, .pop-wrap .bar-btn')]
           .filter(e => e.offsetParent).map(e => e.getBoundingClientRect().height)"""
     )
     page.close()
-    assert len(heights) >= 5
+    assert len(heights) >= 3
     assert min(heights) >= 32
 
 

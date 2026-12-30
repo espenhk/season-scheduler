@@ -417,8 +417,6 @@
   var HOVER_NONE = window.matchMedia('(hover: none)').matches;
   // The width below which the page is laid out for a phone (matches the stylesheet's phone rules).
   var PHONE = window.matchMedia('(max-width: 600px)');
-  // Where the bar's filters fold behind a button (matches the stylesheet's folded-bar rules).
-  var FOLDED = window.matchMedia('(max-width: 760px), (pointer: coarse) and (max-width: 1024px)');
   var flagTip = null;
   var flagTipOwner = null;
 
@@ -975,10 +973,6 @@
   var ALL_KINDS = ['league', 'cup', 'european'];
   var DEFAULT_KINDS = ALL_KINDS;
   var KIND_LABEL = { league: 'Leagues', cup: 'Cups', european: 'Europe' };
-
-  function kindsText(kinds) {
-    return kinds.length ? kinds.map(function (kind) { return KIND_LABEL[kind]; }).join(' + ') : 'none';
-  }
 
   function sameKinds(a, b) {
     return a.join() === b.join();
@@ -1563,7 +1557,10 @@
     var drawn = root.querySelectorAll('.month');
     var first = root.querySelector('.month[data-month-key="' + ctx.opt.leagueStart().slice(0, 7) + '"]');
     [drawn[0], first].forEach(function (month) {
-      if (month && !month.querySelector('.month-key')) month.querySelector('h3').insertAdjacentElement('afterend', monthKey());
+      if (!month || month.querySelector('.month-key')) return;
+      var key = monthKey();
+      month.querySelector('h3').insertAdjacentElement('afterend', key);
+      key.insertAdjacentElement('afterend', el('div', 'legend-slot'));
     });
     if (!months.length) root.appendChild(noMatches());
 
@@ -2086,7 +2083,7 @@
 
   function initialState(panel) {
     return {
-      view: PHONE.matches ? 'month-calendar' : panel.querySelector('.view-btn').dataset.view,
+      view: PHONE.matches ? 'month-calendar' : panel.querySelector('.view-select').options[0].value,
       club: '', gender: '', ground: '', date: '', rule: '', only: false, month: '',
       kinds: DEFAULT_KINDS.slice(), query: '', closed: {}, rounds: {}, allRounds: null
     };
@@ -2102,6 +2099,9 @@
     this.state = initialState(panel);
     this.target = null;
     this.clubSelect = panel.querySelector('.club-select');
+    this.viewSelect = panel.querySelector('.view-select');
+    // Held here: redrawing a view can take it out of the page.
+    this.legend = panel.querySelector('.legend-wrap');
     this.lensSelect = panel.querySelector('.lens-select');
     this.lensOnly = panel.querySelector('.lens-only-box');
     this.monthSelect = panel.querySelector('.month-select');
@@ -2113,7 +2113,7 @@
     this.scopeCount = panel.querySelector('.scope-count');
     this.lensCount = panel.querySelector('.lens-count');
     var self = this;
-    // Each competition button toggles its kind; the chip in the bar resets them.
+    // Each competition button toggles its kind.
     panel.querySelectorAll('.kind-btn[data-kind]').forEach(function (button) {
       button.addEventListener('click', function () {
         var kind = button.dataset.kind;
@@ -2127,26 +2127,16 @@
         self.setKinds(self.state.kinds.concat(missing));
       });
     });
-    panel.querySelector('.kind-clear').addEventListener('click', function () {
-      self.setKinds(DEFAULT_KINDS);
-      self.focusFilter(panel.querySelector('.kind-btn[data-kind]'));
-    });
-    panel.querySelectorAll('.view-btn').forEach(function (button) {
-      button.addEventListener('click', function () {
-        self.state.view = button.dataset.view;
-        pushNext = true;
-        self.render();
-      });
+    this.viewSelect.addEventListener('change', function () {
+      self.state.view = self.viewSelect.value;
+      pushNext = true;
+      self.render();
     });
     this.clubSelect.addEventListener('change', function () { self.setClub(self.clubSelect.value); });
     panel.querySelectorAll('.gender-btn').forEach(function (button) {
       button.addEventListener('click', function () { self.setGender(button.dataset.gender); });
     });
     panel.querySelector('.scope-clear').addEventListener('click', function () { self.setClub(''); });
-    panel.querySelector('.gender-clear').addEventListener('click', function () {
-      self.setGender('');
-      self.focusFilter(panel.querySelector('.gender-btn'));
-    });
     this.monthSelect.addEventListener('change', function () { self.setMonth(self.monthSelect.value); });
     panel.querySelector('.month-clear').addEventListener('click', function () {
       self.setMonth('');
@@ -2154,15 +2144,43 @@
     });
     this.lensSelect.addEventListener('change', function () { self.setLens(self.lensSelect.value); });
     this.lensOnly.addEventListener('change', function () { self.setLens(self.state.rule, self.lensOnly.checked); });
-    panel.querySelector('.lens-clear').addEventListener('click', function () {
-      self.setLens('');
-      self.focusFilter(self.lensSelect);
-    });
-    panel.querySelector('.club-clear').addEventListener('click', function () {
-      self.setClub('');
-      self.focusFilter(self.clubSelect);
+    // A chip removes its own filter; the last one removes them all.
+    panel.querySelectorAll('.bar-chips .chip').forEach(function (chip) {
+      chip.addEventListener('click', function () {
+        var at = self.shownChips().indexOf(chip);
+        self.removeFilter(chip);
+        self.focusChip(chip.classList.contains('filters-clear') ? -1 : at);
+      });
     });
   }
+
+  Option.prototype.removeFilter = function (chip) {
+    var state = this.state;
+    if (chip.classList.contains('club-clear')) this.setClub('');
+    else if (chip.classList.contains('gender-clear')) this.setGender('');
+    else if (chip.classList.contains('lens-clear')) this.setLens('');
+    else if (chip.classList.contains('kind-clear')) this.setKinds(state.kinds.concat(chip.dataset.kind));
+    else {
+      state.gender = '';
+      state.kinds = DEFAULT_KINDS.slice();
+      state.rule = '';
+      state.only = false;
+      this.setClub('');
+    }
+  };
+
+  // The chips of the filters that are on, without "Clear all".
+  Option.prototype.shownChips = function () {
+    return Array.prototype.filter.call(this.panel.querySelectorAll('.bar-chips .chip:not(.filters-clear)'), function (chip) { return !chip.hidden; });
+  };
+
+  // After a removal the focus goes to the chip now in its place, or the Filters button when none is left.
+  Option.prototype.focusChip = function (at) {
+    var chips = this.shownChips();
+    var next = at < 0 ? null : chips[Math.min(at, chips.length - 1)];
+    (next || this.panel.querySelector('.filters-toggle')).focus({ preventScroll: true });
+    if (next) next.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  };
 
   Option.prototype.setGround = function (ground) {
     this.state.ground = ground;
@@ -2287,12 +2305,6 @@
     });
     select.value = month;
     this.panel.querySelector('.month-clear').disabled = !month;
-  };
-
-  // Focus goes to the filter's own select, or to the Filters button while a
-  // narrow bar keeps the selects collapsed, so removing a chip never drops focus.
-  Option.prototype.focusFilter = function (select) {
-    (select.offsetParent ? select : this.panel.querySelector('.filters-toggle')).focus();
   };
 
   Option.prototype.context = function () {
@@ -3356,38 +3368,25 @@
     });
   };
 
-  // Active filters as removable chips, so a collapsed or scrolled-away control
-  // never hides the state of the calendar.
+  // Active filters as removable chips, so a closed panel never hides the state of the schedule (#283).
   Option.prototype.renderChips = function (stats) {
     var state = this.state;
-    var clubChip = this.panel.querySelector('.club-clear');
-    var lensChip = this.panel.querySelector('.lens-clear');
-    var kindChip = this.panel.querySelector('.kind-clear');
-    var clubName = state.club ? this.clubSelect.options[this.clubSelect.selectedIndex].text : '';
-    var lensName = stats ? ruleName(stats.rule) + (state.only ? ' (only)' : '') : '';
-    var genderChip = this.panel.querySelector('.gender-clear');
-    var genderName = state.gender ? GENDER_LABEL[state.gender] : '';
-    var changedKinds = !sameKinds(state.kinds, DEFAULT_KINDS);
-    genderChip.hidden = !state.gender;
-    genderChip.querySelector('.chip-text').textContent = genderName;
-    genderChip.setAttribute('aria-label', genderName + ', show both');
-    var value = this.panel.querySelector('.bar-value');
-    value.hidden = !stats;
-    if (stats) value.setAttribute('href', '#rule-' + state.rule);
-    clubChip.hidden = !state.club;
-    lensChip.hidden = !stats;
-    kindChip.hidden = !changedKinds;
-    clubChip.querySelector('.chip-text').textContent = clubName;
-    lensChip.querySelector('.chip-text').textContent = lensName;
-    kindChip.querySelector('.chip-text').textContent = 'Shown: ' + kindsText(state.kinds);
-    clubChip.setAttribute('aria-label', clubName + ', remove club filter');
-    lensChip.setAttribute('aria-label', lensName + ', clear highlighted rule');
-    kindChip.setAttribute('aria-label', 'Shown: ' + kindsText(state.kinds) + ', reset competitions shown to ' + kindsText(DEFAULT_KINDS));
-    var count = (state.club ? 1 : 0) + (state.gender ? 1 : 0) + (stats ? 1 : 0) + (changedKinds ? 1 : 0);
-    this.panel.querySelector('.filters-toggle').textContent = count ? 'More ' + count : 'More';
-    var active = [state.club ? clubName : '', state.gender, lensName, changedKinds ? kindsText(state.kinds) : ''].filter(Boolean);
-    this.panel.querySelector('.bar-active').textContent = active.join(' · ');
-    this.panel.querySelector('.controls').classList.toggle('has-filters', !!count);
+    var panel = this.panel;
+    function chip(selector, text) {
+      var node = panel.querySelector(selector);
+      node.hidden = !text;
+      node.querySelector('.chip-text').textContent = text;
+      node.setAttribute('aria-label', 'Remove filter: ' + text);
+    }
+    chip('.club-clear', state.club ? this.clubSelect.options[this.clubSelect.selectedIndex].text : '');
+    chip('.gender-clear', state.gender ? { men: 'Men', women: 'Women' }[state.gender] : '');
+    chip('.lens-clear', stats ? 'Rule: ' + ruleName(stats.rule) + (state.only ? ' (others hidden)' : '') : '');
+    panel.querySelectorAll('.kind-clear').forEach(function (node) {
+      node.hidden = state.kinds.indexOf(node.dataset.kind) !== -1;
+    });
+    var count = this.shownChips().length;
+    panel.querySelector('.filters-toggle').textContent = count ? 'Filters \u00b7 ' + count : 'Filters';
+    panel.querySelector('.bar-chips').hidden = !count;
   };
 
   Option.prototype.renderLensUi = function () {
@@ -3396,7 +3395,7 @@
     this.renderChips(stats);
     this.lensSelect.value = state.rule;
     this.lensOnly.checked = state.only;
-    this.lensOnly.disabled = !state.rule;
+    this.lensOnly.parentNode.hidden = !state.rule;
     this.panel.setAttribute('data-lens-rule', state.rule);
     this.panel.setAttribute('data-lens-only', String(state.only));
     this.lensCaption.hidden = !stats;
@@ -3517,12 +3516,7 @@
     var ctx = this.context();
     hideFlagTip();
     this.panel.setAttribute('data-current-view', state.view);
-    this.panel.querySelectorAll('.view-btn').forEach(function (button) {
-      var active = button.dataset.view === state.view;
-      button.classList.toggle('active', active);
-      button.setAttribute('aria-checked', String(active));
-      button.tabIndex = active ? 0 : -1;
-    });
+    this.viewSelect.value = state.view;
     this.panel.querySelectorAll('.view-pane').forEach(function (pane) {
       var active = pane.dataset.view === state.view;
       pane.hidden = !active;
@@ -3533,6 +3527,7 @@
         body.appendChild(drawn.childNodes.length ? drawn : noMatches());
       }
     });
+    this.placeLegend();
     this.renderMonth();
     this.renderPreseason();
     this.panel.querySelector('.points-box').checked = document.body.classList.contains('show-points');
@@ -3547,6 +3542,21 @@
     this.renderMoves();
     refreshRove(this.panel);
     syncHash();
+  };
+
+  // The one legend goes beside the month view's first key, a stand-in button beside any
+  // other; the other views have it at their top (#283).
+  Option.prototype.placeLegend = function () {
+    var legend = this.legend;
+    var pane = this.panel.querySelector('.view-pane:not([hidden])');
+    var slots = pane.querySelectorAll('.pane-body .legend-slot');
+    (slots[0] || pane.querySelector('.legend-slot')).appendChild(legend);
+    Array.prototype.slice.call(slots, 1).forEach(function (slot) {
+      var button = legend.querySelector('.legend-toggle').cloneNode(true);
+      button.className = 'bar-btn legend-stand-in';
+      button.setAttribute('aria-expanded', 'false');
+      slot.appendChild(append(el('div', 'pop-wrap legend-wrap'), button));
+    });
   };
 
   // Frees the panel's view while another option is shown.
@@ -3567,7 +3577,6 @@
         panels[index].appendChild(template.content);
         template.remove();
       }
-      placeExtras(panels[index]);
       options[index] = new Option(index, panels[index]);
       options[index].ticked = storedMoves(options[index].data);
     }
@@ -3588,36 +3597,22 @@
   }
   window.addEventListener('resize', syncBar);
 
-  // A narrow bar folds the way back, the legend and the export in with its filters.
-  function placeExtras(panel) {
-    var extra = panel.querySelector('.bar-extra');
-    var actions = panel.querySelector('.bar-actions');
-    if (!extra) return;
-    var moving = panel.querySelectorAll('.back-to-score, .legend-wrap');
-    var toggle = actions.querySelector('.filters-toggle');
-    Array.prototype.forEach.call(moving, function (node) {
-      if (FOLDED.matches) extra.appendChild(node);
-      else actions.insertBefore(node, toggle);
-    });
-  }
-
-  document.addEventListener('click', function (e) {
-    var button = e.target.closest ? e.target.closest('.more-view') : null;
-    if (!button) return;
-    var opt = optionOf(button);
-    opt.state.view = button.getAttribute('data-view-go');
-    pushNext = true;
-    setFilters(button.closest('.controls'), false);
-    opt.render();
-    opt.panel.querySelector('.view-btn.active').focus({ preventScroll: true });
-  });
-
   var tabs = document.querySelectorAll('.tab');
 
+  // The jump button leads into the schedule, and once the reader is there, back up to the options (#283).
+  var dockJump = document.querySelector('.dock-schedule');
+  var inSchedule = false;
   function labelDock() {
-    var name = panels[current].getAttribute('data-short');
-    document.querySelector('.dock-schedule').textContent = (tabs.length > 1 ? name + ' schedule' : 'Schedule') + ' ↓';
+    var panel = panels[current];
+    inSchedule = panel.querySelector('.schedule-start').getBoundingClientRect().top < window.innerHeight / 2;
+    var text = inSchedule ? '↑ Options' : (tabs.length > 1 ? panel.getAttribute('data-short') + ' schedule' : 'Schedule') + ' ↓';
+    if (dockJump.textContent === text) return;
+    dockJump.textContent = text;
+    if (inSchedule) dockJump.setAttribute('aria-label', 'Back to options');
+    else dockJump.removeAttribute('aria-label');
   }
+  window.addEventListener('scroll', labelDock, { passive: true });
+  window.addEventListener('resize', labelDock);
 
   function showOption(index) {
     tabs.forEach(function (other, i) { other.setAttribute('aria-pressed', String(i === index)); });
@@ -3643,24 +3638,6 @@
     });
   });
 
-  // The view buttons are radios: the arrow keys move within the group, Home and End go to its ends.
-  function arrowTarget(buttons, from, key) {
-    var last = buttons.length - 1;
-    var to = { ArrowRight: from + 1, ArrowDown: from + 1, ArrowLeft: from - 1, ArrowUp: from - 1, Home: 0, End: last }[key];
-    if (to === undefined) return null;
-    return buttons[to < 0 ? last : to > last ? 0 : to];
-  }
-  document.addEventListener('keydown', function (e) {
-    var group = e.target.closest ? e.target.closest('[role="radiogroup"]') : null;
-    if (!group || e.altKey || e.ctrlKey || e.metaKey) return;
-    var buttons = Array.prototype.filter.call(group.querySelectorAll('[role="radio"]'), function (b) { return b.offsetParent; });
-    var target = arrowTarget(buttons, buttons.indexOf(e.target), e.key);
-    if (!target) return;
-    e.preventDefault();
-    target.focus();
-    target.click();
-  });
-
   // A name in the comparison or solver tables picks that option and goes back to the cards.
   document.addEventListener('click', function (e) {
     var open = e.target.closest ? e.target.closest('.cmp-open') : null;
@@ -3670,10 +3647,16 @@
     option(index).showScore();
   });
 
-  document.querySelector('.dock-schedule').addEventListener('click', function () {
+  dockJump.addEventListener('click', function () {
     var opt = option(current);
-    opt.showSchedule();
-    opt.panel.querySelector('.view-btn[aria-checked="true"]').focus({ preventScroll: true });
+    if (inSchedule) {
+      opt.showScore();
+      var card = document.querySelector('.card .tab[aria-pressed="true"]');
+      if (card) card.focus({ preventScroll: true });
+    } else {
+      opt.showSchedule();
+      opt.viewSelect.focus({ preventScroll: true });
+    }
   });
 
   // --------------------------------------------- rules and settings dialog
@@ -3706,7 +3689,7 @@
       button.addEventListener('click', function () {
         rulesDialog.close();
         opt.setLens(id);
-        panels[current].querySelector('.view-btn[aria-checked="true"]').focus({ preventScroll: true });
+        opt.viewSelect.focus({ preventScroll: true });
         opt.showRuleMatches();
       });
       box.appendChild(button);
@@ -3728,9 +3711,9 @@
     }
   }
 
-  // With the filters folded this is the way from a highlighted rule to its value.
+  // The way from a highlighted rule to its value, wherever the reader has scrolled to.
   document.querySelector('.rules-open').addEventListener('click', function () {
-    openRules(FOLDED.matches ? option(current).state.rule : '');
+    openRules(option(current).state.rule);
   });
   rulesDialog.addEventListener('close', shelveRules);
   window.addEventListener('beforeprint', function () {
@@ -4047,7 +4030,7 @@
     }
     var kinds = (found.show || '').split(',').filter(function (kind) { return ALL_KINDS.indexOf(kind) !== -1; });
     if (kinds.length) state.kinds = ALL_KINDS.filter(function (kind) { return kinds.indexOf(kind) !== -1; });
-    var views = Array.prototype.map.call(panel.querySelectorAll('.view-btn'), function (button) { return button.dataset.view; });
+    var views = Array.prototype.map.call(this.viewSelect.options, function (item) { return item.value; });
     // The timeline draws one club, so without one it is not a view to land on.
     if (views.indexOf(found.view) !== -1 && (found.view !== 'club-timeline' || state.club)) state.view = found.view;
     if (/^\d{4}-\d{2}-\d{2}$/.test(found.date || '') && this.calendar().days.some(function (day) { return day.date === found.date; })) {
@@ -4107,11 +4090,11 @@
     } finally {
       restoring = false;
     }
-    // The redraw can remove the focused control; the view radio is the nearest place to carry on from (#41).
+    // The redraw can remove the focused control; the view control is the nearest place to carry on from (#41).
     if (e && e.type === 'hashchange' && (!document.body.contains(document.activeElement) || document.activeElement === document.body ||
-        document.activeElement.classList.contains('view-btn'))) {
-      var radio = panels[current].querySelector('.view-btn[aria-checked="true"]');
-      if (radio) radio.focus({ preventScroll: true });
+        document.activeElement.classList.contains('view-select'))) {
+      var select = panels[current].querySelector('.view-select');
+      if (select) select.focus({ preventScroll: true });
     }
     // An empty hash is the page as it opens; leave it be rather than write the defaults in.
     if (location.hash) syncHash();
@@ -4147,11 +4130,6 @@
     if (location.hash) applyHash();
     // Rounds fold only on a phone, so crossing the breakpoint redraws the open view.
     var redrawOnResize = function () { if (options[current]) options[current].render(); };
-    var placeAll = function () {
-      options.forEach(function (opt) { if (opt) placeExtras(opt.panel); });
-    };
-    if (FOLDED.addEventListener) FOLDED.addEventListener('change', placeAll);
-    else FOLDED.addListener(placeAll);
     if (PHONE.addEventListener) PHONE.addEventListener('change', redrawOnResize);
     else PHONE.addListener(redrawOnResize);
   }
@@ -4394,13 +4372,11 @@
   }, true);
 
   document.addEventListener('click', function (e) {
-    var link = e.target.closest ? e.target.closest('.lens-link[data-rule], .occ-row, .jump-cal, .back-to-score') : null;
+    var link = e.target.closest ? e.target.closest('.lens-link[data-rule], .occ-row, .jump-cal') : null;
     if (!link) return;
     var opt = optionOf(link);
     if (link.classList.contains('jump-cal')) {
       opt.showCalendar();
-    } else if (link.classList.contains('back-to-score')) {
-      opt.showScore();
     } else if (link.classList.contains('occ-row')) {
       // The list's own rule becomes the lens, so the target is not left dimmed.
       opt.setLens(link.getAttribute('data-rule'));
@@ -4411,66 +4387,88 @@
     }
   });
 
-  // ------------------------------------------------- bar disclosures
+  // ------------------------------------------------- disclosures
   //
-  // The legend popover and, on a phone, the collapsed filter fields. Each
-  // button owns one region through aria-expanded/aria-controls.
-  function setLegend(wrap, open) {
+  // The legend, the export and the filter panel. Each button owns one region
+  // through aria-expanded/aria-controls.
+  function setPop(wrap, open) {
     var button = wrap.querySelector('.legend-toggle, .export-toggle');
-    wrap.querySelector('.legend-panel, .export-panel').hidden = !open;
+    var region = wrap.querySelector('.legend-panel, .export-panel');
+    region.hidden = !open;
     button.setAttribute('aria-expanded', String(open));
+    // The export opens at the foot of the page, under the dock without this.
+    if (open && region.classList.contains('export-panel')) region.scrollIntoView({ block: 'nearest' });
   }
   document.addEventListener('click', function (e) {
     var target = e.target;
     var toggle = target.closest ? target.closest('.legend-toggle, .export-toggle, .filters-toggle') : null;
-    document.querySelectorAll('.legend-wrap').forEach(function (wrap) {
-      if (!toggle || !wrap.contains(toggle)) {
-        if (!wrap.contains(target)) setLegend(wrap, false);
-      }
-    });
-    if (!toggle) return;
-    if (!toggle.classList.contains('filters-toggle')) {
-      setLegend(toggle.parentNode, toggle.getAttribute('aria-expanded') !== 'true');
-    } else {
-      setFilters(toggle.closest('.controls'), toggle.getAttribute('aria-expanded') !== 'true');
+    var standIn = target.closest ? target.closest('.legend-stand-in') : null;
+    if (standIn) {
+      // The legend and the stand-in trade places, so it opens under the button pressed.
+      var here = standIn.parentNode.parentNode;
+      var legend = optionOf(standIn).legend;
+      legend.parentNode.appendChild(standIn.parentNode);
+      here.appendChild(legend);
+      toggle = legend.querySelector('.legend-toggle');
+      toggle.focus({ preventScroll: true });
+      target = toggle;
     }
+    document.querySelectorAll('.pop-wrap').forEach(function (wrap) {
+      if (!wrap.querySelector('.legend-stand-in') && !wrap.contains(target)) setPop(wrap, false);
+    });
+    var open = document.querySelector('.controls.filters-open');
+    if (open && !open.contains(target)) setFilters(open, false);
+    if (!toggle) return;
+    var expand = toggle.getAttribute('aria-expanded') !== 'true';
+    if (toggle.classList.contains('filters-toggle')) setFilters(toggle.closest('.controls'), expand);
+    else setPop(toggle.parentNode, expand);
   });
-  // A phone's filter fields close once used, on the next real scroll, or on
-  // Escape, so the bar does not stay tall over the calendar.
+  // The filter panel closes on a real scroll, on a click outside the bar, or on
+  // Escape, so it does not stay over the calendar.
   var FILTER_SCROLL_SLACK = 24;
+  var FILTER_ROOM = 300;
   var filtersOpenAt = 0;
+  // A filter change redraws the page, which may move it; that is not the reader scrolling away.
+  var filtersSettleUntil = 0;
   function setFilters(bar, open, refocus) {
     var toggle = bar.querySelector('.filters-toggle');
-    var hadFocus = bar.querySelector('.bar-fields').contains(document.activeElement);
+    var fields = bar.querySelector('.bar-fields');
+    var hadFocus = fields.contains(document.activeElement);
+    // A bar near the foot of the screen comes up, so the panel below it can be seen.
+    var box = bar.getBoundingClientRect();
+    if (open && box.top > 0 && window.innerHeight - box.bottom < FILTER_ROOM) window.scrollBy({ top: box.top, behavior: 'instant' });
     bar.classList.toggle('filters-open', open);
     toggle.setAttribute('aria-expanded', String(open));
-    if (open) filtersOpenAt = window.pageYOffset;
-    else if (hadFocus || refocus) toggle.focus();
+    if (open) {
+      filtersOpenAt = window.pageYOffset;
+      filtersSettleUntil = 0;
+    } else if (hadFocus || refocus) toggle.focus({ preventScroll: true });
   }
   document.addEventListener('change', function (e) {
     var bar = e.target.closest ? e.target.closest('.controls.filters-open') : null;
     if (!bar || !bar.querySelector('.bar-fields').contains(e.target)) return;
-    // A club is often followed by men or women, and a rule by "Only matching".
+    // A club is often followed by men or women, and a rule by "Hide other matches".
     if (e.target.classList.contains('lens-only-box')) setFilters(bar, false);
-    // The redraw may move the page; that is not the reader scrolling away.
-    else filtersOpenAt = window.pageYOffset;
+    else filtersSettleUntil = Date.now() + 300;
   });
   document.addEventListener('click', function (e) {
-    if (e.target.closest && e.target.closest('.filters-open .kind-btn')) filtersOpenAt = window.pageYOffset;
+    if (e.target.closest && e.target.closest('.filters-open .kind-btn')) filtersSettleUntil = Date.now() + 300;
   });
   window.addEventListener('scroll', function () {
     var bar = document.querySelector('.controls.filters-open');
+    if (!bar) return;
+    if (Date.now() < filtersSettleUntil) filtersOpenAt = window.pageYOffset;
     // Focusing a select can nudge the page a little; only a real scroll closes.
-    if (bar && Math.abs(window.pageYOffset - filtersOpenAt) > FILTER_SCROLL_SLACK) setFilters(bar, false);
+    else if (Math.abs(window.pageYOffset - filtersOpenAt) > FILTER_SCROLL_SLACK) setFilters(bar, false);
   }, { passive: true });
   document.addEventListener('keydown', function (e) {
     if (e.key !== 'Escape') return;
     var bar = document.querySelector('.controls.filters-open');
     if (bar) setFilters(bar, false, true);
-    document.querySelectorAll('.legend-wrap').forEach(function (wrap) {
+    document.querySelectorAll('.pop-wrap').forEach(function (wrap) {
       var button = wrap.querySelector('.legend-toggle, .export-toggle');
-      if (button.getAttribute('aria-expanded') !== 'true') return;
-      setLegend(wrap, false);
+      if (!button || button.getAttribute('aria-expanded') !== 'true') return;
+      setPop(wrap, false);
       button.focus();
     });
   });

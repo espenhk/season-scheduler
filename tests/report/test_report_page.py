@@ -36,6 +36,7 @@ from report_support import (  # noqa: E402
     leagues_only,
     open_by_round,
     press_view,
+    set_filter,
 )
 
 
@@ -210,7 +211,7 @@ def test_neighbouring_month_padding_is_empty_and_each_date_is_one_button(page):
 
 def test_club_filter_hides_other_clubs_fixtures_and_empty_rounds(page):
     _show_cups_and_europe(page)
-    page.select_option(".club-select", "club_b")
+    set_filter(page, ".club-select", "club_b")
 
     body = _view(page, "by-competition")
     assert len(_texts(body.locator(".fx"))) == 1
@@ -221,11 +222,11 @@ def test_club_filter_hides_other_clubs_fixtures_and_empty_rounds(page):
     assert len(_texts(_view(page, "combined-list").locator("tr.fx-row"))) == 1
 
     calendar = _view(page, "month-calendar")
-    assert calendar.locator(".cal-dot").count() == 1  # only club B's 13 June match
+    assert calendar.locator(".month-grid .cal-dot").count() == 1  # only club B's 13 June match
     calendar.locator(f'.cal-day[data-date="{DAY}"]').click()
     assert calendar.locator(".day-detail-empty").inner_text() == "No games on this day."
 
-    page.select_option(".club-select", "")
+    set_filter(page, ".club-select", "")
     assert len(_texts(_view(page, "by-competition").locator(".fx"))) == 5
 
 
@@ -347,7 +348,7 @@ def _open_filters(page, panel="#panel-1"):
 
 def _lens(page, rule, panel="#panel-1"):
     _open_filters(page, panel)
-    page.select_option(f"{panel} .lens-select", rule)
+    set_filter(page, f"{panel} .lens-select", rule)
 
 
 def _counts(body, element):
@@ -407,17 +408,17 @@ def test_lens_on_the_inverse_rule_highlights_the_off_day_fixtures_the_badges_sho
 def test_lens_combines_with_the_club_filter_and_only_matching_hides_and_collapses(page):
     _show_cups_and_europe(page)
     _lens(page, PAIR)
-    page.select_option(".club-select", "club_b")
+    set_filter(page, ".club-select", "club_b")
     body = _view(page, "combined-calendar")
     assert _counts(body, ".fx") == (0, 1)  # club B has no home pair: its one match is dimmed
 
-    page.select_option(".club-select", "club_a")
+    set_filter(page, ".club-select", "club_a")
     assert _counts(_view(page, "combined-calendar"), ".fx") == (
         2,
         2,
     )  # + club A's cup round and European leg
 
-    page.check(".lens-only-box")
+    set_filter(page, ".lens-only-box")
     for view in ("by-competition", "combined-calendar"):
         body = _view(page, view)
         assert len(body.locator(".fx").all()) == 2
@@ -426,15 +427,17 @@ def test_lens_combines_with_the_club_filter_and_only_matching_hides_and_collapse
     assert by_comp.locator(".round").count() == 2
     assert len(_view(page, "combined-list").locator("tr.fx-row").all()) == 2
     month = _view(page, "month-calendar")
-    assert month.locator(".cal-dot").count() == 2  # only the two home-pair days keep a dot
+    assert (
+        month.locator(".month-grid .cal-dot").count() == 2
+    )  # only the two home-pair days keep a dot
 
-    page.select_option(".club-select", "club_b")
+    set_filter(page, ".club-select", "club_b")
     assert "No fixtures match" in _view(page, "by-competition").inner_text()
 
 
 def test_lens_persists_across_views_and_carries_over_to_the_other_option(page):
     _lens(page, PAIR)
-    page.check(".lens-only-box")
+    set_filter(page, ".lens-only-box")
     _view(page, "month-calendar")
     _view(page, "by-competition")
     panel = page.locator("#panel-1")
@@ -468,14 +471,15 @@ def test_a_lens_on_a_rule_the_other_option_never_scores_is_dropped_there(page):
 def test_clearing_the_lens_restores_every_fixture(page):
     _show_cups_and_europe(page)
     _lens(page, PAIR)
-    page.check(".lens-only-box")
+    set_filter(page, ".lens-only-box")
     assert page.locator("#panel-1 .lens-caption").is_visible()
 
     page.click("#panel-1 .lens-clear")
 
     assert page.input_value("#panel-1 .lens-select") == ""
     assert not page.locator("#panel-1 .lens-caption").is_visible()
-    assert page.is_disabled(".lens-only-box") and not page.is_checked(".lens-only-box")
+    assert page.locator("#panel-1 .lens-only").is_hidden()
+    assert not page.is_checked("#panel-1 .lens-only-box")
     body = _view(page, "combined-calendar")
     assert len(body.locator(".fx").all()) == 5
     assert body.locator(".lens-hit, .lens-dim").count() == 0
@@ -641,8 +645,7 @@ def test_a_click_without_pointer_type_still_shows_the_tooltip_first_on_a_no_hove
     assert page.input_value(".lens-select") == PAIR
 
     # Enter (detail 0) selects at once.
-    page.click("#panel-1 .filters-toggle")
-    page.click(".lens-clear")
+    page.click("#panel-1 .lens-clear")
     badge = _club_a_men(_view(page, "combined-calendar"), ".fx").locator(
         f'.flag[data-rule="{PAIR}"]'
     )
@@ -698,8 +701,8 @@ def test_the_bar_controls_drive_the_view_club_and_rule_filters_and_chips_clear_t
     _view(page, "combined-calendar")
     # Well into the schedule; the page goes on below it with the run's notes and the rules.
     page.evaluate("document.querySelector('#panel-1 .view-pane:not([hidden])').scrollIntoView()")
-    page.select_option("#panel-1 .club-select", "club_b")
-    page.select_option("#panel-1 .lens-select", PAIR)
+    set_filter(page, "#panel-1 .club-select", "club_b")
+    set_filter(page, "#panel-1 .lens-select", PAIR)
     assert _rect(page, "#panel-1 .controls")["top"] == 0
     assert page.inner_text("#panel-1 .club-clear .chip-text") == "Club B"
     assert rule_name(PAIR) in page.inner_text("#panel-1 .lens-clear .chip-text")
@@ -714,7 +717,7 @@ def test_the_bar_controls_drive_the_view_club_and_rule_filters_and_chips_clear_t
         page.input_value("#panel-1 .club-select") == ""
         and not page.locator("#panel-1 .club-clear").is_visible()
     )
-    assert page.evaluate("document.activeElement.className") == "club-select"
+    assert page.evaluate("document.activeElement.classList.contains('filters-toggle')")
     body = _view(page, "combined-calendar")  # clearing the club leaves the timeline
     assert len(body.locator(".fx").all()) == 5
 
@@ -786,29 +789,144 @@ def test_the_legend_is_a_popover_that_hides_card_entries_in_the_month_view(page)
 
 def test_the_phone_bar_stays_compact_collapses_its_filters_and_never_overflows(touch_page):
     page = touch_page
-    page.evaluate("document.querySelector('#panel-1 .kind-clear').click()")
+    page.evaluate("document.querySelector('#panel-1 .filters-clear').click()")
     bar = _rect(page, "#panel-1 .controls")
     assert bar["h"] < 844 * 0.15
+    assert page.locator("#panel-1 .bar-chips").is_hidden()
     fields = page.locator("#panel-1 .bar-fields")
     toggle = page.locator("#panel-1 .filters-toggle")
     assert not fields.is_visible() and toggle.get_attribute("aria-expanded") == "false"
 
     toggle.tap()
     assert fields.is_visible() and toggle.get_attribute("aria-expanded") == "true"
-    assert _rect(page, "#panel-1 .controls")["h"] < 844 * 0.25
+    assert _rect(page, "#panel-1 .controls")["h"] == bar["h"]
+    assert page.locator("#panel-1 .lens-only").is_hidden()
     page.select_option("#panel-1 .lens-select", PAIR)
-    # Picking a rule keeps the fields open, since it enables "Only show matching".
+    # Picking a rule keeps the panel open, since it brings up "Hide other matches".
     assert fields.is_visible()
-    page.check("#panel-1 .lens-only")
-    assert not fields.is_visible() and "1" in toggle.inner_text()
-    # The bar names the filter; its chip is with the fields.
-    assert page.locator("#panel-1 .bar-active").inner_text() == "Back-to-back home days (only)"
+    assert page.locator("#panel-1 .lens-only").inner_text().strip() == "Hide other matches"
+    page.check("#panel-1 .lens-only-box")
+    assert not fields.is_visible() and toggle.inner_text() == "Filters · 1"
+    chip = page.locator("#panel-1 .lens-clear")
+    assert chip.inner_text() == "Rule: Back-to-back home days (others hidden) ×"
+    assert bar["h"] < _rect(page, "#panel-1 .controls")["h"] <= bar["h"] + 50
     assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
 
-    toggle.tap()
-    page.tap("#panel-1 .lens-clear")
+    chip.tap()
     assert page.input_value("#panel-1 .lens-select") == ""
-    assert page.locator("#panel-1 .bar-active").is_hidden()
+    assert not page.is_checked("#panel-1 .lens-only-box")
+    assert page.locator("#panel-1 .bar-chips").is_hidden()
+    assert toggle.inner_text() == "Filters"
+    assert page.evaluate("document.activeElement.classList.contains('filters-toggle')")
+
+
+@pytest.mark.parametrize("width,touch", [(390, True), (1280, False)])
+def test_each_filter_that_is_on_has_a_chip_that_removes_it(browser, report_url, width, touch):
+    context = browser.new_context(viewport={"width": width, "height": 844}, has_touch=touch)
+    page = context.new_page()
+    page.goto(report_url)
+    page.evaluate("document.querySelector('#panel-1 .controls').scrollIntoView()")
+    bar = page.locator("#panel-1 .controls")
+    bare = bar.bounding_box()["height"]
+    toggle = page.locator("#panel-1 .filters-toggle")
+    chips = page.locator("#panel-1 .bar-chips button:visible")
+    assert toggle.inner_text() == "Filters" and chips.count() == 0
+
+    toggle.click()
+    page.select_option("#panel-1 .club-select", "club_a")
+    page.click('#panel-1 .gender-btn[data-gender="women"]')
+    page.click('#panel-1 .kind-btn[data-kind="cup"]')
+    hide = page.locator("#panel-1 .lens-only")
+    assert hide.is_hidden()
+    page.select_option("#panel-1 .lens-select", PAIR)
+    assert hide.inner_text().strip() == "Hide other matches"
+    toggle.click()
+    assert toggle.inner_text() == "Filters · 4"
+    assert chips.all_inner_texts() == [
+        "Club A ×",
+        "Women ×",
+        "Cups hidden ×",
+        f"Rule: {rule_name(PAIR)} ×",
+        "Clear all",
+    ]
+    assert chips.nth(0).get_attribute("aria-label") == "Remove filter: Club A"
+    # One row, however many there are.
+    assert len({round(chip.bounding_box()["y"]) for chip in chips.all()}) == 1
+    assert bar.bounding_box()["height"] <= bare + 50
+    if touch:
+        assert min(chip.bounding_box()["height"] for chip in chips.all()) >= 43.5
+    assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+
+    page.locator("#panel-1 .gender-clear").click()
+    assert toggle.inner_text() == "Filters · 3"
+    # The chip now in its place takes the focus.
+    assert page.evaluate("document.activeElement.textContent.trim()") == "Cups hidden ×"
+    page.locator("#panel-1 .filters-clear").click()
+    assert toggle.inner_text() == "Filters" and chips.count() == 0
+    assert page.input_value("#panel-1 .club-select") == ""
+    assert page.input_value("#panel-1 .lens-select") == ""
+    assert page.locator('#panel-1 .kind-btn[aria-pressed="true"][data-kind]').count() == 3
+    assert page.evaluate("document.activeElement.classList.contains('filters-toggle')")
+    context.close()
+
+
+@pytest.mark.parametrize("width,touch", [(390, True), (1280, False)])
+def test_one_view_control_and_the_other_tools_outside_the_filters(
+    browser, report_url, width, touch
+):
+    context = browser.new_context(viewport={"width": width, "height": 844}, has_touch=touch)
+    page = context.new_page()
+    page.goto(report_url)
+    view = page.locator("#panel-1 .view-select")
+    assert [o.split(" · ")[0] for o in view.locator("option").all_inner_texts()] == [
+        "Weeks",
+        "Month",
+        "List",
+        "Rounds",
+        "Club",
+        "Ground",
+    ]
+    for name in ("combined-list", "month-calendar"):
+        view.select_option(name)
+        assert page.locator(f'#panel-1 .view-pane[data-view="{name}"]').is_visible()
+    assert page.locator("#panel-1 .bar-chips").is_hidden()
+
+    assert page.locator("#panel-1 .bar-fields button").all_inner_texts() == [
+        "Leagues",
+        "Cups",
+        "Europe",
+        "Both",
+        "Men",
+        "Women",
+    ]
+    assert page.locator("#panel-1 .bar-fields a").count() == 0
+    # The legend's button sits under the calendar's first key, the export below the view.
+    legend = page.locator("#panel-1 .legend-toggle")
+    assert legend.inner_text().startswith("What do the colours mean?")
+    key = page.locator("#panel-1 .month-key").first.bounding_box()
+    assert 0 <= legend.bounding_box()["y"] - (key["y"] + key["height"]) < 24
+    export = page.locator("#panel-1 .export-toggle")
+    pane = page.locator('#panel-1 .view-pane[data-view="month-calendar"]').bounding_box()
+    assert export.bounding_box()["y"] >= pane["y"] + pane["height"]
+    export.click()
+    assert page.locator("#panel-1 .export-csv").is_visible()
+
+    jump = page.locator(".dock-schedule")
+    page.evaluate("window.scrollTo(0, 0)")
+    page.wait_for_function(
+        "() => document.querySelector('.dock-schedule').textContent.endsWith('↓')"
+    )
+    jump.click()
+    page.wait_for_function(
+        "() => document.querySelector('.dock-schedule').textContent === '↑ Options'"
+    )
+    boxes = [b.bounding_box() for b in page.locator(".dock button").all()]
+    assert len(boxes) == 2 and len({round(b["y"]) for b in boxes}) == 1
+    jump.click()
+    page.wait_for_function(
+        "() => document.querySelector('.dock-schedule').textContent.endsWith('↓')"
+    )
+    context.close()
 
 
 def test_focus_and_anchors_leave_room_for_the_bar(page):
@@ -819,21 +937,18 @@ def test_focus_and_anchors_leave_room_for_the_bar(page):
     assert padding >= height
 
 
-def test_a_phone_bar_shows_four_views_and_keeps_the_rest_under_more(browser, report_url):
+def test_a_phone_bar_is_the_score_the_filters_button_and_the_view(browser, report_url):
     for width in (390, 360):
         context = browser.new_context(viewport={"width": width, "height": 800}, has_touch=True)
         page = context.new_page()
         page.goto(report_url)
-        shown = page.locator("#panel-1 .view-btn:visible")
-        assert [b.inner_text() for b in shown.all()] == ["Weeks", "Month", "Club", "Ground"]
-        assert len({round(b.bounding_box()["y"]) for b in shown.all()}) == 1
-        assert page.locator("#panel-1 .bar-actions button:visible").all_inner_texts() == ["More"]
+        buttons = page.locator("#panel-1 .controls button:visible")
+        assert buttons.all_inner_texts() == ["Filters"]
+        assert page.locator("#panel-1 .view-select").bounding_box()["height"] >= 44
+        assert page.locator("#panel-1 .controls").bounding_box()["height"] <= 111
         _open_phone_filters(page)
-        for name in ("back-to-score", "legend-toggle", "export-toggle", "more-view"):
-            assert page.locator(f"#panel-1 .bar-fields .{name}").first.is_visible(), name
-        page.tap('#panel-1 .more-view[data-view-go="combined-list"]')
-        assert page.locator("#panel-1 .view-btn.active").is_visible()
-        assert page.locator("#panel-1 .fx-table").is_visible()
+        fields = page.locator("#panel-1 .bar-fields").bounding_box()
+        assert fields["x"] >= 0 and fields["x"] + fields["width"] <= width
         assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
         context.close()
 
@@ -936,11 +1051,11 @@ def test_combined_calendar_weeks_total_their_visible_games(page):
 
 def test_the_club_filter_resets_the_round_and_week_totals(page):
     _show_cups_and_europe(page)
-    page.select_option(".club-select", "club_b")
+    set_filter(page, ".club-select", "club_b")
     assert _texts(_view(page, "by-competition").locator(".round .rsum")) == ["0 pts · 1 game"]
     assert _texts(_view(page, "combined-calendar").locator(".round .rsum")) == ["0 pts · 1 game"]
 
-    page.select_option(".club-select", "club_a")
+    set_filter(page, ".club-select", "club_a")
     assert _texts(_view(page, "combined-calendar").locator(".round .rsum")) == ["+25 pts · 4 games"]
 
 
@@ -957,7 +1072,7 @@ def test_month_days_show_their_net_and_the_day_detail_its_totals(page):
     assert _texts(body.locator('.cal-day[data-date="2026-06-13"] .cal-value')) == ["0"]
     assert body.locator('.cal-day[data-date="2026-06-13"] .cal-count').first.is_hidden()
 
-    page.select_option(".club-select", "club_b")
+    set_filter(page, ".club-select", "club_b")
     assert (
         body.locator(f'.cal-day[data-date="{DAY}"] .cal-net').count() == 0
     )  # no club B game that day
@@ -1133,7 +1248,7 @@ def test_selecting_a_club_restates_the_breakdown_as_its_own_share(page):
     option = data["options"][0]
     expected = _club_expected(data, option, "club_a")
     gross = _club_gross(data, expected)
-    page.select_option("#panel-1 .club-select", "club_a")
+    set_filter(page, "#panel-1 .club-select", "club_a")
     page.locator("#panel-1 .scope-breakdown > summary").click()
 
     # Satisfied hard rules sit in one collapsed line above the table, not as rows.
@@ -1169,7 +1284,7 @@ def test_the_club_scorecard_lists_its_biggest_upsides_and_problems_from_its_shar
     option = data["options"][0]
     expected = _club_expected(data, option, "club_a")
     gross = _club_gross(data, expected)
-    page.select_option("#panel-1 .club-select", "club_a")
+    set_filter(page, "#panel-1 .club-select", "club_a")
 
     ups = page.locator("#panel-1 .scope-card .col").nth(0).locator("details.item")
     downs = page.locator("#panel-1 .scope-card .col").nth(1).locator("details.item")
@@ -1201,7 +1316,7 @@ def test_the_club_scorecard_lists_its_biggest_upsides_and_problems_from_its_shar
 def test_the_scope_is_announced_and_the_season_scorecard_comes_back_on_clear(page):
     data = _wire(page)
     before = page.inner_text("#panel-1 .cols.season-part")
-    page.select_option("#panel-1 .club-select", "club_a")
+    set_filter(page, "#panel-1 .club-select", "club_a")
 
     banner = page.locator("#panel-1 .scope-banner")
     assert banner.is_visible()
@@ -1225,16 +1340,16 @@ def test_the_shown_count_sits_in_the_banner_for_a_club_and_under_the_bar_for_a_r
     data = _wire(page)
     count = page.locator("#panel-1 .scope-count")
     assert count.is_hidden()
-    page.select_option("#panel-1 .club-select", "club_a")
+    set_filter(page, "#panel-1 .club-select", "club_a")
     shown, total = _club_fixture_count(data, "club_a")
     assert count.inner_text() == f"{shown} of {total} fixtures shown"
     assert page.locator("#panel-1 .lens-count").inner_text() == count.inner_text()
     assert page.locator("#panel-1 .scope-banner .scope-count").is_visible()
 
-    page.select_option("#panel-1 .club-select", "")
+    set_filter(page, "#panel-1 .club-select", "")
     assert count.is_hidden()
-    page.select_option("#panel-1 .lens-select", PAIR)
-    page.check("#panel-1 .lens-only-box")
+    set_filter(page, "#panel-1 .lens-select", PAIR)
+    set_filter(page, "#panel-1 .lens-only-box")
     assert page.locator("#panel-1 .lens-count").is_visible()
     assert re.fullmatch(r"\d+ of \d+ fixtures shown", page.inner_text("#panel-1 .lens-count"))
 
@@ -1253,7 +1368,7 @@ def test_a_dual_club_opens_on_a_timeline_of_both_teams_in_date_order(page):
                 counts[(m["d"], tid)] += 1
     dates = sorted({d for d, _ in counts})
 
-    page.select_option("#panel-1 .club-select", "club_a")
+    set_filter(page, "#panel-1 .club-select", "club_a")
     assert page.get_attribute("#panel-1", "data-current-view") == "club-timeline"
     # The lane headings are uppercased by CSS, so compare their text, not what is drawn.
     assert page.locator("#panel-1 .tl-lane").all_text_contents() == [
@@ -1272,7 +1387,7 @@ def test_a_dual_club_opens_on_a_timeline_of_both_teams_in_date_order(page):
 
 
 def test_home_pairs_across_the_two_teams_are_tagged_on_both_days(page):
-    page.select_option("#panel-1 .club-select", "club_a")
+    set_filter(page, "#panel-1 .club-select", "club_a")
     rows = page.locator("#panel-1 .tl-row")
     # Club A's men play at home on 6 June and its women on 7 June.
     assert _texts(rows.nth(0).locator(".tl-tag")) == ["home pair"]
@@ -1285,7 +1400,7 @@ def test_two_teams_of_one_club_at_home_on_the_same_day_are_a_flagged_clash(clash
     page = context.new_page()
     page.goto(clash_url)
     open_by_round(page)
-    page.select_option("#panel-1 .club-select", "club_a")
+    set_filter(page, "#panel-1 .club-select", "club_a")
     first = page.locator("#panel-1 .tl-row").nth(0)
     assert "tl-clash" in first.get_attribute("class")
     tag = first.locator(".tl-tag")
@@ -1307,7 +1422,7 @@ def test_the_timeline_without_a_club_offers_the_dual_clubs_and_clearing_leaves_i
 
 
 def test_the_club_and_view_carry_over_to_the_other_option(page):
-    page.select_option("#panel-1 .club-select", "club_b")
+    set_filter(page, "#panel-1 .club-select", "club_b")
     page.locator(".tab").nth(1).click()
     assert page.input_value("#panel-2 .club-select") == "club_b"
     assert page.get_attribute("#panel-2", "data-current-view") == "club-timeline"
@@ -1315,10 +1430,10 @@ def test_the_club_and_view_carry_over_to_the_other_option(page):
 
 def test_a_dual_club_keeps_the_view_the_reader_is_on(page):
     _view(page, "month-calendar")
-    page.select_option("#panel-1 .club-select", "club_a")
+    set_filter(page, "#panel-1 .club-select", "club_a")
     assert page.get_attribute("#panel-1", "data-current-view") == "month-calendar"
     _view(page, "by-competition")
-    page.select_option("#panel-1 .club-select", "club_b")
+    set_filter(page, "#panel-1 .club-select", "club_b")
     assert page.get_attribute("#panel-1", "data-current-view") == "club-timeline"
 
 
@@ -1336,7 +1451,7 @@ def test_a_tie_with_no_venue_decided_is_marked_and_never_paired(tbd_url, browser
     page.goto(tbd_url)
     open_by_round(page)
     _show_cups_and_europe(page)
-    page.select_option("#panel-1 .club-select", "club_a")
+    set_filter(page, "#panel-1 .club-select", "club_a")
     rows = page.locator("#panel-1 .tl-row")
     assert _texts(rows.nth(0).locator(".tl-tag")) == []  # 5 June: no pair with the tie
     assert _texts(rows.nth(1).locator(".tl-tag")) == []  # 6 June: the tie is not an away venue
@@ -1348,7 +1463,7 @@ def test_a_tie_with_no_venue_decided_is_marked_and_never_paired(tbd_url, browser
 
 
 def _gender(page, side):
-    page.click(f'#panel-1 .gender-btn[data-gender="{side}"]')
+    set_filter(page, f'#panel-1 .gender-btn[data-gender="{side}"]')
 
 
 def _pressed_gender(page):
@@ -1361,7 +1476,7 @@ def test_the_gender_switch_narrows_every_view_and_the_timeline_to_one_lane(page)
     women = next(
         tid for tid, t in data["teams"].items() if t["club"] == "club_a" and t["gender"] == "women"
     )
-    page.select_option("#panel-1 .club-select", "club_a")
+    set_filter(page, "#panel-1 .club-select", "club_a")
     assert _texts(page.locator("#panel-1 .gender-btn")) == ["Both", "Men", "Women"]
 
     _gender(page, "women")
@@ -1402,7 +1517,7 @@ def test_the_gender_switch_works_without_a_club(page):
 
 
 def test_a_hidden_team_is_lifted_when_a_list_row_points_at_its_fixture(page):
-    page.select_option("#panel-1 .club-select", "club_a")
+    set_filter(page, "#panel-1 .club-select", "club_a")
     item = page.locator('#panel-1 .scope-card details.item[data-rule="' + PAIR + '"]')
     lifted = False
     for i in range(2):
@@ -1422,7 +1537,7 @@ def test_the_breakdown_and_upsides_give_the_clubs_place_among_teams(page):
     data = _wire(page)
     option = data["options"][0]
     ranks = {row["id"]: row for row in option["clubRanks"]["club_a"]}
-    page.select_option("#panel-1 .club-select", "club_a")
+    set_filter(page, "#panel-1 .club-select", "club_a")
     page.locator("#panel-1 .scope-breakdown > summary").click()
     rows = page.locator("#panel-1 .scope-breakdown tbody tr")
     for i, index in enumerate(option["order"]):
@@ -1451,7 +1566,7 @@ def _events(n):
 
 def test_the_club_scorecard_and_timeline_fit_a_phone_without_overflow(touch_page):
     _open_filters(touch_page)
-    touch_page.select_option("#panel-1 .club-select", "club_a")
+    set_filter(touch_page, "#panel-1 .club-select", "club_a")
     assert touch_page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
     touch_page.locator("#panel-1 .scope-card").scroll_into_view_if_needed()
     assert touch_page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
@@ -1494,7 +1609,7 @@ def test_the_score_explanation_and_club_breakdown_fit_a_phone_without_overflow(b
     page.goto(report_url)
     open_by_round(page)
     _open_filters(page)
-    page.select_option("#panel-1 .club-select", "club_a")
+    set_filter(page, "#panel-1 .club-select", "club_a")
     page.click("#panel-1 .how-scored > summary")
     assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
     page.locator("#panel-1 .scope-breakdown > summary").click()
@@ -1545,7 +1660,7 @@ def test_the_club_breakdown_is_a_card_per_rule_on_a_phone(browser, report_url):
     page.goto(report_url)
     open_by_round(page)
     _open_filters(page)
-    page.select_option("#panel-1 .club-select", "club_a")
+    set_filter(page, "#panel-1 .club-select", "club_a")
     page.locator("#panel-1 .scope-breakdown > summary").click()
     table = "#panel-1 .scope-breakdown table.breakdown"
     assert page.locator(f"{table} thead").is_hidden()
@@ -1685,11 +1800,11 @@ def test_day_cells_count_each_competitions_games_under_the_club_filter(rules_pag
     assert f"{elite.name} 2" in label
     assert "games" in label  # the total stays in the label, not drawn in the cell
 
-    rules_page.select_option(".club-select", "club_b")
+    set_filter(rules_page, ".club-select", "club_b")
     assert body.locator(f'.cal-day[data-date="{DAY}"] .cal-comp').count() == 0
     assert f"{elite.name} 2" not in control_label(body.locator(f'.cal-day[data-date="{DAY}"]'))
 
-    rules_page.select_option(".club-select", "club_a")
+    set_filter(rules_page, ".club-select", "club_a")
     assert _texts(body.locator(f'.cal-day[data-date="{DAY}"] .cal-comp .cal-n')) == ["2"]
 
 
@@ -1797,40 +1912,42 @@ def test_the_page_opens_with_leagues_cups_and_europe_all_shown(page):
     buttons = page.locator("#panel-1 .kind-btn[data-kind]")
     assert _texts(buttons) == ["Leagues", "Cups", "Europe"]
     assert [b.get_attribute("aria-pressed") for b in buttons.all()] == ["true"] * 3
-    assert page.locator("#panel-1 .kind-clear").is_hidden()
+    assert page.locator("#panel-1 .bar-chips").is_hidden()
     assert _view(page, "combined-calendar").locator(".fx").count() == 5
 
 
 def test_competition_chips_filter_the_views_and_clearing_them_restores_everything(page):
     body = _view(page, "combined-calendar")
-    page.click('#panel-1 .kind-btn[data-kind="cup"]')
+    set_filter(page, '#panel-1 .kind-btn[data-kind="cup"]')
     assert body.locator(".fx").count() == 4
-    page.click('#panel-1 .kind-btn[data-kind="european"]')
+    set_filter(page, '#panel-1 .kind-btn[data-kind="european"]')
     assert body.locator(".fx").count() == 3
-    page.click('#panel-1 .kind-btn[data-kind="league"]')
+    set_filter(page, '#panel-1 .kind-btn[data-kind="league"]')
     assert body.locator(".fx").count() == 0
-    # On a desktop the pressed buttons show the choice, so the clear chip stays out of the bar.
-    assert page.locator("#panel-1 .kind-clear").text_content().strip() == "Shown: none ×"
-    assert page.locator("#panel-1 .kind-clear").is_hidden()
+    assert page.locator("#panel-1 .kind-clear:visible").all_inner_texts() == [
+        "Leagues hidden ×",
+        "Cups hidden ×",
+        "Europe hidden ×",
+    ]
     for kind in ("league", "cup", "european"):
-        page.click(f'#panel-1 .kind-btn[data-kind="{kind}"]')
+        set_filter(page, f'#panel-1 .kind-btn[data-kind="{kind}"]')
     assert body.locator(".fx").count() == 5
 
 
 def test_competition_chips_reach_the_month_dots_and_the_sections(page):
     cell = _view(page, "month-calendar").locator('.cal-day[data-date="2026-06-06"]')
     assert cell.locator(".cal-comp").count() == 3  # the league match, the cup round and the leg
-    page.click('#panel-1 .kind-btn[data-kind="european"]')
+    set_filter(page, '#panel-1 .kind-btn[data-kind="european"]')
     assert cell.locator(".cal-comp").count() == 2
 
     body = _view(page, "by-competition")
-    page.click('#panel-1 .kind-btn[data-kind="european"]')
-    page.click('#panel-1 .kind-btn[data-kind="league"]')
+    set_filter(page, '#panel-1 .kind-btn[data-kind="european"]')
+    set_filter(page, '#panel-1 .kind-btn[data-kind="league"]')
     assert _texts(body.locator(".comp-name")) == ["NM Cup", "cl"]
 
 
 def test_competition_choice_carries_across_the_option_cards(page):
-    page.click('#panel-1 .kind-btn[data-kind="cup"]')
+    set_filter(page, '#panel-1 .kind-btn[data-kind="cup"]')
     page.click('.tab[data-panel="panel-2"]')
     assert page.get_attribute('#panel-2 .kind-btn[data-kind="cup"]', "aria-pressed") == "false"
     assert page.get_attribute('#panel-2 .kind-btn[data-kind="european"]', "aria-pressed") == "true"
@@ -1840,9 +1957,9 @@ def test_competition_choice_carries_across_the_option_cards(page):
 def test_switching_options_keeps_the_view_month_day_club_and_rule(page):
     page.select_option("#panel-1 .month-select", "2026-06")
     _view(page, "month-calendar")
-    page.select_option("#panel-1 .club-select", "club_a")
+    set_filter(page, "#panel-1 .club-select", "club_a")
     page.click('#panel-1 button[data-date="2026-06-06"]')
-    page.select_option("#panel-1 .lens-select", PAIR)
+    set_filter(page, "#panel-1 .lens-select", PAIR)
     page.click('.tab[data-panel="panel-2"]')
     assert page.get_attribute("#panel-2", "data-current-view") == "month-calendar"
     assert page.input_value("#panel-2 .month-select") == "2026-06"
@@ -1910,7 +2027,7 @@ def test_the_combined_list_has_a_sticky_header_round_column_date_rows_and_a_text
 
 def test_reveal_lifts_a_competition_switched_off_to_show_its_fixture(page):
     leagues_only(page)
-    page.click('#panel-1 .kind-btn[data-kind="league"]')  # all off: nothing in the calendar
+    set_filter(page, '#panel-1 .kind-btn[data-kind="league"]')  # all off: nothing in the calendar
     assert _visible_pane(page).locator(".fx").count() == 0
     item = page.locator(f'#panel-1 details.item[data-rule="{PAIR}"]')
     item.locator("summary").click()
@@ -1944,29 +2061,28 @@ def test_a_hint_above_each_view_names_the_hidden_competitions_and_shows_them(pag
     assert hint.is_hidden()
     assert pane.locator(".fx").count() == 5
     # A single hidden competition is named with its own verb and button.
-    page.click('#panel-1 .kind-btn[data-kind="european"]')
+    set_filter(page, '#panel-1 .kind-btn[data-kind="european"]')
     assert _texts(hint.locator(".kind-hint-text")) == ["Europe is hidden"]
     assert _texts(hint.locator(".kind-hint-btn")) == ["Show it"]
 
 
-def test_a_desktop_bar_keeps_its_height_when_a_competition_is_toggled(page):
-    before = page.evaluate("document.querySelector('#panel-1 .controls').offsetHeight")
-    page.click('#panel-1 .kind-btn[data-kind="cup"]')
-    after = page.evaluate("document.querySelector('#panel-1 .controls').offsetHeight")
-    assert after == before and after <= 90
-    assert page.locator("#panel-1 .kind-clear").is_hidden()
+def test_a_desktop_bar_grows_by_one_chip_row_when_a_competition_is_toggled(page):
+    height = "document.querySelector('#panel-1 .controls').offsetHeight"
+    before = page.evaluate(height)
+    page.click("#panel-1 .filters-toggle")
+    set_filter(page, '#panel-1 .kind-btn[data-kind="cup"]')
+    assert before <= 60 and before < page.evaluate(height) <= before + 40
 
 
-def test_a_phone_counts_the_competitions_switched_on_and_its_clear_chip_resets_them(touch_page):
+def test_a_phone_counts_the_competitions_switched_off_and_its_chip_brings_them_back(touch_page):
     page = touch_page
-    page.evaluate("document.querySelector('#panel-1 .kind-clear').click()")
-    assert page.text_content("#panel-1 .filters-toggle") == "More"
+    page.evaluate("document.querySelector('#panel-1 .filters-clear').click()")
+    assert page.text_content("#panel-1 .filters-toggle") == "Filters"
     _open_filters(page)
-    page.click('#panel-1 .kind-btn[data-kind="cup"]')
-    assert page.text_content("#panel-1 .filters-toggle") == "More 1"
-    assert page.text_content("#panel-1 .bar-active") == "Leagues + Europe"
-    chip = page.locator("#panel-1 .kind-clear")
-    assert chip.is_visible() and chip.text_content().strip() == "Shown: Leagues + Europe ×"
+    set_filter(page, '#panel-1 .kind-btn[data-kind="cup"]')
+    assert page.text_content("#panel-1 .filters-toggle") == "Filters · 1"
+    chip = page.locator('#panel-1 .kind-clear[data-kind="cup"]')
+    assert chip.is_visible() and chip.text_content().strip() == "Cups hidden ×"
     page.click("#panel-1 .filters-toggle")
     # The option label is whole, not cut off with an ellipsis.
     label_fits = page.evaluate(
@@ -1975,9 +2091,8 @@ def test_a_phone_counts_the_competitions_switched_on_and_its_clear_chip_resets_t
           return r.getBoundingClientRect().width <= o.clientWidth + 0.5; }"""
     )
     assert label_fits
-    _open_filters(page)
     chip.click()
-    assert page.locator("#panel-1 .kind-clear").is_hidden()
+    assert page.locator("#panel-1 .bar-chips").is_hidden()
     _open_filters(page)
     assert page.get_attribute('#panel-1 .kind-btn[data-kind="cup"]', "aria-pressed") == "true"
 
@@ -1988,7 +2103,7 @@ def test_a_collapsed_competition_stays_collapsed_when_the_view_redraws(page):
     league = body.locator("details.comp").nth(0)
     league.locator("summary").click()
     assert league.evaluate("d => d.open") is False
-    page.click('#panel-1 .kind-btn[data-kind="european"]')  # a redraw of the view
+    set_filter(page, '#panel-1 .kind-btn[data-kind="european"]')  # a redraw of the view
     page.click('.tab[data-panel="panel-2"]')
     page.click('.tab[data-panel="panel-1"]')
     assert _visible_pane(page).locator("details.comp").nth(0).evaluate("d => d.open") is False
@@ -2143,17 +2258,16 @@ def test_a_click_on_a_badge_picks_the_rule_and_leaves_the_card_closed(page):
 
 def test_with_a_club_chosen_each_card_says_home_or_away_and_names_the_opponent_in_full(page):
     _view(page, "by-competition")
-    page.select_option(
-        "#panel-1 .club-select", "opp1"
-    )  # a single-team club stays in the round view
+    # A single-team club stays in the round view.
+    set_filter(page, "#panel-1 .club-select", "opp1")
     cards = _texts(_visible_pane(page).locator(".fx"))
     assert cards and all(re.search(r"\bA at Club [AB]\b", card) for card in cards)
-    page.select_option("#panel-1 .club-select", "")
+    set_filter(page, "#panel-1 .club-select", "")
     assert not _texts(_visible_pane(page).locator(".ha-pill"))
 
 
 def test_the_home_away_label_reaches_the_list_and_the_month_detail(page):
-    page.select_option("#panel-1 .club-select", "opp1")
+    set_filter(page, "#panel-1 .club-select", "opp1")
     rows = _texts(_view(page, "combined-list").locator(".fx-row .fx-team"))
     assert rows and all(re.fullmatch(r"A at Club [AB]", row) for row in rows)
     _view(page, "month-calendar").locator('button[data-date="2026-06-13"]').click()
@@ -2166,7 +2280,7 @@ def test_a_home_fixture_reads_h_and_vs(browser, rules_url):
     page.goto(rules_url)
     open_by_round(page)
     _view(page, "by-competition")
-    page.select_option("#panel-1 .club-select", "opp1")
+    set_filter(page, "#panel-1 .club-select", "opp1")
     cards = _texts(_visible_pane(page).locator(".fx"))
     assert any("H vs Club A" in card for card in cards) and any(
         "A at Club" in card for card in cards
@@ -2231,7 +2345,13 @@ def test_the_printed_page_drops_the_controls_and_opens_the_views_collapsed_secti
     open_by_round(page)
     _show_cups_and_europe(page)
     page.emulate_media(media="print")
-    for selector in ("#panel-1 .view-toggle", "#panel-1 .bar-filters", ".overview", ".dock"):
+    for selector in (
+        "#panel-1 .view-pick",
+        "#panel-1 .bar-actions",
+        "#panel-1 .pop-wrap",
+        ".overview",
+        ".dock",
+    ):
         assert page.eval_on_selector(selector, "n => getComputedStyle(n).display") == "none", (
             selector
         )
@@ -2271,12 +2391,7 @@ def _box(locator):
 
 def test_a_phone_opens_on_the_month_calendar_and_a_desktop_on_the_rounds(phone, page):
     assert phone.locator("#panel-1 .view-pane[data-view='month-calendar']").is_visible()
-    assert (
-        phone.locator("#panel-1 .view-btn[data-view='month-calendar']").get_attribute(
-            "aria-checked"
-        )
-        == "true"
-    )
+    assert phone.input_value("#panel-1 .view-select") == "month-calendar"
     assert page.locator("#panel-1 .view-pane[data-view='by-competition']").is_visible()
 
 
@@ -2289,7 +2404,7 @@ def test_no_view_scrolls_sideways_on_a_phone_with_everything_open(phone):
             button.tap()
         assert _scroll_overflow(phone) <= 0, view
     _open_filters(phone)
-    phone.select_option("#panel-1 .club-select", "club_a")
+    set_filter(phone, "#panel-1 .club-select", "club_a")
     for view in PHONE_VIEWS:
         _view(phone, view)
         assert _scroll_overflow(phone) <= 0, f"club_a {view}"
@@ -2314,13 +2429,11 @@ def test_a_desktop_keeps_its_small_info_icons_and_day_cells(page):
     assert cell.evaluate("n => getComputedStyle(n).minHeight") == "52px"
 
 
-def test_the_key_button_holds_the_legend_and_the_month_dots_on_a_phone(phone):
+def test_the_legend_holds_the_month_dots_on_a_phone(phone):
     toggle = phone.locator("#panel-1 .legend-toggle")
     panel = phone.locator("#panel-1 .legend-panel")
-    assert not panel.is_visible() and not toggle.is_visible()
+    assert not panel.is_visible() and toggle.is_visible()
     assert phone.locator("#panel-1 .month-legend").is_hidden()  # no dot list inline
-    _open_phone_filters(phone)
-    assert toggle.inner_text().split()[0] == "Legend"
     toggle.tap()
     assert panel.is_visible()
     assert panel.locator(".legend-dots").is_visible()
@@ -2329,13 +2442,31 @@ def test_the_key_button_holds_the_legend_and_the_month_dots_on_a_phone(phone):
     toggle.tap()
     assert not panel.is_visible()
     _view(phone, "combined-list")
-    _open_filters(phone)
     toggle.tap()
     assert panel.locator(".legend-dots").is_hidden()
 
 
-def test_a_desktop_keeps_its_legend_label_and_inline_month_dots(page):
-    assert page.locator("#panel-1 .legend-toggle").inner_text().startswith("Legend")
+def test_each_month_key_opens_the_one_legend_under_itself(browser, tmp_path_factory):
+    # A cup round in April, so the first month and the league's first each have a key.
+    url = _report_url(tmp_path_factory, _base_matches(), cup_on=date(2026, 4, 8))
+    page = browser.new_page(viewport={"width": 390, "height": 844})
+    page.goto(url + "#view=month-calendar")
+    assert page.locator("#panel-1 .month-key").count() == 2
+    stand_in = page.locator("#panel-1 .legend-stand-in")
+    panel = page.locator("#panel-1 .legend-panel")
+    assert stand_in.count() == 1 and not panel.is_visible()
+    stand_in.click()
+    assert panel.is_visible()
+    assert page.locator("#panel-1 .legend-toggle").get_attribute("aria-expanded") == "true"
+    assert page.evaluate("document.activeElement.classList.contains('legend-toggle')")
+    key = page.locator("#panel-1 .month-key").nth(1).bounding_box()
+    assert key["y"] < panel.bounding_box()["y"]
+    assert panel.count() == 1 and page.locator("#panel-1 .legend-toggle").count() == 1
+    page.close()
+
+
+def test_a_desktop_keeps_its_inline_month_dots(page):
+    assert page.locator("#panel-1 .legend-toggle").inner_text().startswith("What do the colours")
     _view(page, "month-calendar")
     assert page.locator("#panel-1 .month-legend").is_visible()
     page.locator("#panel-1 .legend-toggle").click()
@@ -2380,7 +2511,7 @@ def test_a_fold_the_reader_opened_survives_a_redraw(phone):
 
 def test_a_club_filter_opens_the_rounds_on_a_phone(phone):
     _open_filters(phone)
-    phone.select_option("#panel-1 .club-select", "club_b")
+    set_filter(phone, "#panel-1 .club-select", "club_b")
     body = _view(phone, "by-competition")
     assert body.locator(".round.collapsible.is-open").count() == body.locator(".round").count()
 
@@ -2453,7 +2584,7 @@ def test_choosing_a_club_opens_its_rounds_after_collapse_all(phone):
     body.locator(".expand-all").tap()  # collapse all
     assert body.locator(".round.is-open").count() == 0
     _open_filters(phone)
-    phone.select_option("#panel-1 .club-select", "club_b")
+    set_filter(phone, "#panel-1 .club-select", "club_b")
     body = _view(phone, "by-competition")
     assert body.locator(".round.collapsible.is-open").count() == body.locator(".round").count() > 0
 
@@ -2514,3 +2645,25 @@ def test_a_day_a_team_plays_only_if_it_advances_is_marked_and_listed(browser, ma
     assert len(lines) == 1
     assert "NM Cup: Round 2 — Club A (50%)" in lines[0]
     page.close()
+
+
+@pytest.mark.parametrize("width", [320, 390])
+def test_no_select_is_small_enough_for_a_phone_to_zoom_in_on(browser, report_url, width):
+    context = browser.new_context(viewport={"width": width, "height": 844}, has_touch=True)
+    page = context.new_page()
+    page.goto(report_url)
+    page.select_option("#panel-1 .view-select", "ground")  # draws the ground's own list
+    sizes = page.evaluate(
+        """() => [...document.querySelectorAll('#panel-1 select')].map(
+             s => [s.className, parseFloat(getComputedStyle(s).fontSize)])"""
+    )
+    assert {name for name, _ in sizes} == {
+        "view-select",
+        "club-select",
+        "lens-select",
+        "month-select",
+        "ground-select",
+    }
+    assert min(size for _, size in sizes) >= 16, sizes
+    assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+    context.close()

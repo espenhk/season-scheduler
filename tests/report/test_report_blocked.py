@@ -10,7 +10,13 @@ import pytest
 
 sync_api = pytest.importorskip("playwright.sync_api")
 
-from report_support import _base_matches, _report_url, _world, control_label  # noqa: E402
+from report_support import (  # noqa: E402
+    _base_matches,
+    _report_url,
+    _world,
+    control_label,
+    set_filter,
+)
 
 from terminliste.model.schema import (  # noqa: E402
     DatedNote,
@@ -82,9 +88,7 @@ def _calendar(browser, url, scheme="light", width=390):
     page.problems = []
     page.on("pageerror", lambda e: page.problems.append(str(e)))
     page.goto(url)
-    button = page.locator('#panel-1 .view-btn[data-view="month-calendar"]')
-    if button.get_attribute("aria-pressed") != "true":
-        button.click()
+    page.select_option("#panel-1 .view-select", "month-calendar")
     return page, page.locator('#panel-1 .view-pane[data-view="month-calendar"] .pane-body')
 
 
@@ -186,7 +190,7 @@ def test_a_club_without_a_league_team_has_no_league_to_block(calendar):
 def test_the_men_and_women_filter_narrows_the_leagues_that_count(calendar):
     page, body = calendar
     _pick(page, ".club-select", "club_a")
-    page.click('#panel-1 .gender-btn[data-gender="men"]')
+    set_filter(page, '#panel-1 .gender-btn[data-gender="men"]')
     assert _greyed(body, ONE_LEAGUE)
 
 

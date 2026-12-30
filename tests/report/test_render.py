@@ -1805,22 +1805,22 @@ def test_lens_controls_and_chips_are_in_the_bar_and_the_caption_follows_it():
     assert "lens-clear" not in after[: after.index("</section>")]
 
 
-def test_each_option_panel_has_one_sticky_bar_with_summary_legend_and_unique_ids():
+def test_each_option_panel_has_one_sticky_bar_and_one_legend_and_export_with_unique_ids():
     rendered, _ = _lens_page()
     assert rendered.count('class="controls"') == rendered.count('<section class="panel"')
     bar = rendered[rendered.index('class="controls"') :]
     bar = bar[: bar.index('class="lens-caption"')]
     for hook in (
         "bar-summary",
-        "back-to-score",
-        "legend-toggle",
-        "legend-panel",
+        "view-select",
         "filters-toggle",
         "club-clear",
         "lens-clear",
     ):
         assert hook in bar
     assert "dock-schedule" in rendered
+    for hook in ('class="bar-btn legend-toggle"', 'class="bar-btn export-toggle"'):
+        assert rendered.count(hook) == rendered.count('<section class="panel"')
     ids = re.findall(r' id="((?:legend|filters)-\d+)"', rendered)
     assert len(ids) == len(set(ids))
 
@@ -2549,7 +2549,15 @@ def test_the_print_rules_drop_the_controls_and_keep_rounds_whole():
     css = _stylesheet(_lens_page()[0])
     printed = css[css.index("@media print") :]
     printed = printed[: printed.index("@media (max-width: 600px)")]
-    for hook in (".view-toggle", ".bar-filters", ".overview", "break-inside: avoid", ".round"):
+    for hook in (
+        ".view-pick",
+        ".bar-fields",
+        ".bar-chips",
+        ".pop-wrap",
+        ".overview",
+        "break-inside: avoid",
+        ".round",
+    ):
         assert hook in printed
 
 
@@ -2565,9 +2573,9 @@ def test_the_breakdown_table_carries_its_column_names_and_an_inline_description_
     assert table.count('class="rule-desc phone-desc"') == table.count('class="info-icon"')
 
 
-def test_the_legend_button_has_a_short_phone_label_and_the_month_dots_sit_in_the_key():
+def test_the_legend_button_asks_what_the_colours_mean_and_holds_the_month_dots():
     rendered, _ = _lens_page()
-    assert '<span class="key-long">Legend</span><span class="key-short">Key</span>' in rendered
+    assert "What do the colours mean?<span" in rendered
     panel = rendered[rendered.index('class="legend-panel"') :]
     panel = panel[: panel.index("</section>")]
     assert 'class="legend-dots"' in panel and "cal-dot" in panel
@@ -2605,15 +2613,23 @@ def test_each_option_card_is_a_toggle_wired_to_its_panel():
         assert re.search(rf'<section class="panel" id="panel-{number}" aria-label="[^"]+"', body)
 
 
-def test_the_view_switcher_is_a_labelled_radio_group():
+def test_the_view_switcher_is_one_labelled_select_of_six_views():
     body = _body(_top_render())
-    assert body.count('role="radiogroup" aria-label="View"') == 2  # one per option
-    buttons = re.findall(r'<button[^>]*class="view-btn"[^>]*>', body)
-    assert len(buttons) == 12
-    assert all(
-        'role="radio"' in b and "aria-pressed" not in b and 'aria-checked="false"' in b
-        for b in buttons
+    picks = re.findall(
+        r'<label class="view-pick">View\s*<select class="view-select">(.*?)</select>', body, re.S
     )
+    assert len(picks) == 2  # one per option
+    for pick in picks:
+        labels = re.findall(r'<option value="[a-z-]+">([^<]+)</option>', pick)
+        assert [label.split(" · ")[0] for label in labels] == [
+            "Weeks",
+            "Month",
+            "List",
+            "Rounds",
+            "Club",
+            "Ground",
+        ]
+        assert all(" · " in label for label in labels)
 
 
 def test_every_option_panel_has_headings_for_its_score_and_its_fixtures():

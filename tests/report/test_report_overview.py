@@ -8,7 +8,7 @@ from __future__ import annotations
 from datetime import date
 
 import pytest
-from report_support import _base_matches, _report_url
+from report_support import _base_matches, _report_url, set_filter
 
 from terminliste.model.schema import GlobalBlackoutRange, VenueBlackout, VenueBlackoutRange
 
@@ -64,7 +64,7 @@ def page(browser, closed_url):
 
 
 def _ground(page, venue):
-    page.click('#panel-1 .view-btn[data-view="ground"]')
+    page.select_option("#panel-1 .view-select", "ground")
     page.select_option("#panel-1 .ground-select", venue)
     return page.locator("#panel-1 .ground-row")
 
@@ -88,7 +88,7 @@ def test_a_card_picks_its_option_and_the_dock_opens_its_schedule(page):
     page.click(".dock-schedule")
     # Scrolled to the schedule: the bar is near the top, as far as the short page allows.
     assert page.locator("#panel-2 .controls").bounding_box()["y"] < 120
-    assert page.evaluate("document.activeElement.dataset.view") == "combined-calendar"
+    assert page.evaluate("document.activeElement.value") == "combined-calendar"
 
 
 def test_the_ground_view_lists_matches_beside_the_days_the_ground_is_closed(page):
@@ -109,11 +109,11 @@ def test_a_match_on_a_closed_day_is_marked_as_a_collision(page):
 
 
 def test_the_ground_follows_the_club_and_the_link_brings_both_back(page):
-    page.select_option("#panel-1 .club-select", "club_b")
-    page.click('#panel-1 .view-btn[data-view="ground"]')
+    set_filter(page, "#panel-1 .club-select", "club_b")
+    page.select_option("#panel-1 .view-select", "ground")
     assert page.input_value("#panel-1 .ground-select") == "vb"
     page.select_option("#panel-1 .ground-select", "va")
-    page.click('#panel-1 .gender-btn[data-gender="women"]')
+    set_filter(page, '#panel-1 .gender-btn[data-gender="women"]')
     url = page.url
     assert "view=ground" in url and "ground=va" in url and "gender=women" in url
     page.goto("about:blank")
@@ -130,14 +130,20 @@ def test_a_link_naming_a_team_still_picks_its_side(browser, closed_url):
     page.close()
 
 
+def test_a_desktops_rules_button_opens_at_the_highlighted_rule(page):
+    set_filter(page, "#panel-1 .lens-select", PAIR)
+    page.click(".rules-open")
+    _dialog_entry(page, PAIR)
+
+
 def test_a_badge_leads_to_its_rules_value_and_the_rule_back_to_its_matches(page):
-    page.click('#panel-1 .view-btn[data-view="combined-list"]')
+    page.select_option("#panel-1 .view-select", "combined-list")
     page.locator(f'#panel-1 .fx-table .flag[data-rule="{PAIR}"]').first.click()
-    page.locator("#panel-1 .bar-value").click()
+    page.locator("#panel-1 .lens-caption .value-link").click()
     entry = _dialog_entry(page, PAIR)
     assert "point" in entry.inner_text()
     page.keyboard.press("Escape")
-    assert page.evaluate("document.activeElement.classList.contains('bar-value')")
+    assert page.evaluate("document.activeElement.classList.contains('value-link')")
 
     page.click("#panel-1 .lens-clear")
     page.click(".rules-open")
@@ -145,6 +151,7 @@ def test_a_badge_leads_to_its_rules_value_and_the_rule_back_to_its_matches(page)
     entry.locator(".lens-link").click()
     assert not page.locator("dialog.rules-dialog").evaluate("d => d.open")
     assert page.input_value("#panel-1 .lens-select") == PAIR
+    assert page.locator("#panel-1 .lens-clear").inner_text().startswith("Rule: ")
     assert page.locator("#panel-1 .view-pane:not([hidden]) .lens-hit").count() > 0
 
 
@@ -209,18 +216,17 @@ def test_the_rules_are_in_the_page_between_uses_of_the_dialog(page):
 
 
 @pytest.mark.parametrize(
-    "width,height,most", [(390, 844, 111), (601, 900, 359), (844, 390, 221), (768, 1024, 289)]
+    "width,height,most", [(390, 844, 111), (601, 900, 116), (844, 390, 111), (768, 1024, 111)]
 )
-def test_the_bar_is_no_taller_on_a_touch_screen_with_a_club_and_a_rule(
-    browser, closed_url, width, height, most
-):
-    # The heights of the bar before the targets grew to 44 px (#234).
+def test_a_club_and_a_rule_add_one_chip_row_to_the_bar(browser, closed_url, width, height, most):
     page = _open(browser, closed_url, width=width, has_touch=True)
     page.set_viewport_size({"width": width, "height": height})
+    bare = page.locator("#panel-1 .controls").bounding_box()["height"]
+    assert bare <= most
     page.goto(closed_url + f"#option=1&view=combined-list&club=club_a&rule={PAIR}")
     page.reload()
-    assert page.locator("#panel-1 .filters-toggle").inner_text() == "More 2"
-    assert page.locator("#panel-1 .controls").bounding_box()["height"] <= most
+    assert page.locator("#panel-1 .filters-toggle").inner_text() == "Filters · 2"
+    assert page.locator("#panel-1 .controls").bounding_box()["height"] <= bare + 50
     # The corner button is the way to the highlighted rule's value.
     page.click(".rules-open")
     _dialog_entry(page, PAIR)

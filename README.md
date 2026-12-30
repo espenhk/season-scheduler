@@ -284,10 +284,15 @@ time" below.
   per option, titled by its solver written out, chooses one and says in words what it
   does better and worse (`summaries.py`); under the cards, the chosen season at a glance
   (`glance.py`, folded), then "how it scores" folds (score, upsides and problems,
-  matches that can move, and inside it the rules breakdown), then the schedule: weeks,
-  month, list, rounds, club timeline and one ground beside its closed days. Weeks and
+  matches that can move, and inside it the rules breakdown), then the schedule, with one
+  View control: weeks, month, list, rounds, club timeline and one ground beside its closed
+  days. A sticky bar holds it and the Filters button; each filter that is on has a chip
+  under the bar that removes it. The legend opens beside the month's key, the export is at
+  the schedule's foot, and the dock's jump turns into "↑ Options" in the schedule. Weeks and
   list open at the first league round, earlier ties listed above; the month calendar draws every
-  month as a grid and the jump to the schedule lands on the first league month. Every competition is shown and filters by month, club, men or women, competition or rule. A
+  month as a grid and the jump to the schedule lands on the first league month. Every
+  competition is shown; a month picker narrows the views, and the filters are competition,
+  men or women, club and a highlighted rule. A
   match with another date can be moved there and back, its score adjusted by figures
   worked out at build time (kept on the device). Nothing dated after the season's year
   is shown, and fairness lists clubs with a team in both leagues. `wording.py` turns

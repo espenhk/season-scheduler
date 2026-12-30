@@ -20,6 +20,7 @@ from report_support import (  # noqa: E402
     _world,
     open_summaries,
     press_view,
+    set_filter,
 )
 
 from terminliste.external_schedule import load_external_schedule  # noqa: E402
@@ -70,7 +71,7 @@ def _view(page, name, panel="#panel-1"):
 
 
 def _active_view(page, panel="#panel-1"):
-    return page.locator(f"{panel} .view-btn.active").get_attribute("data-view")
+    return page.input_value(f"{panel} .view-select")
 
 
 def _selected_tab(page):
@@ -98,7 +99,7 @@ def test_the_hash_follows_the_option_view_club_and_picked_day(open_page, report_
 
     _view(page, "month-calendar")
     assert _hash(page) == "#option=1&view=month-calendar"
-    page.select_option("#panel-1 .club-select", "club_a")
+    set_filter(page, "#panel-1 .club-select", "club_a")
     assert _hash(page) == "#option=1&view=month-calendar&club=club_a"
     page.click('#panel-1 button[data-date="2026-06-06"]')
     assert _hash(page).endswith("&date=2026-06-06")
@@ -112,9 +113,9 @@ def test_the_hash_follows_the_option_view_club_and_picked_day(open_page, report_
 def test_the_hash_carries_the_lens_the_competitions_shown_and_the_list_filter(open_page, rules_url):
     page = open_page(rules_url)
     _view(page, "combined-list")
-    page.select_option("#panel-1 .lens-select", "rest_comfort")
-    page.check("#panel-1 .lens-only-box")
-    page.click('#panel-1 .kind-btn[data-kind="cup"]')
+    set_filter(page, "#panel-1 .lens-select", "rest_comfort")
+    set_filter(page, "#panel-1 .lens-only-box")
+    set_filter(page, '#panel-1 .kind-btn[data-kind="cup"]')
     page.fill("#panel-1 .list-filter", "Union")
 
     state = dict(pair.split("=") for pair in _hash(page)[1:].split("&"))
@@ -203,7 +204,7 @@ def test_editing_the_hash_moves_the_page(open_page, report_url):
 def test_back_and_forward_step_through_the_options_and_views(open_page, report_url):
     page = open_page(report_url)
     _view(page, "combined-list")
-    page.select_option("#panel-1 .club-select", "club_a")  # refines the entry, adds none
+    set_filter(page, "#panel-1 .club-select", "club_a")  # refines the entry, adds none
     page.click("#tab-2")
     _view(page, "month-calendar", "#panel-2")
     assert _hash(page).startswith("#option=2&view=month-calendar")
@@ -230,9 +231,9 @@ def test_back_and_forward_step_through_the_options_and_views(open_page, report_u
 def test_choosing_a_club_or_a_day_rewrites_the_entry_instead_of_adding_one(open_page, report_url):
     page = open_page(report_url)
     start = page.evaluate("history.length")
-    page.select_option("#panel-1 .club-select", "club_a")
-    page.select_option("#panel-1 .club-select", "club_b")
-    page.select_option("#panel-1 .lens-select", "consecutive_home_days")
+    set_filter(page, "#panel-1 .club-select", "club_a")
+    set_filter(page, "#panel-1 .club-select", "club_b")
+    set_filter(page, "#panel-1 .lens-select", "consecutive_home_days")
     assert page.evaluate("history.length") == start
 
 
@@ -241,8 +242,8 @@ def test_choosing_a_club_or_a_day_rewrites_the_entry_instead_of_adding_one(open_
 
 def test_every_round_and_fixture_has_one_id_in_every_view(open_page, rules_url):
     page = open_page(rules_url)
-    page.click('#panel-1 .kind-btn[data-kind="cup"]')
-    page.click('#panel-1 .kind-btn[data-kind="european"]')
+    set_filter(page, '#panel-1 .kind-btn[data-kind="cup"]')
+    set_filter(page, '#panel-1 .kind-btn[data-kind="european"]')
     for view in (
         "by-competition",
         "combined-calendar",
@@ -251,7 +252,7 @@ def test_every_round_and_fixture_has_one_id_in_every_view(open_page, rules_url):
         "club-timeline",
     ):
         if view == "club-timeline":
-            page.select_option("#panel-1 .club-select", "club_a")
+            set_filter(page, "#panel-1 .club-select", "club_a")
         _view(page, view)
         if view == "month-calendar":
             page.click('#panel-1 button[data-date="2026-06-06"]')
@@ -330,7 +331,7 @@ def test_opening_a_card_puts_it_in_the_hash_and_changing_anything_else_drops_it(
     assert "target" not in _hash(page)
 
     page.click(f"#{LATE_FIXTURE} .fx-main")
-    page.select_option("#panel-1 .club-select", "club_b")
+    set_filter(page, "#panel-1 .club-select", "club_b")
     assert "target" not in _hash(page)
 
 
@@ -367,7 +368,7 @@ def test_the_export_panel_opens_closes_and_says_what_it_holds(open_page, report_
         "document.activeElement.classList.contains('export-toggle')"
     )
 
-    page.select_option("#panel-1 .club-select", "club_a")
+    set_filter(page, "#panel-1 .club-select", "club_a")
     toggle.click()
     assert "Option 1, Club A: 2 league fixtures" in panel.locator(".export-scope").inner_text()
     assert panel.locator("a").count() == 0  # the raw JSON is linked only when the report names one
@@ -390,7 +391,7 @@ def test_the_csv_reads_back_through_external_schedule(open_page, report_url, tmp
 
 def test_the_csv_follows_the_club_filter_and_is_named_for_it(open_page, report_url, tmp_path):
     page = open_page(report_url)
-    page.select_option("#panel-1 .club-select", "club_a")
+    set_filter(page, "#panel-1 .club-select", "club_a")
     name, path = _download(page, ".export-csv", tmp_path)
     assert name == "test-option-1-club_a.csv"
     loaded, _ = load_external_schedule(path, _world()[0])
@@ -406,8 +407,8 @@ def test_the_csv_holds_league_fixtures_whatever_competitions_are_shown(
     open_page, report_url, tmp_path
 ):
     page = open_page(report_url)
-    page.click('#panel-1 .kind-btn[data-kind="cup"]')
-    page.click('#panel-1 .kind-btn[data-kind="european"]')
+    set_filter(page, '#panel-1 .kind-btn[data-kind="cup"]')
+    set_filter(page, '#panel-1 .kind-btn[data-kind="european"]')
     _, path = _download(page, ".export-csv", tmp_path)
     loaded, _ = load_external_schedule(path, _world()[0])
     assert len(loaded) == 3
@@ -437,7 +438,7 @@ def _events(text):
 
 def _calendar(page, tmp_path, club=None):
     if club:
-        page.select_option("#panel-1 .club-select", club)
+        set_filter(page, "#panel-1 .club-select", club)
     name, path = _download(page, ".export-ics", tmp_path)
     return name, path.read_bytes().decode("utf-8")
 
@@ -568,9 +569,9 @@ def test_calendar_text_is_escaped_and_long_lines_fold_inside_the_75_octet_limit(
 
 def test_an_empty_selection_disables_the_files(open_page, report_url):
     page = open_page(report_url)
-    page.select_option("#panel-1 .club-select", "opp1")
-    page.select_option("#panel-1 .club-select", "club_b")
-    page.click('#panel-1 .kind-btn[data-kind="league"]')
+    set_filter(page, "#panel-1 .club-select", "opp1")
+    set_filter(page, "#panel-1 .club-select", "club_b")
+    set_filter(page, '#panel-1 .kind-btn[data-kind="league"]')
     page.click("#panel-1 .export-toggle")
     assert page.locator("#panel-1 .export-ics").is_disabled()
     assert page.locator("#panel-1 .export-csv").is_enabled()
@@ -617,20 +618,20 @@ def test_a_download_leaves_the_panel_open_the_focus_on_the_button_and_the_note_v
     assert note.is_visible() and note.inner_text() == f"Downloaded {name}."
 
 
-def test_back_keeps_the_folded_rounds_and_puts_focus_on_the_view_radio(open_page, report_url):
+def test_back_keeps_the_folded_rounds_and_puts_focus_on_the_view_control(open_page, report_url):
     page = open_page(report_url + "#view=by-competition", PHONE)
     page.click("#rd-elite-round-1 .round-head, #rd-elite-round-1 > :first-child")
     assert "is-open" in page.locator("#rd-elite-round-1").get_attribute("class")
     _view(page, "combined-list")
     _view(page, "by-competition")
-    # Focus on something the redraw removes, so only the restore can put it back on a radio.
+    # Focus on something the redraw removes, so only the restore can put it back on the view control.
     page.locator("#rd-elite-round-1 .fx-main").first.focus()
-    assert page.evaluate("document.activeElement.classList.contains('view-btn')") is False
+    assert page.evaluate("document.activeElement.classList.contains('view-select')") is False
     page.go_back()
     page.wait_for_timeout(150)
     page.go_back()
     page.wait_for_timeout(150)
     assert _active_view(page) == "by-competition"
     assert "is-open" in page.locator("#rd-elite-round-1").get_attribute("class")
-    assert page.evaluate("document.activeElement.classList.contains('view-btn')")
-    assert page.evaluate("document.activeElement.getAttribute('aria-checked')") == "true"
+    assert page.evaluate("document.activeElement.classList.contains('view-select')")
+    assert page.evaluate("document.activeElement.value") == "by-competition"
