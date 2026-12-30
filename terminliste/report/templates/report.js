@@ -1670,7 +1670,7 @@
       announce(iso);
       ctx.opt.markLens(shown);
       if (moveFocus) cells[iso].focus({ preventScroll: true });
-      shown.scrollIntoView({ block: 'nearest', behavior: REDUCED_MOTION ? 'auto' : 'smooth' });
+      shown.scrollIntoView({ block: 'nearest', behavior: scrollBehavior() });
     }
 
     root.addEventListener('click', function (event) {
@@ -2199,7 +2199,7 @@
       var month = this.panel.querySelector('.month[data-month-key="' + this.leagueStart().slice(0, 7) + '"]');
       if (month && month.previousElementSibling) to = month;
     }
-    to.scrollIntoView({ block: 'start', behavior: REDUCED_MOTION ? 'auto' : 'smooth' });
+    to.scrollIntoView({ block: 'start', behavior: scrollBehavior() });
   };
 
   // The one place the club filter changes. A dual club opens on the timeline;
@@ -3458,7 +3458,7 @@
     var control = node.querySelector('[data-rove]');
     if (!control) node.tabIndex = -1;
     (control || node).focus({ preventScroll: true });
-    node.scrollIntoView({ block: 'center', behavior: REDUCED_MOTION || restoring ? 'auto' : 'smooth' });
+    node.scrollIntoView({ block: 'center', behavior: restoring ? 'auto' : scrollBehavior() });
   };
 
   function flashNode(node) {
@@ -3493,12 +3493,12 @@
   // Scrolls so the drawn view starts just under the sticky bar (the root's
   // scroll-padding keeps it clear).
   Option.prototype.showCalendar = function () {
-    this.panel.querySelector('.view-pane:not([hidden])').scrollIntoView({ block: 'start', behavior: REDUCED_MOTION ? 'auto' : 'smooth' });
+    this.panel.querySelector('.view-pane:not([hidden])').scrollIntoView({ block: 'start', behavior: scrollBehavior() });
   };
 
   Option.prototype.showScore = function () {
     var top = document.querySelector('.overview').getBoundingClientRect().top + window.pageYOffset - 8;
-    window.scrollTo({ top: Math.max(0, top), behavior: REDUCED_MOTION ? 'auto' : 'smooth' });
+    window.scrollTo({ top: Math.max(0, top), behavior: scrollBehavior() });
   };
 
   Option.prototype.render = function () {
@@ -4105,7 +4105,7 @@
     if (!e.target.closest || !e.target.closest('.compare-open')) return;
     var compare = document.querySelector('details.compare');
     compare.open = true;
-    compare.scrollIntoView({ block: 'start', behavior: REDUCED_MOTION ? 'auto' : 'smooth' });
+    compare.scrollIntoView({ block: 'start', behavior: scrollBehavior() });
     compare.querySelector('summary').focus({ preventScroll: true });
   });
 
@@ -4430,6 +4430,24 @@
   var filtersOpenAt = 0;
   // A filter change redraws the page, which may move it; that is not the reader scrolling away.
   var filtersSettleUntil = 0;
+  // Nor is a jump's own smooth scroll, so a panel opened while one runs stays open (#285).
+  var gliding = false;
+  var glideStill = 0;
+  function scrollBehavior() {
+    if (REDUCED_MOTION) return 'auto';
+    glideStill = 0;
+    if (!gliding) {
+      gliding = true;
+      var last = window.pageYOffset;
+      requestAnimationFrame(function watch() {
+        glideStill = window.pageYOffset === last ? glideStill + 1 : 0;
+        last = window.pageYOffset;
+        if (glideStill < 10) requestAnimationFrame(watch);
+        else gliding = false;
+      });
+    }
+    return 'smooth';
+  }
   function setFilters(bar, open, refocus) {
     var toggle = bar.querySelector('.filters-toggle');
     var fields = bar.querySelector('.bar-fields');
@@ -4457,7 +4475,7 @@
   window.addEventListener('scroll', function () {
     var bar = document.querySelector('.controls.filters-open');
     if (!bar) return;
-    if (Date.now() < filtersSettleUntil) filtersOpenAt = window.pageYOffset;
+    if (gliding || Date.now() < filtersSettleUntil) filtersOpenAt = window.pageYOffset;
     // Focusing a select can nudge the page a little; only a real scroll closes.
     else if (Math.abs(window.pageYOffset - filtersOpenAt) > FILTER_SCROLL_SLACK) setFilters(bar, false);
   }, { passive: true });

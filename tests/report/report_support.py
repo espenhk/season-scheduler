@@ -280,13 +280,9 @@ def press_view(page, name: str, panel: str = ".panel:not([hidden])") -> None:
     page.locator(f"{panel} .view-select").select_option(name)
 
 
-def set_filter(page, selector: str, value: str | None = None) -> None:
-    """Changes one filter as a reader does: opens the Filters panel, picks or presses, and
-    closes it again, so it is not left over the view (#283)."""
-    scope = selector.split()[0] if selector.startswith("#panel") else ".panel:not([hidden])"
-    toggle = page.locator(f"{scope} .filters-toggle")
-    assert toggle.is_visible()
-    # A jump still smooth-scrolling would close the panel as soon as it opened.
+def settle(page) -> None:
+    """Waits until the page has stopped scrolling and every scroll event has reached it: a late
+    one closes the Filters panel (#285)."""
     page.evaluate(
         """() => new Promise(done => {
           let last = window.scrollY, still = 0;
@@ -298,13 +294,58 @@ def set_filter(page, selector: str, value: str | None = None) -> None:
           requestAnimationFrame(tick);
         })"""
     )
+
+
+def open_filters(page, panel: str = ".panel:not([hidden])") -> None:
+    """Opens a panel's Filters panel, if it is not open already."""
+    from playwright.sync_api import expect
+
+    toggle = page.locator(f"{panel} .filters-toggle")
+    expect(toggle).to_be_visible()
+    settle(page)
     # Pressed by script: Playwright's own click scrolls the page to get a stuck bar out from
     # under the root's scroll padding, which a reader's tap does not.
     if toggle.get_attribute("aria-expanded") != "true":
         toggle.dispatch_event("click")
+    settle(page)
+    expect(toggle).to_have_attribute("aria-expanded", "true")
+    expect(page.locator(f"{panel} .bar-fields")).to_be_visible()
+
+
+def press(control) -> None:
+    """Clicks a control where it is drawn. ``locator.click`` may scroll the page first, which
+    closes the Filters panel the control is in (#285)."""
+    from playwright.sync_api import expect
+
+    expect(control).to_be_visible()
+    expect(control).to_be_enabled()
+    settle(control.page)
+    # A control low in the open panel is scrolled to within the panel, never the page.
+    control.evaluate(
+        """e => {
+          const fields = e.closest('.bar-fields');
+          if (!fields) return;
+          const box = e.getBoundingClientRect(), view = fields.getBoundingClientRect();
+          fields.scrollTop += Math.max(0, box.bottom - view.bottom) - Math.max(0, view.top - box.top);
+        }"""
+    )
+    box = control.bounding_box()
+    x, y = box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
+    assert control.evaluate(
+        "(e, at) => e.contains(document.elementFromPoint(at[0], at[1]))", [x, y]
+    ), f"{control} is off screen or covered at {x:.0f}, {y:.0f}"
+    control.page.mouse.click(x, y)
+
+
+def set_filter(page, selector: str, value: str | None = None) -> None:
+    """Changes one filter as a reader does: opens the Filters panel, picks or presses, and
+    closes it again, so it is not left over the view (#283)."""
+    scope = selector.split()[0] if selector.startswith("#panel") else ".panel:not([hidden])"
+    toggle = page.locator(f"{scope} .filters-toggle")
+    open_filters(page, scope)
     control = page.locator(selector)
     if value is None:
-        control.click()
+        press(control)
     else:
         control.select_option(value)
     if toggle.get_attribute("aria-expanded") == "true":

@@ -14,7 +14,15 @@ import pytest
 sync_api = pytest.importorskip("playwright.sync_api")
 axe_api = pytest.importorskip("axe_playwright_python.sync_playwright")
 
-from report_support import DAY, control_label, open_summaries, press_view, set_filter  # noqa: E402
+from report_support import (  # noqa: E402
+    DAY,
+    control_label,
+    open_filters,
+    open_summaries,
+    press,
+    press_view,
+    set_filter,
+)
 
 VIEWS = (
     "by-competition",
@@ -70,12 +78,6 @@ def _violations(page, label):
     return found
 
 
-def _open_filters(page, panel):
-    toggle = page.locator(f"{panel} .filters-toggle")
-    if toggle.is_visible() and toggle.get_attribute("aria-expanded") != "true":
-        toggle.click()
-
-
 def _walk_the_page(page, club="club_a"):
     """Visits each option and view, opening what a reader opens, and axe-checks every state."""
     found = _violations(page, "opened")
@@ -86,11 +88,13 @@ def _walk_the_page(page, club="club_a"):
             found += _violations(page, "option 2")
         found += _violations(page, f"{panel} folded")
         open_summaries(page)
+        open_filters(page, panel)
         for kind in ("cup", "european"):
-            _open_filters(page, panel)
             button = page.locator(f'{panel} .kind-btn[data-kind="{kind}"]')
             if button.get_attribute("aria-pressed") != "true":
-                button.click()
+                press(button)
+        # Closed again, or it lies over the view's own controls.
+        page.press("body", "Escape")
         page.evaluate(
             "p => document.querySelectorAll(p + ' .cols details.item, ' + p + ' .section-list > details')"
             ".forEach(d => { d.open = true; })",
@@ -118,18 +122,19 @@ def _walk_the_page(page, club="club_a"):
                     panel,
                 )
             elif view == "club-timeline":
-                _open_filters(page, panel)
-                page.select_option(f"{panel} .club-select", club)
+                set_filter(page, f"{panel} .club-select", club)
                 body.locator(".tl-main").first.click()
             elif view == "ground":
                 body.locator(".ground-select").select_option(index=1)
             found += _violations(page, f"{panel} {view}")
         page.evaluate("p => document.querySelector(p + ' .controls').scrollIntoView()", panel)
-        _open_filters(page, panel)
+        open_filters(page, panel)
         cups = page.locator(f'{panel} .kind-btn[data-kind="cup"]')
-        cups.click()
+        press(cups)
         found += _violations(page, f"{panel} filters and chips")
-        cups.click()
+        # Again: axe scrolls what it measures, which may have closed the panel.
+        open_filters(page, panel)
+        press(cups)
         page.press("body", "Escape")
         page.click(f"{panel} .legend-toggle")
         found += _violations(page, f"{panel} legend")
@@ -284,8 +289,8 @@ def test_names_read_in_order_with_separators(browser, rules_url):
 
 def test_the_competitions_reset_chip_name_holds_its_visible_text(browser, rules_url):
     page = _open(browser, rules_url, viewport="phone")
-    _open_filters(page, "#panel-1")
-    page.locator('#panel-1 .kind-btn[data-kind="cup"]').click()
+    open_filters(page, "#panel-1")
+    press(page.locator('#panel-1 .kind-btn[data-kind="cup"]'))
     chip = page.locator('#panel-1 .kind-clear[data-kind="cup"]')
     assert chip.is_visible()
     _assert_name_holds_visible_text(chip)

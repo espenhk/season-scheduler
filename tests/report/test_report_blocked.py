@@ -15,6 +15,7 @@ from report_support import (  # noqa: E402
     _report_url,
     _world,
     control_label,
+    open_filters,
     set_filter,
 )
 
@@ -155,9 +156,7 @@ def test_a_closed_ground_is_listed_but_greys_nothing(calendar):
 
 
 def _pick(page, control, value):
-    toggle = page.locator("#panel-1 .filters-toggle")
-    if toggle.get_attribute("aria-expanded") != "true":
-        toggle.click()
+    open_filters(page, "#panel-1")
     page.select_option(f"#panel-1 {control}", value)
 
 
