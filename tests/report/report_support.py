@@ -286,6 +286,18 @@ def set_filter(page, selector: str, value: str | None = None) -> None:
     scope = selector.split()[0] if selector.startswith("#panel") else ".panel:not([hidden])"
     toggle = page.locator(f"{scope} .filters-toggle")
     assert toggle.is_visible()
+    # A jump still smooth-scrolling would close the panel as soon as it opened.
+    page.evaluate(
+        """() => new Promise(done => {
+          let last = window.scrollY, still = 0;
+          const tick = () => {
+            still = window.scrollY === last ? still + 1 : 0;
+            last = window.scrollY;
+            if (still < 10) requestAnimationFrame(tick); else done();
+          };
+          requestAnimationFrame(tick);
+        })"""
+    )
     # Pressed by script: Playwright's own click scrolls the page to get a stuck bar out from
     # under the root's scroll padding, which a reader's tap does not.
     if toggle.get_attribute("aria-expanded") != "true":
