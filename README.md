@@ -372,6 +372,22 @@ the date alone and settles the pairing on the schedule it returns, which is then
 scored as usual. A fallback entry and a move alternative show the ground of the
 match they move, not of the other one.
 
+### Home ties take the ground
+
+A cup or European tie drawn at home (`CupTie.home: true`, or the home leg of a
+European tie's `home_leg`) takes a ground for its day (#277): the tie's
+`venue` (`first_leg_venue` for a European first leg), else the team's home ground
+(`rounds/home_ties.py`). Nothing is taken by an away tie, or where the side is not
+drawn yet.
+
+- A tie the team is sure to play bars every other league match from the ground:
+  `venue_double_booking` breaks, no solver offers the day, and no fallback or
+  alternative date lands there. The team's own league matches are already held off
+  by `cup_round_conflict` and `european_commitment_conflict`.
+- A tie played only if the team advances leaves the day open. A league match there
+  is exposed, like any contingent clash: it needs a fallback (off that ground) for
+  `contingency_coverage`, and a fallback prefers a ground no such tie may take.
+
 ## Data model
 
 ```
@@ -480,9 +496,9 @@ alternating from the fourth round on, except the final, always at neutral
 ground (Ullevål stadion) — see `_venue_type` in `cup_schedule.py`. Once a draw
 is made, a round's `ties` name the opponent (`possible_opponents` for the winner
 of a tie still to be played), the side and, where it is not the usual one, the
-ground; `draw_date` says when a draw still to come is made (#275). This changes
-what the page shows, not the dates the rules see: cup and European ties book no
-ground. A club knocked out of a cup gets no entry for the later rounds. A season lists which competitions of each
+ground; `draw_date` says when a draw still to come is made (#275). A tie changes
+no date, but a home one takes its ground (see "Home ties take the ground"
+below). A club knocked out of a cup gets no entry for the later rounds. A season lists which competitions of each
 kind it holds under `competitions` (leagues) and `cup_competitions` (cups)
 respectively; the two are kept separate because only the former is fed to
 the round-robin/solver pipeline — a cup is resolved once, up front, and the
@@ -1016,7 +1032,8 @@ and any value other than its weight needs a branch in `rule_lines`, both in `rul
 
 **Hard** (`terminliste/scoring/hard.py`) — a schedule with any of these
 present is not feasible, full stop:
-`min_rest_days`, `blackout_dates`, `venue_double_booking`, `club_home_clash`,
+`min_rest_days`, `blackout_dates`, `venue_double_booking` (one match per ground
+per day, a certain home cup or European tie counting as one, #277), `club_home_clash`,
 `leg_ordering`, `fixed_requirement`, `one_match_per_team_per_day`,
 `main_day_layout` (the main-day kickoffs above, #249),
 `cup_round_conflict`, `european_commitment_conflict` (a team's league

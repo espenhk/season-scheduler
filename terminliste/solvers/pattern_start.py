@@ -21,6 +21,7 @@ from itertools import combinations
 
 from ..model.grounds import Grounds
 from ..model.schema import Competition
+from ..rounds.home_ties import home_ties
 from ..rounds.round_robin import generate_fixtures
 from ..scoring.base import HARD_PENALTY
 from ..slot_planner import SlotPlan
@@ -124,6 +125,7 @@ def _build_objective(
     ]
     venue_blackouts = season.venue_blacked_out_dates
     grounds = Grounds(world, season)
+    ties = home_ties(world, season, request.commitments)
 
     for league in leagues:
         pattern, plan = patterns[league.id], slot_plans[league.id]
@@ -134,6 +136,11 @@ def _build_objective(
                 day
                 for day in venue_blackouts.get(world.team(team).home_venue, ())
                 if grounds.closed(grounds.of(team, day), day)
+            }
+            blocked |= {
+                tie.date
+                for tie in ties.ties
+                if tie.certain and tie.team_id != team and tie.venue == grounds.of(team, tie.date)
             }
             for position in range(len(league.teams)):
                 if grass is not None and world.home_venue_of(team).surface == "grass":

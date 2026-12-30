@@ -214,7 +214,7 @@
       uid: uid, key: e.c + '-' + e.d + '-' + e.t, venueId: e.g || '',
       kind: european ? 'european' : 'cup', date: e.d, time: '', comp: e.c,
       clubs: [home.club], teams: [e.t], home: home, away: null, versus: e.o || 'TBD', round: e.n,
-      venue: e.vl, moves: [], noFallback: null, certain: e.s
+      venue: e.vl, moves: [], noFallback: null, certain: e.s, foes: e.f || []
     }, null, null, null);
   }
 
@@ -1084,7 +1084,7 @@
     var round = node.closest('.round.collapsible');
     if (round && !round.classList.contains('is-open')) round.setOpen(true);
     var section = node.closest('details');
-    while (section && section.closest('.pane-body')) {
+    while (section && section.closest('.pane-body, .preseason')) {
       section.open = true;
       section = section.parentElement.closest('details');
     }
@@ -1380,12 +1380,14 @@
         }
         if (!team || teamDays[iso + '|' + team]) return;
         var grounds = [DATA.teams[team].venue].concat(DATA.teams[team].alt || []);
-        if (!grounds.every(function (ground) { return groundClosures(iso, ground).length; })) return;
+        if (!grounds.every(function (ground) { return groundClosures(iso, ground).length || tiesAt(iso, ground).length; })) return;
         var reasons = [];
+        var taken = false;
         grounds.forEach(function (ground) {
           groundClosures(iso, ground).forEach(function (c) { if (reasons.indexOf(c[2]) === -1) reasons.push(c[2]); });
+          tiesAt(iso, ground).forEach(function (tie) { taken = true; reasons.push(tie[2]); });
         });
-        found.push({ league: league.name, ground: true, why: reasons.join('; ') });
+        found.push({ league: league.name, ground: true, state: taken ? 'taken' : 'closed', why: reasons.join('; ') });
       });
       return found;
     }
@@ -1394,13 +1396,18 @@
       return (DATA.closures.venues[ground] || []).filter(function (c) { return c[0] <= iso && iso <= c[1]; });
     }
 
+    // Cup and European ties sure to be played at `ground` that day.
+    function tiesAt(iso, ground) {
+      return (DATA.taken[ground] || []).filter(function (tie) { return tie[0] === iso && tie[3]; });
+    }
+
     // "Blocked for Eliteserien and Toppserien: Constitution Day", one per reason. A closed ground
     // only rules out a home match, and names the league when the club's other team is unaffected.
     function blockLines(blocks) {
       var lines = [];
       blocks.forEach(function (block) {
         var same = lines.filter(function (line) { return line.why === block.why && line.ground === block.ground; })[0];
-        if (!same) lines.push(same = { why: block.why, ground: block.ground, who: [], leagues: [] });
+        if (!same) lines.push(same = { why: block.why, ground: block.ground, state: block.state, who: [], leagues: [] });
         same.who.push(block.who);
         same.leagues.push(block.league);
       });
@@ -1408,13 +1415,13 @@
       return lines.map(function (line) {
         if (!line.ground) return 'Blocked for ' + line.who.join(' and ') + ': ' + line.why;
         var which = line.leagues.length < teams ? ' (' + line.leagues.join(' and ') + ')' : '';
-        return 'No home match for ' + DATA.clubNames[ctx.club] + which + ': ground closed (' + line.why + ')';
+        return 'No home match for ' + DATA.clubNames[ctx.club] + which + ': ground ' + line.state + ' (' + line.why + ')';
       });
     }
 
     // What is shut on the day: the leagues first, then single grounds, which grey nothing.
     function closedList(iso) {
-      var grounds = Object.keys(DATA.closures.venues);
+      var grounds = Object.keys(DATA.closures.venues).concat(Object.keys(DATA.taken).filter(function (id) { return !DATA.closures.venues[id]; }));
       if (ctx.club) {
         var own = [];
         teamsOf(ctx.club).forEach(function (id) { own = own.concat(DATA.teams[id].venue, DATA.teams[id].alt || []); });
@@ -1423,6 +1430,7 @@
       var lines = blockLines(blocksOn(iso)).map(function (text) { return ['day-block', text]; });
       grounds.forEach(function (ground) {
         groundClosures(iso, ground).forEach(function (c) { lines.push(['day-shut', DATA.venues[ground] + ' closed: ' + c[2]]); });
+        tiesAt(iso, ground).forEach(function (tie) { lines.push(['day-shut', DATA.venues[ground] + ' taken: ' + tie[2]]); });
       });
       if (!lines.length) return null;
       var list = el('ul', 'day-closed');
@@ -2006,7 +2014,7 @@
         if ((move.venueId || groundOf(fx)) === ground) ghosts.push(move);
       });
     });
-    // Two league matches on a day, or one on a closed day, collide; cup and European dates are conditional.
+    // A league match collides with another on the day, a closure, or a tie sure to be played here.
     var taken = {};
     matches.forEach(function (fx) { if (fx.kind === 'league') taken[fx.date] = (taken[fx.date] || 0) + 1; });
     function closedFor(fx) {
@@ -2036,11 +2044,19 @@
         row = tag(groundRow('match', fx.date, shortDate(fx.date), groundMatch(fx)), fx);
         row.removeAttribute('id');
         var closed = closedFor(fx);
-        if (closed || (fx.kind === 'league' && taken[fx.date] > 1)) {
+        var ties = (DATA.taken[ground] || []).filter(function (tie) { return tie[0] === fx.date; });
+        var tied = fx.kind === 'league' && ties.some(function (tie) { return tie[3]; });
+        if (closed || tied || (fx.kind === 'league' && taken[fx.date] > 1)) {
           clashes++;
           row.classList.add('ground-clash');
-          row.lastChild.appendChild(el('span', 'ground-note ground-word', closed ? 'Collision: the ground is closed this day.' : 'Collision: two matches this day.'));
+          row.lastChild.appendChild(el('span', 'ground-note ground-word', closed ? 'Collision: the ground is closed this day.' :
+            tied ? 'Collision: a cup or European tie has the ground this day.' : 'Collision: two matches this day.'));
         }
+        ties.forEach(function (tie) {
+          if (fx.kind === 'league' || tie[1] !== fx.teams[0]) return;
+          row.lastChild.appendChild(el('span', 'ground-note', tie[3] ? 'Takes the ground: no league match here this day.' :
+            'Takes the ground only if they advance; a league match here this day would then move.'));
+        });
       } else {
         var move = item.move;
         var said = move.gone
@@ -2356,11 +2372,11 @@
   }
 
   // "Tue 19 Jan", with home or away, the opponent and the condition where known.
-  function legWords(fx, unconditioned) {
+  function legWords(fx, unconditioned, unnamed) {
     var words = [shortDate(fx.date)];
     if (fx.home.shape === 'square') words.push('home');
     else if (fx.home.shape === 'diamond') words.push('away');
-    if (fx.versus && fx.versus.indexOf('TBD') !== 0) words.push(versusText(fx));
+    if (!unnamed && fx.versus && fx.versus.indexOf('TBD') !== 0) words.push(versusText(fx));
     var condition = !unconditioned && conditionWords(fx);
     if (condition) words.push('(' + condition + ')');
     return words.join(' ');
@@ -2369,8 +2385,25 @@
   // A round with more clubs than this folds their names.
   var PRESEASON_NAMES = 4;
 
+  // The away entries that are the other side of a home cup tie, by the home entry's uid,
+  // so a tie between two tracked clubs is listed once (#277).
+  function otherSides(list) {
+    var found = {};
+    list.forEach(function (home) {
+      if (home.kind !== 'cup' || home.home.shape !== 'square' || !home.foes.length) return;
+      var aways = list.filter(function (away) {
+        return away.kind === 'cup' && away.comp === home.comp && away.round === home.round && away.date === home.date &&
+          away.home.shape === 'diamond' && home.foes.indexOf(away.teams[0]) !== -1 && away.foes.indexOf(home.teams[0]) !== -1;
+      });
+      if (aways.length) found[home.uid] = aways;
+    });
+    return found;
+  }
+
   // The cup and European ties before the first league round, a block of their own above
-  // the season views: by competition and round, one line per team (#272).
+  // the season views: by competition and round, one line per tie (#272). A round of
+  // several lines folds to its name and count, and the rounds reached only by advancing
+  // fold together.
   Option.prototype.renderPreseason = function () {
     var box = this.panel.querySelector('.preseason');
     var state = this.state;
@@ -2383,8 +2416,12 @@
     box.hidden = !shown.length;
     if (!shown.length) return;
     shown.sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : a.uid - b.uid; });
+    var sides = otherSides(shown);
+    var listed = [];
+    Object.keys(sides).forEach(function (uid) { listed = listed.concat(sides[uid]); });
     var rounds = [];
     shown.forEach(function (fx) {
+      if (listed.indexOf(fx) !== -1) return;
       var name = fx.round.replace(/ \((first|second) leg\)$/, '');
       var round = rounds.filter(function (r) { return r.comp === fx.comp && r.name === name; })[0];
       if (!round) rounds.push(round = { comp: fx.comp, name: name, first: fx, teams: [] });
@@ -2393,6 +2430,9 @@
       team.legs.push(fx);
     });
     var list = el('ul');
+    function maybe(round) { return round.teams.every(function (team) { return team.legs.every(conditionWords); }); }
+    var later = rounds.filter(maybe);
+    var laterList = el('ul');
     rounds.forEach(function (round) {
       // Teams that share their dates and opponents share their words.
       var lines = [];
@@ -2400,7 +2440,11 @@
         // A condition all the legs share is said once, after them.
         var condition = conditionWords(team.legs[0]);
         var shared = team.legs.every(function (fx) { return conditionWords(fx) === condition; });
-        var said = team.legs.map(function (fx) { return legWords(fx, shared); }).join(', ') +
+        // Legs against one opponent name it once, after both.
+        var once = team.legs.length > 1 && team.legs.every(function (fx) { return fx.versus === team.legs[0].versus; }) &&
+          team.legs[0].versus.indexOf('TBD') !== 0;
+        var said = team.legs.map(function (fx) { return legWords(fx, shared, once); }).join(', ') +
+          (once ? ' ' + versusText(team.legs[0]) : '') +
           (shared && condition ? ' (' + condition + ')' : '');
         var draw = /^TBD \((draw .*)\)$/.exec(team.legs[0].versus);
         if (draw) said += ', ' + draw[1];
@@ -2408,9 +2452,22 @@
         if (!line) lines.push(line = { said: said, teams: [] });
         line.teams.push(team);
       });
+      var fold = round.teams.length > 1 && lines.length > 1;
       // A European round's name says what it is; a cup round needs its cup.
       // With more than one tie in a round, each has a line of its own.
-      var item = append(el('li'), round.first.kind === 'cup' ? competitionTag(round.first) : null, el('b', '', ' ' + round.name));
+      var head = el(fold ? 'summary' : 'span');
+      append(head, round.first.kind === 'cup' ? competitionTag(round.first) : null, el('b', '', ' ' + round.name));
+      var item = el('li');
+      var body = fold ? append(el('details'), head) : append(item, head);
+      if (fold) {
+        // Over several days a round is not that many ties on its first one: say so, and count clubs.
+        var spread = round.teams.some(function (team) { return team.legs.some(function (fx) { return fx.date !== round.first.date; }); });
+        var count = spread ? round.teams.reduce(function (n, team) { return n + 1 + (sides[team.legs[0].uid] || []).length; }, 0) + ' clubs' :
+          round.teams.length + ' ties';
+        head.appendChild(document.createTextNode(', ' + (spread ? 'from ' : '') + shortDate(round.first.date) + ': ' + count +
+          (maybe(round) ? ' (if they advance)' : '')));
+        item.appendChild(body);
+      }
       lines.forEach(function (line) {
         var names = el('span');
         line.teams.forEach(function (team, i) {
@@ -2418,18 +2475,23 @@
           var node = append(el('span', 'pre-team'), marker(who), document.createTextNode(' ' + who.full));
           // Each tie keeps its own element, so a link or a count finds it.
           team.legs.forEach(function (fx) { node = tag(append(el('span'), node), fx); });
+          (sides[team.legs[0].uid] || []).forEach(function (fx) { node = tag(append(el('span'), node), fx); });
           append(names, node, document.createTextNode(i < line.teams.length - 1 ? ', ' : ''));
         });
         if (line.teams.length > PRESEASON_NAMES) {
-          append(item, append(el('details'), el('summary', '', line.teams.length + ' clubs: ' + line.said), names));
-        } else if (lines.length > 1) {
-          append(item, append(el('div'), names, document.createTextNode(': ' + line.said)));
+          append(body, append(el('details'), el('summary', '', line.teams.length + ' clubs: ' + line.said), names));
+        } else if (fold || lines.length > 1) {
+          append(body, append(el('div'), names, document.createTextNode(': ' + line.said)));
         } else {
-          append(item, document.createTextNode(' · '), names, document.createTextNode(': ' + line.said));
+          append(body, document.createTextNode(' · '), names, document.createTextNode(': ' + line.said));
         }
       });
-      list.appendChild(item);
+      (later.length > 1 && later.indexOf(round) !== -1 ? laterList : list).appendChild(item);
     });
+    if (later.length > 1) {
+      var words = 'If they advance, from ' + shortDate(later[0].first.date) + ': ' + later.length + ' more rounds';
+      list.appendChild(append(el('li'), append(el('details'), el('summary', '', words), laterList)));
+    }
     append(box, el('h3', '', 'Before the league starts'),
       el('p', '', 'No opponent, or “v TBD”: not drawn yet.'),
       list);

@@ -555,6 +555,11 @@ def _validate_european_rounds(competition: Competition) -> list[str]:
                     f"competition {competition.id!r} round {round_.id!r} lists {tie.team!r} twice"
                 )
             seen_teams.add(tie.team)
+            if tie.opponent != "TBD" and tie.possible_opponents:
+                errors.append(
+                    f"competition {competition.id!r} round {round_.id!r} tie for {tie.team!r}: "
+                    f"has both opponent and possible_opponents"
+                )
             # A team's own day becomes a commitment, so it has to be one of the leg's (#268).
             for name, day, leg in (
                 ("first_leg_date", tie.first_leg_date, round_.first_leg),

@@ -42,6 +42,7 @@ from ..model.loader import World
 from ..model.schema import WEEKDAYS, Fixture, Match
 from ..model.slots import RoundSlot, max_compatible_slots, slots_compatible
 from ..rounds.commitments import CommitmentSet
+from ..rounds.home_ties import home_ties
 from ..rounds.kickoff import assign_kickoff_times, away_road_hours
 from ..scoring.base import evaluate
 from ..slot_planner import CONTINGENT_FREE_TEAMS, SlotPlan, contingent_slot_cost
@@ -249,6 +250,7 @@ class _Problem:
             request.replan.frozen_keys if request.replan else (),
         )
         self.commitments = request.commitments
+        self.ties = home_ties(request.world, request.season, request.commitments)
         self.frame = request.frame or SeasonFrame.from_resolved(
             request.world, request.cup_schedules, request.commitments
         )
@@ -311,7 +313,13 @@ class _Problem:
         """Days of `slot` on which `home` can host `away`."""
         key = (league.id, home, away, slot)
         if key not in self._days:
-            days = [d for d in slot.days if league.calendar.is_allowed(d, self.grounds.of(home, d))]
+            days = [
+                d
+                for d in slot.days
+                if league.calendar.is_allowed(d, ground := self.grounds.of(home, d))
+                # Another team's certain cup or European tie takes the ground (#277).
+                and not self.ties.blocking(ground, d, (home, away))
+            ]
             days = _commitment_clear(days, _Sides(home, away), self.commitments)
             self._days[key] = tuple(days)
         return self._days[key]

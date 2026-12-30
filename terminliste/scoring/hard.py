@@ -21,6 +21,7 @@ from ..model.schema import (
     Match,
 )
 from ..rounds.commitments import Commitment, CommitmentSet, CommitmentSource
+from ..rounds.home_ties import HomeTie, HomeTies
 from .base import Constraint, ConstraintResult, EvalContext, Event, ScheduleIndex
 
 
@@ -190,13 +191,15 @@ class VenueDoubleBooking:
     """One venue cannot host two matches on the same day.
 
     Judged on the ground each match is played on, so it binds any two teams,
-    of one club or not.
+    of one club or not. A home cup or European tie a team is sure to play
+    counts as a match at its ground (#277).
     """
 
     delta_scope: ClassVar[str | None] = "venue_date"
     id: str = "venue_double_booking"
     kind: str = "hard"
     weight: float = 1.0
+    ties: HomeTies = field(default_factory=HomeTies)
 
     def evaluate(self, index: ScheduleIndex, ctx: EvalContext) -> ConstraintResult:
         count = 0
@@ -204,13 +207,29 @@ class VenueDoubleBooking:
         events: list[Event] = []
 
         for (venue_id, day), matches in index.by_venue_date.items():
-            if len(matches) < 2:
+            tie = self._tie_taking(venue_id, day, matches)
+            if len(matches) < 2 and tie is None:
                 continue
             # Three matches at one venue is two clashes, not one.
             clashes = len(matches) - 1
             count += clashes
             penalty -= self.weight * clashes
-            if ctx.detail:
+            if tie is not None:
+                count += 1
+                penalty -= self.weight
+                if ctx.detail:
+                    names = ", ".join(
+                        f"{ctx.world.team_label(m.home_team)} v {ctx.world.team_label(m.away_team)}"
+                        for m in matches
+                    )
+                    events.append(
+                        Event(
+                            delta=-self.weight,
+                            detail=f"{tie.reason(ctx.world)} on {day}: {names}",
+                            match_keys=tuple(m.key for m in matches),
+                        )
+                    )
+            if ctx.detail and clashes:
                 names = ", ".join(
                     f"{ctx.world.team_label(m.home_team)} v {ctx.world.team_label(m.away_team)}"
                     for m in matches
@@ -224,6 +243,20 @@ class VenueDoubleBooking:
                 )
 
         return ConstraintResult(self.id, "hard", penalty, count, events)
+
+    def _tie_taking(self, venue_id: str, day: date, matches: list[Match]) -> HomeTie | None:
+        if not self.ties.at(venue_id, day):
+            return None
+        teams = {t for m in matches for t in (m.home_team, m.away_team)}
+        return self.ties.blocking(venue_id, day, teams)
+
+    def tie_clashes(self, index: ScheduleIndex) -> Iterator[tuple[Match, HomeTie]]:
+        """Every match on a ground another team's tie takes that day."""
+        for (venue_id, day), matches in index.by_venue_date.items():
+            tie = self._tie_taking(venue_id, day, matches)
+            if tie is not None:
+                for match in matches:
+                    yield match, tie
 
 
 @dataclass
