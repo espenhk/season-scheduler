@@ -21,6 +21,8 @@ from terminliste.scoring.base import EvalContext, evaluate  # noqa: E402
 from terminliste.solvers.base import Candidate, SolverResult  # noqa: E402
 
 EARLY = date(2026, 4, 8)
+# A round before the league played over two days.
+SPREAD = (date(2026, 4, 15), date(2026, 4, 16))
 # Club A's women host a league match this day; their men's tie takes the same ground.
 LEAGUE_DAY = date(2026, 6, 7)
 FREE_DAY = date(2026, 6, 20)
@@ -42,6 +44,14 @@ def url(tmp_path_factory):
                 CupTie(team="a_w", opponent="Molde", home=False),
             ],
         ),
+        (
+            "r5",
+            SPREAD[0],
+            [
+                CupTie(team="opp_w", opponent="Lyn", home=False),
+                CupTie(team="b_w", opponent="Grei", home=False),
+            ],
+        ),
         ("r2", LEAGUE_DAY, [CupTie(team="a_m", opponent="Odd", home=True)]),
         ("r3", MAYBE_DAY, [CupTie(team="b_w", opponent="Brann", home=True)]),
         ("r4", FREE_DAY, [CupTie(team="a_m", opponent="Start", home=True)]),
@@ -53,14 +63,18 @@ def url(tmp_path_factory):
         round_ = f.cup_round(round_id, forced_date=day)
         round_.ties = ties
         cup_rounds.append(round_)
-        placements.append(f.cup_placement(round_id, {t.team: day for t in ties}))
+        dates = {t.team: day for t in ties}
+        if round_id == "r5":
+            dates["b_w"] = SPREAD[1]
+        placements.append(f.cup_placement(round_id, dates))
     world.competitions["cup1"] = f.competition("cup1", teams, format="cup", cup_rounds=cup_rounds)
     commitments = f.commitment_set(
         *(
             f.commitment(
                 tie.team,
-                day,
-                hard=round_id != "r3",
+                SPREAD[1] if (round_id, tie.team) == ("r5", "b_w") else day,
+                # Club B's men may yet miss the tie Club A's are sure to play.
+                hard=round_id != "r3" and (round_id, tie.team) != ("r1", "b_m"),
                 source="cup",
                 competition_id="cup1",
                 node_id=f"{tie.team}/cup1/{round_id}",
@@ -97,18 +111,32 @@ def page(browser, url):
 def test_a_round_before_the_league_folds_and_lists_a_tie_between_two_clubs_once(page):
     press_view(page, "combined-calendar")
     block = page.locator("#panel-1 .preseason")
-    summary = block.locator("summary").first
-    assert "Round" not in block.inner_text().replace(summary.inner_text(), "")
+    first = block.locator("li").first
+    summary = first.locator("summary")
     assert summary.inner_text().endswith("Wed 8 Apr: 3 ties")
     assert block.locator(".pre-team").first.is_hidden()
     summary.click()
-    lines = block.locator("li div").all_inner_texts()
+    lines = first.locator("div").all_inner_texts()
     assert len(lines) == 3
     assert [line for line in lines if "Club B" in line] == [
         line for line in lines if "home v Club B" in line
     ]
     # Both sides of the merged tie keep an element of their own.
-    assert block.locator("[data-uid]").count() == 4
+    assert first.locator("[data-uid]").count() == 4
+
+
+def test_a_condition_on_the_line_is_about_the_club_the_line_names(page):
+    press_view(page, "combined-calendar")
+    first = page.locator("#panel-1 .preseason li").first
+    first.locator("summary").click()
+    [line] = [t for t in first.locator("div").all_inner_texts() if "home v Club B" in t]
+    assert "if they advance" not in line
+
+
+def test_a_folded_round_over_several_days_counts_clubs_from_its_first_day(page):
+    press_view(page, "combined-calendar")
+    summaries = page.locator("#panel-1 .preseason summary").all_inner_texts()
+    assert [s for s in summaries if s.endswith("from Wed 15 Apr: 2 clubs")]
 
 
 def test_the_ground_view_shows_a_tie_taking_the_ground(page):

@@ -2446,9 +2446,6 @@
         var said = team.legs.map(function (fx) { return legWords(fx, shared, once); }).join(', ') +
           (once ? ' ' + versusText(team.legs[0]) : '') +
           (shared && condition ? ' (' + condition + ')' : '');
-        // The other side's condition, where this side has none of its own.
-        var theirs = (sides[team.legs[0].uid] || []).map(conditionWords).filter(Boolean)[0];
-        if (theirs && !condition) said += ' (' + theirs + ')';
         var draw = /^TBD \((draw .*)\)$/.exec(team.legs[0].versus);
         if (draw) said += ', ' + draw[1];
         var line = lines.filter(function (l) { return l.said === said; })[0];
@@ -2463,7 +2460,11 @@
       var item = el('li');
       var body = fold ? append(el('details'), head) : append(item, head);
       if (fold) {
-        head.appendChild(document.createTextNode(', ' + shortDate(round.first.date) + ': ' + round.teams.length + ' ties' +
+        // Over several days a round is not that many ties on its first one: say so, and count clubs.
+        var spread = round.teams.some(function (team) { return team.legs.some(function (fx) { return fx.date !== round.first.date; }); });
+        var count = spread ? round.teams.reduce(function (n, team) { return n + 1 + (sides[team.legs[0].uid] || []).length; }, 0) + ' clubs' :
+          round.teams.length + ' ties';
+        head.appendChild(document.createTextNode(', ' + (spread ? 'from ' : '') + shortDate(round.first.date) + ': ' + count +
           (maybe(round) ? ' (if they advance)' : '')));
         item.appendChild(body);
       }
