@@ -214,7 +214,7 @@ def test_every_month_is_the_same_calendar_and_the_jump_lands_on_the_league(phone
     assert phone.locator("#panel-1 .preseason").is_hidden()
     body = phone.locator('#panel-1 .view-pane[data-view="month-calendar"] .pane-body')
     months = body.locator(".month")
-    assert months.locator("h3").all_inner_texts()[:2] == ["April 2026", "June 2026"]
+    assert body.locator(".month > h3").all_inner_texts()[:2] == ["April 2026", "June 2026"]
     # April holds only a cup tie: the same head and week rows as the league's June.
     for month in (months.nth(0), months.nth(1)):
         assert month.locator(".month-grid-head span").count() == 7

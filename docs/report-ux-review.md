@@ -158,3 +158,23 @@ blocked for that league, and catch-up midweeks are not blocked. A club or the Me
 narrows the leagues to those shown. A closed ground greys nothing, as away matches stay possible:
 the detail lists it, and with a club picked says "No home match" when every ground the team has is
 closed and the team does not play that day. The ground view's closed rows are dimmed alike.
+
+
+## Schedule controls (#283)
+
+30 December 2026, from the owner on a phone: the bar above the schedule was hard to navigate,
+"More" did not say what it opened, and nothing showed or cleared an active filter.
+
+| Before | Now |
+|---|---|
+| "More", opening views, a jump, legend, export and filters together | "Filters", with a count, opening only filters (Show, Teams, Club, Highlight rule) |
+| An active filter showed as text in place of the badge | A chip for each under the bar ("Brann ×", "Cups hidden ×", "Rule: … ×"), then "Clear all"; one row that scrolls sideways |
+| Four view tabs, two more views inside "More" | "View", a native list of all six, a few words on each |
+| Legend in the bar or the panel | "What do the colours mean?" beside the month's key, at the top of the other views |
+| Export in the bar or the panel | "Export this schedule" at the schedule's foot |
+| "↑ Options" in the bar or the panel | The dock's jump button, once the reader is in the schedule |
+| "Only matching", greyed until a rule was picked | "Hide other matches", there once a rule is picked |
+
+The filters sit behind the button at every width. The month picker and the rule-points tick
+stay where they were. At 390 px the bar is 106 px with no filter on (110 before) and 154 px
+with the chip row; on a desktop it is 48 px and 79 px (89 and 114 before).

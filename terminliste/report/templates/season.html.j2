@@ -368,7 +368,7 @@
   .all-soft .neutral-list { font-size: 13px; color: var(--muted); margin: 0; }
   .hard-ok { margin: 8px 0 10px; font-size: 13px; }
   .hard-ok > summary { cursor: pointer; color: var(--good-ink); font-weight: 600; }
-  .legend-dots, .key-short, .round-tools { display: none; }
+  .legend-dots, .round-tools { display: none; }
   .round-toggle { all: unset; }
   .item-body { padding: 0 8px 10px 16px; }
   .item .name { font-weight: 600; font-size: 14px; }
@@ -470,8 +470,8 @@
   .fairness-bar .ffill { display: block; background: var(--accent); height: 100%; border-radius: 4px; }
   .fairness-bar .fcount { text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); }
 
-  /* -- sticky bar: option summary, view toggle, filters, legend --
-     Stacking order: bar (10) < tooltips (20). The legend popover lives inside the bar. */
+  /* -- sticky bar: option summary, view, filters and their chips --
+     Stacking order: bar (10) < tooltips (20). The filter panel lives inside the bar. */
   .controls {
     position: sticky; top: 0; z-index: 10;
     /* No wider than the page's narrowest gutter, or it scrolls sideways. */
@@ -479,12 +479,14 @@
     background: var(--panel); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line);
     box-shadow: 0 3px 8px rgba(0, 0, 0, 0.06);
     display: grid; gap: 6px 14px; align-items: center;
-    grid-template-columns: auto auto minmax(0, 1fr);
-    grid-template-areas: "sum actions views" "filt filt filt";
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas: "sum views actions";
   }
-  /* With its "before moves" note the score is too wide to share a row with the views. */
-  .controls:has(.bar-summary .before-moves:not([hidden])) {
-    grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "sum actions" "views views" "filt filt";
+  /* With its "before moves" note the score takes a narrow bar's first row to itself. */
+  @media (max-width: 900px) {
+    .controls:has(.bar-summary .before-moves:not([hidden])) {
+      grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "sum sum" "views actions";
+    }
   }
   .bar-summary { grid-area: sum; display: flex; align-items: baseline; gap: 8px; white-space: nowrap; min-width: 0; }
   .bar-opt { font-weight: 700; font-size: 14px; overflow: hidden; text-overflow: ellipsis; }
@@ -499,16 +501,23 @@
   }
   .bar-btn:hover, .bar-btn[aria-expanded="true"] { border-color: var(--accent); color: var(--accent); }
   .bar-btn:focus-visible, .chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-  .filters-toggle, .bar-extra { display: none; }
-  .bar-filters { grid-area: filt; display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }
-  .bar-fields { display: contents; }
-  .bar-chips { display: flex; gap: 6px; flex-wrap: wrap; min-width: 0; }
+  /* An overlay below the bar, so opening the filters never makes the bar tall. */
+  .bar-fields { display: none; }
+  .controls.filters-open .bar-fields {
+    display: grid; gap: 8px; position: absolute; right: 8px; top: 100%; width: min(440px, calc(100% - 16px));
+    max-height: 62vh; overflow-y: auto; padding: 10px; background: var(--panel); border: 1px solid var(--line);
+    border-radius: 0 0 8px 8px; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+  }
+  /* One row however many filters are on; the padding leaves the focus ring room. */
+  .bar-chips { grid-column: 1 / -1; display: flex; gap: 6px; overflow-x: auto; min-width: 0; padding: 4px; margin: -4px; scrollbar-width: thin; }
   .chip {
-    font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; max-width: 100%;
+    font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; flex: none; max-width: 100%;
     border: 1px solid var(--accent); background: var(--tint-accent); color: var(--accent);
     padding: 2px 10px; border-radius: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   }
+  .bar-chips[hidden], .chip[hidden] { display: none; }
   .chip:hover { background: var(--accent); color: var(--on-accent); }
+  .bar-chips .filters-clear { background: var(--panel); border-color: var(--control-line); color: var(--ink); text-decoration: underline; }
   /* Competitions shown: a pressed button carries a tick as well as its tint. */
   .kind-filter { display: flex; flex-wrap: nowrap; gap: 4px; align-items: center; font-size: 12.5px; }
   .kind-label { color: var(--muted); font-weight: 600; margin-right: 2px; }
@@ -516,8 +525,6 @@
     font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; white-space: nowrap;
     border: 1px solid var(--line); background: var(--panel); color: var(--ink); padding: 1px 8px; border-radius: 14px;
   }
-  /* The clear chip is for the folded bar, where the chips stand for the filters. */
-  .kind-clear { display: none; }
   /* The line above a view that names what is hidden, and its button. */
   .kind-hint { margin: 10px 0 0; font-size: 12.5px; color: var(--muted); }
   .kind-hint-btn {
@@ -530,30 +537,33 @@
   .kind-btn[aria-pressed="true"] { border-color: var(--accent); background: var(--tint-accent); color: var(--accent); }
   .kind-btn[aria-pressed="true"]::before { content: "✓ "; }
   .kind-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-  .chip[hidden] { display: none; }
-  .legend-wrap { display: contents; }
+  /* -- the legend beside a view's key, and the export at the schedule's foot -- */
+  .legend-wrap { margin: 8px 0; }
+  .export-wrap { margin: 18px 0 0; }
   .legend-panel, .export-panel {
-    position: absolute; left: var(--panel-pad); top: calc(100% + 6px); width: min(720px, calc(100% - 2 * var(--panel-pad)));
-    max-height: min(70vh, 520px); overflow-y: auto; padding: 4px 14px 14px;
-    background: var(--panel); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+    margin-top: 6px; padding: 4px 14px 14px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px;
   }
+  /* Over the view, not pushing it down, and so not clipped by the pane's own scrolling. */
+  .view-pane:has(.legend-panel:not([hidden])) { overflow: visible; }
+  .legend-panel {
+    position: absolute; left: 0; z-index: 9; box-sizing: border-box; width: min(720px, 100%); max-height: min(70vh, 520px); overflow-y: auto;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+  }
+  .export-panel { max-width: 440px; padding-top: 0; }
   .legend-panel[hidden], .export-panel[hidden] { display: none; }
-  .export-panel h3 { margin: 12px 0 0; font-size: 13px; }
   .legend-panel h3 { margin: 12px 0 0; font-size: 13px; }
   .legend-panel .legend { margin-top: 8px; }
   .legend-panel .flag-legend { margin-top: 0; }
-  .export-panel { width: min(440px, calc(100% - 2 * var(--panel-pad))); }
   .export-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
   .export-actions a.bar-btn { text-decoration: none; display: inline-block; }
   .export-actions .bar-btn:disabled { opacity: 0.5; cursor: default; }
   .export-note:empty { display: none; }
   .panel[data-current-view="month-calendar"] .legend-cards { display: none; }
-  .view-toggle { grid-area: views; display: flex; gap: 6px; flex-wrap: wrap; justify-self: start; min-width: 0; max-width: 100%; }
-  .view-btn {
-    border: 1px solid var(--line); background: var(--panel); color: var(--ink);
-    padding: 6px 12px; border-radius: 20px; cursor: pointer; font-size: 12.5px; font-weight: 600;
+  .view-pick { grid-area: views; display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 13px; color: var(--muted); }
+  .view-pick select {
+    font: inherit; font-weight: 600; flex: 1 1 auto; min-width: 0; max-width: 340px; padding: 5px 8px; border-radius: 6px;
+    border: 1px solid var(--control-line); background: var(--panel); color: var(--ink);
   }
-  .view-btn.active { background: var(--ink); color: var(--on-ink); border-color: var(--ink); }
   .club-filter { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
   .club-filter select {
     font: inherit; padding: 5px 8px; border-radius: 6px; border: 1px solid var(--control-line);
@@ -562,9 +572,8 @@
 
   .club-filter select { max-width: 170px; }
   .lens-filter select { max-width: 220px; }
-  .bar-active { display: none; }
   .lens-only { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); }
-  .lens-only:has(input:disabled) { opacity: 0.55; }
+  .lens-only[hidden] { display: none; }
   .round-order { margin: 4px 0 8px; font-size: 12.5px; color: var(--muted); }
   .lens-caption {
     margin-top: 12px; display: flex; gap: 12px; align-items: baseline; flex-wrap: wrap;
@@ -581,10 +590,9 @@
   }
   .lens-link:hover { background: var(--accent); color: var(--on-accent); }
   .lens-link:focus-visible, .occ-row:focus-visible,
-  .lens-select:focus-visible, .lens-only input:focus-visible, .club-select:focus-visible {
+  .lens-select:focus-visible, .lens-only input:focus-visible, .club-select:focus-visible, .view-select:focus-visible {
     outline: 2px solid var(--accent); outline-offset: 2px;
   }
-  .view-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
   /* -- rule lens: what a rule's fixtures look like among the rest --
      Dimmed fixtures stay legible (faded, not hidden); hits get a ring or band
@@ -1038,7 +1046,7 @@
     .panel { border: 0; padding: 0; }
     /* The bar keeps the option's name and score; everything you press or filter by goes. */
     .controls { position: static; display: block; margin: 16px 0 12px; padding: 6px 0; box-shadow: none; break-before: page; }
-    .bar-actions, .view-toggle, .bar-filters, .overview, .dock, .kind-hint, .lens-caption, .month-pick, .move-btns,
+    .bar-actions, .view-pick, .bar-fields, .bar-chips, .pop-wrap, .overview, .dock, .kind-hint, .lens-caption, .month-pick, .move-btns,
     .scope-banner, .list-tools, .day-step, .info-icon, .rules-dialog { display: none; }
     .cal-wrap, .view-pane { overflow: visible; }
     .comp > summary, .view-pane[data-view="combined-list"] thead th { position: static; }
@@ -1068,82 +1076,37 @@
 
   /* -- the sticky bar's targets are full size wherever a thumb may land, without a taller bar -- */{# (#234) #}
   @media (max-width: 600px), (pointer: coarse) {
-    .controls .bar-btn, .controls .view-btn, .controls .kind-btn, .controls .chip, .controls .club-filter select,
-    .controls .lens-only, .scope-banner .chip { min-height: 44px; }
-    .controls .bar-btn, .controls .view-btn, .controls .kind-btn { min-width: 44px; }
-    .controls .lens-only { display: flex; }
+    .controls .bar-btn, .controls .kind-btn, .controls .chip, .controls .view-pick select, .controls .club-filter select,
+    .controls .lens-only, .scope-banner .chip, .pop-wrap .bar-btn { min-height: 44px; }
+    .controls .bar-btn, .controls .kind-btn, .controls .chip { min-width: 44px; }
     .move-choice label { min-height: 44px; }
     .rule-link.value-link { padding: 12px 0; }
     .detail-rules a, .card-hard a { display: inline-block; padding: 12px 0; }
     .move-btn { min-height: 44px; }
   }
 
-  /* -- the folded bar: filters behind a button, on touch screens and narrow windows */{# (#234) #}
+  /* -- touch screens and narrow windows: the view takes a row of its own -- */{# (#234) #}
   @media (max-width: 760px), (pointer: coarse) and (max-width: 1024px) {
     .controls {
       padding: 6px var(--panel-pad); gap: 4px 8px;
       grid-template-columns: minmax(0, 1fr) auto;
-      grid-template-areas: "sum actions" "views views" "filt filt";
+      grid-template-areas: "sum actions" "views views";
     }
+    .view-pick select { max-width: none; }
     .bar-opt { font-size: 12.5px; }
     .bar-score { font-size: 14px; }
-    /* Name over score, so the four 44px buttons fit beside them at 360px. */
+    /* Name over score, so the Filters button fits beside them at 360px. */
     .bar-summary { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0 4px; line-height: 1.25; }
     .bar-opt { grid-column: 1 / -1; white-space: nowrap; }
     .bar-summary .badge { text-transform: none; letter-spacing: 0; font-size: 12px; padding: 1px 6px; justify-self: start; align-self: center; white-space: nowrap; }
-    .bar-actions { gap: 2px; }
-    .bar-btn { padding: 3px 4px; font-size: 12px; }
-    .bar-btn-text, .legend-toggle .caret, .export-toggle .caret { display: none; }
-    .filters-toggle { display: inline-block; }
-    .view-btn[data-view="combined-list"]:not(.active), .view-btn[data-view="by-competition"]:not(.active) { display: none; }
-    .bar-extra { order: -1; display: flex; flex-wrap: wrap; gap: 6px; border-bottom: 1px solid var(--line); padding-bottom: 8px; }
-    .bar-extra .bar-btn { min-height: 44px; padding: 0 12px; }
-    .bar-extra .bar-btn-text, .bar-extra .caret, .bar-extra .key-long { display: inline; }
-    .bar-extra .key-short { display: none; }
-    .bar-extra .legend-panel, .bar-extra .export-panel {
-      position: static; flex: 1 0 100%; width: auto; max-height: none; box-shadow: none;
-    }
-    /* All the views fit one row. */
-    .view-toggle { flex-wrap: nowrap; gap: 2px; width: 100%; }
-    .view-btn { flex: 1 1 0; padding: 4px 0; font-size: 12px; white-space: nowrap; }
-    .controls .view-btn { min-width: 0; border-radius: 8px; }
-    /* No grid row of its own: the closed fields add nothing to the bar's height. */
-    .bar-filters { display: contents; }
-    .bar-fields { display: none; }
-    /* An overlay below the bar, so opening the filters never makes the bar tall. */
-    .controls.filters-open .bar-fields {
-      display: grid; gap: 6px; position: absolute; left: 8px; right: 8px; top: 100%; max-height: 62vh; overflow-y: auto;
-      padding: 10px; background: var(--panel); border: 1px solid var(--line); border-radius: 0 0 8px 8px; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
-    }
-    .kind-filter { gap: 3px; }
+    .bar-btn { padding: 3px 10px; font-size: 12px; }
+    .controls .kind-filter { gap: 3px; }
+    .controls .kind-btn { padding: 1px 6px; }
     .club-filter { min-width: 0; display: grid; grid-template-columns: 96px minmax(0, 1fr); }
     .club-filter select, .lens-filter select { max-width: none; min-width: 0; width: 100%; }
-    /* The active filters head the overlay, each with its remove button. */
-    .bar-chips { order: -1; }
-    .controls.filters-open .kind-clear:not([hidden]) { display: inline-block; }
-    /* The closed bar names the active filters in place of its badge, so it gains no row. */
-    .controls.has-filters .bar-summary { grid-template-columns: minmax(0, 1fr) auto; }
-    .controls.has-filters .bar-summary .badge { display: none; }
-    .controls.has-filters .bar-opt { grid-column: 1; }
-    .controls.has-filters .bar-active {
-      display: block; grid-column: 1 / -1; min-width: 0; overflow: hidden; text-overflow: ellipsis;
-      font-size: 12px; font-weight: 600; color: var(--accent);
-    }
   }
 
   @media (max-width: 600px) {
-    .controls.has-filters .bar-summary { grid-template-columns: minmax(0, 1fr) auto; }
-    .controls.has-filters .bar-summary .badge { display: none; }
-    .controls.has-filters .bar-opt { grid-column: 1; }
-    .controls.has-filters .bar-active {
-      display: block; grid-column: 1 / -1; min-width: 0; overflow: hidden; text-overflow: ellipsis;
-      font-size: 12px; font-weight: 600; color: var(--accent);
-    }
-  }
-
-  @media (max-width: 600px) {
-    /* The bar's labels, small enough for six views and four buttons at 360px. */
-    .controls .bar-btn, .controls .view-btn { font-size: 11.5px; }
     .controls .bar-summary .badge { font-size: 11px; }
     .round { grid-template-columns: 1fr; gap: 4px; }
     .fx { white-space: normal; max-width: 100%; }
@@ -1209,12 +1172,9 @@
     .scoreline { gap: 6px 14px; }
     .total { font-size: 30px; }
 
-    /* Key button and what sits behind it */
-    .key-long { display: none; }
-    .key-short { display: inline; }
+    /* The month's dots are keyed in the legend instead */
     .month-legend { display: none; }
     .panel[data-current-view="month-calendar"] .legend-dots { display: block; }
-    .legend-panel, .export-panel { left: 8px; width: calc(100% - 16px); max-height: min(70vh, 520px); }
     .legend-panel .legend { gap: 6px 14px; }
 
     /* Tap targets: info icons and day cells reach 44 x 44 px; the glyph stays small. */
@@ -1274,7 +1234,7 @@
     .flag { white-space: normal; max-width: 100%; }
     summary { min-height: 44px; align-content: center; }
     /* The sticky bar's own pills and filters stay smaller, so it does not crowd the screen. */
-    .expand-all, .export-actions .bar-btn, .scope-banner .chip, .lens-link, .kind-hint-btn,
+    .expand-all, .export-actions .bar-btn, .pop-wrap .bar-btn, .scope-banner .chip, .lens-link, .kind-hint-btn,
     .day-step button, .cmp-open, .tl-club-btn, .list-filter, .move-choice label { min-height: 44px; }
     .cmp-open, .scope-banner .chip { min-width: 44px; }
     .export-actions a.bar-btn { align-content: center; }
@@ -1844,12 +1804,100 @@
       {% else %}
         <span class="badge fail">{{ option.hard_violations }} hard violation{{ '' if option.hard_violations == 1 else 's' }}</span>
       {% endif %}
-      <span class="bar-active"></span>
     </div>
+    <label class="view-pick">View
+      <select class="view-select">
+        <option value="combined-calendar">Weeks · every match by date</option>
+        <option value="month-calendar">Month · a calendar of days</option>
+        <option value="combined-list">List · one searchable table</option>
+        <option value="by-competition">Rounds · league by league</option>
+        <option value="club-timeline">Club · its two teams side by side</option>
+        <option value="ground">Ground · matches and closed days</option>
+      </select>
+    </label>
     <div class="bar-actions">
-      <button type="button" class="bar-btn back-to-score" aria-label="Back to options"><span aria-hidden="true">↑</span><span class="bar-btn-text"> Options</span></button>
-      <div class="legend-wrap">
-        <button type="button" class="bar-btn legend-toggle" aria-expanded="false" aria-controls="legend-{{ loop.index }}"><span class="key-long">Legend</span><span class="key-short">Key</span><span class="caret"> ▾</span></button>
+      <button type="button" class="bar-btn filters-toggle" aria-expanded="false" aria-controls="filters-{{ loop.index }}">Filters</button>
+    </div>
+    <div class="bar-fields" id="filters-{{ loop.index }}" role="group" aria-label="Filters">
+      {# Competitions shown, by fixture kind; all of them to start with (#267). #}
+      <div class="kind-filter" role="group" aria-label="Competitions shown">
+        <span class="kind-label" aria-hidden="true">Show</span>
+        <button type="button" class="kind-btn" data-kind="league" aria-pressed="true">Leagues</button>
+        <button type="button" class="kind-btn" data-kind="cup" aria-pressed="true">Cups</button>
+        <button type="button" class="kind-btn" data-kind="european" aria-pressed="true">Europe</button>
+      </div>
+      <div class="kind-filter gender-filter" role="group" aria-label="Teams shown">
+        <span class="kind-label" aria-hidden="true">Teams</span>
+        <button type="button" class="kind-btn gender-btn" data-gender="" aria-pressed="true">Both</button>
+        <button type="button" class="kind-btn gender-btn" data-gender="men" aria-pressed="false">Men</button>
+        <button type="button" class="kind-btn gender-btn" data-gender="women" aria-pressed="false">Women</button>
+      </div>
+      <label class="club-filter">
+        Club
+        <select class="club-select">
+          <option value="">All clubs</option>
+          {% for club in all_clubs %}
+          <option value="{{ club.id }}">{{ club.name }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      {# Options are filled in by report.js from the rules this option has fixtures for. #}
+      <label class="club-filter lens-filter">
+        Highlight rule
+        <select class="lens-select"><option value="">No rule</option></select>
+      </label>
+      <label class="lens-only" hidden><input type="checkbox" class="lens-only-box"> Hide other matches</label>
+    </div>
+    {# One chip per filter that differs from the default, each removing it (#283). #}
+    <div class="bar-chips" role="group" aria-label="Active filters" hidden>
+      <button type="button" class="chip club-clear" hidden><span class="chip-text"></span> <span aria-hidden="true">×</span></button>
+      <button type="button" class="chip gender-clear" hidden><span class="chip-text"></span> <span aria-hidden="true">×</span></button>
+      {% for kind, name in [('league', 'Leagues'), ('cup', 'Cups'), ('european', 'Europe')] %}
+      <button type="button" class="chip kind-clear" data-kind="{{ kind }}" aria-label="Remove filter: {{ name }} hidden" hidden>{{ name }} hidden <span aria-hidden="true">×</span></button>
+      {% endfor %}
+      <button type="button" class="chip lens-clear" hidden><span class="chip-text"></span> <span aria-hidden="true">×</span></button>
+      <button type="button" class="chip filters-clear" aria-label="Clear all filters">Clear all</button>
+    </div>
+  </div>
+
+
+  <div class="month-pick">
+    <label>Month <select class="month-select"><option value="">All months</option></select></label>
+    <button type="button" class="bar-btn month-clear" disabled>Clear<span class="sr-only"> the month</span></button>
+    <span class="lens-count" aria-live="polite" hidden></span>
+  </div>
+  <div class="moved-bar moved-bar-schedule" hidden><p class="moved-note"></p><button type="button" class="bar-btn moves-reset">Reset moves</button></div>
+
+  <div class="lens-caption" hidden>
+    <span class="lens-text" role="status"></span>
+  </div>
+
+  {# Fixtures are drawn into each `.pane-body` by report.js from #report-data. #}
+  <div class="preseason" hidden></div>
+
+  <div class="cal-wrap view-pane" data-view="by-competition" hidden>
+    <p class="kind-hint" hidden><span class="kind-hint-text"></span> <button type="button" class="kind-hint-btn"></button></p>
+    <div class="legend-slot"></div>
+    <div class="pane-body"></div>
+  </div>
+
+  <div class="cal-wrap view-pane" data-view="month-calendar" hidden>
+    <p class="kind-hint" hidden><span class="kind-hint-text"></span> <button type="button" class="kind-hint-btn"></button></p>
+    <div class="desc" style="margin-top:8px">
+      Tap a day to list its matches.
+    </div>
+    <label class="points-toggle"><input type="checkbox" class="points-box"> Show rule points on each day</label>
+    {% if option.calendar_legend %}
+    <div class="legend month-legend">
+      {% for comp in option.calendar_legend %}
+      <span><span class="cal-dot {{ comp.cls }}" aria-hidden="true"></span><b>{{ comp.short }}</b> {{ comp.name }}</span>
+      {% endfor %}
+    </div>
+    {% endif %}
+    {# report.js keeps the one legend here, or beside a month's key (#283). #}
+    <div class="legend-slot">
+      <div class="pop-wrap legend-wrap">
+        <button type="button" class="bar-btn legend-toggle" aria-expanded="false" aria-controls="legend-{{ loop.index }}">What do the colours mean?<span class="caret" aria-hidden="true"> ▾</span></button>
         <div class="legend-panel" id="legend-{{ loop.index }}" hidden>
           <div class="legend-cards">
             <h3>Fixture cards</h3>
@@ -1900,10 +1948,42 @@
           {% endif %}
         </div>
       </div>
-      <div class="legend-wrap">
-        <button type="button" class="bar-btn export-toggle" aria-expanded="false" aria-controls="export-{{ loop.index }}">Export<span class="caret"> ▾</span></button>
+    </div>
+    <div class="pane-body"></div>
+  </div>
+
+  <div class="cal-wrap view-pane" data-view="combined-calendar" hidden>
+    <p class="kind-hint" hidden><span class="kind-hint-text"></span> <button type="button" class="kind-hint-btn"></button></p>
+    <div class="desc" style="margin-top:8px">
+      Every match and every cup or European date, in date order. A team reads "v TBD" until
+      the opponent is drawn.
+    </div>
+    <div class="legend-slot"></div>
+    <div class="pane-body"></div>
+  </div>
+
+  <div class="cal-wrap view-pane" data-view="combined-list" hidden>
+    <p class="kind-hint" hidden><span class="kind-hint-text"></span> <button type="button" class="kind-hint-btn"></button></p>
+    <div class="legend-slot"></div>
+    <div class="pane-body"></div>
+  </div>
+
+  <div class="cal-wrap view-pane" data-view="ground" hidden>
+    <p class="desc ground-intro">Every match at one ground by date, beside the days the season closes it, to check for collisions. The filters above do not apply here.
+      {% if events_doc_url %}<a href="{{ events_doc_url }}">Events with no date yet</a> are not listed.{% endif %}</p>
+    <div class="legend-slot"></div>
+    <div class="pane-body"></div>
+  </div>
+
+  <div class="cal-wrap view-pane" data-view="club-timeline" hidden>
+    <p class="kind-hint" hidden><span class="kind-hint-text"></span> <button type="button" class="kind-hint-btn"></button></p>
+    <div class="legend-slot"></div>
+    <div class="pane-body"></div>
+  </div>
+
+      <div class="pop-wrap export-wrap">
+        <button type="button" class="bar-btn export-toggle" aria-expanded="false" aria-controls="export-{{ loop.index }}">Export this schedule<span class="caret"> ▾</span></button>
         <div class="export-panel" id="export-{{ loop.index }}" hidden>
-          <h3>Export this schedule</h3>
           <p class="desc export-scope"></p>
           <div class="export-actions">
             <button type="button" class="bar-btn export-csv">CSV</button>
@@ -1915,122 +1995,6 @@
           <p class="desc export-note" role="status"></p>
         </div>
       </div>
-      <button type="button" class="bar-btn filters-toggle" aria-expanded="false" aria-controls="filters-{{ loop.index }}">More</button>
-    </div>
-    <div class="view-toggle" role="radiogroup" aria-label="View">
-      <button type="button" class="view-btn" role="radio" aria-checked="false" tabindex="-1" data-view="combined-calendar" title="Combined · calendar: every competition, week by week">Weeks</button>
-      <button type="button" class="view-btn" role="radio" aria-checked="false" tabindex="-1" data-view="month-calendar" title="Month calendar">Month</button>
-      <button type="button" class="view-btn" role="radio" aria-checked="false" tabindex="-1" data-view="combined-list" title="Combined · list: one searchable table">List</button>
-      <button type="button" class="view-btn" role="radio" aria-checked="false" tabindex="-1" data-view="by-competition" title="By competition: each league round by round">Rounds</button>
-      <button type="button" class="view-btn" role="radio" aria-checked="false" tabindex="-1" data-view="club-timeline" title="Club timeline: one club’s two teams side by side">Club</button>
-      <button type="button" class="view-btn" role="radio" aria-checked="false" tabindex="-1" data-view="ground" title="Every match at one ground, with its closed days">Ground</button>
-    </div>
-    <div class="bar-filters">
-      <div class="bar-fields" id="filters-{{ loop.index }}">
-        {# Competitions shown, by fixture kind; all of them to start with (#267). #}
-        <div class="kind-filter" role="group" aria-label="Competitions shown">
-          <span class="kind-label" aria-hidden="true">Show</span>
-          <button type="button" class="kind-btn" data-kind="league" aria-pressed="true">Leagues</button>
-          <button type="button" class="kind-btn" data-kind="cup" aria-pressed="true">Cups</button>
-          <button type="button" class="kind-btn" data-kind="european" aria-pressed="true">Europe</button>
-        </div>
-        <div class="kind-filter gender-filter" role="group" aria-label="Teams shown">
-          <span class="kind-label" aria-hidden="true">Teams</span>
-          <button type="button" class="kind-btn gender-btn" data-gender="" aria-pressed="true">Both</button>
-          <button type="button" class="kind-btn gender-btn" data-gender="men" aria-pressed="false">Men</button>
-          <button type="button" class="kind-btn gender-btn" data-gender="women" aria-pressed="false">Women</button>
-        </div>
-        <label class="club-filter">
-          Club
-          <select class="club-select">
-            <option value="">All clubs</option>
-            {% for club in all_clubs %}
-            <option value="{{ club.id }}">{{ club.name }}</option>
-            {% endfor %}
-          </select>
-        </label>
-        {# Options are filled in by report.js from the rules this option has fixtures for. #}
-        <label class="club-filter lens-filter">
-          Highlight rule
-          <select class="lens-select"><option value="">No rule</option></select>
-        </label>
-        <label class="lens-only"><input type="checkbox" class="lens-only-box" disabled> Only matching</label>
-        {# A narrow bar keeps two views, the legend, the export and the way back in here (#267). #}
-        <div class="bar-extra">
-          <button type="button" class="bar-btn more-view" data-view-go="combined-list">List view</button>
-          <button type="button" class="bar-btn more-view" data-view-go="by-competition">Rounds view</button>
-        </div>
-      <div class="bar-chips">
-        <button type="button" class="chip club-clear" hidden><span class="chip-text"></span> <span aria-hidden="true">×</span></button>
-        <button type="button" class="chip gender-clear" hidden><span class="chip-text"></span> <span aria-hidden="true">×</span></button>
-        <button type="button" class="chip lens-clear" hidden><span class="chip-text"></span> <span aria-hidden="true">×</span></button>
-        <button type="button" class="chip kind-clear" hidden><span class="chip-text"></span> <span aria-hidden="true">×</span></button>
-        <a class="chip bar-value rule-link" href="#rules" hidden>Rule and value</a>
-      </div>
-      </div>
-    </div>
-  </div>
-
-
-  <div class="month-pick">
-    <label>Month <select class="month-select"><option value="">All months</option></select></label>
-    <button type="button" class="bar-btn month-clear" disabled>Clear<span class="sr-only"> the month</span></button>
-    <span class="lens-count" aria-live="polite" hidden></span>
-  </div>
-  <div class="moved-bar moved-bar-schedule" hidden><p class="moved-note"></p><button type="button" class="bar-btn moves-reset">Reset moves</button></div>
-
-  <div class="lens-caption" hidden>
-    <span class="lens-text" role="status"></span>
-  </div>
-
-  {# Fixtures are drawn into each `.pane-body` by report.js from #report-data. #}
-  <div class="preseason" hidden></div>
-
-  <div class="cal-wrap view-pane" data-view="by-competition" hidden>
-    <p class="kind-hint" hidden><span class="kind-hint-text"></span> <button type="button" class="kind-hint-btn"></button></p>
-    <div class="pane-body"></div>
-  </div>
-
-  <div class="cal-wrap view-pane" data-view="month-calendar" hidden>
-    <p class="kind-hint" hidden><span class="kind-hint-text"></span> <button type="button" class="kind-hint-btn"></button></p>
-    <div class="desc" style="margin-top:8px">
-      Tap a day to list its matches.
-    </div>
-    <label class="points-toggle"><input type="checkbox" class="points-box"> Show rule points on each day</label>
-    {% if option.calendar_legend %}
-    <div class="legend month-legend">
-      {% for comp in option.calendar_legend %}
-      <span><span class="cal-dot {{ comp.cls }}" aria-hidden="true"></span><b>{{ comp.short }}</b> {{ comp.name }}</span>
-      {% endfor %}
-    </div>
-    {% endif %}
-    <div class="pane-body"></div>
-  </div>
-
-  <div class="cal-wrap view-pane" data-view="combined-calendar" hidden>
-    <p class="kind-hint" hidden><span class="kind-hint-text"></span> <button type="button" class="kind-hint-btn"></button></p>
-    <div class="desc" style="margin-top:8px">
-      Every match and every cup or European date, in date order. A team reads "v TBD" until
-      the opponent is drawn.
-    </div>
-    <div class="pane-body"></div>
-  </div>
-
-  <div class="cal-wrap view-pane" data-view="combined-list" hidden>
-    <p class="kind-hint" hidden><span class="kind-hint-text"></span> <button type="button" class="kind-hint-btn"></button></p>
-    <div class="pane-body"></div>
-  </div>
-
-  <div class="cal-wrap view-pane" data-view="ground" hidden>
-    <p class="desc ground-intro">Every match at one ground by date, beside the days the season closes it, to check for collisions. The filters above do not apply here.
-      {% if events_doc_url %}<a href="{{ events_doc_url }}">Events with no date yet</a> are not listed.{% endif %}</p>
-    <div class="pane-body"></div>
-  </div>
-
-  <div class="cal-wrap view-pane" data-view="club-timeline" hidden>
-    <p class="kind-hint" hidden><span class="kind-hint-text"></span> <button type="button" class="kind-hint-btn"></button></p>
-    <div class="pane-body"></div>
-  </div>
 
 {% if not loop.first %}</template>{% endif %}
 </section>

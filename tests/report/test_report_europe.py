@@ -67,7 +67,7 @@ def page(browser, preseason_url):
 
 
 def _show(page, view):
-    page.click(f'#panel-1 .view-btn[data-view="{view}"]')
+    page.select_option("#panel-1 .view-select", f"{view}")
     hint = page.locator("#panel-1 .kind-hint-btn:visible")
     if hint.count():
         hint.first.click()
@@ -82,8 +82,8 @@ def test_only_conditional_european_entries_are_marked(page):
 
 
 def test_no_view_says_a_tie_is_certain(page):
-    for view in page.locator("#panel-1 .view-btn").evaluate_all(
-        "buttons => buttons.map(b => b.dataset.view)"
+    for view in page.locator("#panel-1 .view-select option").evaluate_all(
+        "items => items.map(o => o.value)"
     ):
         _show(page, view)
         assert "certain" not in page.locator("body").inner_text().lower(), view
@@ -91,7 +91,7 @@ def test_no_view_says_a_tie_is_certain(page):
 
 def test_the_months_of_ties_before_the_league_are_drawn_as_months(page):
     body = _show(page, "month-calendar")
-    headings = body.locator(".month h3").all_inner_texts()
+    headings = body.locator(".month > h3").all_inner_texts()
     assert headings[:2] == ["January 2026", "February 2026"]
     body.locator(f'button[data-date="{CERTAIN.isoformat()}"]').click()
     day = body.locator(".day-details")
