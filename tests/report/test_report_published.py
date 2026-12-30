@@ -167,7 +167,7 @@ def test_provisional_days_are_marked_in_every_view_and_export(built, browser):
     assert "for comparison, not a solver result" in panel.locator(".published-note").inner_text()
     marked = season == "2027"
     for view in ("by-competition", "combined-calendar", "combined-list", "month-calendar"):
-        panel.locator(f'.view-btn[data-view="{view}"]').click()
+        panel.locator(".view-select").select_option(f"{view}")
         # Rounds build their fixtures when opened.
         page.evaluate(
             "() => document.querySelectorAll('.round-toggle[aria-expanded=false]')"
@@ -175,7 +175,7 @@ def test_provisional_days_are_marked_in_every_view_and_export(built, browser):
         )
         mark = ".cal-prov" if view == "month-calendar" else ".prov-tag"
         assert (panel.locator(mark).count() > 0) == marked, view
-    panel.locator('.view-btn[data-view="club-timeline"]').click()
+    panel.locator(".view-select").select_option("club-timeline")
     panel.locator(".tl-club-btn").first.click()
     assert (panel.locator(".prov-tag").count() > 0) == marked
 

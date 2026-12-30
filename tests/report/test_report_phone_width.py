@@ -136,7 +136,7 @@ def states(page):
         _open_details(page)
         for view in VIEWS:
             label = f"option {number}, {view}"
-            _press(page.locator(f'{panel} .view-btn[data-view="{view}"]'))
+            _choose(page.locator(f"{panel} .view-select"), view)
             body = f'{panel} .view-pane[data-view="{view}"]'
             _click_all(page, f"{panel} .round-toggle[aria-expanded=false]")
             _open_details(page)
@@ -218,7 +218,10 @@ def test_the_page_never_scrolls_sideways_on_a_phone(browser, season_url):
         if seen["overflow"] > 0 or seen["past"]:
             found.append(f"{width} px, {state}: +{seen['overflow']} px {seen['past'][:5]}")
         # Tables reflow into cards; only the dense week strip scrolls inside its own box.
-        boxed = [s for s in seen["scrollers"] if not s.endswith("div.strip-cells")]
+        # The filter chips keep to one row and scroll in it (#283).
+        boxed = [
+            s for s in seen["scrollers"] if not s.endswith(("div.strip-cells", "div.bar-chips"))
+        ]
         if boxed:
             found.append(f"{width} px, {state}: scrolls in a box {boxed[:5]}")
     assert not found, "\n".join(found[:40])
@@ -228,7 +231,8 @@ def test_the_page_never_scrolls_sideways_on_a_phone(browser, season_url):
 # and as against links in running text and the badges and names inside a fixture card.
 CONTROLS = (
     ".tab, summary, .move-btn, .dock button, .expand-all, .lens-link, .kind-hint-btn, "
-    ".day-step button, .cmp-open, .month-pick select, .list-filter, .move-choice label"
+    ".day-step button, .cmp-open, .month-pick select, .list-filter, .move-choice label, "
+    ".view-pick select, .filters-toggle, .chip, .pop-wrap .bar-btn, .kind-btn"
 )
 
 

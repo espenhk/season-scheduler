@@ -14,7 +14,7 @@ from pathlib import Path
 
 import factories as f
 import pytest
-from report_support import _FixedTravel, _world, open_summaries, press_view
+from report_support import _FixedTravel, _world, open_summaries, press_view, set_filter
 
 from terminliste.contingency import ContingencyPlanner
 from terminliste.report.render import render_report
@@ -120,7 +120,7 @@ def page(browser, simple_url):
 
 
 def _view(page, name):
-    page.click(f'#panel-1 .view-btn[data-view="{name}"]')
+    page.select_option("#panel-1 .view-select", f"{name}")
     return page.locator(f'#panel-1 .view-pane[data-view="{name}"] .pane-body')
 
 
@@ -350,7 +350,7 @@ def test_no_view_of_a_real_season_shows_a_later_date(browser, season_page):
     page = _open(browser, path.as_uri())
     open_summaries(page)
     panel = "#panel-1"
-    page.locator(f'{panel} .view-btn[data-view="ground"]').click()
+    page.locator(f"{panel} .view-select").select_option("ground")
     grounds = page.eval_on_selector_all(
         f"{panel} .ground-select option", "o => o.map(x => x.value)"
     )
@@ -363,13 +363,13 @@ def test_no_view_of_a_real_season_shows_a_later_date(browser, season_page):
     assert drawn and max(drawn) <= f"{year}-12-31"
     clubs = page.eval_on_selector_all(f"{panel} .club-select option", "o => o.map(x => x.value)")
     for club in filter(None, clubs):
-        page.select_option(f"{panel} .club-select", club)
+        set_filter(page, f"{panel} .club-select", club)
         for view in ("club-timeline", "ground"):
-            page.locator(f'{panel} .view-btn[data-view="{view}"]').click()
-    page.select_option(f"{panel} .club-select", "")
+            page.locator(f"{panel} .view-select").select_option(f"{view}")
+    set_filter(page, f"{panel} .club-select", "")
     words = []
     for view in ("combined-calendar", "month-calendar", "combined-list", "by-competition"):
-        page.locator(f'{panel} .view-btn[data-view="{view}"]').click()
+        page.locator(f"{panel} .view-select").select_option(f"{view}")
         words.append(page.locator(f"{panel} .view-pane[data-view='{view}']").inner_text())
         words += page.eval_on_selector_all(f"{panel} [title]", "n => n.map(x => x.title)")
     page.click(".rules-open")

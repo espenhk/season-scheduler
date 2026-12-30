@@ -8,7 +8,7 @@ from datetime import date
 
 import factories as f
 import pytest
-from report_support import _FixedTravel, _world, control_label
+from report_support import _FixedTravel, _world, control_label, set_filter
 
 from terminliste.contingency import ContingencyPlan, ContingencyPlanner, Fallback
 from terminliste.report.contingency_view import (
@@ -291,7 +291,7 @@ def test_the_badge_tooltip_is_a_from_to_card_with_its_trigger_and_chance(page):
 
 def test_a_ghost_stands_on_the_destination_day_and_is_not_counted(page, moves_url):
     dest = moves_url[1].isoformat()
-    page.click('#panel-1 .view-btn[data-view="by-competition"]')
+    page.select_option("#panel-1 .view-select", "by-competition")
     block = page.locator(
         "#panel-1 .view-pane[data-view='by-competition'] .round", has=page.locator(".fx-ghost")
     )
@@ -306,11 +306,11 @@ def test_a_ghost_stands_on_the_destination_day_and_is_not_counted(page, moves_ur
 
 def test_the_ghost_follows_the_filters_of_its_match(page):
     ghosts = "#panel-1 .view-pane[data-view='by-competition'] .fx-ghost"
-    page.select_option("#panel-1 .club-select", "club_b")
-    page.click('#panel-1 .view-btn[data-view="by-competition"]')
+    set_filter(page, "#panel-1 .club-select", "club_b")
+    page.select_option("#panel-1 .view-select", "by-competition")
     assert page.locator(ghosts).count() == 0
-    page.select_option("#panel-1 .club-select", "club_a")
-    page.click('#panel-1 .view-btn[data-view="by-competition"]')
+    set_filter(page, "#panel-1 .club-select", "club_a")
+    page.select_option("#panel-1 .view-select", "by-competition")
     assert page.locator(ghosts).count() == 1
     assert "1 of 2 fixtures shown" in page.locator("#panel-1 .lens-count").inner_text()
 
@@ -328,7 +328,7 @@ def test_clicking_a_ghost_finds_its_match(page):
 
 def test_the_month_calendar_marks_the_destination_day_and_lists_the_ghost(page, moves_url):
     dest = moves_url[1].isoformat()
-    page.click('#panel-1 .view-btn[data-view="month-calendar"]')
+    page.select_option("#panel-1 .view-select", "month-calendar")
     body = page.locator('#panel-1 .view-pane[data-view="month-calendar"] .pane-body')
     cell = body.locator(f'.cal-day[data-date="{dest}"]')
     assert cell.locator(".cal-move").count() == 1
@@ -459,7 +459,7 @@ def next_week_url(tmp_path_factory):
 def test_the_week_view_puts_a_ghost_in_the_week_of_its_destination(browser, next_week_url):
     page = browser.new_page(viewport={"width": 1280, "height": 900})
     page.goto(next_week_url)
-    page.click('#panel-1 .view-btn[data-view="combined-calendar"]')
+    page.select_option("#panel-1 .view-select", "combined-calendar")
     weeks = page.locator('#panel-1 .view-pane[data-view="combined-calendar"] .round')
     assert weeks.count() == 2
     assert weeks.nth(0).locator(".fx-ghost").count() == 0 and "Week 23" in weeks.nth(0).inner_text()

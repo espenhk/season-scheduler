@@ -14,7 +14,7 @@ import pytest
 sync_api = pytest.importorskip("playwright.sync_api")
 axe_api = pytest.importorskip("axe_playwright_python.sync_playwright")
 
-from report_support import DAY, control_label, open_summaries, press_view  # noqa: E402
+from report_support import DAY, control_label, open_summaries, press_view, set_filter  # noqa: E402
 
 VIEWS = (
     "by-competition",
@@ -126,6 +126,11 @@ def _walk_the_page(page, club="club_a"):
             found += _violations(page, f"{panel} {view}")
         page.evaluate("p => document.querySelector(p + ' .controls').scrollIntoView()", panel)
         _open_filters(page, panel)
+        cups = page.locator(f'{panel} .kind-btn[data-kind="cup"]')
+        cups.click()
+        found += _violations(page, f"{panel} filters and chips")
+        cups.click()
+        page.press("body", "Escape")
         page.click(f"{panel} .legend-toggle")
         found += _violations(page, f"{panel} legend")
         page.click(f"{panel} .legend-toggle")
@@ -153,7 +158,6 @@ def test_axe_finds_no_violations_with_the_export_panel_open_and_a_link_applied(
     page = _open(browser, rules_url, scheme, viewport)
     page.goto(rules_url + "#option=2&view=combined-list&club=club_a")
     page.evaluate("document.querySelector('#panel-2 .controls').scrollIntoView()")
-    _open_filters(page, "#panel-2")
     page.click("#panel-2 .export-toggle")
     found = _violations(page, "export open")
     page.press("body", "Escape")
@@ -195,7 +199,7 @@ def test_headings_never_skip_a_level_in_any_view(kb):
     for view in VIEWS:
         _view(kb, view)
         if view == "club-timeline":
-            kb.select_option("#panel-1 .club-select", "club_a")
+            set_filter(kb, "#panel-1 .club-select", "club_a")
         levels = kb.evaluate(
             "Array.from(document.querySelectorAll('h1,h2,h3,h4,h5,h6'))"
             ".filter(h => h.getClientRects().length).map(h => +h.tagName[1])"
@@ -282,12 +286,13 @@ def test_the_competitions_reset_chip_name_holds_its_visible_text(browser, rules_
     page = _open(browser, rules_url, viewport="phone")
     _open_filters(page, "#panel-1")
     page.locator('#panel-1 .kind-btn[data-kind="cup"]').click()
-    chip = page.locator("#panel-1 .kind-clear")
+    chip = page.locator('#panel-1 .kind-clear[data-kind="cup"]')
     assert chip.is_visible()
     _assert_name_holds_visible_text(chip)
-    assert _accessible_name(chip) == (
-        "Shown: Leagues + Europe, reset competitions shown to Leagues + Cups + Europe"
-    )
+    assert _accessible_name(chip) == "Remove filter: Cups hidden"
+    clear = page.locator("#panel-1 .filters-clear")
+    _assert_name_holds_visible_text(clear)
+    assert _accessible_name(clear) == "Clear all filters"
     page.context_ref.close()
 
 
@@ -309,39 +314,17 @@ def test_each_card_is_a_toggle_button_chosen_from_the_keyboard(kb):
 # -- view switcher ------------------------------------------------------------
 
 
-def test_the_view_switcher_is_a_labelled_radio_group_with_arrow_key_selection(kb):
-    group = kb.get_by_role("radiogroup", name="View")
-    radios = group.get_by_role("radio")
-    assert radios.count() == 6
-
-    def checked():
-        return [
-            r.get_attribute("data-view")
-            for r in radios.all()
-            if r.get_attribute("aria-checked") == "true"
-        ]
-
-    assert checked() == ["combined-calendar"]
-    assert [r.get_attribute("tabindex") for r in radios.all()] == [
-        "0",
-        "-1",
-        "-1",
-        "-1",
-        "-1",
-        "-1",
-    ]
-    radios.first.focus()
-    kb.keyboard.press("ArrowRight")
-    assert checked() == ["month-calendar"]
-    assert kb.evaluate("document.activeElement.dataset.view") == "month-calendar"
+def test_the_view_switcher_is_a_labelled_select_changed_from_the_keyboard(kb):
+    view = kb.get_by_role("combobox", name="View")
+    assert view.locator("option").count() == 6
+    assert view.input_value() == "combined-calendar"
+    view.focus()
+    kb.keyboard.press("m")  # a native list takes the option starting with the letter typed
+    assert view.input_value() == "month-calendar"
     assert kb.locator('#panel-1 .view-pane[data-view="month-calendar"]').is_visible()
+    assert kb.evaluate("document.activeElement.classList.contains('view-select')")
     kb.keyboard.press("End")
-    assert checked() == ["ground"]
-    kb.keyboard.press("ArrowRight")  # wraps
-    assert checked() == ["combined-calendar"]
-    kb.keyboard.press("ArrowLeft")
-    assert checked() == ["ground"]
-    assert [r.get_attribute("tabindex") for r in radios.all()] == ["-1"] * 5 + ["0"]
+    assert view.input_value() == "ground"
 
 
 # -- skip link ----------------------------------------------------------------
@@ -441,7 +424,7 @@ def test_enter_and_space_open_and_close_a_cards_detail_line(kb):
 
 
 def test_a_timeline_card_opens_its_detail_from_the_keyboard_too(kb):
-    kb.select_option("#panel-1 .club-select", "club_a")
+    set_filter(kb, "#panel-1 .club-select", "club_a")
     body = _view(kb, "club-timeline")
     control = body.locator(".tl-main").first
     control.focus()
@@ -528,7 +511,7 @@ def test_edges_and_badges_differ_without_colour(kb):
 
 def test_a_club_scope_rule_row_prints_its_description_where_the_icon_cannot_be_focused(kb):
     open_summaries(kb)
-    kb.select_option("#panel-1 .club-select", "club_a")
+    set_filter(kb, "#panel-1 .club-select", "club_a")
     descriptions = kb.locator("#panel-1 .scope-card summary.top .rule-desc")
     assert descriptions.count() > 0
     for description in descriptions.all():

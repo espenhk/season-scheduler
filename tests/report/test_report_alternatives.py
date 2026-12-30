@@ -7,7 +7,7 @@ from datetime import date
 
 import factories as f
 import pytest
-from report_support import _FixedTravel, _world, open_summaries, press_view
+from report_support import _FixedTravel, _world, open_summaries, press_view, set_filter
 
 from terminliste.alternatives import MoveAlternative
 from terminliste.report.render import render_report
@@ -218,7 +218,7 @@ def test_ticking_updates_the_score_and_rule_figures_and_unticking_restores_them(
 )
 def test_every_list_view_shows_the_moved_date(page, view):
     if view == "club-timeline":
-        page.select_option("#panel-1 .club-select", "club_a")
+        set_filter(page, "#panel-1 .club-select", "club_a")
     body = _view(page, view)
     _boxes(page).first.check()
 
