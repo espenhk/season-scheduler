@@ -74,11 +74,19 @@ def _show(page, view):
     return page.locator(f'#panel-1 .view-pane[data-view="{view}"]')
 
 
-def test_european_entries_are_marked_certain_or_conditional(page):
+def test_only_conditional_european_entries_are_marked(page):
     _show(page, "combined-list")
     lines = page.locator("#panel-1 .preseason li")
-    assert "(certain)" in lines.filter(has_text="Ajax").inner_text()
+    assert "(" not in lines.filter(has_text="Ajax").inner_text()
     assert "(if they advance)" in lines.filter(has_text="po").inner_text()
+
+
+def test_no_view_says_a_tie_is_certain(page):
+    for view in page.locator("#panel-1 .view-btn").evaluate_all(
+        "buttons => buttons.map(b => b.dataset.view)"
+    ):
+        _show(page, view)
+        assert "certain" not in page.locator("body").inner_text().lower(), view
 
 
 def test_the_months_of_ties_before_the_league_are_drawn_as_months(page):
@@ -86,4 +94,10 @@ def test_the_months_of_ties_before_the_league_are_drawn_as_months(page):
     headings = body.locator(".month h3").all_inner_texts()
     assert headings[:2] == ["January 2026", "February 2026"]
     body.locator(f'button[data-date="{CERTAIN.isoformat()}"]').click()
-    assert body.locator(".day-details .cert-tag").inner_text() == "certain"
+    day = body.locator(".day-details")
+    assert "Ajax" in day.inner_text()
+    assert day.locator(".cert-tag").count() == 0
+    assert "certain" not in day.text_content()
+    body.locator(f'button[data-date="{CONDITIONAL.isoformat()}"]').click()
+    assert day.locator(".cert-tag").inner_text() == "if they advance"
+    assert "if they advance" in day.locator(".sr-only").first.text_content()
