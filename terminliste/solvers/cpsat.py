@@ -1963,6 +1963,7 @@ def _uncoverable(model, problem: _Problem, x, orient) -> list[tuple[int, object]
 def _lost(problem: _Problem, lg: _League, fixture: Fixture, day: date) -> bool:
     """Whether `fixture` on `day` is exposed with no day it could ever move to."""
     final = fixture.round_index == lg.rounds - 1
+    venue = problem.grounds.of(fixture.home_team, day)
     found = problem.coverage.options(
         lambda: Match(
             competition_id=lg.id,
@@ -1971,9 +1972,9 @@ def _lost(problem: _Problem, lg: _League, fixture: Fixture, day: date) -> bool:
             leg=fixture.leg,
             round_index=fixture.round_index,
             date=day,
-            venue=problem.grounds.of(fixture.home_team, day),
+            venue=venue,
         ),
-        (lg.id, fixture.home_team, fixture.away_team, final, day),
+        (lg.id, fixture.home_team, fixture.away_team, final, day, venue),
     )
     return found is not None and not found[2]
 

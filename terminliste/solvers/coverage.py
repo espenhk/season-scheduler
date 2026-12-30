@@ -27,7 +27,8 @@ class Coverage:
         self, match_of, key: tuple
     ) -> tuple[Match, tuple[str, ...], list[tuple[date, str]]] | None:
         """`(match, triggers, static fallbacks)` of the exposed match `match_of()` builds,
-        None when it is not exposed. `key` must fix everything static validity reads."""
+        None when it is not exposed. `key` must fix everything exposure and static validity
+        read, the ground included: a tie drawn there exposes a match (#277)."""
         if key not in self._options:
             match = match_of()
             triggers = self.planner.triggers_of(match)
@@ -115,7 +116,14 @@ def add_fallbacks(model, coverage: Coverage, placed, days) -> list[tuple[str, ob
         for day, day_var in days[item.index].items():
             found = coverage.options(
                 lambda item=item, day=day: _match(item, day),
-                (fixture.competition_id, fixture.home_team, fixture.away_team, final, day),
+                (
+                    fixture.competition_id,
+                    fixture.home_team,
+                    fixture.away_team,
+                    final,
+                    day,
+                    item.venue_on(day),
+                ),
             )
             if found is None:
                 continue

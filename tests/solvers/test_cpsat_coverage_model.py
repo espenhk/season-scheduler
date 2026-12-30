@@ -10,7 +10,7 @@ import pytest
 from test_solver_contract import HAS_ORTOOLS, _small_world
 
 from terminliste.model.calendar import build_calendar
-from terminliste.model.schema import ContingencyPolicy, Fixture
+from terminliste.model.schema import ContingencyPolicy, CupTie, Fixture
 from terminliste.model.travel import ApiTravelModel
 from terminliste.scoring.base import EvalContext, ScheduleIndex
 from terminliste.scoring.registry import build_constraints
@@ -47,6 +47,51 @@ def _problem(known_on: date | None = None, rest: int = 3):
         season=season,
         competitions=competitions,
         constraints=constraints,
+        commitments=commitments,
+        ctx=EvalContext(world=world, season=season, travel=ApiTravelModel(world)),
+    )
+    calendar = build_calendar(world, season)
+    return _Problem(request, calendar, resolve_slot_plans(request, calendar))
+
+
+def _tie_problem(*certain: date):
+    """The small world with a guest sharing `m0`'s ground `v0`: maybe at home there on
+    the Sunday, and sure to be on each `certain` day."""
+    from terminliste.solvers.cpsat import _Problem
+
+    world, season, competitions = _small_world()
+    season = season.model_copy(
+        update={
+            "cup_competitions": ["cup"],
+            "contingency_policy": ContingencyPolicy(fallback_kinds=["same_slot"]),
+        }
+    )
+    days = [SUNDAY, *certain]
+    rounds = [f.cup_round(f"r{n}", forced_date=day) for n, day in enumerate(days)]
+    for round_ in rounds:
+        round_.ties = [CupTie(team="guest", opponent="Odd", home=True)]
+    # A women's side, so its cup weekends are not reserved from the men's league.
+    world.clubs["guest"] = f.club("guest", [f.team("guest", "guest", "v0", gender="women")])
+    world.teams["guest"] = world.clubs["guest"].teams[0]
+    world.competitions["cup"] = f.competition("cup", ["guest"], format="cup", cup_rounds=rounds)
+    commitments = f.commitment_set(
+        *(
+            f.commitment(
+                "guest",
+                day,
+                hard=n > 0,
+                source="cup",
+                competition_id="cup",
+                node_id=f"guest/cup/r{n}",
+            )
+            for n, day in enumerate(days)
+        )
+    )
+    request = SolveRequest(
+        world=world,
+        season=season,
+        competitions=competitions,
+        constraints=build_constraints(world, season, competitions, commitments),
         commitments=commitments,
         ctx=EvalContext(world=world, season=season, travel=ApiTravelModel(world)),
     )
@@ -119,6 +164,21 @@ def test_another_match_is_moved_off_the_only_fallback():
     assert not _uncovered(problem, moved)
 
 
+def test_a_match_on_a_conditional_ties_ground_gets_a_fallback_off_certain_ones():
+    friday, monday = SUNDAY - timedelta(days=2), SUNDAY + timedelta(days=1)
+    problem = _tie_problem(SATURDAY, monday)
+    placed = _placed(problem, ("m0", "m1", 0, [SUNDAY]))
+
+    matches = _solve(problem, placed, cover=True)
+
+    plan = problem.coverage.planner.analyse(ScheduleIndex(matches)).plan
+    assert not plan.uncovered
+    assert plan.fallbacks[placed[0].key].date == friday
+
+    taken = _tie_problem(friday, SATURDAY, monday)
+    assert _uncovered(taken, _solve(taken, _placed(taken, ("m0", "m1", 0, [SUNDAY])), cover=True))
+
+
 def test_a_slot_choice_that_cannot_be_covered_is_proven_before_it_is_optimised():
     from ortools.sat.python import cp_model
 
@@ -186,3 +246,25 @@ def test_an_option_breaking_a_hard_rule_is_left_out_when_another_keeps_them_all(
     assert len(scores) == 2
     assert [c.score.feasible for c in result.candidates] == [True]
     assert any("left out for breaking a hard rule" in n for n in result.notes)
+
+
+def test_only_an_unhinted_pass_builds_level_two_with_fallbacks(monkeypatch):
+    from terminliste.solvers import cpsat
+
+    request = replace(_problem().request, time_budget_s=20.0, top_n=1)
+    start = cpsat.CpSatScheduler().solve(request).best
+    real_build = cpsat._build_level_two
+    covers = []
+
+    def build(*args, **kwargs):
+        covers.append(kwargs.get("cover", False))
+        return real_build(*args, **kwargs)
+
+    monkeypatch.setattr(cpsat, "_build_level_two", build)
+
+    cpsat.CpSatScheduler().solve(request)
+    assert covers and covers[0]
+
+    covers.clear()
+    cpsat.CpSatScheduler().solve(replace(request, starts=[start]))
+    assert covers and not any(covers)
