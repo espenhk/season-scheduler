@@ -2645,3 +2645,25 @@ def test_a_day_a_team_plays_only_if_it_advances_is_marked_and_listed(browser, ma
     assert len(lines) == 1
     assert "NM Cup: Round 2 — Club A (50%)" in lines[0]
     page.close()
+
+
+@pytest.mark.parametrize("width", [320, 390])
+def test_no_select_is_small_enough_for_a_phone_to_zoom_in_on(browser, report_url, width):
+    context = browser.new_context(viewport={"width": width, "height": 844}, has_touch=True)
+    page = context.new_page()
+    page.goto(report_url)
+    page.select_option("#panel-1 .view-select", "ground")  # draws the ground's own list
+    sizes = page.evaluate(
+        """() => [...document.querySelectorAll('#panel-1 select')].map(
+             s => [s.className, parseFloat(getComputedStyle(s).fontSize)])"""
+    )
+    assert {name for name, _ in sizes} == {
+        "view-select",
+        "club-select",
+        "lens-select",
+        "month-select",
+        "ground-select",
+    }
+    assert min(size for _, size in sizes) >= 16, sizes
+    assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+    context.close()

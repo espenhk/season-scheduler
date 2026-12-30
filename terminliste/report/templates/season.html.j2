@@ -208,7 +208,6 @@
   .detail-rules { display: block; margin-top: 4px; min-width: 0; white-space: normal; overflow-wrap: anywhere; }
   .detail-rules .lens-link { white-space: normal; max-width: 100%; }
   .detail-rules a { display: inline-block; margin-right: 10px; }
-  .bar-value { display: inline-flex; align-items: center; text-decoration: none; }
   .schedule-start { scroll-margin-top: calc(-1 * var(--bar-h) - 8px); }
   .hardbox {
     margin-top: 22px; padding: 16px 18px; border-radius: 8px;
@@ -1083,6 +1082,8 @@
     .rule-link.value-link { padding: 12px 0; }
     .detail-rules a, .card-hard a { display: inline-block; padding: 12px 0; }
     .move-btn { min-height: 44px; }
+    /* iOS zooms in on a tapped control whose text is under 16px, and stays zoomed (#283). */
+    .controls select, .month-pick select, select.ground-select { font-size: 16px; }
   }
 
   /* -- touch screens and narrow windows: the view takes a row of its own -- */{# (#234) #}
@@ -1807,12 +1808,12 @@
     </div>
     <label class="view-pick">View
       <select class="view-select">
-        <option value="combined-calendar">Weeks · every match by date</option>
+        <option value="combined-calendar">Weeks · matches by date</option>
         <option value="month-calendar">Month · a calendar of days</option>
         <option value="combined-list">List · one searchable table</option>
         <option value="by-competition">Rounds · league by league</option>
-        <option value="club-timeline">Club · its two teams side by side</option>
-        <option value="ground">Ground · matches and closed days</option>
+        <option value="club-timeline">Club · its two teams</option>
+        <option value="ground">Ground · its match days</option>
       </select>
     </label>
     <div class="bar-actions">

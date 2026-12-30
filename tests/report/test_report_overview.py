@@ -130,6 +130,12 @@ def test_a_link_naming_a_team_still_picks_its_side(browser, closed_url):
     page.close()
 
 
+def test_a_desktops_rules_button_opens_at_the_highlighted_rule(page):
+    set_filter(page, "#panel-1 .lens-select", PAIR)
+    page.click(".rules-open")
+    _dialog_entry(page, PAIR)
+
+
 def test_a_badge_leads_to_its_rules_value_and_the_rule_back_to_its_matches(page):
     page.select_option("#panel-1 .view-select", "combined-list")
     page.locator(f'#panel-1 .fx-table .flag[data-rule="{PAIR}"]').first.click()

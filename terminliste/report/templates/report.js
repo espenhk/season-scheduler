@@ -417,8 +417,6 @@
   var HOVER_NONE = window.matchMedia('(hover: none)').matches;
   // The width below which the page is laid out for a phone (matches the stylesheet's phone rules).
   var PHONE = window.matchMedia('(max-width: 600px)');
-  // Touch screens and narrow windows (matches the stylesheet's two-row bar).
-  var FOLDED = window.matchMedia('(max-width: 760px), (pointer: coarse) and (max-width: 1024px)');
   var flagTip = null;
   var flagTipOwner = null;
 
@@ -3713,9 +3711,9 @@
     }
   }
 
-  // With the filters folded this is the way from a highlighted rule to its value.
+  // The way from a highlighted rule to its value, wherever the reader has scrolled to.
   document.querySelector('.rules-open').addEventListener('click', function () {
-    openRules(FOLDED.matches ? option(current).state.rule : '');
+    openRules(option(current).state.rule);
   });
   rulesDialog.addEventListener('close', shelveRules);
   window.addEventListener('beforeprint', function () {
