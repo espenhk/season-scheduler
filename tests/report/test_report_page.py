@@ -35,8 +35,11 @@ from report_support import (  # noqa: E402
     control_label,
     leagues_only,
     open_by_round,
+    open_filters,
+    press,
     press_view,
     set_filter,
+    settle,
 )
 
 
@@ -339,15 +342,7 @@ def touch_page(browser, report_url):
     context.close()
 
 
-def _open_filters(page, panel="#panel-1"):
-    """Expands the phone bar's collapsed filter fields (the button is hidden on desktop)."""
-    toggle = page.locator(f"{panel} .filters-toggle")
-    if toggle.is_visible() and toggle.get_attribute("aria-expanded") != "true":
-        toggle.click()
-
-
 def _lens(page, rule, panel="#panel-1"):
-    _open_filters(page, panel)
     set_filter(page, f"{panel} .lens-select", rule)
 
 
@@ -832,10 +827,10 @@ def test_each_filter_that_is_on_has_a_chip_that_removes_it(browser, report_url, 
     chips = page.locator("#panel-1 .bar-chips button:visible")
     assert toggle.inner_text() == "Filters" and chips.count() == 0
 
-    toggle.click()
+    open_filters(page, "#panel-1")
     page.select_option("#panel-1 .club-select", "club_a")
-    page.click('#panel-1 .gender-btn[data-gender="women"]')
-    page.click('#panel-1 .kind-btn[data-kind="cup"]')
+    press(page.locator('#panel-1 .gender-btn[data-gender="women"]'))
+    press(page.locator('#panel-1 .kind-btn[data-kind="cup"]'))
     hide = page.locator("#panel-1 .lens-only")
     assert hide.is_hidden()
     page.select_option("#panel-1 .lens-select", PAIR)
@@ -1565,7 +1560,6 @@ def _events(n):
 
 
 def test_the_club_scorecard_and_timeline_fit_a_phone_without_overflow(touch_page):
-    _open_filters(touch_page)
     set_filter(touch_page, "#panel-1 .club-select", "club_a")
     assert touch_page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
     touch_page.locator("#panel-1 .scope-card").scroll_into_view_if_needed()
@@ -1608,7 +1602,6 @@ def test_the_score_explanation_and_club_breakdown_fit_a_phone_without_overflow(b
     page.on("pageerror", lambda e: problems.append(str(e)))
     page.goto(report_url)
     open_by_round(page)
-    _open_filters(page)
     set_filter(page, "#panel-1 .club-select", "club_a")
     page.click("#panel-1 .how-scored > summary")
     assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
@@ -1659,7 +1652,6 @@ def test_the_club_breakdown_is_a_card_per_rule_on_a_phone(browser, report_url):
     page = context.new_page()
     page.goto(report_url)
     open_by_round(page)
-    _open_filters(page)
     set_filter(page, "#panel-1 .club-select", "club_a")
     page.locator("#panel-1 .scope-breakdown > summary").click()
     table = "#panel-1 .scope-breakdown table.breakdown"
@@ -2042,7 +2034,7 @@ def test_reveal_lifts_a_competition_switched_off_to_show_its_fixture(page):
 
 def test_the_competition_chips_and_grouped_views_fit_a_phone_without_overflow(touch_page):
     page = touch_page
-    _open_filters(page)
+    open_filters(page)
     _show_cups_and_europe(page)
     for name in ("by-competition", "combined-calendar", "combined-list", "month-calendar"):
         _view(page, name)
@@ -2078,7 +2070,6 @@ def test_a_phone_counts_the_competitions_switched_off_and_its_chip_brings_them_b
     page = touch_page
     page.evaluate("document.querySelector('#panel-1 .filters-clear').click()")
     assert page.text_content("#panel-1 .filters-toggle") == "Filters"
-    _open_filters(page)
     set_filter(page, '#panel-1 .kind-btn[data-kind="cup"]')
     assert page.text_content("#panel-1 .filters-toggle") == "Filters · 1"
     chip = page.locator('#panel-1 .kind-clear[data-kind="cup"]')
@@ -2093,7 +2084,7 @@ def test_a_phone_counts_the_competitions_switched_off_and_its_chip_brings_them_b
     assert label_fits
     chip.click()
     assert page.locator("#panel-1 .bar-chips").is_hidden()
-    _open_filters(page)
+    open_filters(page)
     assert page.get_attribute('#panel-1 .kind-btn[data-kind="cup"]', "aria-pressed") == "true"
 
 
@@ -2396,14 +2387,13 @@ def test_a_phone_opens_on_the_month_calendar_and_a_desktop_on_the_rounds(phone, 
 
 
 def test_no_view_scrolls_sideways_on_a_phone_with_everything_open(phone):
-    _open_filters(phone)
+    open_filters(phone)
     _show_cups_and_europe(phone)
     for view in PHONE_VIEWS:
         body = _view(phone, view)
         for button in body.locator(".expand-all").all():
             button.tap()
         assert _scroll_overflow(phone) <= 0, view
-    _open_filters(phone)
     set_filter(phone, "#panel-1 .club-select", "club_a")
     for view in PHONE_VIEWS:
         _view(phone, view)
@@ -2501,8 +2491,8 @@ def test_a_phone_folds_each_round_under_its_summary_and_expand_all_opens_them(ph
 def test_a_fold_the_reader_opened_survives_a_redraw(phone):
     body = _view(phone, "by-competition")
     body.locator(".round.collapsible").nth(1).locator(".round-toggle").tap()
-    _open_filters(phone)
-    phone.locator("#panel-1 .kind-btn[data-kind='cup']").tap()  # redraws the view
+    open_filters(phone)
+    press(phone.locator("#panel-1 .kind-btn[data-kind='cup']"))  # redraws the view
     assert (
         phone.locator("#panel-1 .round.collapsible .round-toggle[aria-expanded='true']").count()
         == 1
@@ -2510,7 +2500,6 @@ def test_a_fold_the_reader_opened_survives_a_redraw(phone):
 
 
 def test_a_club_filter_opens_the_rounds_on_a_phone(phone):
-    _open_filters(phone)
     set_filter(phone, "#panel-1 .club-select", "club_b")
     body = _view(phone, "by-competition")
     assert body.locator(".round.collapsible.is-open").count() == body.locator(".round").count()
@@ -2583,7 +2572,6 @@ def test_choosing_a_club_opens_its_rounds_after_collapse_all(phone):
     body.locator(".expand-all").tap()
     body.locator(".expand-all").tap()  # collapse all
     assert body.locator(".round.is-open").count() == 0
-    _open_filters(phone)
     set_filter(phone, "#panel-1 .club-select", "club_b")
     body = _view(phone, "by-competition")
     assert body.locator(".round.collapsible.is-open").count() == body.locator(".round").count() > 0
@@ -2666,4 +2654,35 @@ def test_no_select_is_small_enough_for_a_phone_to_zoom_in_on(browser, report_url
     }
     assert min(size for _, size in sizes) >= 16, sizes
     assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+    context.close()
+
+
+def test_filters_opened_while_a_jump_is_still_scrolling_stay_open(browser, report_url):
+    context = browser.new_context(viewport={"width": 390, "height": 844}, has_touch=True)
+    page = context.new_page()
+    page.goto(report_url)
+    page.evaluate("window.scrollTo(0, document.documentElement.scrollHeight)")
+    settle(page)
+    # Jump, and press Filters at the first frame the page has moved: all in the page, so a
+    # slow machine cannot let the scroll finish first.
+    at_press = page.evaluate(
+        """() => new Promise(done => {
+          const from = window.scrollY;
+          document.querySelector('.dock-schedule').click();
+          const tick = () => {
+            if (window.scrollY === from) return requestAnimationFrame(tick);
+            document.querySelector('#panel-1 .filters-toggle').click();
+            done(window.scrollY);
+          };
+          requestAnimationFrame(tick);
+        })"""
+    )
+    settle(page)
+    # The jump went on well past what would close the panel, had the reader scrolled it.
+    assert abs(page.evaluate("window.scrollY") - at_press) > 100
+    toggle = page.locator("#panel-1 .filters-toggle")
+    assert toggle.get_attribute("aria-expanded") == "true"
+    # The reader's own scroll, once the jump is over, still closes it.
+    page.evaluate("window.scrollBy(0, window.scrollY > 300 ? -200 : 200)")
+    sync_api.expect(toggle).to_have_attribute("aria-expanded", "false")
     context.close()
