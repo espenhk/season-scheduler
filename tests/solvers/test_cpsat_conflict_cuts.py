@@ -108,7 +108,7 @@ def _fake_level_two(monkeypatch, conflict, seen, clock=None):
 
     from terminliste.solvers import cpsat
 
-    def build(cp, problem, placed, previous_dates, relax):
+    def build(cp, problem, placed, previous_dates, relax, cover=False):
         seen.append((previous_dates, relax))
         keys = {(p.fixture.competition_id, p.fixture.round_index) for p in placed}
         model = cp_model.CpModel()
@@ -118,7 +118,7 @@ def _fake_level_two(monkeypatch, conflict, seen, clock=None):
             model.Add(flag == 0)
         if clock is not None:
             clock[0] += 100
-        return SimpleNamespace(model=model)
+        return SimpleNamespace(model=model, lost=[])
 
     monkeypatch.setattr(cpsat, "_build_level_two", build)
 

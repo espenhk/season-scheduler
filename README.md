@@ -255,7 +255,8 @@ time" below.
     (#12). Level 1 puts each league's rounds in the planner's typed slots
     and orients every pairing home or away (breaks, home/away balance and
     dual-club home weekends are objective terms); Level 2 picks a match day
-    per fixture inside its slot. Hard rules carry assumption literals, so an
+    per fixture inside its slot, and with it a fallback date for each match a
+    later cup or UEFA round may displace (`coverage.py`, #120). Hard rules carry assumption literals, so an
     infeasible level names the rule families and the frame entries that close
     slots. `min_rest_days` is never relaxed unless `--relax-min-rest` is
     passed, and the result notes say so. Needs the optional
@@ -263,7 +264,7 @@ time" below.
     Its objective reads every soft weight from the request's constraint
     objects (`_Prices`), so it prices what the scorer scores; the steering
     prices that are not scorer rules (slot drift, extra slot, no-escape,
-    relaxed rest) are `CpSatSettings` fields.
+    relaxed rest, a match without a fallback) are `CpSatSettings` fields.
   - `alns.py` (`--solver alns`, #101): fix-and-optimise. Phase 1 is
     `LocalSearchScheduler` for `anneal_share` (70%) of the budget. Phase 2 takes
     each of its options in turn, frees a neighbourhood and re-solves it with
@@ -772,11 +773,20 @@ move, so a match that never has to move is never worse off. Cup and European tie
 data keeps each competition's rounds in order, so only league matches get
 fallbacks, with no limit on where the order of league rounds puts them. The slot planner also penalises a round slot
 that more than three teams share with a contingent commitment, since those
-matches cannot all be covered. CP-SAT does not model fallbacks: after each
-Level 2 solve it runs the planner, bans the days of matches left uncovered and
-re-solves, and if repairs still leave matches uncovered it cuts that Level 1
-slot choice for their rounds, within the pass, and re-solves Level 1 (#53). A schedule can still fail coverage if the budget
-runs out first.
+matches cannot all be covered. CP-SAT models the fallbacks (`solvers/coverage.py`,
+#120): Level 2 picks a fallback date for every exposed match along with its match
+day, under the planner's validity checks, rest and grounds of the other matches
+included, and Level 1 charges a slot that would leave a match no date whatever the
+others do. Level 2 first minimises the matches left without one, which takes well
+under a second, then optimises with that number as a ceiling; a slot choice proven
+to lose some is not optimised at all: the few rounds to blame are learned as a
+conflict and Level 1 re-solves. The planner still has the last word: CP-SAT runs it
+on each Level 2 result, bans the days of matches left uncovered and re-solves, and
+if repairs still leave matches uncovered it cuts that Level 1 slot choice for their
+rounds, within the pass (#53). A schedule can still fail coverage if the budget or
+`max_covering_retries` runs out first; an option breaking a hard rule is left out
+when another keeps them all. A re-plan and the hinted passes of `local+cpsat` do not
+model fallbacks.
 
 #### Moving the match between two European legs (#193)
 
@@ -1111,7 +1121,7 @@ by in a generated schedule.
 `grass_away_round_one`, `grass_season_edge`, `fixed_requirement_preferred`,
 `rivalry_fixture_on_date`, `higher_risk_match_day`, `off_day_layout` and the free
 off-day matches of `preferred_weekday`, `expected_disruption` (steering away from days near a
-commitment a team only maybe reaches; the fallbacks are planned after solving)
+commitment a team only maybe reaches; see above for the fallbacks themselves)
 and, in a re-plan, `schedule_stability`. At Level 1 `grass_season_edge` is priced
 on each slot's kindest day; Level 2 prices the actual day. Not modelled:
 `consecutive_away_days` (its value depends on the travel time between the two
