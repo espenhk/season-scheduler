@@ -356,8 +356,10 @@ class _Builder:
         """The grounds cup and European ties take within the season (#277)."""
         lines = [
             "A home cup or European tie a team is sure to play takes its ground that day",
-            "One it plays only if it advances leaves the ground open; a match there that day "
-            "then needs a spare date",
+            (
+                "One it plays only if it advances leaves the ground open; a match there that day "
+                "then needs a spare date"
+            ),
         ]
         for tie in home_ties(self.world, self.season, self.commitments).ties:
             if self.season.start <= tie.date <= self.season.end:
