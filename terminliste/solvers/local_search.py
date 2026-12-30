@@ -63,6 +63,7 @@ from ..model.calendar import SeasonCalendar, build_calendar, calendars_by_compet
 from ..model.grounds import Grounds
 from ..model.schema import WEEKDAYS, Match
 from ..model.slots import RoundSlot
+from ..rounds.home_ties import home_ties
 from ..rounds.kickoff import assign_kickoff_times, away_road_hours
 from ..scoring.base import (
     HARD_PENALTY,
@@ -410,6 +411,7 @@ def _run_restart(
         request.commitments,
         replan.freeze_before if replan else None,
         Grounds(request.world, request.season),
+        home_ties(request.world, request.season, request.commitments),
     )
     stuck = domains.empty_fixtures([m for m in working if m.key not in pinned])
     # About the draw before any search: one the search cannot place breaks a hard rule.
@@ -1018,11 +1020,13 @@ class _MoveSet:
         self._base_weights = base_weights or LocalSearchSettings().operator_base_weights
         replan = request.replan
         self._grounds = Grounds(request.world, request.season, replan.frozen_keys if replan else ())
+        self._ties = home_ties(request.world, request.season, request.commitments)
         self._domains = DayDomains(
             calendars,
             request.commitments,
             replan.freeze_before if replan else None,
             self._grounds,
+            self._ties,
         )
         # The coarse and partial moves reshuffle rounds and teams, which a
         # revision must not (#13); a zero base weight switches one off (#99).
@@ -1427,7 +1431,10 @@ class _MoveSet:
         for target in (match, mirror):
             target.home_team, target.away_team = target.away_team, target.home_team
             target.venue = self._grounds.of(target.home_team, target.date)
-            if not self._calendars[target.competition_id].is_allowed(target.date, target.venue):
+            teams = (target.home_team, target.away_team)
+            if not self._calendars[target.competition_id].is_allowed(
+                target.date, target.venue
+            ) or self._ties.blocking(target.venue, target.date, teams):
                 return self._abort(snapshot)
         return snapshot
 

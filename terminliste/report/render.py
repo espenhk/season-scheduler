@@ -37,10 +37,11 @@ from ..model.calendar import (
 )
 from ..model.grounds import Grounds
 from ..model.loader import World
-from ..model.schema import WEEKDAYS, Competition, Match, Season
+from ..model.schema import WEEKDAYS, Competition, CupTie, Match, Season
 from ..rounds.commitments import CommitmentSet
 from ..rounds.cup_schedule import NEUTRAL_CUP_VENUE, CupRoundPlacement, CupSchedule
 from ..rounds.european_schedule import ResolvedLegs
+from ..rounds.home_ties import home_ties
 from ..scoring.base import (
     INFEASIBLE_CEILING,
     INFEASIBLE_DECAY,
@@ -295,6 +296,7 @@ def render_report(
         "preferred": _preferred_days(world, competitions),
         "moveKinds": [KIND_LABELS[kind] for kind in KIND_ORDER],
         "closures": _closures(world, shown_season),
+        "taken": _tie_grounds(world, season, commitments or CommitmentSet()),
         # The month calendar greys a day outside a league's window or closed to it (#274).
         "leagues": _league_windows(world, shown_season),
         # Dates a team plays only if it advances: one line per team and round.
@@ -1420,6 +1422,18 @@ def _closures(world: World, season: Season) -> dict:
     }
 
 
+def _tie_grounds(world: World, season: Season, commitments: CommitmentSet) -> dict:
+    """The grounds home cup and European ties take, as [date, team, words, certain]
+    per ground (#277), none after the season's own year (#267)."""
+    grounds: dict[str, list[list]] = defaultdict(list)
+    for tie in home_ties(world, season, commitments).ties:
+        if tie.date.year > season.year:
+            continue
+        row = [tie.date.isoformat(), tie.team_id, tie.words(world), tie.certain]
+        grounds[tie.venue].append(row)
+    return dict(sorted(grounds.items()))
+
+
 def _events_doc_url(season: Season) -> str | None:
     """The season's notes on events at the grounds, those without a date included."""
     name = f"docs/stadium-events-{season.year}.md"
@@ -2427,11 +2441,34 @@ def _cup_entries(
                         "venue_label": label,
                         "venue_id": tie.venue if tie else None,
                         "opponent": tie.opponent_label() if tie else "TBD",
+                        "opponent_teams": _tracked_opponents(world, competition, tie),
                         "draw_date": round_.draw_date if round_ else None,
                         "certain": None if chance is None else chance >= 1.0,
                     }
                 )
     return entries
+
+
+def _name_key(name: str, aa: str) -> str:
+    """A club's name as its id spells it: "Bodø/Glimt" is `bodo_glimt`."""
+    folded = name.lower().replace("ø", "o").replace("æ", "ae").replace("å", aa)
+    return "".join(c for c in folded if c.isalnum())
+
+
+def _tracked_opponents(
+    world: World, competition: Competition | None, tie: CupTie | None
+) -> list[str]:
+    """The teams of `competition` that `tie` names as opponents, so the page can list a
+    tie between two of them once (#277)."""
+    if competition is None or tie is None:
+        return []
+    names = tie.possible_opponents or [tie.opponent]
+    keys = {_name_key(name, aa) for name in names for aa in ("a", "aa")}
+    return [
+        team_id
+        for team_id in competition.teams
+        if (team := world.teams.get(team_id)) and _name_key(team.club_id, "a") in keys
+    ]
 
 
 def _cup_venue_label(world: World, team_id: str, venue_type: str) -> str:

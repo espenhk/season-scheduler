@@ -22,6 +22,7 @@ from ..model.loader import World
 from ..model.schema import Competition, CupRound, MainTournamentRound, Season
 from ..report import limits
 from ..rounds.commitments import CommitmentSet
+from ..rounds.home_ties import home_ties
 from . import base, hard, soft
 from .origins import (
     DEFAULT,
@@ -351,6 +352,20 @@ class _Builder:
             )
         ]
 
+    def home_tie_lines(self) -> list[str]:
+        """The grounds cup and European ties take within the season (#277)."""
+        lines = [
+            "A home cup or European tie a team is sure to play takes its ground that day",
+            "One it plays only if it advances leaves the ground open; a match there that day "
+            "then needs a spare date",
+        ]
+        for tie in home_ties(self.world, self.season, self.commitments).ties:
+            if self.season.start <= tie.date <= self.season.end:
+                condition = "" if tie.certain else ", if they advance"
+                ground = self.venue_name(tie.venue)
+                lines.append(f"{self.day(tie.date)}: {ground} — {tie.words(self.world)}{condition}")
+        return lines
+
     def rule_lines(self, rule_id: str) -> list[str]:
         """The values behind one rule; a rule with no entry here shows its
         weight alone."""
@@ -373,6 +388,8 @@ class _Builder:
                 ),
                 "Closed dates are listed under Calendar",
             ]
+        if rule_id == "venue_double_booking":
+            return self.home_tie_lines()
         if rule_id == "leg_ordering":
             return [
                 self.per_league(

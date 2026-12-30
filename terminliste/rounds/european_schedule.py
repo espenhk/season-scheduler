@@ -500,7 +500,7 @@ def resolve_european_trees(
 
     `competitions` should be every European competition in the season, so a
     `drop_to_competition` or `on_*_main` pointer always resolves. Only global
-    blackouts are consulted: European qualifiers book no venues.
+    blackouts are consulted: UEFA's date stands, whatever else the ground holds.
 
     Only a team's *true* entry round is walked from — a round that is some
     other round's drop target is reached by that walk, and starting from it

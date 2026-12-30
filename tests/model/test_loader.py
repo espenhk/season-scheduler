@@ -1136,6 +1136,13 @@ def test_a_ties_own_day_outside_the_leg_window_is_caught(key):
     assert not any(key in e for e in inside)
 
 
+def test_a_european_tie_cannot_have_both_opponent_and_possible_opponents():
+    errors = validate_world(_january_tie_world(opponent="AGF", possible_opponents=["Ajax"]))
+    assert any("both opponent and possible_opponents" in e for e in errors)
+    for tie in ({"opponent": "AGF"}, {"possible_opponents": ["AGF", "Ajax"]}):
+        assert not any("possible_opponents" in e for e in validate_world(_january_tie_world(**tie)))
+
+
 def _cup_tie_errors(**tie):
     world = _cup_world(forced_date=date(2026, 9, 20))
     world.competition("cup").cup_rounds[1].ties = [CupTie(team="t1", **tie)]

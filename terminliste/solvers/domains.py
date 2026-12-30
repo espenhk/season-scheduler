@@ -1,7 +1,7 @@
 """Which days a fixture may statically take (#11).
 
 A day passes when it clears the blackouts and both teams' hard commitments
-plus rest, and falls on or after `earliest` (a re-plan's freeze date, #13).
+plus rest, finds the ground free of other teams' certain home ties (#277), and falls on or after `earliest` (a re-plan's freeze date, #13).
 None of that depends on the rest of the schedule, so it is looked up rather
 than recomputed per proposed move, and a fixture with no such day inside its
 round's slot is a data or planning problem worth reporting before any search
@@ -17,6 +17,7 @@ from ..model.calendar import SeasonCalendar
 from ..model.grounds import Grounds
 from ..model.slots import RoundSlot
 from ..rounds.commitments import CommitmentSet
+from ..rounds.home_ties import HomeTies
 
 
 class DayDomains:
@@ -26,9 +27,11 @@ class DayDomains:
         commitments: CommitmentSet,
         earliest: date | None = None,
         grounds: Grounds | None = None,
+        ties: HomeTies | None = None,
     ) -> None:
         self._calendars = calendars
         self._grounds = grounds
+        self._ties = ties or HomeTies()
         self._commitments = commitments
         self._earliest = earliest
         self._allowed: dict[tuple[str, str, str, str, date], bool] = {}
@@ -49,6 +52,7 @@ class DayDomains:
                 (self._earliest is None or day >= self._earliest)
                 and self._calendars[competition_id].is_allowed(day, venue)
                 and not (commitments.blocked(home, day) or commitments.blocked(away, day))
+                and self._ties.blocking(venue, day, (home, away)) is None
             )
             self._allowed[key] = cached
         return cached

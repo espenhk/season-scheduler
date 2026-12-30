@@ -30,6 +30,7 @@ from ..model.schema import WEEKDAYS, Competition, Fixture, Match, Season
 from ..model.slots import RoundSlot
 from ..rounds.commitments import CommitmentSet
 from ..rounds.cup_schedule import CupSchedule
+from ..rounds.home_ties import HomeTies, home_ties
 from ..rounds.round_robin import generate_fixtures
 from ..slot_planner import SlotPlan, plan_slots
 from .base import round_for_date
@@ -558,6 +559,7 @@ def build_initial_schedule(
 
     state = PlacementState()
     grounds = Grounds(world, season)
+    ties = home_ties(world, season, commitments)
     matches: list[Match] = []
     pinned: set[str] = set()
 
@@ -644,6 +646,7 @@ def build_initial_schedule(
             rng,
             commitments,
             grounds,
+            ties,
         )
         matches.append(match)
         state.place(world, match)
@@ -687,6 +690,7 @@ def _place_fixture(
     rng: random.Random,
     commitments: CommitmentSet,
     grounds: Grounds,
+    ties: HomeTies,
 ) -> Match:
     competition = plan.competition
     # A blocked day stays a candidate (at `_BLOCKED` cost) so a match never
@@ -709,6 +713,7 @@ def _place_fixture(
             preferred_weekday,
             state,
             commitments,
+            ties,
         )
         # Noise so different seeds explore different starting points, small
         # enough never to outweigh a real preference.
@@ -744,6 +749,7 @@ def _placement_cost(
     preferred_weekday: int,
     state: PlacementState,
     commitments: CommitmentSet,
+    ties: HomeTies,
 ) -> float:
     cost = 0.0
 
@@ -758,7 +764,9 @@ def _placement_cost(
 
     cost += commitment_cost(commitments, fixture, day)
 
-    if (venue, day) in state.venue_dates:
+    if (venue, day) in state.venue_dates or ties.blocking(
+        venue, day, (fixture.home_team, fixture.away_team)
+    ):
         cost += _VENUE_CLASH
 
     club_id = world.team(fixture.home_team).club_id
